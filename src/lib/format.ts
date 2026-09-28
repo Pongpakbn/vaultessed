@@ -1,0 +1,106 @@
+// Formatting helpers for currency, dates (Thai Buddhist calendar), categories,
+// and expense status. Pure functions only — safe on both server and client.
+
+import type { ExpenseSource, ExpenseStatus } from "@/types/finance";
+
+const THAI_MONTHS_SHORT = [
+  "ม.ค.",
+  "ก.พ.",
+  "มี.ค.",
+  "เม.ย.",
+  "พ.ค.",
+  "มิ.ย.",
+  "ก.ค.",
+  "ส.ค.",
+  "ก.ย.",
+  "ต.ค.",
+  "พ.ย.",
+  "ธ.ค.",
+] as const;
+
+const BUDDHIST_YEAR_OFFSET = 543;
+
+/** Formats an amount as Thai Baht, e.g. 1250 -> "฿1,250.00" */
+export function formatCurrency(amount: number): string {
+  return `฿${amount.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
+}
+
+/**
+ * Formats a date in Thai, e.g. "2026-09-15" -> "15 ก.ย. 2569".
+ * Date-only strings are parsed manually so the result never shifts
+ * with the viewer's timezone.
+ */
+export function formatDate(date: string | Date): string {
+  let year: number;
+  let month: number;
+  let day: number;
+
+  if (typeof date === "string") {
+    const [y, m, d] = date.split("-");
+    year = Number(y);
+    month = Number(m);
+    day = Number(d);
+  } else {
+    year = date.getFullYear();
+    month = date.getMonth() + 1;
+    day = date.getDate();
+  }
+
+  if (!year || !month || !day) {
+    return typeof date === "string" ? date : date.toDateString();
+  }
+
+  const monthName = THAI_MONTHS_SHORT[month - 1] ?? "";
+  return `${day} ${monthName} ${year + BUDDHIST_YEAR_OFFSET}`;
+}
+
+/** Short day-month label, e.g. "2026-09-15" -> "15 ก.ย.". */
+export function formatDayMonth(date: string): string {
+  const [y, m, d] = date.split("-");
+  if (!y || !m || !d) return date;
+  return `${Number(d)} ${THAI_MONTHS_SHORT[Number(m) - 1] ?? ""}`;
+}
+
+/** Returns the category label, with a fallback for empty values. */
+export function formatCategory(category: string): string {
+  return category.trim() || "ไม่ระบุ";
+}
+
+/** Thai label for an expense status. */
+export function getStatusLabel(status: ExpenseStatus): string {
+  switch (status) {
+    case "pending":
+      return "รอตรวจสอบ";
+    case "confirmed":
+      return "ยืนยันแล้ว";
+    case "cancelled":
+      return "ยกเลิก";
+  }
+}
+
+/** Readable Tailwind classes (bg + text) for an expense status. */
+export function getStatusColor(status: ExpenseStatus): string {
+  switch (status) {
+    case "pending":
+      return "bg-warning-soft text-warning-strong";
+    case "confirmed":
+      return "bg-success-soft text-success-strong";
+    case "cancelled":
+      return "bg-muted text-muted-foreground";
+  }
+}
+
+/** Thai label for where an expense was recorded from. */
+export function formatSource(source: ExpenseSource): string {
+  switch (source) {
+    case "web":
+      return "เว็บ";
+    case "discord_text":
+      return "Discord (ข้อความ)";
+    case "discord_receipt":
+      return "Discord (สลิป)";
+  }
+}

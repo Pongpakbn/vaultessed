@@ -1,0 +1,240 @@
+// Pure calculation helpers over the domain types. No React, no I/O —
+// everything takes its inputs (including "now") as arguments so results
+// are deterministic and testable.
+
+import type { Expense, Income, RecurringBill } from "@/types/finance";
+import { formatDayMonth } from "@/lib/format";
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
+
+/** "YYYY-MM" for the given date. */
+export function monthKeyOf(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
+}
+
+/** True when an ISO date string (YYYY-MM-DD…) is in the same calendar month as `now`. */
+export function isSameMonth(isoDate: string, now: Date): boolean {
+  return isoDate.slice(0, 7) === monthKeyOf(now);
+}
+
+/** This month's expenses that actually count toward totals (confirmed only). */
+export function countableExpensesInMonth(
+  expenses: Expense[],
+  now: Date
+): Expense[] {
+  return expenses.filter(
+    (e) => isSameMonth(e.expenseDate, now) && e.status === "confirmed"
+  );
+}
+
+export function totalExpenses(expenses: Expense[]): number {
+  return expenses.reduce((sum, e) => sum + e.amount, 0);
+}
+
+export function incomesInMonth(incomes: Income[], now: Date): Income[] {
+  return incomes.filter((i) => isSameMonth(i.incomeDate, now));
+}
+
+export function totalIncomes(incomes: Income[]): number {
+  return incomes.reduce((sum, i) => sum + i.amount, 0);
+}
+
+/** Spending per category, highest first. */
+export function categoryTotals(
+  expenses: Expense[]
+): { category: string; total: number }[] {
+  const totals = new Map<string, number>();
+  for (const e of expenses) {
+    totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount);
+  }
+  return [...totals.entries()]
+    .map(([category, total]) => ({ category, total }))
+    .sort((a, b) => b.total - a.total);
+}
+
+export type UpcomingBill = RecurringBill & {
+  nextDueDate: string;
+  daysUntil: number;
+};
+
+function daysInMonth(year: number, monthIndex: number): number {
+  return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+/** Local-timezone "YYYY-MM-DD" for the given date. */
+export function toLocalISODate(date: Date): string {
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+}
+
+/** Next occurrence of a bill on/after today; dueDay is clamped to the month length. */
+export function nextDueDateISO(bill: RecurringBill, now: Date): string {
+  if (bill.dueDay < now.getDate()) {
+    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const day = Math.min(bill.dueDay, daysInMonth(nextMonth.getFullYear(), nextMonth.getMonth()));
+    return `${nextMonth.getFullYear()}-${pad2(nextMonth.getMonth() + 1)}-${pad2(day)}`;
+  }
+  const day = Math.min(bill.dueDay, daysInMonth(now.getFullYear(), now.getMonth()));
+  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(day)}`;
+}
+
+function daysBetween(fromISO: string, toISO: string): number {
+  const from = Date.parse(`${fromISO}T00:00:00Z`);
+  const to = Date.parse(`${toISO}T00:00:00Z`);
+  return Math.round((to - from) / 86_400_000);
+}
+
+/** Active bills sorted by how soon they are due, limited to `limit`. */
+export function upcomingBills(
+  bills: RecurringBill[],
+  now: Date,
+  limit = 4
+): UpcomingBill[] {
+  const today = toLocalISODate(now);
+  return bills
+    .filter((b) => b.isActive)
+    .map((b) => {
+      const nextDueDate = nextDueDateISO(b, now);
+      return { ...b, nextDueDate, daysUntil: daysBetween(today, nextDueDate) };
+    })
+    .sort((a, b) => a.daysUntil - b.daysUntil)
+    .slice(0, limit);
+}
+
+/** Balance = starting balance + all income − all confirmed expenses. */
+export function calculateBalance(
+  startingBalance: number,
+  expenses: Expense[],
+  incomes: Income[]
+): number {
+  const confirmed = expenses.filter((e) => e.status === "confirmed");
+  return startingBalance + totalIncomes(incomes) - totalExpenses(confirmed);
+}
+
+/** Latest expenses first (ISO dates sort lexicographically). */
+export function sortExpensesByDateDesc(expenses: Expense[]): Expense[] {
+  return [...expenses].sort((a, b) =>
+    b.expenseDate.localeCompare(a.expenseDate)
+  );
+}
+
+/** Latest incomes first. */
+export function sortIncomesByDateDesc(incomes: Income[]): Income[] {
+  return [...incomes].sort((a, b) =>
+    b.incomeDate.localeCompare(a.incomeDate)
+  );
+}
+
+export type BudgetStatus = "ok" | "warning" | "over";
+
+/** Budget health from usage percent: <70% ok, 70–100% warning, >100% over. */
+export function getBudgetStatus(usagePercent: number): BudgetStatus {
+  if (usagePercent > 100) return "over";
+  if (usagePercent >= 70) return "warning";
+  return "ok";
+}
+
+/* ============================================================
+   Live chart series — derived from the current data instead of
+   static mock datasets, so charts follow CRUD changes everywhere.
+   ============================================================ */
+
+export type DailyExpensePoint = {
+  day: number;
+  /** ISO date (YYYY-MM-DD) */
+  date: string;
+  amount: number;
+};
+
+/** Confirmed expenses per day of the current month, days 1..today (0 when none). */
+export function dailyExpenseSeries(
+  expenses: Expense[],
+  now: Date
+): DailyExpensePoint[] {
+  const byDay = new Map<number, number>();
+  for (const expense of countableExpensesInMonth(expenses, now)) {
+    const day = Number(expense.expenseDate.slice(8, 10));
+    byDay.set(day, (byDay.get(day) ?? 0) + expense.amount);
+  }
+  const series: DailyExpensePoint[] = [];
+  for (let day = 1; day <= now.getDate(); day++) {
+    series.push({
+      day,
+      date: `${monthKeyOf(now)}-${pad2(day)}`,
+      amount: byDay.get(day) ?? 0,
+    });
+  }
+  return series;
+}
+
+export type CashFlowPoint = {
+  /** ISO date (YYYY-MM-DD) of a day with activity. */
+  date: string;
+  dayLabel: string;
+  startBalance: number;
+  income: number;
+  expense: number;
+  endBalance: number;
+};
+
+/**
+ * End-of-day balance walk over the current month's activity, starting
+ * from `startingBalance` adjusted by everything that happened before
+ * this month. Only days with income or confirmed expenses appear.
+ */
+export function cashFlowSeries(
+  startingBalance: number,
+  incomes: Income[],
+  expenses: Expense[],
+  now: Date
+): CashFlowPoint[] {
+  const monthKey = monthKeyOf(now);
+
+  const beforeIncome = totalIncomes(
+    incomes.filter((i) => i.incomeDate.slice(0, 7) < monthKey)
+  );
+  const beforeExpense = totalExpenses(
+    expenses.filter(
+      (e) => e.status === "confirmed" && e.expenseDate.slice(0, 7) < monthKey
+    )
+  );
+  let balance = startingBalance + beforeIncome - beforeExpense;
+
+  const events = new Map<
+    string,
+    { date: string; income: number; expense: number }
+  >();
+  const addEvent = (date: string, income: number, expense: number) => {
+    const event = events.get(date) ?? { date, income: 0, expense: 0 };
+    event.income += income;
+    event.expense += expense;
+    events.set(date, event);
+  };
+  for (const income of incomes) {
+    if (income.incomeDate.slice(0, 7) === monthKey) {
+      addEvent(income.incomeDate, income.amount, 0);
+    }
+  }
+  for (const expense of expenses) {
+    if (
+      expense.status === "confirmed" &&
+      expense.expenseDate.slice(0, 7) === monthKey
+    ) {
+      addEvent(expense.expenseDate, 0, expense.amount);
+    }
+  }
+
+  return [...events.values()]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((event) => {
+      const startBalance = balance;
+      balance += event.income - event.expense;
+      return {
+        date: event.date,
+        dayLabel: formatDayMonth(event.date),
+        startBalance,
+        income: event.income,
+        expense: event.expense,
+        endBalance: balance,
+      };
+    });
+}

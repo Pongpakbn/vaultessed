@@ -1,26 +1,127 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "../styles/tokens.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Class-based dark variant keeps the ui primitives' `dark:` styles
+   dormant while the app is light-only (theme toggle is "เร็ว ๆ นี้"). */
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  /* shadcn semantic slots — resolved from tokens.css */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-dark: var(--brand-primary-dark);
+  --color-primary-soft: var(--brand-primary-soft);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Semantic palette — utilities like bg-success-soft / text-danger-strong */
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-strong: var(--success-strong);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-strong: var(--warning-strong);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-strong: var(--danger-strong);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-strong: var(--info-strong);
+
+  /* Typography: Latin+digits → Inter, Thai → Anuphan */
+  --font-sans: var(--font-inter), var(--font-anuphan), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-heading: var(--font-inter), var(--font-anuphan), ui-sans-serif,
+    system-ui, sans-serif;
+
+  /* Radius scale anchored on the token values (card 16px, button 12px) */
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: var(--radius-card);
+  --radius-2xl: calc(var(--radius-card) * 1.25);
+  --radius-3xl: calc(var(--radius-card) * 1.5);
+  --radius-4xl: calc(var(--radius-card) * 2);
+
+  /* Elevation */
+  --shadow-card: var(--elevation-card);
+  --shadow-emphasis: var(--elevation-emphasis);
+
+  /* Main content container — fluid 100% up to 1440px, centered */
+  --container-page: 90rem;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  --background: var(--neutral-background);
+  --foreground: var(--neutral-text);
+  --card: var(--neutral-surface);
+  --card-foreground: var(--neutral-text);
+  --popover: var(--neutral-surface);
+  --popover-foreground: var(--neutral-text);
+  --primary: var(--brand-primary);
+  --primary-foreground: var(--neutral-surface);
+  --secondary: var(--neutral-muted);
+  --secondary-foreground: var(--neutral-text-secondary);
+  --muted: var(--neutral-muted);
+  --muted-foreground: var(--neutral-text-muted);
+  --accent: var(--brand-primary-soft);
+  --accent-foreground: var(--brand-primary-dark);
+  --destructive: var(--danger);
+  --border: var(--neutral-border);
+  --input: var(--neutral-border);
+  --ring: var(--brand-primary);
+  --radius: var(--radius-base);
+}
+
+/* Subtle grid pattern for the app background (token-driven).
+   The grid is masked with a vertical fade so it reads at the top
+   of the page and disappears before dense content areas. */
+@utility bg-grid-fade {
+  background-image:
+    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  -webkit-mask-image: linear-gradient(to bottom, black, transparent);
+  mask-image: linear-gradient(to bottom, black, transparent);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Respect users who prefer fewer animations: flatten every
+   animation/transition to a near-instant duration. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

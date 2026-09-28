@@ -1,0 +1,69 @@
+/* ============================================================
+   Design tokens — single source of truth for the design system.
+
+   Every color / radius / shadow / motion value used anywhere in
+   the app resolves back to a variable defined here. Components
+   must consume these through Tailwind theme classes (mapped in
+   globals.css) — never hard-code hex values in components.
+
+   Palette: friendly indigo brand on calm slate neutrals with
+   four semantic colors for financial meaning.
+   ============================================================ */
+
+:root {
+  /* ---- Brand ---- */
+  --brand-primary: #635bff;
+  --brand-primary-dark: #4f46e5; /* hover / pressed primary */
+  --brand-primary-soft: #eef2ff; /* tinted fills, active states */
+
+  /* ---- Neutral ---- */
+  --neutral-background: #f8fafc; /* app background */
+  --neutral-surface: #ffffff; /* cards, popovers, sidebars */
+  --neutral-text: #0f172a;
+  --neutral-text-secondary: #334155;
+  --neutral-text-muted: #64748b;
+  --neutral-border: #e2e8f0;
+  --neutral-muted: #f1f5f9; /* subtle fills: table headers, hovers */
+
+  /* ---- Semantic ---- */
+  /* base: bars, icons, borders (≥3:1 on white)
+     soft: badge / tinted backgrounds
+     strong: text on soft backgrounds (≥4.5:1) */
+  --success: #16a34a; /* รายรับ, อยู่ในงบ, ยืนยันแล้ว */
+  --success-soft: #dcfce7;
+  --success-strong: #166534;
+
+  --warning: #d97706; /* รอตรวจสอบ, งบใกล้เต็ม */
+  --warning-soft: #fef3c7;
+  --warning-strong: #92400e;
+
+  --danger: #dc2626; /* เกินงบ, ลบ, ข้อผิดพลาด */
+  --danger-soft: #fee2e2;
+  --danger-strong: #991b1b;
+
+  --info: #0284c7;
+  --info-soft: #e0f2fe;
+  --info-strong: #075985;
+
+  /* ---- Radius ---- */
+  --radius-base: 12px; /* buttons (10–12px) */
+  --radius-card: 16px; /* cards, dialogs */
+
+  /* ---- Elevation (light shadows only) ---- */
+  --elevation-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
+  --elevation-emphasis: 0 6px 16px rgb(99 91 255 / 0.32); /* hero card */
+
+  /* ---- Motion (fast, no bounce) ---- */
+  --motion-fast: 120ms;
+  --motion-base: 160ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* ---- Background pattern ---- */
+  /* Subtle grid behind the content area; derived from the border
+     color so it stays on-palette. */
+  --grid-line: color-mix(in oklab, var(--neutral-border) 55%, transparent);
+  --grid-size: 32px;
+  /* Height of the decorative grid band at the top of the page;
+     the grid fades out below it so dense content stays clean. */
+  --grid-fade-height: 32rem;
+}

@@ -1,0 +1,101 @@
+"use client";
+
+import { RotateCcw, Search } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { CATEGORIES } from "@/lib/constants";
+import { getStatusLabel } from "@/lib/format";
+import type { ExpenseStatus } from "@/types/finance";
+
+const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
+
+/** Search by merchant name + filter by category and status. */
+export function ExpenseFilters({
+  search,
+  onSearchChange,
+  category,
+  onCategoryChange,
+  status,
+  onStatusChange,
+  hasActiveFilters,
+  onReset,
+}: {
+  search: string;
+  onSearchChange: (value: string) => void;
+  category: string;
+  onCategoryChange: (value: string) => void;
+  status: ExpenseStatus | "all";
+  onStatusChange: (value: ExpenseStatus | "all") => void;
+  hasActiveFilters: boolean;
+  onReset: () => void;
+}) {
+  return (
+    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="relative flex-1">
+        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <Input
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="ค้นหาชื่อร้านค้า…"
+          className="pl-8"
+          aria-label="ค้นหาชื่อร้านค้า"
+        />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          value={category}
+          onValueChange={(value) => onCategoryChange(String(value))}
+          items={[{ value: "all", label: "ทุกหมวดหมู่" }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]}
+        >
+          <SelectTrigger className="w-full sm:w-40" aria-label="กรองตามหมวดหมู่">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">ทุกหมวดหมู่</SelectItem>
+            {CATEGORIES.map((c) => (
+              <SelectItem key={c} value={c}>
+                {c}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={status}
+          onValueChange={(value) => onStatusChange(value as ExpenseStatus | "all")}
+          items={[
+            { value: "all", label: "ทุกสถานะ" },
+            ...STATUS_OPTIONS.map((s) => ({ value: s, label: getStatusLabel(s) })),
+          ]}
+        >
+          <SelectTrigger className="w-full sm:w-36" aria-label="กรองตามสถานะ">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">ทุกสถานะ</SelectItem>
+            {STATUS_OPTIONS.map((s) => (
+              <SelectItem key={s} value={s}>
+                {getStatusLabel(s)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {hasActiveFilters ? (
+          <Button variant="ghost" size="icon" onClick={onReset} aria-label="ล้างตัวกรอง">
+            <RotateCcw className="size-4" />
+          </Button>
+        ) : null}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,227 @@
+"use client";
+
+// Settings page (mock stage): editable display name, currency choice,
+// theme placeholder, and system info. No real authentication.
+
+import { useEffect, useState, type FormEvent } from "react";
+import { Check, Monitor, Moon, Sun } from "lucide-react";
+
+import { PageHeader } from "@/components/layout/page-header";
+import { useFinance } from "@/components/providers/finance-provider";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { isSupabaseConfigured } from "@/lib/supabase-client";
+
+const CURRENCY_OPTIONS = [
+  { value: "THB", label: "THB — บาท (ไทย)" },
+  { value: "USD", label: "USD — ดอลลาร์สหรัฐ" },
+  { value: "EUR", label: "EUR — ยูโร" },
+];
+
+const THEME_OPTIONS = [
+  { key: "light", label: "สว่าง", icon: Sun, enabled: true },
+  { key: "dark", label: "มืด", icon: Moon, enabled: false },
+  { key: "system", label: "ตามระบบ", icon: Monitor, enabled: false },
+];
+
+const FUTURE_FEATURES = [
+  "Discord Bot สำหรับบันทึกรายจ่าย",
+  "อ่านสลิปด้วย OCR",
+  "ระบบ Login และ Authentication",
+  "Safe to Spend อัตโนมัติ",
+];
+
+export function SettingsContent() {
+  const { profile, updateProfile } = useFinance();
+
+  const [displayName, setDisplayName] = useState(profile.displayName);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [savedTick, setSavedTick] = useState(0);
+
+  // Show "บันทึกแล้ว" briefly after each successful save.
+  useEffect(() => {
+    if (savedAt === null) return;
+    const timer = setTimeout(() => setSavedAt(null), 2000);
+    return () => clearTimeout(timer);
+  }, [savedAt, savedTick]);
+
+  function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!displayName.trim()) {
+      setNameError("กรุณาระบุชื่อที่ต้องการแสดง");
+      return;
+    }
+    setNameError(null);
+    updateProfile({ displayName: displayName.trim() });
+    setSavedAt(Date.now());
+    setSavedTick((tick) => tick + 1);
+  }
+
+  return (
+    <>
+      <PageHeader
+        title="ตั้งค่า"
+        description="โปรไฟล์และการตั้งค่าเบื้องต้นของระบบ (โหมดทดลอง)"
+      />
+
+      {/* Settings reads best narrow — centered with its own max-width. */}
+      <div className="mx-auto w-full max-w-3xl space-y-6">
+        {/* Profile */}
+        <Card>
+          <CardHeader>
+            <CardTitle>โปรไฟล์</CardTitle>
+            <CardDescription>
+              ชื่อนี้ใช้แสดงในแถบเมนู (ข้อมูลสมมติ ยังไม่มีระบบสมาชิก)
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleSaveProfile}
+              className="flex flex-col gap-3 sm:flex-row sm:items-end"
+              noValidate
+            >
+              <div className="flex-1 space-y-1.5">
+                <Label htmlFor="display-name">
+                  ชื่อที่แสดง <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="display-name"
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  aria-invalid={!!nameError}
+                />
+                {nameError ? (
+                  <p className="text-xs text-destructive">{nameError}</p>
+                ) : null}
+              </div>
+              <Button type="submit">บันทึก</Button>
+            </form>
+            {savedAt !== null ? (
+              <p className="mt-2 flex items-center gap-1 text-sm text-success-strong">
+                <Check className="size-4" />
+                บันทึกแล้ว
+              </p>
+            ) : null}
+          </CardContent>
+        </Card>
+
+        {/* Currency */}
+        <Card>
+          <CardHeader>
+            <CardTitle>สกุลเงิน</CardTitle>
+            <CardDescription>
+              หน้าเว็บยังแสดงจำนวนเงินเป็นบาท (฿) ในขั้นตอนนี้
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="max-w-xs space-y-1.5">
+              <Label htmlFor="currency">สกุลเงินที่ตั้งไว้</Label>
+              <Select
+                value={profile.currency}
+                onValueChange={(value) =>
+                  updateProfile({ currency: String(value) })
+                }
+                items={CURRENCY_OPTIONS}
+              >
+                <SelectTrigger id="currency" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CURRENCY_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Theme (placeholder) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>ธีม</CardTitle>
+            <CardDescription>
+              ธีมเพิ่มเติมจะพร้อมใช้งานในอนาคต
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              {THEME_OPTIONS.map(({ key, label, icon: Icon, enabled }) => (
+                <div
+                  key={key}
+                  className={
+                    enabled
+                      ? "flex items-center gap-3 rounded-lg border-2 border-primary bg-primary/5 p-3"
+                      : "flex items-center gap-3 rounded-lg border p-3 opacity-60"
+                  }
+                  aria-disabled={!enabled}
+                >
+                  <Icon className="size-5 shrink-0 text-muted-foreground" />
+                  <span className="flex-1 text-sm font-medium">{label}</span>
+                  {enabled ? (
+                    <Badge>ใช้งานอยู่</Badge>
+                  ) : (
+                    <Badge variant="outline">เร็ว ๆ นี้</Badge>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* System info */}
+        <Card>
+          <CardHeader>
+            <CardTitle>เกี่ยวกับระบบ</CardTitle>
+            <CardDescription>
+              {isSupabaseConfigured
+                ? "ข้อมูลบันทึกลง Supabase อย่างถาวร — รีเฟรชหน้าแล้วข้อมูลยังอยู่"
+                : "ขั้นตอนนี้เป็น Frontend + Mock Data — ข้อมูลทั้งหมดเป็นข้อมูลสมมติ และไม่มีการบันทึกถาวร (รีเฟรชหน้าแล้วข้อมูลจะกลับเป็นค่าเริ่มต้น)"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <p className="mb-2 text-sm font-medium">
+              ฟีเจอร์ที่จะเพิ่มในอนาคต
+            </p>
+            <ul className="space-y-2">
+              {FUTURE_FEATURES.map((feature) => (
+                <li
+                  key={feature}
+                  className="flex items-center justify-between gap-2 text-sm"
+                >
+                  <span className="text-muted-foreground">{feature}</span>
+                  <Badge variant="outline">ยังไม่เปิดใช้งาน</Badge>
+                </li>
+              ))}
+            </ul>
+            <Separator className="my-4" />
+            <p className="text-xs text-muted-foreground">
+              finance-dashboard v0.1.0 — Next.js + TypeScript + Tailwind CSS +
+              shadcn/ui
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    </>
+  );
+}

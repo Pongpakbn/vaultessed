@@ -1,0 +1,153 @@
+"use client";
+
+import { BarChart3 } from "lucide-react";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+import { EmptyState } from "@/components/dashboard/recent-expenses";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  CHART_AXIS_INK,
+  CHART_EXPENSE,
+  CHART_GRID,
+  CHART_INCOME,
+  CHART_TOOLTIP_LABEL,
+  CHART_TOOLTIP_STYLE,
+  CHART_TRACK,
+  formatAxisTick,
+} from "@/lib/chart-theme";
+import { formatCurrency } from "@/lib/format";
+import type { MonthlyFinancePoint } from "@/lib/mock-data";
+import { cn } from "@/lib/utils";
+
+/** Grouped bars of monthly income vs expense. */
+export function MonthlyIncomeExpenseChart({
+  data,
+  className,
+}: {
+  data: MonthlyFinancePoint[];
+  className?: string;
+}) {
+  const hasData = data.length > 0;
+  const first = data[0]?.monthLabel ?? "";
+  const last = data[data.length - 1]?.monthLabel ?? "";
+
+  return (
+    <Card className={cn("h-full", className)}>
+      <CardHeader>
+        <CardTitle>รายรับ–รายจ่ายรายเดือน</CardTitle>
+        <CardDescription>
+          เปรียบเทียบรายรับและรายจ่ายของแต่ละเดือน (บาท)
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {hasData ? (
+          <>
+            <div
+              role="img"
+              aria-label={`กราฟแท่งเปรียบเทียบรายรับและรายจ่าย รายเดือน ช่วง ${first} ถึง ${last}`}
+            >
+              <ResponsiveContainer width="100%" height={280}>
+                <BarChart
+                  data={data}
+                  barGap={4}
+                  barCategoryGap="24%"
+                  margin={{ top: 4, right: 8, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    vertical={false}
+                    stroke={CHART_GRID}
+                    strokeDasharray="3 3"
+                  />
+                  <XAxis
+                    dataKey="monthLabel"
+                    tickLine={false}
+                    axisLine={false}
+                    tickMargin={8}
+                    tick={{ fill: CHART_AXIS_INK, fontSize: 12 }}
+                  />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    width={44}
+                    tick={{ fill: CHART_AXIS_INK, fontSize: 12 }}
+                    tickFormatter={formatAxisTick}
+                  />
+                  <Tooltip
+                    cursor={{ fill: CHART_TRACK }}
+                    contentStyle={CHART_TOOLTIP_STYLE}
+                    labelStyle={CHART_TOOLTIP_LABEL}
+                    formatter={(value) => formatCurrency(Number(value))}
+                  />
+                  <Legend
+                    iconType="circle"
+                    iconSize={8}
+                    formatter={(value) => (
+                      <span className="text-muted-foreground">{value}</span>
+                    )}
+                  />
+                  <Bar
+                    dataKey="income"
+                    name="รายรับ"
+                    fill={CHART_INCOME}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
+                  <Bar
+                    dataKey="expense"
+                    name="รายจ่าย"
+                    fill={CHART_EXPENSE}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={28}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+            {/* Text summary for screen readers / no-chart contexts. */}
+            <table className="sr-only">
+              <caption>
+                สรุปรายรับและรายจ่ายรายเดือน ช่วง {first} ถึง {last}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">เดือน</th>
+                  <th scope="col">รายรับ</th>
+                  <th scope="col">รายจ่าย</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.map((point) => (
+                  <tr key={point.monthKey}>
+                    <th scope="row">{point.monthLabel}</th>
+                    <td>{formatCurrency(point.income)}</td>
+                    <td>{formatCurrency(point.expense)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </>
+        ) : (
+          <EmptyState
+            icon={<BarChart3 className="size-8 text-muted-foreground/60" />}
+            title="ยังไม่มีข้อมูลรายเดือน"
+            description="กราฟจะแสดงเมื่อมีข้อมูลรายรับหรือรายจ่าย"
+          />
+        )}
+      </CardContent>
+    </Card>
+  );
+}

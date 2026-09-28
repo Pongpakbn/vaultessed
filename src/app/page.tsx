@@ -1,69 +1,160 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import { useMemo } from "react";
+
+import { BudgetUsageChart } from "@/components/charts/BudgetUsageChart";
+import { CashFlowChart } from "@/components/charts/CashFlowChart";
+import { DailyExpenseTrendChart } from "@/components/charts/DailyExpenseTrendChart";
+import { ExpenseByCategoryChart } from "@/components/charts/ExpenseByCategoryChart";
+import { MonthlyIncomeExpenseChart } from "@/components/charts/MonthlyIncomeExpenseChart";
+import { PendingExpenses } from "@/components/dashboard/pending-expenses";
+import { RecentExpenses } from "@/components/dashboard/recent-expenses";
+import { SummaryCards } from "@/components/dashboard/summary-cards";
+import { UpcomingBills } from "@/components/dashboard/upcoming-bills";
+import { PageHeader } from "@/components/layout/page-header";
+import { useFinance } from "@/components/providers/finance-provider";
+import {
+  calculateBalance,
+  cashFlowSeries,
+  categoryTotals,
+  countableExpensesInMonth,
+  dailyExpenseSeries,
+  incomesInMonth,
+  sortExpensesByDateDesc,
+  totalExpenses,
+  totalIncomes,
+  upcomingBills,
+} from "@/lib/finance-calc";
+import { formatDate } from "@/lib/format";
+import {
+  MOCK_SAFE_TO_SPEND,
+  MOCK_STARTING_BALANCE,
+  monthlyFinancialData,
+} from "@/lib/mock-data";
+
+export default function DashboardPage() {
+  const { expenses, incomes, bills, budgets, setExpenseStatus } = useFinance();
+  const now = useMemo(() => new Date(), []);
+
+  const balance = calculateBalance(MOCK_STARTING_BALANCE, expenses, incomes);
+  const monthExpenses = useMemo(
+    () => countableExpensesInMonth(expenses, now),
+    [expenses, now]
+  );
+  const monthIncomeTotal = useMemo(
+    () => totalIncomes(incomesInMonth(incomes, now)),
+    [incomes, now]
+  );
+  const monthExpenseTotal = useMemo(
+    () => totalExpenses(monthExpenses),
+    [monthExpenses]
+  );
+  const recentExpenses = useMemo(
+    () => sortExpensesByDateDesc(expenses).slice(0, 5),
+    [expenses]
+  );
+  const pendingExpenses = useMemo(
+    () =>
+      sortExpensesByDateDesc(
+        expenses.filter((e) => e.status === "pending")
+      ),
+    [expenses]
+  );
+  const upcoming = useMemo(() => upcomingBills(bills, now, 4), [bills, now]);
+
+  // Live chart series — derived from the same data as the cards, so
+  // every CRUD change is reflected in the charts too.
+  const categoryData = useMemo(
+    () =>
+      categoryTotals(monthExpenses).map(({ category, total }) => ({
+        category,
+        amount: total,
+      })),
+    [monthExpenses]
+  );
+  const dailyData = useMemo(
+    () => dailyExpenseSeries(expenses, now),
+    [expenses, now]
+  );
+  const cashFlowData = useMemo(
+    () => cashFlowSeries(MOCK_STARTING_BALANCE, incomes, expenses, now),
+    [incomes, expenses, now]
+  );
+  const budgetData = useMemo(() => {
+    const usedByCategory = new Map(
+      categoryTotals(monthExpenses).map(({ category, total }) => [
+        category,
+        total,
+      ])
+    );
+    return budgets.map((budget) => ({
+      category: budget.category,
+      budget: budget.amount,
+      used: usedByCategory.get(budget.category) ?? 0,
+    }));
+  }, [budgets, monthExpenses]);
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <>
+      <PageHeader
+        title="แดชบอร์ด"
+        description={`ภาพรวมการเงินของคุณ — ข้อมูลตัวอย่าง ณ ${formatDate(now)}`}
+      />
+
+      <div className="space-y-6">
+        {/* Row 1 — summary cards */}
+        <SummaryCards
+          balance={balance}
+          monthIncome={monthIncomeTotal}
+          monthExpense={monthExpenseTotal}
+          safeToSpend={MOCK_SAFE_TO_SPEND}
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
+          {/* Row 2 — monthly comparison (8) + category share (4).
+              The monthly history is still sample data until enough real
+              months accumulate in the database. */}
+          <MonthlyIncomeExpenseChart
+            data={monthlyFinancialData}
+            className="md:col-span-2 lg:col-span-8"
+          />
+          <ExpenseByCategoryChart
+            data={categoryData}
+            className="md:col-span-2 lg:col-span-4"
+          />
+
+          {/* Row 3 — daily trend, full container width */}
+          <DailyExpenseTrendChart
+            data={dailyData}
+            className="md:col-span-2 lg:col-span-12"
+          />
+
+          {/* Row 4 — recent expenses + upcoming bills (6/6) */}
+          <RecentExpenses
+            expenses={recentExpenses}
+            className="lg:col-span-6"
+          />
+          <UpcomingBills bills={upcoming} className="lg:col-span-6" />
+
+          {/* Row 5 — cash flow (8) + pending review (4) */}
+          <CashFlowChart
+            data={cashFlowData}
+            className="md:col-span-2 lg:col-span-8"
+          />
+          <PendingExpenses
+            expenses={pendingExpenses}
+            onConfirm={(id) => setExpenseStatus(id, "confirmed")}
+            onCancel={(id) => setExpenseStatus(id, "cancelled")}
+            className="md:col-span-2 lg:col-span-4"
+          />
+
+          {/* Row 6 — budget usage, full container width */}
+          <BudgetUsageChart
+            data={budgetData}
+            className="md:col-span-2 lg:col-span-12"
+          />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </div>
+    </>
   );
 }

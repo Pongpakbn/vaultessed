@@ -1,0 +1,210 @@
+"use client";
+
+// Add/edit recurring bill dialog with basic validation:
+// name and dueDay (1-31) are required, amount must be > 0.
+
+import { useState, type FormEvent } from "react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { CATEGORIES } from "@/lib/constants";
+import type { BillInput, RecurringBill } from "@/types/finance";
+
+type FormErrors = {
+  name?: string;
+  amount?: string;
+  dueDay?: string;
+};
+
+export function BillForm({
+  open,
+  onOpenChange,
+  bill,
+  onSubmit,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** When set, the form edits this bill; otherwise it creates a new one. */
+  bill: RecurringBill | null;
+  onSubmit: (values: BillInput) => void;
+}) {
+  const [name, setName] = useState(bill?.name ?? "");
+  const [amount, setAmount] = useState(bill ? String(bill.amount) : "");
+  const [dueDay, setDueDay] = useState(bill ? String(bill.dueDay) : "1");
+  const [category, setCategory] = useState(bill?.category ?? "บิล");
+  const [isActive, setIsActive] = useState(bill?.isActive ?? true);
+  const [errors, setErrors] = useState<FormErrors>({});
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const amountNumber = Number(amount);
+    const dueDayNumber = Number(dueDay);
+    const nextErrors: FormErrors = {};
+    if (!name.trim()) {
+      nextErrors.name = "กรุณาระบุชื่อบิล";
+    }
+    if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
+      nextErrors.amount = "กรุณาระบุจำนวนเงินมากกว่า 0";
+    }
+    if (
+      !dueDay.trim() ||
+      Number.isNaN(dueDayNumber) ||
+      !Number.isInteger(dueDayNumber) ||
+      dueDayNumber < 1 ||
+      dueDayNumber > 31
+    ) {
+      nextErrors.dueDay = "กรุณาระบุวันที่ครบกำหนดเป็นจำนวนเต็ม 1–31";
+    }
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    onSubmit({
+      name: name.trim(),
+      amount: amountNumber,
+      dueDay: dueDayNumber,
+      category,
+      isActive,
+    });
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{bill ? "แก้ไขบิลประจำ" : "เพิ่มบิลประจำ"}</DialogTitle>
+          <DialogDescription>
+            {bill
+              ? "แก้ไขข้อมูลบิลแล้วกดบันทึก"
+              : "กรอกข้อมูลบิลที่เกิดขึ้นซ้ำทุกเดือน"}
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="bill-name">
+                ชื่อบิล <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bill-name"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="เช่น ค่าอินเทอร์เน็ต"
+                aria-invalid={!!errors.name}
+              />
+              {errors.name ? (
+                <p className="text-xs text-destructive">{errors.name}</p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="bill-amount">
+                จำนวนเงิน <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bill-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                inputMode="decimal"
+                placeholder="0.00"
+                value={amount}
+                onChange={(event) => setAmount(event.target.value)}
+                aria-invalid={!!errors.amount}
+              />
+              {errors.amount ? (
+                <p className="text-xs text-destructive">{errors.amount}</p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="bill-due-day">
+                วันที่ครบกำหนด (1–31) <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="bill-due-day"
+                type="number"
+                min="1"
+                max="31"
+                step="1"
+                inputMode="numeric"
+                value={dueDay}
+                onChange={(event) => setDueDay(event.target.value)}
+                aria-invalid={!!errors.dueDay}
+              />
+              {errors.dueDay ? (
+                <p className="text-xs text-destructive">{errors.dueDay}</p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="bill-category">
+                หมวดหมู่ <span className="text-destructive">*</span>
+              </Label>
+              <Select
+                value={category}
+                onValueChange={(value) => setCategory(String(value))}
+                items={CATEGORIES.map((c) => ({ value: c, label: c }))}
+              >
+                <SelectTrigger id="bill-category" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {CATEGORIES.map((c) => (
+                    <SelectItem key={c} value={c}>
+                      {c}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="bill-active">สถานะเปิดใช้งาน</Label>
+              <div className="flex h-8 items-center gap-2">
+                <Switch
+                  id="bill-active"
+                  checked={isActive}
+                  onCheckedChange={(checked) => setIsActive(Boolean(checked))}
+                />
+                <span className="text-sm text-muted-foreground">
+                  {isActive ? "เปิดใช้งาน" : "ปิดใช้งาน"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              ยกเลิก
+            </Button>
+            <Button type="submit">{bill ? "บันทึกการแก้ไข" : "เพิ่มบิลประจำ"}</Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
