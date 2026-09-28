@@ -53,6 +53,10 @@ export function SettingsContent() {
 
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [nameError, setNameError] = useState<string | null>(null);
+  const [startingBalance, setStartingBalance] = useState(
+    String(profile.startingBalance)
+  );
+  const [balanceError, setBalanceError] = useState<string | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [savedTick, setSavedTick] = useState(0);
 
@@ -65,12 +69,32 @@ export function SettingsContent() {
 
   function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    const balance = Number(startingBalance);
+    let valid = true;
+
     if (!displayName.trim()) {
       setNameError("กรุณาระบุชื่อที่ต้องการแสดง");
-      return;
+      valid = false;
+    } else {
+      setNameError(null);
     }
-    setNameError(null);
-    updateProfile({ displayName: displayName.trim() });
+    if (
+      !startingBalance.trim() ||
+      Number.isNaN(balance) ||
+      balance < 0
+    ) {
+      setBalanceError("กรุณาระบุยอดเงินต้นเป็นตัวเลขตั้งแต่ 0 ขึ้นไป");
+      valid = false;
+    } else {
+      setBalanceError(null);
+    }
+    if (!valid) return;
+
+    updateProfile({
+      displayName: displayName.trim(),
+      startingBalance: balance,
+    });
     setSavedAt(Date.now());
     setSavedTick((tick) => tick + 1);
   }
@@ -89,7 +113,7 @@ export function SettingsContent() {
           <CardHeader>
             <CardTitle>โปรไฟล์</CardTitle>
             <CardDescription>
-              ชื่อนี้ใช้แสดงในแถบเมนู (ข้อมูลสมมติ ยังไม่มีระบบสมาชิก)
+              ชื่อและยอดเงินต้นใช้คำนวณยอดคงเหลือของทั้งระบบ (ยังไม่มีระบบสมาชิก)
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -110,6 +134,25 @@ export function SettingsContent() {
                 />
                 {nameError ? (
                   <p className="text-xs text-destructive">{nameError}</p>
+                ) : null}
+              </div>
+              <div className="w-full space-y-1.5 sm:w-44">
+                <Label htmlFor="starting-balance">
+                  ยอดเงินต้น <span className="text-destructive">*</span>
+                </Label>
+                <Input
+                  id="starting-balance"
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  inputMode="decimal"
+                  placeholder="0.00"
+                  value={startingBalance}
+                  onChange={(event) => setStartingBalance(event.target.value)}
+                  aria-invalid={!!balanceError}
+                />
+                {balanceError ? (
+                  <p className="text-xs text-destructive">{balanceError}</p>
                 ) : null}
               </div>
               <Button type="submit">บันทึก</Button>

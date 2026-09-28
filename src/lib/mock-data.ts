@@ -1,6 +1,8 @@
-// Fictional mock data for the frontend stage — never real data.
-// Dates are anchored around September 2026. Nothing here persists:
-// refreshing resets everything back to these defaults.
+// Fictional data used ONLY as the offline fallback: when Supabase
+// credentials are missing (or a fetch fails) the app shows these
+// instead of an empty screen. With Supabase configured the database
+// is the single source of truth — real data replaces all of this on
+// load, and an empty database shows the app's empty states.
 
 import type {
   Budget,
@@ -12,16 +14,11 @@ import type {
 
 export const MOCK_USER_ID = "user-001";
 
-/** Mock starting balance used by the dashboard summary (before current-month flows). */
-export const MOCK_STARTING_BALANCE = 30_000;
-
-/** Mock "safe to spend" figure shown on the dashboard. */
-export const MOCK_SAFE_TO_SPEND = 4_200;
-
 export const mockProfile: Profile = {
   id: MOCK_USER_ID,
   displayName: "แม็กซ์",
   currency: "THB",
+  startingBalance: 30_000,
 };
 
 export const mockExpenses: Expense[] = [
@@ -294,30 +291,4 @@ export const mockBudgets: Budget[] = [
     monthStart: "2026-09-01",
     amount: 1_500,
   },
-];
-
-/* ============================================================
-   Chart datasets (frontend + mock stage).
-   September 2026 figures are consistent with mockExpenses /
-   mockIncomes / mockBudgets above; earlier months are invented
-   history. The cash-flow series ends at the same balance the
-   dashboard summary card shows (MOCK_STARTING_BALANCE + all
-   income − all confirmed expenses).
-   ============================================================ */
-
-export type MonthlyFinancePoint = {
-  monthKey: string;
-  monthLabel: string;
-  income: number;
-  expense: number;
-};
-
-/** Last 6 months of income vs expense (ก.ย. is the current, partial month). */
-export const monthlyFinancialData: MonthlyFinancePoint[] = [
-  { monthKey: "2026-04", monthLabel: "เม.ย.", income: 45_000, expense: 31_200 },
-  { monthKey: "2026-05", monthLabel: "พ.ค.", income: 53_000, expense: 33_800 },
-  { monthKey: "2026-06", monthLabel: "มิ.ย.", income: 45_000, expense: 29_500 },
-  { monthKey: "2026-07", monthLabel: "ก.ค.", income: 57_000, expense: 34_200 },
-  { monthKey: "2026-08", monthLabel: "ส.ค.", income: 51_500, expense: 30_900 },
-  { monthKey: "2026-09", monthLabel: "ก.ย.", income: 58_500, expense: 8_222.5 },
 ];

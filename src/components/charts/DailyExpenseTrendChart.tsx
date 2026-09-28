@@ -39,7 +39,9 @@ export function DailyExpenseTrendChart({
   data: DailyExpensePoint[];
   className?: string;
 }) {
-  const hasData = data.length > 0;
+  // All-zero days still count as "no data" — show the empty state
+  // instead of a flat zero line.
+  const hasData = data.some((point) => point.amount > 0);
   const total = data.reduce((sum, point) => sum + point.amount, 0);
   const activeDays = data.filter((point) => point.amount > 0).length;
 

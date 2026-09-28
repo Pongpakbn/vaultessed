@@ -3,7 +3,7 @@
 // are deterministic and testable.
 
 import type { Expense, Income, RecurringBill } from "@/types/finance";
-import { formatDayMonth } from "@/lib/format";
+import { formatDayMonth, formatMonthLabel } from "@/lib/format";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -137,6 +137,59 @@ export function getBudgetStatus(usagePercent: number): BudgetStatus {
    Live chart series — derived from the current data instead of
    static mock datasets, so charts follow CRUD changes everywhere.
    ============================================================ */
+
+export type MonthlyFinancePoint = {
+  monthKey: string;
+  monthLabel: string;
+  income: number;
+  expense: number;
+};
+
+/** Income vs confirmed-expense totals per calendar month, oldest first. */
+export function monthlySeries(
+  incomes: Income[],
+  expenses: Expense[]
+): MonthlyFinancePoint[] {
+  const months = new Map<string, { income: number; expense: number }>();
+  const add = (key: string, income: number, expense: number) => {
+    const month = months.get(key) ?? { income: 0, expense: 0 };
+    month.income += income;
+    month.expense += expense;
+    months.set(key, month);
+  };
+  for (const income of incomes) {
+    add(income.incomeDate.slice(0, 7), income.amount, 0);
+  }
+  for (const expense of expenses) {
+    if (expense.status === "confirmed") {
+      add(expense.expenseDate.slice(0, 7), 0, expense.amount);
+    }
+  }
+  return [...months.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([monthKey, totals]) => ({
+      monthKey,
+      monthLabel: formatMonthLabel(monthKey),
+      ...totals,
+    }));
+}
+
+/**
+ * Total of active bills whose next due date still falls within the
+ * current month — i.e. what has not been paid yet this month.
+ */
+export function remainingBillsThisMonth(
+  bills: RecurringBill[],
+  now: Date
+): number {
+  const monthKey = monthKeyOf(now);
+  return bills
+    .filter(
+      (bill) =>
+        bill.isActive && nextDueDateISO(bill, now).slice(0, 7) === monthKey
+    )
+    .reduce((sum, bill) => sum + bill.amount, 0);
+}
 
 export type DailyExpensePoint = {
   day: number;

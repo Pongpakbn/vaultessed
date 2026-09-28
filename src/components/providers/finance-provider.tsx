@@ -107,16 +107,18 @@ function writeThrough(label: string, run: Promise<unknown>): void {
 }
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
-  // Mock data is the initial value in every mode: without Supabase
-  // credentials it simply stays; with them each list is replaced by
-  // database rows as soon as the first fetch resolves.
-  const [profile, setProfile] = useState(mockProfile);
-  const [expenses, setExpenses] = useState(mockExpenses);
-  const [incomes, setIncomes] = useState(mockIncomes);
-  const [bills, setBills] = useState(mockRecurringBills);
-  const [budgets, setBudgets] = useState(mockBudgets);
-
+  // Without Supabase credentials the app starts from the mock dataset
+  // (offline demo mode). With credentials the database is the single
+  // source of truth: lists start empty and fill from the first fetch —
+  // an empty database simply shows the app's empty states.
   const remote = isSupabaseConfigured;
+  const [profile, setProfile] = useState(mockProfile);
+  const [expenses, setExpenses] = useState<Expense[]>(remote ? [] : mockExpenses);
+  const [incomes, setIncomes] = useState<Income[]>(remote ? [] : mockIncomes);
+  const [bills, setBills] = useState<RecurringBill[]>(
+    remote ? [] : mockRecurringBills
+  );
+  const [budgets, setBudgets] = useState<Budget[]>(remote ? [] : mockBudgets);
 
   useEffect(() => {
     if (!remote) return;
@@ -142,7 +144,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           set(result.value);
         } else {
           console.warn(
-            `[supabase] โหลด${label}ไม่สำเร็จ ใช้ข้อมูลตัวอย่างแทน:`,
+            `[supabase] โหลด${label}ไม่สำเร็จ (แสดงเป็นรายการว่าง):`,
             describeError(result.reason)
           );
         }
@@ -156,7 +158,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
         setProfile(profileRow.value);
       } else if (profileRow.status === "rejected") {
         console.warn(
-          "[supabase] โหลดโปรไฟล์ไม่สำเร็จ ใช้ข้อมูลตัวอย่างแทน:",
+          "[supabase] โหลดโปรไฟล์ไม่สำเร็จ:",
           describeError(profileRow.reason)
         );
       }

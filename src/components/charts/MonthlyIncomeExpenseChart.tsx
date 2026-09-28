@@ -31,7 +31,7 @@ import {
   formatAxisTick,
 } from "@/lib/chart-theme";
 import { formatCurrency } from "@/lib/format";
-import type { MonthlyFinancePoint } from "@/lib/mock-data";
+import type { MonthlyFinancePoint } from "@/lib/finance-calc";
 import { cn } from "@/lib/utils";
 
 /** Grouped bars of monthly income vs expense. */

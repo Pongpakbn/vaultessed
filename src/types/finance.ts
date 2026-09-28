@@ -57,6 +57,8 @@ export type Profile = {
   id: string;
   displayName: string;
   currency: string;
+  /** Opening balance the user set — all balance math starts here. */
+  startingBalance: number;
 };
 
 /** Payload for creating/updating an expense — id/userId/createdAt are generated. */

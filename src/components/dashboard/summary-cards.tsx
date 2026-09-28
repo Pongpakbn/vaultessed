@@ -63,7 +63,7 @@ export function SummaryCards({
         iconClass="bg-primary-soft text-primary-dark"
       />
 
-      {/* 2 — ใช้ได้อย่างปลอดภัย (Mock): จุดเด่นของระบบ เน้น visual มากที่สุด */}
+      {/* 2 — ใช้ได้อย่างปลอดภัย: จุดเด่นของระบบ เน้น visual มากที่สุด */}
       <div className="relative overflow-hidden rounded-xl bg-primary p-5 text-primary-foreground shadow-emphasis sm:col-span-2 lg:col-span-1">
         <div
           aria-hidden="true"
@@ -75,13 +75,13 @@ export function SummaryCards({
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm text-primary-foreground/90">
-              ใช้ได้อย่างปลอดภัย (Mock)
+              ใช้ได้อย่างปลอดภัย
             </p>
             <p className="truncate text-2xl font-bold tabular-nums">
               {formatCurrency(safeToSpend)}
             </p>
             <p className="mt-0.5 truncate text-xs text-primary-foreground/75">
-              วางแผนใช้จ่ายที่เหลือของเดือนได้สบายใจ
+              หลังหักบิลที่ต้องจ่ายที่เหลือของเดือน
             </p>
           </div>
         </div>

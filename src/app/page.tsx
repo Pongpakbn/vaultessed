@@ -20,23 +20,30 @@ import {
   countableExpensesInMonth,
   dailyExpenseSeries,
   incomesInMonth,
+  monthlySeries,
+  remainingBillsThisMonth,
   sortExpensesByDateDesc,
   totalExpenses,
   totalIncomes,
   upcomingBills,
 } from "@/lib/finance-calc";
 import { formatDate } from "@/lib/format";
-import {
-  MOCK_SAFE_TO_SPEND,
-  MOCK_STARTING_BALANCE,
-  monthlyFinancialData,
-} from "@/lib/mock-data";
 
 export default function DashboardPage() {
-  const { expenses, incomes, bills, budgets, setExpenseStatus } = useFinance();
+  const { profile, expenses, incomes, bills, budgets, setExpenseStatus } =
+    useFinance();
   const now = useMemo(() => new Date(), []);
 
-  const balance = calculateBalance(MOCK_STARTING_BALANCE, expenses, incomes);
+  const balance = calculateBalance(
+    profile.startingBalance,
+    expenses,
+    incomes
+  );
+  /** หลังหักบิลประจำที่ยังต้องจ่ายส่วนที่เหลือของเดือนนี้ */
+  const safeToSpend = Math.max(
+    balance - remainingBillsThisMonth(bills, now),
+    0
+  );
   const monthExpenses = useMemo(
     () => countableExpensesInMonth(expenses, now),
     [expenses, now]
@@ -77,8 +84,12 @@ export default function DashboardPage() {
     [expenses, now]
   );
   const cashFlowData = useMemo(
-    () => cashFlowSeries(MOCK_STARTING_BALANCE, incomes, expenses, now),
-    [incomes, expenses, now]
+    () => cashFlowSeries(profile.startingBalance, incomes, expenses, now),
+    [profile.startingBalance, incomes, expenses, now]
+  );
+  const monthlyData = useMemo(
+    () => monthlySeries(incomes, expenses),
+    [incomes, expenses]
   );
   const budgetData = useMemo(() => {
     const usedByCategory = new Map(
@@ -107,15 +118,15 @@ export default function DashboardPage() {
           balance={balance}
           monthIncome={monthIncomeTotal}
           monthExpense={monthExpenseTotal}
-          safeToSpend={MOCK_SAFE_TO_SPEND}
+          safeToSpend={safeToSpend}
         />
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
           {/* Row 2 — monthly comparison (8) + category share (4).
-              The monthly history is still sample data until enough real
-              months accumulate in the database. */}
+              Monthly totals are computed from real data — the chart
+              grows as months accumulate. */}
           <MonthlyIncomeExpenseChart
-            data={monthlyFinancialData}
+            data={monthlyData}
             className="md:col-span-2 lg:col-span-8"
           />
           <ExpenseByCategoryChart
