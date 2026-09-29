@@ -43,7 +43,8 @@ export function BillForm({
   onOpenChange: (open: boolean) => void;
   /** When set, the form edits this bill; otherwise it creates a new one. */
   bill: RecurringBill | null;
-  onSubmit: (values: BillInput) => void;
+  /** May be async (database write) — the dialog closes only on success. */
+  onSubmit: (values: BillInput) => void | Promise<void>;
 }) {
   const [name, setName] = useState(bill?.name ?? "");
   const [amount, setAmount] = useState(bill ? String(bill.amount) : "");
@@ -51,9 +52,11 @@ export function BillForm({
   const [category, setCategory] = useState(bill?.category ?? "บิล");
   const [isActive, setIsActive] = useState(bill?.isActive ?? true);
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
 
     const amountNumber = Number(amount);
     const dueDayNumber = Number(dueDay);
@@ -76,14 +79,22 @@ export function BillForm({
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    onSubmit({
-      name: name.trim(),
-      amount: amountNumber,
-      dueDay: dueDayNumber,
-      category,
-      isActive,
-    });
-    onOpenChange(false);
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        name: name.trim(),
+        amount: amountNumber,
+        dueDay: dueDayNumber,
+        category,
+        isActive,
+      });
+      onOpenChange(false); // close only after the write succeeded
+    } catch {
+      // Failed write — keep the dialog open with the entered values;
+      // the page shows the readable error.
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -198,10 +209,17 @@ export function BillForm({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
+              disabled={submitting}
             >
               ยกเลิก
             </Button>
-            <Button type="submit">{bill ? "บันทึกการแก้ไข" : "เพิ่มบิลประจำ"}</Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting
+                ? "กำลังบันทึก…"
+                : bill
+                  ? "บันทึกการแก้ไข"
+                  : "เพิ่มบิลประจำ"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

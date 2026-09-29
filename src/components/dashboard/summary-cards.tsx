@@ -1,5 +1,4 @@
 import {
-  ShieldCheck,
   TrendingDown,
   TrendingUp,
   Wallet,
@@ -7,17 +6,38 @@ import {
 } from "lucide-react";
 
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/format";
+
+/** Tiny amber tag marking a number computed from demo (mock) data. */
+function MockTag() {
+  return (
+    <span className="ml-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 align-middle text-[10px] font-medium text-amber-700 dark:text-amber-300">
+      ตัวอย่าง
+    </span>
+  );
+}
 
 type SummaryCard = {
   label: string;
   amount: number;
   icon: LucideIcon;
   iconClass: string;
+  /** True when the number comes from the demo dataset. */
+  mock?: boolean;
+  /** True while the real value is still being fetched. */
+  loading?: boolean;
 };
 
 /** Plain white stat card used for the secondary metrics. */
-function StatCard({ label, amount, icon: Icon, iconClass }: SummaryCard) {
+function StatCard({
+  label,
+  amount,
+  icon: Icon,
+  iconClass,
+  mock,
+  loading,
+}: SummaryCard) {
   return (
     <Card>
       <CardContent className="flex items-center gap-4">
@@ -27,10 +47,17 @@ function StatCard({ label, amount, icon: Icon, iconClass }: SummaryCard) {
           <Icon className="size-5" />
         </span>
         <div className="min-w-0">
-          <p className="truncate text-sm text-muted-foreground">{label}</p>
-          <p className="truncate text-xl font-bold tabular-nums">
-            {formatCurrency(amount)}
+          <p className="truncate text-sm text-muted-foreground">
+            {label}
+            {mock && !loading ? <MockTag /> : null}
           </p>
+          {loading ? (
+            <Skeleton className="mt-1.5 h-6 w-28" />
+          ) : (
+            <p className="truncate text-xl font-bold tabular-nums">
+              {formatCurrency(amount)}
+            </p>
+          )}
         </div>
       </CardContent>
     </Card>
@@ -38,32 +65,55 @@ function StatCard({ label, amount, icon: Icon, iconClass }: SummaryCard) {
 }
 
 /**
- * Overview cards in priority order: balance, safe-to-spend (the product
- * highlight — rendered as a filled hero card), then this month's
- * income and expense.
+ * Month overview: this month's income and expense (confirmed only),
+ * plus the hero card "คงเหลือจากรายการที่บันทึก" = รายรับ − รายจ่าย
+ * ของเดือนที่เลือก. This is deliberately NOT labelled as a real bank
+ * balance — the full safe-to-spend system is a future round.
  */
 export function SummaryCards({
-  balance,
   monthIncome,
   monthExpense,
-  safeToSpend,
+  monthBalance,
+  incomeMock = false,
+  incomeLoading = false,
+  expenseMock = false,
+  expenseLoading = false,
+  balanceMock = false,
+  balanceLoading = false,
 }: {
-  balance: number;
   monthIncome: number;
   monthExpense: number;
-  safeToSpend: number;
+  monthBalance: number;
+  incomeMock?: boolean;
+  incomeLoading?: boolean;
+  expenseMock?: boolean;
+  expenseLoading?: boolean;
+  balanceMock?: boolean;
+  balanceLoading?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-      {/* 1 — ยอดเงินคงเหลือ */}
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      {/* 1 — รายรับเดือนนี้ */}
       <StatCard
-        label="ยอดเงินคงเหลือ"
-        amount={balance}
-        icon={Wallet}
-        iconClass="bg-primary-soft text-primary-dark"
+        label="รายรับเดือนนี้"
+        amount={monthIncome}
+        icon={TrendingUp}
+        iconClass="bg-success-soft text-success-strong"
+        mock={incomeMock}
+        loading={incomeLoading}
       />
 
-      {/* 2 — ใช้ได้อย่างปลอดภัย: จุดเด่นของระบบ เน้น visual มากที่สุด */}
+      {/* 2 — รายจ่ายเดือนนี้ (confirmed เท่านั้น) */}
+      <StatCard
+        label="รายจ่ายเดือนนี้"
+        amount={monthExpense}
+        icon={TrendingDown}
+        iconClass="bg-danger-soft text-danger"
+        mock={expenseMock}
+        loading={expenseLoading}
+      />
+
+      {/* 3 — คงเหลือจากรายการที่บันทึก (สูตรเบื้องต้น) */}
       <div className="relative overflow-hidden rounded-xl bg-primary p-5 text-primary-foreground shadow-emphasis sm:col-span-2 lg:col-span-1">
         <div
           aria-hidden="true"
@@ -71,37 +121,32 @@ export function SummaryCards({
         />
         <div className="relative flex items-center gap-4">
           <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/15">
-            <ShieldCheck className="size-5" />
+            <Wallet className="size-5" />
           </span>
           <div className="min-w-0">
             <p className="truncate text-sm text-primary-foreground/90">
-              ใช้ได้อย่างปลอดภัย
+              คงเหลือจากรายการที่บันทึก
+              {balanceMock && !balanceLoading ? (
+                <span className="ml-1.5 rounded bg-white/15 px-1.5 py-0.5 align-middle text-[10px] font-medium text-primary-foreground/90">
+                  ตัวอย่าง
+                </span>
+              ) : null}
             </p>
-            <p className="truncate text-2xl font-bold tabular-nums">
-              {formatCurrency(safeToSpend)}
-            </p>
-            <p className="mt-0.5 truncate text-xs text-primary-foreground/75">
-              หลังหักบิลที่ต้องจ่ายที่เหลือของเดือน
+            {balanceLoading ? (
+              <Skeleton className="mt-1.5 h-7 w-32" />
+            ) : (
+              <p
+                className={`truncate text-2xl font-bold tabular-nums ${monthBalance < 0 ? "text-primary-foreground" : ""}`}
+              >
+                {formatCurrency(monthBalance)}
+              </p>
+            )}
+            <p className="mt-0.5 text-xs text-primary-foreground/75">
+              รายรับ − รายจ่ายของเดือนที่เลือก · ไม่ใช่ยอดเงินในบัญชีจริง
             </p>
           </div>
         </div>
       </div>
-
-      {/* 3 — รายรับเดือนนี้ */}
-      <StatCard
-        label="รายรับเดือนนี้"
-        amount={monthIncome}
-        icon={TrendingUp}
-        iconClass="bg-success-soft text-success-strong"
-      />
-
-      {/* 4 — รายจ่ายเดือนนี้ */}
-      <StatCard
-        label="รายจ่ายเดือนนี้"
-        amount={monthExpense}
-        icon={TrendingDown}
-        iconClass="bg-danger-soft text-danger"
-      />
     </div>
   );
 }

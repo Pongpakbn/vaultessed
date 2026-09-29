@@ -1,0 +1,116 @@
+"use client";
+
+// Shared data-source machine for expense-backed screens (/expenses and
+// the dashboard). The source is explicit and labelled — never silent:
+//
+//   • real — Supabase via @/lib/data/expenses (needs env vars + a
+//     signed-in user; RLS scopes rows to the owner)
+//   • mock — the demo dataset, always shown with a "ตัวอย่างข้อมูล" label
+//
+// Real mode never fakes a user: without a signed-in session it ends in
+// the error state with a readable Thai message (and a dev-only switch
+// to the demo dataset).
+
+import { useEffect, useState } from "react";
+
+import { getExpenses, isExpensesError } from "@/lib/data/expenses";
+import { mockExpenses } from "@/lib/mock-data";
+import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
+import type { Expense } from "@/types/finance";
+
+export type ExpensesMode = "real" | "mock";
+export type ExpensesStatus = "loading" | "error" | "ready";
+
+/** Demo fallback is a development aid only — never offered in production. */
+export const CAN_FALLBACK_TO_MOCK = process.env.NODE_ENV === "development";
+
+/** Maps data-layer errors to readable Thai messages (never hidden). */
+export function expensesErrorMessage(error: unknown): string {
+  if (isExpensesError(error)) {
+    switch (error.kind) {
+      case "not_configured":
+        return "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — กรอก NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ใน .env.local";
+      case "not_authenticated":
+        return "การใช้ข้อมูลจริงต้องเข้าสู่ระบบก่อน แต่แอปยังไม่มีระบบ Login (ฐานข้อมูลอนุญาตเฉพาะผู้ใช้ที่ยืนยันตัวตนแล้ว)";
+      case "not_found":
+        return "ไม่พบรายการ หรือรายการนี้ไม่ได้เป็นของผู้ใช้ปัจจุบัน";
+      case "invalid_input":
+        return `ข้อมูลไม่ถูกต้อง: ${error.message}`;
+      case "database":
+        return `เกิดข้อผิดพลาดกับฐานข้อมูล: ${error.message}`;
+    }
+  }
+  return describeError(error);
+}
+
+/**
+ * Expense list + its data-source state. Mutations should update the
+ * list through `setExpenses` only AFTER the database confirms.
+ */
+export function useExpensesSource() {
+  // Real mode whenever credentials exist; mock only as the labelled
+  // demo (no credentials) or via the dev-only fallback switch.
+  const initialMode: ExpensesMode = isSupabaseConfigured ? "real" : "mock";
+  const [mode, setMode] = useState<ExpensesMode>(initialMode);
+  const [expenses, setExpenses] = useState<Expense[]>(
+    initialMode === "mock" ? mockExpenses : []
+  );
+  const [status, setStatus] = useState<ExpensesStatus>(
+    initialMode === "mock" ? "ready" : "loading"
+  );
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Every setState below happens after the await, never synchronously
+  // inside the effect body (react-hooks/set-state-in-effect).
+  useEffect(() => {
+    if (mode !== "real") return;
+    let cancelled = false;
+    getExpenses()
+      .then((rows) => {
+        if (cancelled) return;
+        setExpenses(rows);
+        setStatus("ready");
+        setLoadError(null);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setExpenses([]);
+        setStatus("error");
+        setLoadError(expensesErrorMessage(error));
+      });
+    return () => {
+      cancelled = true; // a mode switch must not be overwritten late
+    };
+  }, [mode, reloadKey]);
+
+  function retryLoad() {
+    setStatus("loading");
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  }
+
+  function switchToMock() {
+    setMode("mock");
+    setExpenses(mockExpenses);
+    setStatus("ready");
+    setLoadError(null);
+  }
+
+  function switchToReal() {
+    setStatus("loading");
+    setLoadError(null);
+    setMode("real"); // triggers the load effect
+  }
+
+  return {
+    mode,
+    status,
+    expenses,
+    setExpenses,
+    loadError,
+    retryLoad,
+    switchToMock,
+    switchToReal,
+  };
+}

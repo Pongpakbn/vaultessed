@@ -1,0 +1,112 @@
+"use client";
+
+// Shared data-source machine for income-backed screens (/incomes and
+// the dashboard), mirroring use-expenses-source. The source is
+// explicit and labelled — never silent:
+//
+//   • real — Supabase via @/lib/data/incomes (needs env vars + a
+//     signed-in user; RLS scopes rows to the owner)
+//   • mock — the demo dataset, always shown with a "ตัวอย่างข้อมูล" label
+
+import { useEffect, useState } from "react";
+
+import { getIncomes, isIncomesError } from "@/lib/data/incomes";
+import { mockIncomes } from "@/lib/mock-data";
+import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
+import type { Income } from "@/types/finance";
+
+export type IncomesMode = "real" | "mock";
+export type IncomesStatus = "loading" | "error" | "ready";
+
+/** Demo fallback is a development aid only — never offered in production. */
+export const CAN_FALLBACK_TO_INCOME_MOCK =
+  process.env.NODE_ENV === "development";
+
+/** Maps data-layer errors to readable Thai messages (never hidden). */
+export function incomesErrorMessage(error: unknown): string {
+  if (isIncomesError(error)) {
+    switch (error.kind) {
+      case "not_configured":
+        return "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — กรอก NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ใน .env.local";
+      case "not_authenticated":
+        return "การใช้ข้อมูลจริงต้องเข้าสู่ระบบก่อน (ฐานข้อมูลอนุญาตเฉพาะผู้ใช้ที่ยืนยันตัวตนแล้ว)";
+      case "not_found":
+        return "ไม่พบรายการ หรือรายการนี้ไม่ได้เป็นของผู้ใช้ปัจจุบัน";
+      case "invalid_input":
+        return `ข้อมูลไม่ถูกต้อง: ${error.message}`;
+      case "database":
+        return `เกิดข้อผิดพลาดกับฐานข้อมูล: ${error.message}`;
+    }
+  }
+  return describeError(error);
+}
+
+/**
+ * Income list + its data-source state. Mutations should update the
+ * list through `setIncomes` only AFTER the database confirms.
+ */
+export function useIncomesSource() {
+  const initialMode: IncomesMode = isSupabaseConfigured ? "real" : "mock";
+  const [mode, setMode] = useState<IncomesMode>(initialMode);
+  const [incomes, setIncomes] = useState<Income[]>(
+    initialMode === "mock" ? mockIncomes : []
+  );
+  const [status, setStatus] = useState<IncomesStatus>(
+    initialMode === "mock" ? "ready" : "loading"
+  );
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Every setState below happens after the await, never synchronously
+  // inside the effect body (react-hooks/set-state-in-effect).
+  useEffect(() => {
+    if (mode !== "real") return;
+    let cancelled = false;
+    getIncomes()
+      .then((rows) => {
+        if (cancelled) return;
+        setIncomes(rows);
+        setStatus("ready");
+        setLoadError(null);
+      })
+      .catch((error) => {
+        if (cancelled) return;
+        setIncomes([]);
+        setStatus("error");
+        setLoadError(incomesErrorMessage(error));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mode, reloadKey]);
+
+  function retryLoad() {
+    setStatus("loading");
+    setLoadError(null);
+    setReloadKey((key) => key + 1);
+  }
+
+  function switchToMock() {
+    setMode("mock");
+    setIncomes(mockIncomes);
+    setStatus("ready");
+    setLoadError(null);
+  }
+
+  function switchToReal() {
+    setStatus("loading");
+    setLoadError(null);
+    setMode("real");
+  }
+
+  return {
+    mode,
+    status,
+    incomes,
+    setIncomes,
+    loadError,
+    retryLoad,
+    switchToMock,
+    switchToReal,
+  };
+}

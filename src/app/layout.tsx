@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { Anuphan, Inter } from "next/font/google";
 import "./globals.css";
 
-import { AppShell } from "@/components/layout/app-shell";
 import { APP_NAME } from "@/lib/navigation";
 
 // Latin text and digits render in Inter; Thai glyphs fall through to Anuphan.
@@ -26,15 +25,17 @@ export const metadata: Metadata = {
     "เว็บแอปจัดการการเงินส่วนตัว: รายรับ รายจ่าย บิลประจำ งบประมาณ และภาพรวมในหน้าเดียว",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   return (
     <html
       lang="th"
       className={`${inter.variable} ${anuphan.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">
-        <AppShell>{children}</AppShell>
-      </body>
+      <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
 }

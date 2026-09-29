@@ -36,7 +36,6 @@ export function IncomeTable({
             <TableRow>
               <TableHead>วันที่</TableHead>
               <TableHead>ประเภทรายรับ</TableHead>
-              <TableHead>แหล่งที่มา</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
               <TableHead>หมายเหตุ</TableHead>
               <TableHead className="w-[96px] text-right">จัดการ</TableHead>
@@ -49,9 +48,6 @@ export function IncomeTable({
                   {formatDate(income.incomeDate)}
                 </TableCell>
                 <TableCell className="font-medium">{income.incomeType}</TableCell>
-                <TableCell className="max-w-[220px] truncate">
-                  {income.source}
-                </TableCell>
                 <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-success-strong">
                   +{formatCurrency(income.amount)}
                 </TableCell>
@@ -66,7 +62,7 @@ export function IncomeTable({
                       variant="ghost"
                       size="icon"
                       onClick={() => onEdit(income)}
-                      aria-label={`แก้ไขรายรับ ${income.source}`}
+                      aria-label={`แก้ไขรายรับ ${income.incomeType}`}
                     >
                       <Pencil className="size-4" />
                     </Button>
@@ -75,7 +71,7 @@ export function IncomeTable({
                       size="icon"
                       className="text-destructive"
                       onClick={() => onDelete(income)}
-                      aria-label={`ลบรายรับ ${income.source}`}
+                      aria-label={`ลบรายรับ ${income.incomeType}`}
                     >
                       <Trash2 className="size-4" />
                     </Button>
@@ -97,7 +93,7 @@ export function IncomeTable({
                   {income.incomeType}
                 </p>
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                  {formatDate(income.incomeDate)} · {income.source}
+                  {formatDate(income.incomeDate)}
                 </p>
               </div>
               <span className="shrink-0 text-sm font-bold tabular-nums text-success-strong">
@@ -116,7 +112,7 @@ export function IncomeTable({
                 variant="ghost"
                 size="icon"
                 onClick={() => onEdit(income)}
-                aria-label={`แก้ไขรายรับ ${income.source}`}
+                aria-label={`แก้ไขรายรับ ${income.incomeType}`}
               >
                 <Pencil className="size-4" />
               </Button>
@@ -125,7 +121,7 @@ export function IncomeTable({
                 size="icon"
                 className="text-destructive"
                 onClick={() => onDelete(income)}
-                aria-label={`ลบรายรับ ${income.source}`}
+                aria-label={`ลบรายรับ ${income.incomeType}`}
               >
                 <Trash2 className="size-4" />
               </Button>

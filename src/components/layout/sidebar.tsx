@@ -4,15 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Wallet } from "lucide-react";
 
+import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { APP_NAME, isActivePath, NAV_ITEMS } from "@/lib/navigation";
-import { isSupabaseConfigured } from "@/lib/supabase-client";
 import { cn } from "@/lib/utils";
 
 /** Desktop sidebar — hidden below the `lg` breakpoint. */
 export function Sidebar() {
   const pathname = usePathname();
   const { profile } = useFinance();
+  const { user } = useAuth();
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r bg-card lg:flex">
@@ -61,8 +62,8 @@ export function Sidebar() {
             <span className="block truncate text-sm font-medium">
               {profile.displayName}
             </span>
-            <span className="block text-xs text-muted-foreground">
-              {isSupabaseConfigured ? "ซิงก์กับ Supabase" : "โหมดทดลอง (Mock)"}
+            <span className="block truncate text-xs text-muted-foreground">
+              {user ? user.email ?? "เข้าสู่ระบบแล้ว" : "โหมดทดลอง (Mock)"}
             </span>
           </span>
         </Link>

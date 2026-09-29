@@ -1,7 +1,8 @@
 "use client";
 
-// Add/edit income dialog with basic validation:
-// amount must be > 0, date and source are required.
+// Add/edit income dialog with basic validation: amount must be > 0,
+// date and type are required. The recording channel (source) is set
+// by the data layer, not by this form.
 
 import { useState, type FormEvent } from "react";
 
@@ -31,7 +32,6 @@ import type { Income, IncomeInput } from "@/types/finance";
 type FormErrors = {
   amount?: string;
   incomeDate?: string;
-  source?: string;
 };
 
 export function IncomeForm({
@@ -44,7 +44,8 @@ export function IncomeForm({
   onOpenChange: (open: boolean) => void;
   /** When set, the form edits this income; otherwise it creates a new one. */
   income: Income | null;
-  onSubmit: (values: IncomeInput) => void;
+  /** May be async (database write) — the dialog closes only on success. */
+  onSubmit: (values: IncomeInput) => void | Promise<void>;
 }) {
   const [amount, setAmount] = useState(income ? String(income.amount) : "");
   const [incomeDate, setIncomeDate] = useState(
@@ -53,12 +54,13 @@ export function IncomeForm({
   const [incomeType, setIncomeType] = useState(
     income?.incomeType ?? INCOME_TYPES[0]
   );
-  const [source, setSource] = useState(income?.source ?? "");
   const [note, setNote] = useState(income?.note ?? "");
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
 
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
@@ -68,20 +70,24 @@ export function IncomeForm({
     if (!incomeDate) {
       nextErrors.incomeDate = "กรุณาเลือกวันที่";
     }
-    if (!source.trim()) {
-      nextErrors.source = "กรุณาระบุแหล่งที่มา เช่น ชื่อบริษัทหรือลูกค้า";
-    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    onSubmit({
-      amount: amountNumber,
-      incomeDate,
-      incomeType,
-      source: source.trim(),
-      note: note.trim() || null,
-    });
-    onOpenChange(false);
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        amount: amountNumber,
+        incomeDate,
+        incomeType,
+        note: note.trim() || null,
+      });
+      onOpenChange(false); // close only after the write succeeded
+    } catch {
+      // Failed write — keep the dialog open with the entered values;
+      // the page shows the readable error.
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -156,22 +162,6 @@ export function IncomeForm({
               </Select>
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="income-source">
-                แหล่งที่มา <span className="text-destructive">*</span>
-              </Label>
-              <Input
-                id="income-source"
-                value={source}
-                onChange={(event) => setSource(event.target.value)}
-                placeholder="เช่น บริษัทสมมุติ จำกัด"
-                aria-invalid={!!errors.source}
-              />
-              {errors.source ? (
-                <p className="text-xs text-destructive">{errors.source}</p>
-              ) : null}
-            </div>
-
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="income-note">หมายเหตุ</Label>
               <Textarea
@@ -179,7 +169,7 @@ export function IncomeForm({
                 rows={2}
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
-                placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)"
+                placeholder="เช่น ชื่อบริษัทหรือลูกค้า รายละเอียดเพิ่มเติม (ไม่บังคับ)"
               />
             </div>
           </div>
@@ -189,11 +179,16 @@ export function IncomeForm({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
+              disabled={submitting}
             >
               ยกเลิก
             </Button>
-            <Button type="submit">
-              {income ? "บันทึกการแก้ไข" : "เพิ่มรายรับ"}
+            <Button type="submit" disabled={submitting}>
+              {submitting
+                ? "กำลังบันทึก…"
+                : income
+                  ? "บันทึกการแก้ไข"
+                  : "เพิ่มรายรับ"}
             </Button>
           </DialogFooter>
         </form>

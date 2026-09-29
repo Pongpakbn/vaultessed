@@ -18,6 +18,8 @@ export type Expense = {
   note: string | null;
   /** ISO datetime */
   createdAt: string;
+  /** ISO datetime — set by the DB trigger on every update (DB rows only). */
+  updatedAt?: string;
 };
 
 export type Income = {
@@ -31,6 +33,8 @@ export type Income = {
   note: string | null;
   /** ISO datetime */
   createdAt: string;
+  /** ISO datetime — set by the DB trigger on every update (DB rows only). */
+  updatedAt?: string;
 };
 
 export type RecurringBill = {
@@ -42,6 +46,10 @@ export type RecurringBill = {
   dueDay: number;
   category: string;
   isActive: boolean;
+  /** ISO datetime — set by the DB (DB rows only; mock rows omit it). */
+  createdAt?: string;
+  /** ISO datetime — set by the DB trigger on every update (DB rows only). */
+  updatedAt?: string;
 };
 
 export type Budget = {
@@ -51,6 +59,22 @@ export type Budget = {
   /** First day of the budget month (YYYY-MM-01) */
   monthStart: string;
   amount: number;
+  /** ISO datetime — set by the DB (DB rows only; mock rows omit it). */
+  createdAt?: string;
+  /** ISO datetime — set by the DB trigger on every update (DB rows only). */
+  updatedAt?: string;
+};
+
+/** Per-category budget health for a month, computed from confirmed
+ *  expenses of the signed-in user. */
+export type BudgetSummary = {
+  category: string;
+  budgetAmount: number;
+  spentAmount: number;
+  remainingAmount: number;
+  /** used / budget × 100 */
+  percentageUsed: number;
+  status: "safe" | "warning" | "over";
 };
 
 export type Profile = {
@@ -64,8 +88,12 @@ export type Profile = {
 /** Payload for creating/updating an expense — id/userId/createdAt are generated. */
 export type ExpenseInput = Omit<Expense, "id" | "userId" | "createdAt">;
 
-/** Payload for creating/updating an income. */
-export type IncomeInput = Omit<Income, "id" | "userId" | "createdAt">;
+/** Payload for creating/updating an income. `source` (recording
+ *  channel) is set by the data layer — forms never supply it. */
+export type IncomeInput = Omit<
+  Income,
+  "id" | "userId" | "createdAt" | "source"
+> & { source?: string };
 
 /** Payload for creating/updating a recurring bill. */
 export type BillInput = Omit<RecurringBill, "id" | "userId">;

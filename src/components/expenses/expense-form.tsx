@@ -53,7 +53,8 @@ export function ExpenseForm({
   onOpenChange: (open: boolean) => void;
   /** When set, the form edits this expense; otherwise it creates a new one. */
   expense: Expense | null;
-  onSubmit: (values: ExpenseInput) => void;
+  /** May be async (database write) — the dialog closes only on success. */
+  onSubmit: (values: ExpenseInput) => void | Promise<void>;
 }) {
   const [amount, setAmount] = useState(expense ? String(expense.amount) : "");
   const [expenseDate, setExpenseDate] = useState(
@@ -70,9 +71,11 @@ export function ExpenseForm({
   );
   const [note, setNote] = useState(expense?.note ?? "");
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
 
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
@@ -85,17 +88,25 @@ export function ExpenseForm({
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    onSubmit({
-      amount: amountNumber,
-      merchantName: merchantName.trim() || null,
-      expenseDate,
-      category,
-      paymentMethod: paymentMethod === "none" ? null : paymentMethod,
-      source,
-      status,
-      note: note.trim() || null,
-    });
-    onOpenChange(false);
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        amount: amountNumber,
+        merchantName: merchantName.trim() || null,
+        expenseDate,
+        category,
+        paymentMethod: paymentMethod === "none" ? null : paymentMethod,
+        source,
+        status,
+        note: note.trim() || null,
+      });
+      onOpenChange(false); // close only after the write succeeded
+    } catch {
+      // Failed write — keep the dialog open with the entered values;
+      // the page shows the readable error.
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -265,10 +276,21 @@ export function ExpenseForm({
           </div>
 
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+              disabled={submitting}
+            >
               ยกเลิก
             </Button>
-            <Button type="submit">{expense ? "บันทึกการแก้ไข" : "เพิ่มรายจ่าย"}</Button>
+            <Button type="submit" disabled={submitting}>
+              {submitting
+                ? "กำลังบันทึก…"
+                : expense
+                  ? "บันทึกการแก้ไข"
+                  : "เพิ่มรายจ่าย"}
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

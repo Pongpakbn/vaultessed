@@ -1,31 +1,12 @@
-// Supabase browser client (single instance).
+// Compatibility shim — the real implementation moved to
+// src/lib/supabase/client.ts (browser) and src/lib/supabase/server.ts.
 //
-// Configure via .env.local:
-//   NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
-//   NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon public key>
-//
-// Until both values are set, isSupabaseConfigured is false and
-// getSupabase() returns null — the app then runs on mock data.
+// Kept so existing repositories (income/bill/budget/profile) keep
+// compiling untouched while expenses migrates to the new data layer.
+// Remove this file once every repository imports from @/lib/supabase/*.
 
-import { createClient, type SupabaseClient } from "@supabase/supabase-js";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-/** True when both public credentials are present in the environment. */
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
-
-let client: SupabaseClient | null = null;
-
-/** The shared client, or null when Supabase is not configured. */
-export function getSupabase(): SupabaseClient | null {
-  if (!isSupabaseConfigured) return null;
-  client ??= createClient(supabaseUrl!, supabaseAnonKey!);
-  return client;
-}
-
-/** Human-readable message from an unknown thrown error. */
-export function describeError(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
+export {
+  getSupabaseBrowserClient as getSupabase,
+  isSupabaseConfigured,
+  describeError,
+} from "@/lib/supabase/client";

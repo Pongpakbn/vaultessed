@@ -1,12 +1,15 @@
 "use client";
 
-// Settings page (mock stage): editable display name, currency choice,
-// theme placeholder, and system info. No real authentication.
+// Settings page: account (signed-in user + logout), editable profile
+// (display name / starting balance / currency — stored per user when
+// signed in, local mock in demo mode), theme placeholder, system info.
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, Monitor, Moon, Sun } from "lucide-react";
+import { Check, Monitor, Moon, Sun, TriangleAlert } from "lucide-react";
 
+import { LogoutButton } from "@/components/auth/LogoutButton";
 import { PageHeader } from "@/components/layout/page-header";
+import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,7 +30,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { isSupabaseConfigured } from "@/lib/supabase-client";
 
 const CURRENCY_OPTIONS = [
   { value: "THB", label: "THB — บาท (ไทย)" },
@@ -44,12 +46,13 @@ const THEME_OPTIONS = [
 const FUTURE_FEATURES = [
   "Discord Bot สำหรับบันทึกรายจ่าย",
   "อ่านสลิปด้วย OCR",
-  "ระบบ Login และ Authentication",
+  "ซิงก์รายรับ บิลประจำ และงบประมาณกับฐานข้อมูล",
   "Safe to Spend อัตโนมัติ",
 ];
 
 export function SettingsContent() {
   const { profile, updateProfile } = useFinance();
+  const { user } = useAuth();
 
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -57,6 +60,8 @@ export function SettingsContent() {
     String(profile.startingBalance)
   );
   const [balanceError, setBalanceError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [savedTick, setSavedTick] = useState(0);
 
@@ -67,8 +72,9 @@ export function SettingsContent() {
     return () => clearTimeout(timer);
   }, [savedAt, savedTick]);
 
-  function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
+  async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (saving) return;
 
     const balance = Number(startingBalance);
     let valid = true;
@@ -91,29 +97,75 @@ export function SettingsContent() {
     }
     if (!valid) return;
 
-    updateProfile({
-      displayName: displayName.trim(),
-      startingBalance: balance,
-    });
-    setSavedAt(Date.now());
-    setSavedTick((tick) => tick + 1);
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await updateProfile({
+        displayName: displayName.trim(),
+        startingBalance: balance,
+      });
+      setSavedAt(Date.now());
+      setSavedTick((tick) => tick + 1);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error
+          ? `บันทึกไม่สำเร็จ: ${error.message}`
+          : "บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง"
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
     <>
       <PageHeader
         title="ตั้งค่า"
-        description="โปรไฟล์และการตั้งค่าเบื้องต้นของระบบ (โหมดทดลอง)"
+        description={
+          user
+            ? "โปรไฟล์ บัญชี และการตั้งค่าของระบบ"
+            : "โปรไฟล์และการตั้งค่าของระบบ (โหมดทดลอง — ยังไม่ได้เข้าสู่ระบบ)"
+        }
       />
 
       {/* Settings reads best narrow — centered with its own max-width. */}
       <div className="mx-auto w-full max-w-3xl space-y-6">
+        {/* Account */}
+        <Card>
+          <CardHeader>
+            <CardTitle>บัญชี</CardTitle>
+            <CardDescription>
+              {user
+                ? "บัญชี Supabase ที่ใช้อยู่ในปัจจุบัน"
+                : "ยังไม่ได้เข้าสู่ระบบ — ข้อมูลที่แก้ไขจะเป็นการสาธิตเท่านั้น"}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            {user ? (
+              <div className="min-w-0">
+                <p className="truncate text-sm font-medium">
+                  {user.email ?? "ไม่ทราบอีเมล"}
+                </p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  รหัสผู้ใช้: {user.id}
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                สมัครสมาชิกหรือเข้าสู่ระบบเพื่อบันทึกข้อมูลจริง
+              </p>
+            )}
+            {user ? <LogoutButton /> : null}
+          </CardContent>
+        </Card>
+
         {/* Profile */}
         <Card>
           <CardHeader>
             <CardTitle>โปรไฟล์</CardTitle>
             <CardDescription>
-              ชื่อและยอดเงินต้นใช้คำนวณยอดคงเหลือของทั้งระบบ (ยังไม่มีระบบสมาชิก)
+              ชื่อและยอดเงินต้นใช้คำนวณยอดคงเหลือของทั้งระบบ
+              {user ? "" : " (โหมดทดลอง)"}
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -155,9 +207,16 @@ export function SettingsContent() {
                   <p className="text-xs text-destructive">{balanceError}</p>
                 ) : null}
               </div>
-              <Button type="submit">บันทึก</Button>
+              <Button type="submit" disabled={saving}>
+                {saving ? "กำลังบันทึก…" : "บันทึก"}
+              </Button>
             </form>
-            {savedAt !== null ? (
+            {saveError ? (
+              <p className="mt-2 flex items-center gap-1 text-sm text-destructive">
+                <TriangleAlert className="size-4" />
+                {saveError}
+              </p>
+            ) : savedAt !== null ? (
               <p className="mt-2 flex items-center gap-1 text-sm text-success-strong">
                 <Check className="size-4" />
                 บันทึกแล้ว
@@ -179,9 +238,13 @@ export function SettingsContent() {
               <Label htmlFor="currency">สกุลเงินที่ตั้งไว้</Label>
               <Select
                 value={profile.currency}
-                onValueChange={(value) =>
-                  updateProfile({ currency: String(value) })
-                }
+                onValueChange={(value) => {
+                  // Fire-and-forget with an error log — the saved state
+                  // indicator below reflects the stored row.
+                  updateProfile({ currency: String(value) }).catch((error) =>
+                    console.error("[settings] เปลี่ยนสกุลเงินไม่สำเร็จ:", error)
+                  );
+                }}
                 items={CURRENCY_OPTIONS}
               >
                 <SelectTrigger id="currency" className="w-full">
@@ -203,9 +266,7 @@ export function SettingsContent() {
         <Card>
           <CardHeader>
             <CardTitle>ธีม</CardTitle>
-            <CardDescription>
-              ธีมเพิ่มเติมจะพร้อมใช้งานในอนาคต
-            </CardDescription>
+            <CardDescription>ธีมเพิ่มเติมจะพร้อมใช้งานในอนาคต</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -237,15 +298,13 @@ export function SettingsContent() {
           <CardHeader>
             <CardTitle>เกี่ยวกับระบบ</CardTitle>
             <CardDescription>
-              {isSupabaseConfigured
-                ? "ข้อมูลบันทึกลง Supabase อย่างถาวร — รีเฟรชหน้าแล้วข้อมูลยังอยู่"
+              {user
+                ? "รายจ่ายและโปรไฟล์บันทึกลง Supabase ตามบัญชีของคุณ — รายรับ บิล และงบประมาณยังเป็นตัวอย่างข้อมูล"
                 : "ขั้นตอนนี้เป็น Frontend + Mock Data — ข้อมูลทั้งหมดเป็นข้อมูลสมมติ และไม่มีการบันทึกถาวร (รีเฟรชหน้าแล้วข้อมูลจะกลับเป็นค่าเริ่มต้น)"}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <p className="mb-2 text-sm font-medium">
-              ฟีเจอร์ที่จะเพิ่มในอนาคต
-            </p>
+            <p className="mb-2 text-sm font-medium">ฟีเจอร์ที่จะเพิ่มในอนาคต</p>
             <ul className="space-y-2">
               {FUTURE_FEATURES.map((feature) => (
                 <li

@@ -1,7 +1,7 @@
 "use client";
 
-// Add/edit budget dialog: category + monthly limit (> 0).
-// monthStart is set automatically to the current month.
+// Add/edit budget dialog: category + monthly limit (> 0). monthStart
+// comes from the page's selected month (always the month's first day).
 
 import { useState, type FormEvent } from "react";
 
@@ -24,7 +24,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CATEGORIES } from "@/lib/constants";
-import { monthKeyOf } from "@/lib/finance-calc";
 import type { Budget, BudgetInput } from "@/types/finance";
 
 type FormErrors = {
@@ -36,8 +35,10 @@ export function BudgetForm({
   open,
   onOpenChange,
   budget,
-  /** Categories that already have a budget — hidden from the add form. */
+  /** Categories that already have a budget this month — hidden from the add form. */
   takenCategories,
+  /** Selected month ("YYYY-MM-01") the budget belongs to. */
+  monthStart,
   onSubmit,
 }: {
   open: boolean;
@@ -45,7 +46,9 @@ export function BudgetForm({
   /** When set, the form edits this budget; otherwise it creates a new one. */
   budget: Budget | null;
   takenCategories: string[];
-  onSubmit: (values: BudgetInput) => void;
+  monthStart: string;
+  /** May be async (database write) — the dialog closes only on success. */
+  onSubmit: (values: BudgetInput) => void | Promise<void>;
 }) {
   const availableCategories = CATEGORIES.filter(
     (c) => !takenCategories.includes(c) || budget?.category === c
@@ -56,9 +59,11 @@ export function BudgetForm({
   );
   const [amount, setAmount] = useState(budget ? String(budget.amount) : "");
   const [errors, setErrors] = useState<FormErrors>({});
+  const [submitting, setSubmitting] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
 
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
@@ -71,12 +76,20 @@ export function BudgetForm({
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    onSubmit({
-      category,
-      monthStart: `${monthKeyOf(new Date())}-01`,
-      amount: amountNumber,
-    });
-    onOpenChange(false);
+    setSubmitting(true);
+    try {
+      await onSubmit({
+        category,
+        monthStart,
+        amount: amountNumber,
+      });
+      onOpenChange(false); // close only after the write succeeded
+    } catch {
+      // Failed write — keep the dialog open with the entered values;
+      // the page shows the readable error.
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -140,11 +153,16 @@ export function BudgetForm({
               type="button"
               variant="outline"
               onClick={() => onOpenChange(false)}
+              disabled={submitting}
             >
               ยกเลิก
             </Button>
-            <Button type="submit">
-              {budget ? "บันทึกการแก้ไข" : "เพิ่มงบประมาณ"}
+            <Button type="submit" disabled={submitting}>
+              {submitting
+                ? "กำลังบันทึก…"
+                : budget
+                  ? "บันทึกการแก้ไข"
+                  : "เพิ่มงบประมาณ"}
             </Button>
           </DialogFooter>
         </form>

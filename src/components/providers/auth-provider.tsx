@@ -1,0 +1,123 @@
+"use client";
+
+// Auth context: the signed-in Supabase user plus their profile row.
+// Everything the layout shows (display name, login status) and the
+// finance math (starting balance) reads from here — never from a
+// client-supplied user id.
+//
+// While Supabase is not configured (pure frontend demo) the provider
+// reports no user and the app keeps running on mock data.
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import type { User } from "@supabase/supabase-js";
+
+import { ensureProfile } from "@/lib/data/profiles";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import type { Profile } from "@/types/finance";
+
+type AuthContextValue = {
+  /** False until the initial session check has finished. */
+  ready: boolean;
+  /** The signed-in Supabase user, or null. */
+  user: User | null;
+  /** The signed-in user's profile row, or null. */
+  profile: Profile | null;
+  /** Reloads the profile row from the database. */
+  refreshProfile: () => Promise<void>;
+  /** Signs the user out and returns to /login. */
+  signOut: () => Promise<void>;
+};
+
+const AuthContext = createContext<AuthContextValue | null>(null);
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const supabase = getSupabaseBrowserClient();
+  const [ready, setReady] = useState(!isSupabaseConfigured);
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
+
+  const loadProfile = useCallback(async () => {
+    try {
+      // Covers users who signed up before the trigger existed.
+      setProfile(await ensureProfile());
+    } catch (error) {
+      // The app still works with the mock profile fallback — surface
+      // why instead of hiding it.
+      console.warn("[auth] โหลดโปรไฟล์ไม่สำเร็จ:", error);
+      setProfile(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!supabase) return;
+
+    let cancelled = false;
+
+    // Initial check + subscribe to every later change (login/logout
+    // anywhere in the app, token refresh, tab sync).
+    supabase.auth
+      .getUser()
+      .then(async ({ data }) => {
+        if (cancelled) return;
+        setUser(data.user ?? null);
+        if (data.user) await loadProfile();
+        if (!cancelled) setReady(true);
+      })
+      .catch(() => {
+        if (!cancelled) setReady(true);
+      });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        if (cancelled) return;
+        setUser(session?.user ?? null);
+        if (event === "SIGNED_IN" && session?.user) {
+          void loadProfile();
+        }
+        if (event === "SIGNED_OUT") {
+          setProfile(null);
+        }
+      }
+    );
+
+    return () => {
+      cancelled = true;
+      subscription.subscription.unsubscribe();
+    };
+  }, [supabase, loadProfile]);
+
+  const refreshProfile = useCallback(async () => {
+    if (user) await loadProfile();
+  }, [user, loadProfile]);
+
+  const signOut = useCallback(async () => {
+    if (!supabase) return;
+    await supabase.auth.signOut();
+    // Context state is cleared by onAuthStateChange; the proxy bounces
+    // any app route back to /login on the next navigation.
+  }, [supabase]);
+
+  const value = useMemo<AuthContextValue>(
+    () => ({ ready, user, profile, refreshProfile, signOut }),
+    [ready, user, profile, refreshProfile, signOut]
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
+
+export function useAuth(): AuthContextValue {
+  const context = useContext(AuthContext);
+  if (!context) {
+    throw new Error("useAuth must be used within an AuthProvider");
+  }
+  return context;
+}
