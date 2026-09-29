@@ -5,6 +5,7 @@
 // signed in, local mock in demo mode), theme placeholder, system info.
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { Check, Monitor, Moon, Sun, TriangleAlert } from "lucide-react";
 
 import { LogoutButton } from "@/components/auth/LogoutButton";
@@ -222,6 +223,24 @@ export function SettingsContent() {
                 บันทึกแล้ว
               </p>
             ) : null}
+          </CardContent>
+        </Card>
+
+        {/* Financial settings (Safe to Spend) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>ข้อมูลการเงิน (Safe to Spend)</CardTitle>
+            <CardDescription>
+              ยอดเงินปัจจุบัน เงินสำรอง และรายรับครั้งถัดไป — ใช้คำนวณยอดที่ใช้ได้อย่างปลอดภัยบนแดชบอร์ด
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link
+              href="/settings/finance"
+              className="text-sm font-medium text-primary hover:underline"
+            >
+              ตั้งค่าข้อมูลการเงิน →
+            </Link>
           </CardContent>
         </Card>
 

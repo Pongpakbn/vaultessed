@@ -85,6 +85,30 @@ export type Profile = {
   startingBalance: number;
 };
 
+/** Manual safe-to-spend inputs, one row per user (no bank connection). */
+export type FinancialSettings = {
+  id: string;
+  userId: string;
+  currentBalance: number;
+  safetyBuffer: number;
+  /** ISO date (YYYY-MM-DD) or null when not set. */
+  nextIncomeDate: string | null;
+  nextIncomeAmount: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Breakdown of the safe-to-spend computation (all in THB). */
+export type SafeToSpendResult = {
+  currentBalance: number;
+  expectedIncome: number;
+  upcomingBills: number;
+  safetyBuffer: number;
+  /** May be negative — the shortfall explains itself (status at_risk). */
+  safeToSpend: number;
+  status: "safe" | "caution" | "at_risk";
+};
+
 /** Payload for creating/updating an expense — id/userId/createdAt are generated. */
 export type ExpenseInput = Omit<Expense, "id" | "userId" | "createdAt">;
 

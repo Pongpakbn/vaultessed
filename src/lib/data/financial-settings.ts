@@ -1,0 +1,190 @@
+// Financial-settings data-access layer — the ONLY module allowed to
+// query the financial_settings table. One row per user (user_id
+// UNIQUE); upsert writes the signed-in user's own row only.
+//
+// Error taxonomy mirrors the other data layers.
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  describeError,
+  SUPABASE_NOT_CONFIGURED_MESSAGE,
+} from "@/lib/supabase/env";
+import type { FinancialSettings } from "@/types/finance";
+
+// ---------- Errors ----------
+
+export type FinancialSettingsErrorKind =
+  | "not_configured"
+  | "not_authenticated"
+  | "invalid_input"
+  | "database";
+
+export class FinancialSettingsError extends Error {
+  readonly kind: FinancialSettingsErrorKind;
+
+  constructor(kind: FinancialSettingsErrorKind, message: string) {
+    super(message);
+    this.name = "FinancialSettingsError";
+    this.kind = kind;
+  }
+}
+
+/** Narrows an unknown thrown value to FinancialSettingsError. */
+export function isFinancialSettingsError(
+  error: unknown
+): error is FinancialSettingsError {
+  return error instanceof FinancialSettingsError;
+}
+
+// ---------- Row mapping (snake_case DB ↔ camelCase domain) ----------
+
+type FinancialSettingsRow = {
+  id: string;
+  user_id: string;
+  current_balance: number | string;
+  safety_buffer: number | string;
+  next_income_date: string | null;
+  next_income_amount: number | string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+function mapRow(row: FinancialSettingsRow): FinancialSettings {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    currentBalance: Number(row.current_balance),
+    safetyBuffer: Number(row.safety_buffer),
+    nextIncomeDate: row.next_income_date,
+    nextIncomeAmount:
+      row.next_income_amount == null ? null : Number(row.next_income_amount),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+// ---------- Validation ----------
+
+export type FinancialSettingsInput = {
+  currentBalance: number;
+  safetyBuffer: number;
+  nextIncomeDate?: string | null;
+  nextIncomeAmount?: number | null;
+};
+
+/** Mirrors the DB CHECK constraints for clearer client-side errors. */
+function assertValid(input: FinancialSettingsInput): void {
+  if (
+    typeof input.currentBalance !== "number" ||
+    !Number.isFinite(input.currentBalance) ||
+    input.currentBalance < 0
+  ) {
+    throw new FinancialSettingsError(
+      "invalid_input",
+      "ยอดเงินปัจจุบันต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป"
+    );
+  }
+  if (
+    typeof input.safetyBuffer !== "number" ||
+    !Number.isFinite(input.safetyBuffer) ||
+    input.safetyBuffer < 0
+  ) {
+    throw new FinancialSettingsError(
+      "invalid_input",
+      "เงินสำรองขั้นต่ำต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป"
+    );
+  }
+  const { nextIncomeDate, nextIncomeAmount } = input;
+  if (
+    nextIncomeAmount != null &&
+    (typeof nextIncomeAmount !== "number" ||
+      !Number.isFinite(nextIncomeAmount) ||
+      nextIncomeAmount <= 0)
+  ) {
+    throw new FinancialSettingsError(
+      "invalid_input",
+      "จำนวนรายรับครั้งถัดไปต้องมากกว่า 0 (หรือเว้นว่างไว้)"
+    );
+  }
+  if (nextIncomeDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(nextIncomeDate)) {
+    throw new FinancialSettingsError(
+      "invalid_input",
+      "รูปแบบวันที่รายรับถัดไปไม่ถูกต้อง (YYYY-MM-DD)"
+    );
+  }
+}
+
+// ---------- Context guard ----------
+
+async function requireAuthContext(): Promise<{
+  supabase: SupabaseClient;
+  userId: string;
+}> {
+  const supabase = getSupabaseBrowserClient();
+  if (!supabase) {
+    throw new FinancialSettingsError(
+      "not_configured",
+      SUPABASE_NOT_CONFIGURED_MESSAGE
+    );
+  }
+
+  const { data, error } = await supabase.auth.getUser();
+  if (error || !data.user) {
+    throw new FinancialSettingsError(
+      "not_authenticated",
+      "Financial settings require a signed-in user (auth session missing)"
+    );
+  }
+
+  return { supabase, userId: data.user.id };
+}
+
+function toError(error: unknown): FinancialSettingsError {
+  return new FinancialSettingsError("database", describeError(error));
+}
+
+// ---------- Public API ----------
+
+/**
+ * The signed-in user's settings row, or null when nothing has been
+ * set up yet (the UI then shows the setup state — never fake numbers).
+ */
+export async function getFinancialSettings(): Promise<FinancialSettings | null> {
+  const { supabase } = await requireAuthContext();
+  const { data, error } = await supabase
+    .from("financial_settings")
+    .select("*")
+    .maybeSingle();
+  if (error) throw toError(error);
+  return data ? mapRow(data as FinancialSettingsRow) : null;
+}
+
+/**
+ * Creates or updates the signed-in user's single settings row
+ * (upsert scoped to their own user_id — never anyone else's).
+ */
+export async function upsertFinancialSettings(
+  input: FinancialSettingsInput
+): Promise<FinancialSettings> {
+  assertValid(input);
+  const { supabase, userId } = await requireAuthContext();
+
+  const { data, error } = await supabase
+    .from("financial_settings")
+    .upsert(
+      {
+        user_id: userId,
+        current_balance: input.currentBalance,
+        safety_buffer: input.safetyBuffer,
+        next_income_date: input.nextIncomeDate ?? null,
+        next_income_amount: input.nextIncomeAmount ?? null,
+      },
+      { onConflict: "user_id" }
+    )
+    .select("*")
+    .single();
+  if (error) throw toError(error);
+  return mapRow(data as FinancialSettingsRow);
+}

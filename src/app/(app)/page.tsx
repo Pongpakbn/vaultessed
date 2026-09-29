@@ -18,6 +18,7 @@ import { ExpenseByCategoryChart } from "@/components/charts/ExpenseByCategoryCha
 import { MonthlyIncomeExpenseChart } from "@/components/charts/MonthlyIncomeExpenseChart";
 import { PendingExpenses } from "@/components/dashboard/pending-expenses";
 import { RecentExpenses } from "@/components/dashboard/recent-expenses";
+import { SafeToSpendCard } from "@/components/dashboard/safe-to-spend-card";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
 import { UpcomingBills } from "@/components/dashboard/upcoming-bills";
 import { PageHeader } from "@/components/layout/page-header";
@@ -215,6 +216,13 @@ export default function DashboardPage() {
       ) : null}
 
       <div className="space-y-6">
+        {/* Row 0 — safe to spend (pre-computed in the data layer) */}
+        <SafeToSpendCard
+          result={data?.safeToSpend ?? null}
+          calculatedAt={now}
+          loading={loading}
+        />
+
         {/* Row 1 — month metrics */}
         <SummaryCards
           monthIncome={data?.monthlyIncome ?? 0}

@@ -13,13 +13,16 @@
 import { getExpenses } from "@/lib/data/expenses";
 import { getIncomes } from "@/lib/data/incomes";
 import {
+  getRecurringBills,
   getUpcomingBills as fetchUpcomingBills,
 } from "@/lib/data/recurring-bills";
 import {
   getBudgetSummaries,
 } from "@/lib/data/budgets";
+import { getFinancialSettings } from "@/lib/data/financial-settings";
+import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
 import { totalIncomes } from "@/lib/finance-calc";
-import type { BudgetSummary } from "@/types/finance";
+import type { BudgetSummary, FinancialSettings, SafeToSpendResult } from "@/types/finance";
 import type { UpcomingBill } from "@/lib/finance-calc";
 import type { Expense, Income } from "@/types/finance";
 
@@ -50,6 +53,11 @@ export type DashboardData = {
    *  cash flow, monthly comparison). */
   expenses: Expense[];
   incomes: Income[];
+  /** Safe-to-spend inputs, or null when not set up yet. */
+  financialSettings: FinancialSettings | null;
+  /** Safe-to-spend breakdown (computed here, never in a component),
+   *  or null while not set up — the UI then shows the setup state. */
+  safeToSpend: SafeToSpendResult | null;
 };
 
 /** Normalizes any "YYYY-MM-…" value to the month's first day. */
@@ -168,12 +176,15 @@ export async function getDashboardData(
 ): Promise<DashboardData> {
   const month = normalizeMonthStart(monthStart);
 
-  const [expenses, incomes, upcomingBills, budgetSummary] = await Promise.all([
-    getExpenses(),
-    getIncomes(),
-    fetchUpcomingBills(new Date(), 4),
-    getBudgetSummaries(month),
-  ]);
+  const [expenses, incomes, upcomingBills, budgetSummary, financialSettings, bills] =
+    await Promise.all([
+      getExpenses(),
+      getIncomes(),
+      fetchUpcomingBills(new Date(), 4),
+      getBudgetSummaries(month),
+      getFinancialSettings(),
+      getRecurringBills(),
+    ]);
 
   const monthIncomes = incomes.filter((i) => isSameMonth(i.incomeDate, month));
   const confirmedMonthExpenses = expenses.filter(
@@ -211,5 +222,16 @@ export async function getDashboardData(
     budgetSummary,
     expenses,
     incomes,
+    financialSettings,
+    safeToSpend: financialSettings
+      ? calculateSafeToSpend({
+          currentBalance: financialSettings.currentBalance,
+          safetyBuffer: financialSettings.safetyBuffer,
+          nextIncomeDate: financialSettings.nextIncomeDate,
+          nextIncomeAmount: financialSettings.nextIncomeAmount,
+          bills, // active/inactive + dueDay from the real recurring bills
+          now: new Date(),
+        })
+      : null,
   };
 }

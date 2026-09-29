@@ -109,6 +109,10 @@ function mockDashboardData(monthStart: string): DashboardData {
     budgetSummary: mockBudgetSummaries(monthStart, mockBudgets),
     expenses: mockExpenses,
     incomes: mockIncomes,
+    // Demo mode has no financial settings row → the card shows its
+    // setup state (never fake numbers).
+    financialSettings: null,
+    safeToSpend: null,
   };
 }
 
