@@ -45,10 +45,8 @@ const THEME_OPTIONS = [
 ];
 
 const FUTURE_FEATURES = [
-  "Discord Bot สำหรับบันทึกรายจ่าย",
   "อ่านสลิปด้วย OCR",
   "ซิงก์รายรับ บิลประจำ และงบประมาณกับฐานข้อมูล",
-  "Safe to Spend อัตโนมัติ",
 ];
 
 export function SettingsContent() {
@@ -240,6 +238,24 @@ export function SettingsContent() {
               className="text-sm font-medium text-primary hover:underline"
             >
               ตั้งค่าข้อมูลการเงิน →
+            </Link>
+          </CardContent>
+        </Card>
+
+        {/* Integrations (Discord account linking) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>การเชื่อมต่อ</CardTitle>
+            <CardDescription>
+              เชื่อมบัญชี Discord กับแดชบอร์ดเพื่อใช้คำสั่ง /expense ของบอท
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link
+              href="/settings/integrations"
+              className="text-sm font-medium text-primary hover:underline"
+            >
+              จัดการการเชื่อมต่อ →
             </Link>
           </CardContent>
         </Card>
