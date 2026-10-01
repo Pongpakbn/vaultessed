@@ -1,0 +1,23 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "Node16",
+    "moduleResolution": "Node16",
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["node"],
+    "paths": {
+      // Shared web sources (types, constants, expenses-core) — compiled
+      // directly from the web's src/, never copied. tsx and vitest
+      // resolve the same alias (see vitest.config.ts).
+      "@shared/*": ["../src/*"]
+    }
+  },
+  "include": ["src/**/*", "../src/lib/constants.ts", "../src/lib/supabase/env.ts", "../src/lib/data/expenses-core.ts", "../src/lib/data/incomes-core.ts", "../src/types/finance.ts"]
+}

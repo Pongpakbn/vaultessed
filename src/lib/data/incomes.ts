@@ -2,8 +2,9 @@
 // incomes table. Components talk to these functions, never to
 // Supabase directly. Mirrors @/lib/data/expenses.
 //
-// The database speaks snake_case; the app keeps the camelCase domain
-// types from @/types/finance.
+// The write path lives in @/lib/data/incomes-core (shared with the
+// Discord bot — one insert path, no duplicated business logic); this
+// module owns the signed-in user's read/update/delete surface.
 //
 // `source` is the recording channel — set here ("web") rather than
 // taken from a form, so a future Discord round can add channels
@@ -17,76 +18,26 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import {
-  describeError,
-  SUPABASE_NOT_CONFIGURED_MESSAGE,
-} from "@/lib/supabase/env";
+  assertValidIncomeInput,
+  insertIncomeRow,
+  isIncomesError,
+  mapRow,
+  toIncomesError,
+  type IncomePayload,
+  type IncomeRow,
+  IncomesError,
+} from "@/lib/data/incomes-core";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
 import { incomesInMonth, totalIncomes } from "@/lib/finance-calc";
 import type { Income, IncomeInput } from "@/types/finance";
 
-// ---------- Errors ----------
+// The error type is shared with the bot through incomes-core —
+// re-exported so existing consumers keep their imports.
+export { IncomesError, isIncomesError };
 
-export type IncomesErrorKind =
-  | "not_configured"
-  | "not_authenticated"
-  | "not_found"
-  | "invalid_input"
-  | "database";
-
-export class IncomesError extends Error {
-  readonly kind: IncomesErrorKind;
-
-  constructor(kind: IncomesErrorKind, message: string) {
-    super(message);
-    this.name = "IncomesError";
-    this.kind = kind;
-  }
-}
-
-/** Narrows an unknown thrown value to IncomesError. */
-export function isIncomesError(error: unknown): error is IncomesError {
-  return error instanceof IncomesError;
-}
-
-// ---------- Row mapping (snake_case DB ↔ camelCase domain) ----------
-
-/** Row shape of the `incomes` table. */
-type IncomeRow = {
-  id: string;
-  user_id: string;
-  amount: number | string;
-  income_date: string;
-  income_type: string;
-  source: string;
-  note: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-/** Insert/update payload (subset of columns). */
-type IncomePayload = {
-  user_id?: string;
-  amount?: number;
-  income_date?: string;
-  income_type?: string;
-  source?: string;
-  note?: string | null;
-};
-
-function mapRow(row: IncomeRow): Income {
-  return {
-    id: row.id,
-    userId: row.user_id,
-    amount: Number(row.amount),
-    incomeDate: row.income_date,
-    incomeType: row.income_type,
-    source: row.source,
-    note: row.note,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
+// ---------- Update payload ----------
 
 /** Builds a partial update payload containing only the changed fields. */
 function toUpdatePayload(changes: Partial<IncomeInput>): IncomePayload {
@@ -97,26 +48,6 @@ function toUpdatePayload(changes: Partial<IncomeInput>): IncomePayload {
   if ("source" in changes) payload.source = changes.source;
   if ("note" in changes) payload.note = changes.note;
   return payload;
-}
-
-// ---------- Validation ----------
-
-/** Mirrors the DB CHECK constraints for clearer client-side errors. */
-function assertValid(fields: Partial<IncomeInput>): void {
-  if (
-    "amount" in fields &&
-    (typeof fields.amount !== "number" ||
-      !Number.isFinite(fields.amount) ||
-      fields.amount <= 0)
-  ) {
-    throw new IncomesError("invalid_input", "amount must be greater than 0");
-  }
-  if ("incomeDate" in fields && !fields.incomeDate) {
-    throw new IncomesError("invalid_input", "incomeDate is required");
-  }
-  if ("incomeType" in fields && !fields.incomeType?.trim()) {
-    throw new IncomesError("invalid_input", "incomeType is required");
-  }
 }
 
 // ---------- Context guard ----------
@@ -146,18 +77,6 @@ async function requireAuthContext(): Promise<{
   return { supabase, userId: data.user.id };
 }
 
-/** Wraps a PostgREST error as a database (or not-found) IncomesError. */
-function toIncomesError(error: unknown): IncomesError {
-  const code = (error as { code?: string } | null)?.code;
-  if (code === "PGRST116") {
-    return new IncomesError(
-      "not_found",
-      "Income not found (or not owned by the current user)"
-    );
-  }
-  return new IncomesError("database", describeError(error));
-}
-
 // ---------- Public API ----------
 
 /** All own incomes, newest first. Requires a signed-in user. */
@@ -173,27 +92,12 @@ export async function getIncomes(): Promise<Income[]> {
 }
 
 /**
- * Inserts one income for the signed-in user. `source` is the channel
- * and is set here — never from a form.
+ * Inserts one income for the signed-in user through the shared core
+ * (`source` is the channel and is set here — never from a form).
  */
 export async function createIncome(input: IncomeInput): Promise<Income> {
-  assertValid(input);
   const { supabase, userId } = await requireAuthContext();
-
-  const { data, error } = await supabase
-    .from("incomes")
-    .insert({
-      user_id: userId, // must equal auth.uid() — enforced again by RLS
-      amount: input.amount,
-      income_date: input.incomeDate,
-      income_type: input.incomeType,
-      source: "web",
-      note: input.note,
-    })
-    .select("*")
-    .single();
-  if (error) throw toIncomesError(error);
-  return mapRow(data as IncomeRow);
+  return insertIncomeRow(supabase, userId, { ...input, source: "web" });
 }
 
 /**
@@ -205,7 +109,7 @@ export async function updateIncome(
   id: string,
   changes: Partial<IncomeInput>
 ): Promise<Income | null> {
-  assertValid(changes);
+  assertValidIncomeInput(changes);
   const payload = toUpdatePayload(changes);
   if (Object.keys(payload).length === 0) return null;
 
