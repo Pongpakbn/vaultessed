@@ -13,13 +13,12 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { INCOME_TYPES } from "@shared/lib/constants";
 import {
   insertIncomeRow,
   isIncomesError,
 } from "@shared/lib/data/incomes-core";
+import { toValidatedIncomeInput } from "@shared/lib/data/income-input-core";
 import type { Income, IncomeInput } from "../types/finance";
-import { isRealIsoDate, todayInBangkok } from "../lib/dates";
 import {
   isExpenseServiceError,
   resolveLinkedDiscordAccount,
@@ -60,84 +59,20 @@ export type DiscordIncomeInput = {
   date?: string | null;
 };
 
-/** Mirrors the Discord option limits — re-checked here so the rule
- *  holds no matter where the input came from. */
-const MAX_AMOUNT = 10_000_000;
-const MAX_TYPE_LENGTH = 50;
-const MAX_NOTE_LENGTH = 200;
-
-function trimToNull(value: string | null | undefined): string | null {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : null;
-}
-
-/**
- * Validates Discord input and maps it to an IncomeInput with
- * source="discord_text". Throws IncomeServiceError("invalid_input")
- * with a Thai message safe to show the user directly.
- */
+/** Mirrors the Discord option limits — the rules themselves live in
+ *  the shared income-input core (same code the LINE messages use). */
 export function toIncomeInputFromDiscord(
   input: DiscordIncomeInput,
   now: Date
 ): IncomeInput & { source: string } {
-  if (
-    typeof input.amount !== "number" ||
-    !Number.isFinite(input.amount) ||
-    input.amount <= 0
-  ) {
-    throw new IncomeServiceError(
-      "invalid_input",
-      "จำนวนเงินต้องเป็นตัวเลขมากกว่า 0"
-    );
+  try {
+    return toValidatedIncomeInput(input, now, "discord_text");
+  } catch (error) {
+    if (isIncomesError(error)) {
+      throw new IncomeServiceError("invalid_input", error.message);
+    }
+    throw error;
   }
-
-  if (input.amount > MAX_AMOUNT) {
-    throw new IncomeServiceError(
-      "invalid_input",
-      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
-    );
-  }
-
-  const incomeType = input.incomeType?.trim() ?? "";
-  if (!incomeType) {
-    throw new IncomeServiceError("invalid_input", "ประเภทรายรับต้องไม่ว่าง");
-  }
-  if (!(INCOME_TYPES as readonly string[]).includes(incomeType)) {
-    throw new IncomeServiceError(
-      "invalid_input",
-      `ประเภทรายรับไม่ถูกต้อง — ต้องเป็นหนึ่งใน: ${INCOME_TYPES.join(", ")}`
-    );
-  }
-  if (incomeType.length > MAX_TYPE_LENGTH) {
-    throw new IncomeServiceError(
-      "invalid_input",
-      `ประเภทรายรับยาวเกินไป (สูงสุด ${MAX_TYPE_LENGTH} ตัวอักษร)`
-    );
-  }
-
-  const note = trimToNull(input.note);
-  if (note && note.length > MAX_NOTE_LENGTH) {
-    throw new IncomeServiceError(
-      "invalid_input",
-      `โน้ตยาวเกินไป (สูงสุด ${MAX_NOTE_LENGTH} ตัวอักษร)`
-    );
-  }
-
-  const incomeDate = input.date?.trim() || todayInBangkok(now);
-  if (!isRealIsoDate(incomeDate)) {
-    throw new IncomeServiceError(
-      "invalid_input",
-      "รูปแบบวันที่ไม่ถูกต้อง — ต้องเป็น YYYY-MM-DD เช่น 2026-10-01"
-    );
-  }
-
-  return {
-    amount: input.amount,
-    incomeDate,
-    incomeType,
-    note,
-    source: "discord_text",
-  };
 }
 
 // ---------- Public API ----------

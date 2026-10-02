@@ -23,7 +23,10 @@ import { getLineEnv, isLineApiError, type LineApiErrorKind } from "./client";
 import type { LineTextMessage } from "./messages";
 import {
   accountNotLinkedMessage,
+  addExpensePromptMessage,
+  addIncomePromptMessage,
   amountUnreadableMessage,
+  billsMessage,
   editPromptMessage,
   expenseAlreadyActionedMessage,
   expenseCancelledMessage,
@@ -32,13 +35,29 @@ import {
   expenseNotFoundMessage,
   expenseSavedMessage,
   genericErrorMessage,
+  helpMessage,
+  incomeSavedMessage,
+  incomeUsageMessage,
   invalidEditUsageMessage,
   invalidImageTypeMessage,
+  notifyStatusMessage,
+  notifyUpdatedMessage,
+  notifyUsageMessage,
   ocrFailedMessage,
   pendingReviewMessage,
+  summaryMessage,
   usageMessage,
 } from "./messages";
 import { parseEditText, parseExpenseText } from "./parse-text";
+import {
+  isBillsCommand,
+  isHelpCommand,
+  isSummaryCommand,
+  parseIncomeText,
+  parseMenuPostbackData,
+  parseNotifyCommand,
+  type MenuPostbackAction,
+} from "./parse-commands";
 import { parsePostbackData } from "./postback";
 import { LINE_SIGNATURE_HEADER, verifyLineSignature } from "./signature";
 import {
@@ -55,14 +74,21 @@ import {
 } from "./webhook-events";
 import { isPendingExpenseError, type PendingExpenseErrorKind } from "@/lib/data/pending-expense-core";
 import { isReceiptOcrError, type ReceiptExtraction } from "@/lib/ocr/receipt-ocr";
+import { todayInBangkok } from "@/lib/dates";
+import { captureException } from "@/lib/monitoring";
 import {
   cancelPendingExpenseForLineUser,
   confirmPendingExpenseForLineUser,
   createExpenseFromLine,
+  createIncomeFromLine,
   createPendingExpenseFromLine,
+  getLineNotificationPrefs,
+  getMonthlySummaryForLine,
   getPendingExpenseForLineUser,
+  getUpcomingBillsForLine,
   isLineExpenseError,
   resolveLinkedLineAccount,
+  setLineNotificationPrefs,
   updatePendingExpenseForLineUser,
 } from "@/services/line-finance-adapter";
 
@@ -233,7 +259,135 @@ async function processEvent(
         : {}),
       error: error instanceof Error ? error.message : String(error),
     });
+    await captureException(error, {
+      path: "line_webhook",
+      eventType: event.type,
+      ...(typeof webhookEventId === "string" ? { webhookEventId } : {}),
+    });
     await safeReply(deps, replyToken, genericErrorMessage());
+  }
+}
+
+// ---------- Menu / summary / bills / income / notify ----------
+
+/** Replies the month summary from the SHARED dashboard-core numbers. */
+async function replySummary(
+  deps: LineWebhookDeps,
+  replyToken: string,
+  userId: string
+): Promise<void> {
+  if (!deps.supabase) {
+    await safeReply(deps, replyToken, genericErrorMessage());
+    return;
+  }
+  const monthStart = `${todayInBangkok(deps.now()).slice(0, 7)}-01`;
+  const snapshot = await getMonthlySummaryForLine(
+    deps.supabase,
+    userId,
+    monthStart,
+    deps.now()
+  );
+  if (!snapshot) {
+    await safeReply(deps, replyToken, notLinked(deps));
+    return;
+  }
+  logEvent("summary_sent");
+  await safeReply(deps, replyToken, summaryMessage(snapshot));
+}
+
+/** Replies the upcoming-bills list. */
+async function replyBills(
+  deps: LineWebhookDeps,
+  replyToken: string,
+  userId: string
+): Promise<void> {
+  if (!deps.supabase) {
+    await safeReply(deps, replyToken, genericErrorMessage());
+    return;
+  }
+  const bills = await getUpcomingBillsForLine(deps.supabase, userId, deps.now());
+  if (bills === null) {
+    await safeReply(deps, replyToken, notLinked(deps));
+    return;
+  }
+  logEvent("bills_sent", { count: bills.length });
+  await safeReply(deps, replyToken, billsMessage(bills));
+}
+
+/** A Rich Menu tap — every action re-checks the link inside its
+ *  adapter call; nothing from the button data is ever trusted. */
+async function handleMenuAction(
+  action: MenuPostbackAction,
+  deps: LineWebhookDeps,
+  replyToken: string,
+  _userId: string
+): Promise<void> {
+  switch (action) {
+    case "help":
+      await safeReply(deps, replyToken, helpMessage(deps.appUrl));
+      return;
+    case "add_expense":
+      await safeReply(deps, replyToken, addExpensePromptMessage());
+      return;
+    case "add_income":
+      await safeReply(deps, replyToken, addIncomePromptMessage());
+      return;
+    case "monthly_summary":
+      await replySummary(deps, replyToken, _userId);
+      return;
+    case "upcoming_bills":
+      await replyBills(deps, replyToken, _userId);
+      return;
+  }
+}
+
+/** Handles /notify status + set — unlinked users get the linking info. */
+async function handleNotifyCommand(
+  deps: LineWebhookDeps,
+  replyToken: string,
+  userId: string,
+  text: string
+): Promise<void> {
+  if (!deps.supabase) {
+    await safeReply(deps, replyToken, genericErrorMessage());
+    return;
+  }
+  const parsed = parseNotifyCommand(text);
+  if (!parsed) {
+    await safeReply(deps, replyToken, notifyUsageMessage());
+    return;
+  }
+
+  if (parsed.kind === "status") {
+    const prefs = await getLineNotificationPrefs(deps.supabase, userId);
+    await safeReply(
+      deps,
+      replyToken,
+      prefs ? notifyStatusMessage(prefs) : notLinked(deps)
+    );
+    return;
+  }
+
+  const changes =
+    parsed.target === "all"
+      ? { billsEnabled: parsed.enabled, pendingEnabled: parsed.enabled }
+      : parsed.target === "bills"
+        ? { billsEnabled: parsed.enabled }
+        : { pendingEnabled: parsed.enabled };
+  try {
+    const prefs = await setLineNotificationPrefs(deps.supabase, userId, changes);
+    logEvent("notify_prefs_updated", { target: parsed.target, enabled: parsed.enabled });
+    await safeReply(deps, replyToken, notifyUpdatedMessage(prefs));
+  } catch (error) {
+    if (isLineExpenseError(error)) {
+      await safeReply(
+        deps,
+        replyToken,
+        error.kind === "account_not_linked" ? notLinked(deps) : genericErrorMessage()
+      );
+      return;
+    }
+    throw error;
   }
 }
 
@@ -320,6 +474,54 @@ async function handleTextMessage(
       }
       throw error;
     }
+    return;
+  }
+
+  // UX commands — each is answered without touching the expense path
+  if (isHelpCommand(trimmed)) {
+    await safeReply(deps, replyToken, helpMessage(deps.appUrl));
+    return;
+  }
+  if (isSummaryCommand(trimmed)) {
+    await replySummary(deps, replyToken, userId);
+    return;
+  }
+  if (isBillsCommand(trimmed)) {
+    await replyBills(deps, replyToken, userId);
+    return;
+  }
+  if (trimmed.toLowerCase().startsWith("/income")) {
+    const parsedIncome = parseIncomeText(trimmed);
+    if (!parsedIncome) {
+      await safeReply(deps, replyToken, incomeUsageMessage());
+      return;
+    }
+    try {
+      const income = await createIncomeFromLine(
+        deps.supabase,
+        userId,
+        parsedIncome,
+        { now: deps.now() }
+      );
+      logEvent("income_created");
+      await safeReply(deps, replyToken, incomeSavedMessage(income));
+    } catch (error) {
+      if (isLineExpenseError(error)) {
+        const message =
+          error.kind === "invalid_input"
+            ? { type: "text" as const, text: error.message }
+            : error.kind === "account_not_linked"
+              ? notLinked(deps)
+              : genericErrorMessage();
+        await safeReply(deps, replyToken, message);
+        return;
+      }
+      throw error;
+    }
+    return;
+  }
+  if (trimmed.toLowerCase().startsWith("/notify")) {
+    await handleNotifyCommand(deps, replyToken, userId, trimmed);
     return;
   }
 
@@ -448,6 +650,13 @@ async function handlePostbackEvent(
   replyToken: string,
   userId: string
 ): Promise<void> {
+  const menuAction = parseMenuPostbackData(getPostbackData(event));
+  if (menuAction) {
+    logEvent("menu_action", { action: menuAction });
+    await handleMenuAction(menuAction, deps, replyToken, userId);
+    return;
+  }
+
   const parsed = parsePostbackData(getPostbackData(event));
   if (!parsed) {
     logEvent("postback_ignored");

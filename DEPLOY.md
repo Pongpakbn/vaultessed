@@ -213,3 +213,49 @@ service_role key → อัปเดตทั้งเว็บ (`SUPABASE_SERVI
 - ไม่มี app-level rate limiting (พึ่ง dedup + validation)
 - ไม่มี audit log table (เก็บแค่ updated_at)
 - Metrics derive จาก logs บน platform (ไม่มี metrics store ของตัวเอง)
+
+## 12. UX round — Rich Menu / summary / notifications / monitoring
+
+### Rich Menu (สร้างครั้งเดียวต่อ channel)
+
+```bash
+node scripts/line-setup-richmenu.mjs        # วาดภาพ + สร้าง + ตั้ง default
+node scripts/line-setup-richmenu.mjs --dry  # วาดภาพอย่างเดียว (preview)
+```
+
+6 ปุ่ม: เพิ่มรายจ่าย · สรุปเดือนนี้ · เปิด Dashboard (URI) · เพิ่มรายรับ ·
+บิลใกละถึง · ช่วยเหลือ — postback data สั้น ๆ `menu:<action>` ไม่มีข้อมูล
+ลับ ใช้ `NEXT_PUBLIC_APP_URL` เป็นลิงก์ Dashboard
+
+คำสั่งที่รองรับทางข้อความเพิ่ม: `/summary` `/bills` `/help` (หรือ
+"ช่วยเหลือ"/"สรุปเดือนนี้") · `/income <ยอด> <ประเภท> [โน้ต]` · `/notify`
+(+ `/notify bills|pending on|off`) — ทุกคำสั่งเช็ค account link เหมือนเดิม
+
+### Scheduled notifications (migration 010 + CRON_SECRET)
+
+1. รัน `supabase/migrations/010_line_notifications.sql` (สร้าง
+   `line_notification_prefs` + `line_notification_log` — idempotency
+   ผ่าน unique `(user_id, dedup_key)`)
+2. ตั้ง `CRON_SECRET` ใน env
+3. **Vercel**: `vercel.json` ลงทะเบียน cron รายวัน (02:05 UTC ≈ 09:05
+   กรุงเทพฯ) ให้อัตโนมัติ — ตั้ง `CRON_SECRET` ใน project env แล้ Vercel
+   จะยิงพร้อม header ให้เอง
+4. **Local/self-host**: ยิงเองด้วย scheduler ใดก็ได้:
+
+```bash
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" \
+  https://your-domain.com/api/line/cron
+```
+
+พฤติกรรม: บิลถึงใน 3 วัน → digest 1 ข้อความ/คน/วัน · สลิป pending
+เกิน 24 ชม. → เตือน 1 ครั้ง/คน/วัน · ผู้ใช้ปิดได้ด้วย `/notify` · push
+ล้มเหลว (block) = บันทึก failed ไม่ส่งซ้ำในวันเดียวกัน · **push นับโควตา
+ข้อความรายเดือน** (แพ็กฟรี ~200 ข้อความ — ใช้ส่วนตัวเหลือเฟือ)
+
+### Error monitoring (SENTRY_DSN — optional)
+
+ตั้ง `SENTRY_DSN` (รูปแบบ `https://<key>@o<org>.ingest.sentry.io/<project>`)
+→ exceptions จาก webhook/cron ถูก forward เป็น envelope แบบ scrub แล้ว
+(key ที่มี secret/token/api-key → `[redacted]`, mask Bearer, ตัด message
+ยาว 500) · ไม่ตั้ง = log อยู่แค่ console ของ platform · ไม่มี SDK
+dependency

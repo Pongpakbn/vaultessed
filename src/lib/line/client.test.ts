@@ -129,12 +129,17 @@ describe("downloadMessageContent", () => {
 
   it("returns the bytes with the exact content type", async () => {
     const bytes = new Uint8Array([1, 2, 3]);
+    const captured: CapturedRequest[] = [];
     const content = await downloadMessageContent("msg-1", {
-      fetch: fakeFetch([], () => imageResponse(bytes, "image/jpeg")),
+      fetch: fakeFetch(captured, () => imageResponse(bytes, "image/jpeg")),
       env: ENV,
     });
     expect(content.contentType).toBe("image/jpeg");
     expect(Array.from(content.bytes)).toEqual([1, 2, 3]);
+    // Content endpoints live on api-data.line.me — api.line.me 404s.
+    expect(captured[0].url).toBe(
+      "https://api-data.line.me/v2/bot/message/msg-1/content"
+    );
   });
 
   it("rejects unsupported content types (bad_content)", async () => {

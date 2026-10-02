@@ -27,6 +27,7 @@
     "../src/lib/ocr/receipt-ocr.ts",
     "../src/lib/data/expenses-core.ts",
     "../src/lib/data/expense-input-core.ts",
+    "../src/lib/data/income-input-core.ts",
     "../src/lib/data/receipt-expense-core.ts",
     "../src/lib/data/pending-expense-core.ts",
     "../src/lib/data/incomes-core.ts",

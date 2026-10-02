@@ -44,11 +44,15 @@ type StubConfig = {
   profile?: ProfileRow | null;
   expense?: ExpenseRowLike | null;
   updateResult?: ExpenseRowLike | null;
+  prefsRow?: Record<string, unknown> | null;
+  /** Rows for the dashboard-core list read (empty by default). */
+  expenseRows?: ExpenseRowLike[];
 };
 
 type SupabaseCalls = {
   inserts: Record<string, unknown>[];
   updates: { payload: Record<string, unknown>; filters: { column: string; value: unknown }[] }[];
+  prefsUpserts?: Record<string, unknown>[];
 };
 
 function makeSupabaseStub(
@@ -65,6 +69,81 @@ function makeSupabaseStub(
                 data: config.profile ?? null,
                 error: null,
               }),
+            }),
+          }),
+        };
+      }
+      if (table === "line_notification_prefs") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: config.prefsRow ?? null,
+                error: null,
+              }),
+            }),
+          }),
+          upsert: (payload: Record<string, unknown>) => {
+            (calls.prefsUpserts ??= []).push(payload);
+            return {
+              select: () => ({
+                single: async () => ({
+                  data: {
+                    bills_enabled: true,
+                    pending_enabled: true,
+                    ...payload,
+                  },
+                  error: null,
+                }),
+              }),
+            };
+          },
+        };
+      }
+      if (table === "incomes") {
+        // Snapshot reads are empty; the /income write path records
+        // inserts and echoes a stored row.
+        return {
+          select: () => ({
+            eq: () => ({
+              order: async () => ({ data: [], error: null }),
+            }),
+          }),
+          insert: (payload: Record<string, unknown>) => {
+            calls.inserts.push(payload);
+            return {
+              select: () => ({
+                single: async () => ({
+                  data: {
+                    id: "income-1",
+                    ...payload,
+                    amount: String(payload.amount),
+                    created_at: "2026-10-03T10:00:00.000Z",
+                    updated_at: "2026-10-03T10:00:00.000Z",
+                  },
+                  error: null,
+                }),
+              }),
+            };
+          },
+        };
+      }
+      if (table === "recurring_bills" || table === "financial_settings") {
+        // Snapshot reads — empty by default (empty-state paths); the
+        // numbers themselves are covered by dashboard-core tests.
+        if (table === "financial_settings") {
+          return {
+            select: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: null, error: null }),
+              }),
+            }),
+          };
+        }
+        return {
+          select: () => ({
+            eq: () => ({
+              order: async () => ({ data: [], error: null }),
             }),
           }),
         };
@@ -90,11 +169,17 @@ function makeSupabaseStub(
           },
           select: () => ({
             eq: () => ({
+              // pending-expense-core load chain
               eq: () => ({
                 maybeSingle: async () => ({
                   data: config.expense ?? null,
                   error: null,
                 }),
+              }),
+              // dashboard-core selectAll chain
+              order: async () => ({
+                data: config.expenseRows ?? [],
+                error: null,
               }),
             }),
           }),
@@ -189,7 +274,8 @@ function makeDeps(overrides: DepsOverrides = {}): {
   supabaseCalls: SupabaseCalls;
 } {
   const log: DepsLog = { replies: [], downloads: [], extractions: [] };
-  const supabaseCalls = overrides.supabaseCalls ?? { inserts: [], updates: [] };
+  const supabaseCalls =
+    overrides.supabaseCalls ?? { inserts: [], updates: [], prefsUpserts: [] };
   const deps: LineWebhookDeps = {
     reply: async (replyToken, messages) => {
       log.replies.push({ replyToken, messages });
@@ -695,5 +781,138 @@ describe("processLineEvents — resilience", () => {
     ], deps);
 
     expect(log.replies).toHaveLength(0);
+  });
+});
+
+// ---------- UX round: menu / help / summary / bills / income / notify ----------
+
+describe("processLineEvents — Rich Menu actions", () => {
+  it("replies the help guide for menu:help", async () => {
+    const { deps, log } = makeDeps();
+    await processLineEvents([postbackEvent("menu:help")], deps);
+    expect(firstReplyText(log)).toContain("วิธีใช้งาน");
+  });
+
+  it("replies the expense format prompt for menu:add_expense", async () => {
+    const { deps, log } = makeDeps();
+    await processLineEvents([postbackEvent("menu:add_expense")], deps);
+    expect(firstReplyText(log)).toContain("/expense <ยอด> <หมวด> [ร้าน]");
+  });
+
+  it("replies the income format prompt for menu:add_income", async () => {
+    const { deps, log } = makeDeps();
+    await processLineEvents([postbackEvent("menu:add_income")], deps);
+    expect(firstReplyText(log)).toContain("/income <ยอด> <ประเภท>");
+  });
+
+  it("replies the summary EMPTY STATE when the month has no data (no fake numbers)", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    await processLineEvents([postbackEvent("menu:monthly_summary")], deps);
+    expect(firstReplyText(log)).toContain("ยังไม่มีข้อมูลในเดือนนี้");
+  });
+
+  it("replies the linking instruction for menu:monthly_summary when unlinked", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: null } });
+    await processLineEvents([postbackEvent("menu:monthly_summary")], deps);
+    expect(firstReplyText(log)).toContain("ยังไม่ได้เชื่อมบัญชี");
+  });
+
+  it("replies the bills EMPTY STATE when no bills exist", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    await processLineEvents([postbackEvent("menu:upcoming_bills")], deps);
+    expect(firstReplyText(log)).toContain("ไม่มีบิลที่กำลังจะถึงกำหนด");
+  });
+
+  it("ignores foreign menu data (e.g. the URI action) silently", async () => {
+    const { deps, log } = makeDeps();
+    await processLineEvents([postbackEvent("menu:open_dashboard")], deps);
+    expect(log.replies).toHaveLength(0);
+  });
+});
+
+describe("processLineEvents — text commands", () => {
+  it("replies help for /help and ช่วยเหลือ", async () => {
+    const { deps, log } = makeDeps();
+    await processLineEvents([textEvent("/help")], deps);
+    expect(firstReplyText(log)).toContain("วิธีใช้งาน");
+
+    const second = makeDeps();
+    await processLineEvents([textEvent("ช่วยเหลือ")], second.deps);
+    expect(firstReplyText(second.log)).toContain("วิธีใช้งาน");
+  });
+
+  it("replies the same summary for /summary", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    await processLineEvents([textEvent("/summary")], deps);
+    expect(firstReplyText(log)).toContain("สรุปเดือน");
+  });
+
+  it("replies the same bills empty state for /bills", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    await processLineEvents([textEvent("/bills")], deps);
+    expect(firstReplyText(log)).toContain("ไม่มีบิลที่กำลังจะถึงกำหนด");
+  });
+
+  it("creates an income from /income and replies the saved card", async () => {
+    const { deps, log, supabaseCalls } = makeDeps({
+      supabaseConfig: { profile: LINKED_PROFILE },
+    });
+    await processLineEvents([textEvent("/income 45000 เงินเดือน")], deps);
+
+    expect(supabaseCalls.inserts).toHaveLength(1);
+    expect(supabaseCalls.inserts[0]).toMatchObject({
+      user_id: LINKED_PROFILE.id,
+      amount: 45000,
+      income_type: "เงินเดือน",
+      source: "line_text",
+    });
+    expect(firstReplyText(log)).toContain("บันทึกรายรับแล้ว");
+  });
+
+  it("replies income usage for a malformed /income", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    await processLineEvents([textEvent("/income 45000")], deps);
+    expect(firstReplyText(log)).toContain("รูปแบบรายรับไม่ถูกต้อง");
+  });
+
+  it("surfaces the validation message for a bad income type", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    await processLineEvents([textEvent("/income 100 ไม่มีประเภทนี้")], deps);
+    expect(firstReplyText(log)).toContain("ประเภทรายรับไม่ถูกต้อง");
+  });
+
+  it("replies notify status (defaults all ON) for /notify", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    await processLineEvents([textEvent("/notify")], deps);
+    const text = firstReplyText(log);
+    expect(text).toContain("บิลใกล้ถึงกำหนด: เปิด");
+    expect(text).toContain("เตือนสลิปที่รอตรวจสอบ: เปิด");
+  });
+
+  it("toggles one switch with /notify bills off", async () => {
+    const { deps, log, supabaseCalls } = makeDeps({
+      supabaseConfig: { profile: LINKED_PROFILE },
+    });
+    await processLineEvents([textEvent("/notify bills off")], deps);
+
+    expect(supabaseCalls.prefsUpserts).toEqual([
+      { user_id: LINKED_PROFILE.id, bills_enabled: false },
+    ]);
+    const text = firstReplyText(log);
+    expect(text).toContain("ตั้งค่าการแจ้งเตือนแล้ว");
+    expect(text).toContain("บิลใกล้ถึงกำหนด: ปิด");
+    expect(text).toContain("เตือนสลิปที่รอตรวจสอบ: เปิด");
+  });
+
+  it("replies notify usage for malformed switches", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    await processLineEvents([textEvent("/notify บางอย่าง on")], deps);
+    expect(firstReplyText(log)).toContain("รูปแบบไม่ถูกต้อง");
+  });
+
+  it("replies the linking instruction for /notify when unlinked", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: null } });
+    await processLineEvents([textEvent("/notify")], deps);
+    expect(firstReplyText(log)).toContain("ยังไม่ได้เชื่อมบัญชี");
   });
 });

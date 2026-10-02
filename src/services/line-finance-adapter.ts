@@ -36,9 +36,21 @@ import {
   updatePendingExpense as updateForUser,
 } from "@/lib/data/pending-expense-core";
 import type { PendingExpenseEditInput } from "@/lib/data/pending-expense-core";
+import {
+  insertIncomeRow,
+  isIncomesError,
+} from "@/lib/data/incomes-core";
+import { toValidatedIncomeInput } from "@/lib/data/income-input-core";
+import {
+  loadFinanceSnapshot,
+  type FinanceSnapshot,
+} from "@/lib/data/dashboard-core";
+import type { UpcomingBill } from "@/lib/finance-calc";
 import type {
   Expense,
   ExpenseInput,
+  Income,
+  IncomeInput,
 } from "@/types/finance";
 import type { ReceiptExtraction } from "@/lib/ocr/receipt-ocr";
 
@@ -218,6 +230,206 @@ export async function createExpenseFromLine(
     }
     throw error;
   }
+}
+
+// ---------- Income path ----------
+// LineExpenseError is the adapter's single error class — its kinds
+// cover every write path (invalid_input / account_not_linked /
+// / database), income included.
+
+/** Raw fields parsed from a LINE /income text message. */
+export type LineIncomeInput = {
+  amount: number;
+  incomeType: string;
+  note?: string | null;
+  /** YYYY-MM-DD; defaults to today in Asia/Bangkok. */
+  date?: string | null;
+};
+
+/**
+ * Creates an income (source "line_text") for the linked dashboard
+ * user through the shared incomes-core insert — the exact path the
+ * web form and Discord /income use. Incomes have no review step.
+ */
+export async function createIncomeFromLine(
+  supabase: SupabaseClient,
+  lineUserId: string,
+  input: LineIncomeInput,
+  options: { now?: Date } = {}
+): Promise<Income> {
+  if (!lineUserId?.trim()) {
+    throw new LineExpenseError(
+      "invalid_input",
+      "line user id is required (internal error)"
+    );
+  }
+
+  let incomeInput: IncomeInput & { source: string };
+  try {
+    incomeInput = toValidatedIncomeInput(
+      input,
+      options.now ?? new Date(),
+      "line_text"
+    );
+  } catch (error) {
+    if (isIncomesError(error)) {
+      throw new LineExpenseError("invalid_input", error.message);
+    }
+    throw error;
+  }
+
+  const userId = await requireUserIdFromLine(supabase, lineUserId);
+
+  try {
+    return await insertIncomeRow(supabase, userId, incomeInput);
+  } catch (error) {
+    if (isIncomesError(error)) {
+      throw new LineExpenseError(
+        error.kind === "invalid_input" ? "invalid_input" : "database",
+        error.message
+      );
+    }
+    throw error;
+  }
+}
+
+// ---------- Summary / bills (read paths) ----------
+
+/**
+ * The month snapshot (income, confirmed expenses, recorded balance,
+ * safe-to-spend, pending count) from the SAME dashboard-core the
+ * dashboard page uses — numbers can never drift between channels.
+ * Returns null when the LINE user is not linked.
+ */
+export async function getMonthlySummaryForLine(
+  supabase: SupabaseClient,
+  lineUserId: string,
+  monthStart: string,
+  now: Date
+): Promise<FinanceSnapshot | null> {
+  const account = await resolveLinkedLineAccount(supabase, lineUserId);
+  if (!account) return null;
+  return loadFinanceSnapshot(supabase, account.userId, monthStart, now);
+}
+
+/**
+ * The user's upcoming active bills (next due dates). Returns null
+ * when the LINE user is not linked.
+ */
+export async function getUpcomingBillsForLine(
+  supabase: SupabaseClient,
+  lineUserId: string,
+  now: Date
+): Promise<UpcomingBill[] | null> {
+  const account = await resolveLinkedLineAccount(supabase, lineUserId);
+  if (!account) return null;
+  const snapshot = await loadFinanceSnapshot(
+    supabase,
+    account.userId,
+    `${now.toISOString().slice(0, 7)}-01`,
+    now
+  );
+  return snapshot.upcomingBills;
+}
+
+// ---------- Notification preferences ----------
+
+/** Effective switches — a missing prefs row means everything ON. */
+export type LineNotificationPrefs = {
+  billsEnabled: boolean;
+  pendingEnabled: boolean;
+};
+
+/**
+ * Reads the user's notification switches. Unlinked users get null —
+ * the caller replies with the linking instruction instead.
+ */
+export async function getLineNotificationPrefs(
+  supabase: SupabaseClient,
+  lineUserId: string
+): Promise<LineNotificationPrefs | null> {
+  const account = await resolveLinkedLineAccount(supabase, lineUserId);
+  if (!account) return null;
+
+  const { data, error } = await supabase
+    .from("line_notification_prefs")
+    .select("bills_enabled, pending_enabled")
+    .eq("user_id", account.userId)
+    .maybeSingle();
+  if (error) {
+    throw new LineExpenseError(
+      "database",
+      `notification prefs lookup failed: ${describeError(error)}`
+    );
+  }
+  if (!data) return { billsEnabled: true, pendingEnabled: true };
+  const row = data as { bills_enabled: boolean | null; pending_enabled: boolean | null };
+  return {
+    billsEnabled: row.bills_enabled ?? true,
+    pendingEnabled: row.pending_enabled ?? true,
+  };
+}
+
+/**
+ * Upserts the user's switches (partial — only provided keys change).
+ */
+export async function setLineNotificationPrefs(
+  supabase: SupabaseClient,
+  lineUserId: string,
+  changes: { billsEnabled?: boolean; pendingEnabled?: boolean }
+): Promise<LineNotificationPrefs> {
+  const account = await resolveLinkedLineAccount(supabase, lineUserId);
+  if (!account) {
+    throw new LineExpenseError(
+      "account_not_linked",
+      "กรุณาเชื่อมบัญชี LINE กับ Dashboard ก่อน"
+    );
+  }
+
+  const { data, error } = await supabase
+    .from("line_notification_prefs")
+    .upsert({
+      user_id: account.userId,
+      ...(changes.billsEnabled == null ? {} : { bills_enabled: changes.billsEnabled }),
+      ...(changes.pendingEnabled == null
+        ? {}
+        : { pending_enabled: changes.pendingEnabled }),
+    })
+    .select("bills_enabled, pending_enabled")
+    .single();
+  if (error) {
+    throw new LineExpenseError(
+      "database",
+      `notification prefs write failed: ${describeError(error)}`
+    );
+  }
+  const row = data as { bills_enabled: boolean | null; pending_enabled: boolean | null };
+  return {
+    billsEnabled: row.bills_enabled ?? true,
+    pendingEnabled: row.pending_enabled ?? true,
+  };
+}
+
+// ---------- Cron-side listing (service-role only) ----------
+
+/** Every linked account — the scheduled job's worklist. */
+export async function listLinkedLineAccounts(
+  supabase: SupabaseClient
+): Promise<{ userId: string; lineUserId: string }[]> {
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, line_user_id")
+    .not("line_user_id", "is", null);
+  if (error) {
+    throw new LineExpenseError(
+      "database",
+      `linked accounts lookup failed: ${describeError(error)}`
+    );
+  }
+  return (data as { id: string; line_user_id: string }[]).map((row) => ({
+    userId: row.id,
+    lineUserId: row.line_user_id,
+  }));
 }
 
 // ---------- Receipt path ----------

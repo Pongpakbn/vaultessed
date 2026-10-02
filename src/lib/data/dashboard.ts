@@ -1,7 +1,9 @@
 // Dashboard data layer — the ONLY module the dashboard page asks for
-// data. Every metric below is computed from the authenticated user's
-// own rows (the per-table data layers + RLS scope everything), so no
-// user_id ever comes from a form or request body.
+// data. The one-shot loader (getDashboardData) delegates the shared
+// month metrics to dashboard-core.loadFinanceSnapshot — the exact same
+// implementation the LINE summary uses — and adds the budget
+// summaries the page renders. Single-metric helpers below stay on the
+// per-table data layers (browser client, RLS-scoped).
 //
 // Month filtering: `monthStart` is a "YYYY-MM-01" value (mid-month
 // values are normalized); rows match when their date's "YYYY-MM" key
@@ -10,24 +12,26 @@
 // Status rules (spec): expense totals include ONLY status =
 // "confirmed" — pending and cancelled never count.
 
-import { getExpenses } from "@/lib/data/expenses";
+import { getExpenses, ExpensesError } from "@/lib/data/expenses";
 import { getIncomes } from "@/lib/data/incomes";
+import { getUpcomingBills as fetchUpcomingBills } from "@/lib/data/recurring-bills";
+import { getBudgetSummaries } from "@/lib/data/budgets";
+import { totalIncomes, type UpcomingBill } from "@/lib/finance-calc";
 import {
-  getRecurringBills,
-  getUpcomingBills as fetchUpcomingBills,
-} from "@/lib/data/recurring-bills";
-import {
-  getBudgetSummaries,
-} from "@/lib/data/budgets";
-import { getFinancialSettings } from "@/lib/data/financial-settings";
-import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
-import { totalIncomes } from "@/lib/finance-calc";
-import type { BudgetSummary, FinancialSettings, SafeToSpendResult } from "@/types/finance";
-import type { UpcomingBill } from "@/lib/finance-calc";
-import type { Expense, Income } from "@/types/finance";
+  loadFinanceSnapshot,
+  type CategoryExpenseSummary as CoreCategoryExpenseSummary,
+} from "@/lib/data/dashboard-core";
+import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
+import type {
+  BudgetSummary,
+  Expense,
+  FinancialSettings,
+  Income,
+  SafeToSpendResult,
+} from "@/types/finance";
 
-/** Confirmed-expense total per category, highest first. */
-export type CategoryExpenseSummary = { category: string; total: number };
+export type { CategoryExpenseSummary } from "@/lib/data/dashboard-core";
 
 /** Everything the dashboard renders, from a single per-table fetch. */
 export type DashboardData = {
@@ -40,7 +44,7 @@ export type DashboardData = {
    *  ที่บันทึก" — explicitly NOT a real bank balance). */
   monthlyBalance: number;
   /** Metric 4 — confirmed expenses grouped by category, desc. */
-  categoryExpense: CategoryExpenseSummary[];
+  categoryExpense: CoreCategoryExpenseSummary[];
   /** Metric 5 — newest expenses first, capped. */
   recentExpenses: Expense[];
   /** Metric 6 — pending expenses awaiting review. */
@@ -137,7 +141,7 @@ export async function getUpcomingBills(limit = 4): Promise<UpcomingBill[]> {
 /** Metric 4 — confirmed expenses of the month grouped by category. */
 export async function getCategoryExpenseSummary(
   monthStart: string
-): Promise<CategoryExpenseSummary[]> {
+): Promise<CoreCategoryExpenseSummary[]> {
   const month = normalizeMonthStart(monthStart);
   const expenses = await getExpenses();
   const totals = new Map<string, number>();
@@ -169,69 +173,40 @@ export async function getBudgetSummary(
 /**
  * Loads every dashboard metric for the selected month with ONE fetch
  * per table (expenses, incomes, bills, budgets) instead of one per
- * metric. Everything is scoped to the signed-in user by RLS.
+ * metric. Everything is scoped to the signed-in user by RLS, and the
+ * month metrics come from the shared dashboard-core — the same code
+ * the LINE monthly summary runs.
  */
 export async function getDashboardData(
   monthStart: string
 ): Promise<DashboardData> {
   const month = normalizeMonthStart(monthStart);
 
-  const [expenses, incomes, upcomingBills, budgetSummary, financialSettings, bills] =
-    await Promise.all([
-      getExpenses(),
-      getIncomes(),
-      fetchUpcomingBills(new Date(), 4),
-      getBudgetSummaries(month),
-      getFinancialSettings(),
-      getRecurringBills(),
-    ]);
-
-  const monthIncomes = incomes.filter((i) => isSameMonth(i.incomeDate, month));
-  const confirmedMonthExpenses = expenses.filter(
-    (e) => e.status === "confirmed" && isSameMonth(e.expenseDate, month)
-  );
-
-  const monthlyIncome = totalIncomes(monthIncomes);
-  const monthlyExpense = confirmedMonthExpenses.reduce(
-    (sum, e) => sum + e.amount,
-    0
-  );
-
-  const totals = new Map<string, number>();
-  for (const expense of confirmedMonthExpenses) {
-    totals.set(
-      expense.category,
-      (totals.get(expense.category) ?? 0) + expense.amount
-    );
+  // Mirrors the per-table layers: no Supabase credentials → typed
+  // not_configured error, never a fake snapshot.
+  const client = getSupabaseBrowserClient();
+  if (!client) {
+    throw new ExpensesError("not_configured", SUPABASE_NOT_CONFIGURED_MESSAGE);
   }
-  const categoryExpense: CategoryExpenseSummary[] = [...totals.entries()]
-    .map(([category, total]) => ({ category, total }))
-    .sort((a, b) => b.total - a.total);
 
-  const newest = sortByNewest(expenses);
+  const [snapshot, budgetSummary] = await Promise.all([
+    loadFinanceSnapshot(client, null, month, new Date()),
+    getBudgetSummaries(month),
+  ]);
 
   return {
     monthStart: month,
-    monthlyIncome,
-    monthlyExpense,
-    monthlyBalance: monthlyIncome - monthlyExpense,
-    categoryExpense,
-    recentExpenses: newest.slice(0, 5),
-    pendingExpenses: newest.filter((e) => e.status === "pending"),
-    upcomingBills,
+    monthlyIncome: snapshot.monthlyIncome,
+    monthlyExpense: snapshot.monthlyExpense,
+    monthlyBalance: snapshot.monthlyBalance,
+    categoryExpense: snapshot.categoryExpense,
+    recentExpenses: sortByNewest(snapshot.expenses).slice(0, 5),
+    pendingExpenses: snapshot.pendingExpenses,
+    upcomingBills: snapshot.upcomingBills,
     budgetSummary,
-    expenses,
-    incomes,
-    financialSettings,
-    safeToSpend: financialSettings
-      ? calculateSafeToSpend({
-          currentBalance: financialSettings.currentBalance,
-          safetyBuffer: financialSettings.safetyBuffer,
-          nextIncomeDate: financialSettings.nextIncomeDate,
-          nextIncomeAmount: financialSettings.nextIncomeAmount,
-          bills, // active/inactive + dueDay from the real recurring bills
-          now: new Date(),
-        })
-      : null,
+    expenses: snapshot.expenses,
+    incomes: snapshot.incomes,
+    financialSettings: snapshot.financialSettings,
+    safeToSpend: snapshot.safeToSpend,
   };
 }

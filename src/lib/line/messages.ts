@@ -6,7 +6,11 @@
 // text messages (optionally with quick replies) are used this round.
 
 import { formatThaiDate } from "@/lib/dates";
-import type { Expense } from "@/types/finance";
+import { formatMonthLabel } from "@/lib/format";
+import type { Expense, Income } from "@/types/finance";
+import type { UpcomingBill } from "@/lib/finance-calc";
+import type { FinanceSnapshot } from "@/lib/data/dashboard-core";
+import type { LineNotificationPrefs } from "@/services/line-finance-adapter";
 
 import { buildPostbackData } from "./postback";
 
@@ -65,8 +69,12 @@ function reviewQuickReply(expenseId: string): LineQuickReply {
   };
 }
 
+/** ฿ with thousands separators — e.g. ฿45,000.00 */
 function baht(amount: number): string {
-  return `฿${amount.toFixed(2)}`;
+  return `฿${amount.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }
 
 function percent(confidence: number | null | undefined): string {
@@ -267,4 +275,226 @@ export function expenseAlreadyActionedMessage(): LineTextMessage {
     type: "text",
     text: "รายการนี้ถูกดำเนินการไปแล้ว",
   };
+}
+
+// ---------- UX round: menu / help / summary / bills / income / notify ----------
+
+/** Full usage guide — the menu:help answer and /help reply. */
+export function helpMessage(appUrl: string): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      "📖 วิธีใช้งาน",
+      "",
+      "บันทึกรายจ่าย (ยืนยันทันที)",
+      "• /expense 120 อาหาร ร้านกาแฟ",
+      "• อาหาร 120",
+      "",
+      "บันทึกรายรับ",
+      "• /income 45000 เงินเดือน",
+      "",
+      "ส่งรูปใบเสร็จ/สลิป มาได้เลย — ระบบอ่านแล้วให้กดยืนยัน",
+      "",
+      "คำสั่งอื่น ๆ",
+      "• /summary — สรุปเดือนนี้",
+      "• /bills — บิลใกล้ถึงกำหนด",
+      "• /edit <id> <ยอด> <หมวด> [ร้าน] — แก้ไขรายการที่รอตรวจสอบ",
+      "• /notify — ดู/ตั้งค่าการแจ้งเตือน (เช่น /notify bills off)",
+      "",
+      `ดูข้อมูลทั้งหมด: ${appUrl || "(ตั้ง NEXT_PUBLIC_APP_URL)"}`,
+      "หรือกดปุ่มที่แถบเมนูด้านล่างแทนก็ได้",
+    ].join("\n"),
+  };
+}
+
+/** Menu tap → guide the user into the matching message format. */
+export function addExpensePromptMessage(): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      "กรอกรายจ่ายจากข้อความเลย:",
+      "",
+      "/expense <ยอด> <หมวด> [ร้าน]",
+      "เช่น /expense 120 อาหาร ร้านกาแฟ",
+      "หรือแบบสั้น: อาหาร 120",
+      "",
+      "ส่งรูปสลิปมาก็ได้ ระบบจะอ่านให้แล้วรอคุณยืนยัน",
+    ].join("\n"),
+  };
+}
+
+/** Menu tap → income format guide. */
+export function addIncomePromptMessage(): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      "กรอกรายรับจากข้อความเลย:",
+      "",
+      "/income <ยอด> <ประเภท> [โน้ต]",
+      "เช่น /income 45000 เงินเดือน",
+      "",
+      `ประเภทที่รองรับ: เงินเดือน, โบนัส, ฟรีแลนซ์, ขายของ, ดอกเบี้ย/เงินปันผล, อื่น ๆ`,
+    ].join("\n"),
+  };
+}
+
+/** Empty-state rule: no data is shown as no data — never fake zeros
+ *  dressed up as a summary. */
+export function summaryMessage(snap: FinanceSnapshot): LineTextMessage {
+  const hasAny =
+    snap.monthlyIncome !== 0 || snap.monthlyExpense !== 0 ||
+    snap.pendingExpenses.length > 0;
+
+  const lines = [
+    `📊 สรุปเดือน${formatMonthLabel(snap.monthStart.slice(0, 7))}`,
+    "",
+  ];
+
+  if (!hasAny) {
+    lines.push("ยังไม่มีข้อมูลในเดือนนี้", "", "เริ่มบันทึกด้วยข้อความ เช่น อาหาร 120 หรือส่งรูปสลิปมาได้เลย");
+    return { type: "text", text: lines.join("\n") };
+  }
+
+  lines.push(
+    `รายรับ: ${baht(snap.monthlyIncome)}`,
+    `รายจ่าย (ยืนยันแล้ว): ${baht(snap.monthlyExpense)}`,
+    `คงเหลือจากรายการ: ${baht(snap.monthlyBalance)}`
+  );
+
+  if (snap.pendingExpenses.length > 0) {
+    lines.push(`รอตรวจสอบ: ${snap.pendingExpenses.length} รายการ`);
+  }
+
+  if (snap.safeToSpend) {
+    const status =
+      snap.safeToSpend.status === "safe"
+        ? "ปลอดภัย"
+        : snap.safeToSpend.status === "caution"
+          ? "ควรระวัง"
+          : "เสี่ยงเกินงบ";
+    lines.push(
+      `ใช้ได้สบาย ๆ (Safe to Spend): ${baht(snap.safeToSpend.safeToSpend)} — ${status}`
+    );
+  } else {
+    lines.push("", "ยังไม่ได้ตั้งค่า Safe to Spend (ตั้งได้บนหน้าเว็บ → การตั้งค่าทางการเงิน)");
+  }
+
+  return { type: "text", text: lines.join("\n") };
+}
+
+/** Upcoming bills list — empty state included. */
+export function billsMessage(bills: UpcomingBill[]): LineTextMessage {
+  if (bills.length === 0) {
+    return {
+      type: "text",
+      text: "ไม่มีบิลที่กำลังจะถึงกำหนด (เพิ่มบิลรายเดือนได้บนหน้าเว็บ → บิลรายเดือน)",
+    };
+  }
+  const lines = ["🔔 บิลใกล้ถึงกำหนด", ""];
+  for (const bill of bills) {
+    const when =
+      bill.daysUntil === 0
+        ? "วันนี้"
+        : `อีก ${bill.daysUntil} วัน (${formatThaiDate(bill.nextDueDate)})`;
+    lines.push(`• ${bill.name} — ${baht(bill.amount)} · ${when}`);
+  }
+  return { type: "text", text: lines.join("\n") };
+}
+
+/** Income saved card. */
+export function incomeSavedMessage(income: Income): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      "บันทึกรายรับแล้ว",
+      "",
+      `จำนวนเงิน: ${baht(income.amount)}`,
+      `วันที่: ${formatThaiDate(income.incomeDate)}`,
+      `ประเภท: ${income.incomeType}`,
+    ].join("\n"),
+  };
+}
+
+/** Malformed /income. */
+export function incomeUsageMessage(): LineTextMessage {
+  return {
+    type: "text",
+    text: 'รูปแบบรายรับไม่ถูกต้อง — ใช้ /income <ยอด> <ประเภท> [โน้ต] เช่น /income 45000 เงินเดือน',
+  };
+}
+
+function notifyLabel(prefs: LineNotificationPrefs): string {
+  return [
+    `• บิลใกล้ถึงกำหนด: ${prefs.billsEnabled ? "เปิด" : "ปิด"}`,
+    `• เตือนสลิปที่รอตรวจสอบ: ${prefs.pendingEnabled ? "เปิด" : "ปิด"}`,
+  ].join("\n");
+}
+
+/** /notify — current switches. */
+export function notifyStatusMessage(
+  prefs: LineNotificationPrefs
+): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      "🔔 การแจ้งเตือน",
+      "",
+      notifyLabel(prefs),
+      "",
+      "เปลี่ยนได้ด้วย /notify bills on|off · /notify pending on|off · /notify on|off",
+    ].join("\n"),
+  };
+}
+
+/** After a successful switch change. */
+export function notifyUpdatedMessage(
+  prefs: LineNotificationPrefs
+): LineTextMessage {
+  return {
+    type: "text",
+    text: ["ตั้งค่าการแจ้งเตือนแล้ว", "", notifyLabel(prefs)].join("\n"),
+  };
+}
+
+/** Malformed /notify. */
+export function notifyUsageMessage(): LineTextMessage {
+  return {
+    type: "text",
+    text: 'รูปแบบไม่ถูกต้อง — ใช้ /notify · /notify on|off · /notify bills on|off · /notify pending on|off',
+  };
+}
+
+// ---------- Scheduled notifications (push digests) ----------
+
+/** Bills-due digest pushed when a bill is within the lead window. */
+export function billReminderMessage(
+  bills: UpcomingBill[]
+): LineTextMessage {
+  const lines = ["🔔 บิลใกล้ถึงกำหนด", ""];
+  for (const bill of bills) {
+    const when =
+      bill.daysUntil === 0
+        ? "วันนี้"
+        : `อีก ${bill.daysUntil} วัน (${formatThaiDate(bill.nextDueDate)})`;
+    lines.push(`• ${bill.name} — ${baht(bill.amount)} · ${when}`);
+  }
+  lines.push("", "ดูค่าใช้จ่ายได้ที่หน้า Dashboard หรือพิมพ์ /bills");
+  return { type: "text", text: lines.join("\n") };
+}
+
+/** Pending-receipt digest pushed when a receipt has waited >24h. */
+export function pendingReminderMessage(
+  expenses: Expense[]
+): LineTextMessage {
+  const lines = [
+    "⏰ มีสลิปที่รอตรวจสอบ",
+    "",
+    ...expenses.map(
+      (expense) =>
+        `• ${formatThaiDate(expense.expenseDate)} ${baht(expense.amount)} ${expense.category}`
+    ),
+    "",
+    "กดปุ่มด้านล่างเพื่อยืนยัน หรือพิมพ์ /summary เพื่อดูรายการทั้งหมด",
+  ];
+  return { type: "text", text: lines.join("\n") };
 }

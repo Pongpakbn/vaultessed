@@ -10,9 +10,15 @@ import {
   cancelPendingExpenseForLineUser,
   confirmPendingExpenseForLineUser,
   createExpenseFromLine,
+  createIncomeFromLine,
   createPendingExpenseFromLine,
+  getLineNotificationPrefs,
+  getMonthlySummaryForLine,
+  getUpcomingBillsForLine,
   isLineExpenseError,
   isPendingExpenseError,
+  listLinkedLineAccounts,
+  setLineNotificationPrefs,
   toExpenseInputFromLine,
   updatePendingExpenseForLineUser,
 } from "./line-finance-adapter";
@@ -452,5 +458,323 @@ describe("updatePendingExpenseForLineUser", () => {
       isPendingExpenseError(error) && error.kind === "invalid_input"
     );
     expect(calls.updates).toHaveLength(0);
+  });
+});
+
+// ---------- UX-round functions (income / summary / prefs / listing) ----------
+
+type Row = Record<string, unknown>;
+
+type DbStubOptions = {
+  profiles: Row[];
+  incomesRows?: Row[];
+  expensesRows?: Row[];
+  billRows?: Row[];
+  settingsRow?: Row | null;
+  prefsRow?: Row | null;
+};
+
+type DbCalls = { inserts: { table: string; payload: Row }[]; upserts: Row[] };
+
+function makeDbStub(
+  options: DbStubOptions,
+  calls: DbCalls = { inserts: [], upserts: [] }
+): SupabaseClient {
+  const filterable = (rows: Row[]) => {
+    let filtered = rows;
+    const query: Record<string, unknown> = {
+      eq: (column: string, value: unknown) => {
+        filtered = filtered.filter((r) => r[column] === value);
+        return query;
+      },
+      not: (column: string, _op: string, value: unknown) => {
+        filtered = filtered.filter((r) => r[column] !== value);
+        return query;
+      },
+      order: async () => ({ data: filtered, error: null }),
+      maybeSingle: async () => ({ data: filtered[0] ?? null, error: null }),
+      // Real PostgREST builders are thenable — awaiting a chain that
+      // ends at .not() must resolve to { data, error }.
+      then: (resolve: (value: unknown) => unknown) =>
+        Promise.resolve().then(() => resolve({ data: filtered, error: null })),
+    };
+    return query;
+  };
+
+  const stub = {
+    from(table: string) {
+      if (table === "profiles") {
+        return { select: () => filterable(options.profiles) };
+      }
+      if (table === "line_notification_prefs") {
+        return {
+          select: () => filterable(options.prefsRow ? [options.prefsRow] : []),
+          upsert: (payload: Row) => {
+            calls.upserts.push(payload);
+            return {
+              select: () => ({
+                single: async () => ({
+                  data: { bills_enabled: true, pending_enabled: true, ...payload },
+                  error: null,
+                }),
+              }),
+            };
+          },
+        };
+      }
+      if (table === "financial_settings") {
+        return {
+          select: () =>
+            filterable(options.settingsRow ? [options.settingsRow] : []),
+        };
+      }
+      if (table === "incomes") {
+        return {
+          select: () => filterable(options.incomesRows ?? []),
+          insert: (payload: Row) => {
+            calls.inserts.push({ table, payload });
+            return {
+              select: () => ({
+                single: async () => ({
+                  data: {
+                    id: "income-1",
+                    ...payload,
+                    amount: String(payload.amount),
+                    created_at: "2026-10-03T10:00:00.000Z",
+                    updated_at: "2026-10-03T10:00:00.000Z",
+                  },
+                  error: null,
+                }),
+              }),
+            };
+          },
+        };
+      }
+      // expenses / recurring_bills — read-only for these tests
+      return {
+        select: () =>
+          filterable(
+            table === "expenses"
+              ? (options.expensesRows ?? [])
+              : (options.billRows ?? [])
+          ),
+      };
+    },
+  };
+  return stub as unknown as SupabaseClient;
+}
+
+const LINKED_PROFILE_ROW: Row = {
+  id: LINKED_PROFILE.id,
+  display_name: "แม็กซ์",
+  line_user_id: LINE_USER_ID,
+};
+
+const UX_NOW = new Date("2026-10-03T03:00:00.000Z");
+
+describe("createIncomeFromLine", () => {
+  it("inserts a line_text income for the linked user", async () => {
+    const calls: DbCalls = { inserts: [], upserts: [] };
+    const supabase = makeDbStub({ profiles: [LINKED_PROFILE_ROW] }, calls);
+
+    const income = await createIncomeFromLine(
+      supabase,
+      LINE_USER_ID,
+      { amount: 45000, incomeType: "เงินเดือน" },
+      { now: UX_NOW }
+    );
+
+    expect(calls.inserts).toHaveLength(1);
+    expect(calls.inserts[0].payload).toMatchObject({
+      user_id: LINKED_PROFILE.id,
+      amount: 45000,
+      income_type: "เงินเดือน",
+      income_date: "2026-10-03",
+      source: "line_text",
+    });
+    expect(income.source).toBe("line_text");
+  });
+
+  it("rejects an unknown income type before any DB roundtrip", async () => {
+    const calls: DbCalls = { inserts: [], upserts: [] };
+    const supabase = makeDbStub({ profiles: [LINKED_PROFILE_ROW] }, calls);
+
+    await expect(
+      createIncomeFromLine(supabase, LINE_USER_ID, {
+        amount: 100,
+        incomeType: "ไม่มีประเภทนี้",
+      })
+    ).rejects.toSatisfy((error: unknown) =>
+      isLineExpenseError(error) && error.kind === "invalid_input"
+    );
+    expect(calls.inserts).toHaveLength(0);
+  });
+
+  it("writes nothing when not linked", async () => {
+    const calls: DbCalls = { inserts: [], upserts: [] };
+    const supabase = makeDbStub({ profiles: [] }, calls);
+
+    await expect(
+      createIncomeFromLine(supabase, LINE_USER_ID, {
+        amount: 100,
+        incomeType: "อื่น ๆ",
+      })
+    ).rejects.toSatisfy((error: unknown) =>
+      isLineExpenseError(error) && error.kind === "account_not_linked"
+    );
+    expect(calls.inserts).toHaveLength(0);
+  });
+});
+
+describe("getMonthlySummaryForLine", () => {
+  function summaryTables(): DbStubOptions {
+    return {
+      profiles: [LINKED_PROFILE_ROW],
+      expensesRows: [
+        {
+          id: "e1", user_id: LINKED_PROFILE.id, amount: "120.00",
+          merchant_name: null, expense_date: "2026-10-02", category: "อาหาร",
+          payment_method: null, source: "line_text", status: "confirmed",
+          note: null, ai_confidence: null,
+          created_at: "2026-10-02T10:00:00.000Z", updated_at: "2026-10-02T10:00:00.000Z",
+        },
+        {
+          id: "e2", user_id: LINKED_PROFILE.id, amount: "500.00",
+          merchant_name: null, expense_date: "2026-10-03", category: "บิล",
+          payment_method: null, source: "line_receipt", status: "pending",
+          note: null, ai_confidence: null,
+          created_at: "2026-10-03T10:00:00.000Z", updated_at: "2026-10-03T10:00:00.000Z",
+        },
+      ],
+      incomesRows: [
+        {
+          id: "i1", user_id: LINKED_PROFILE.id, amount: "45000",
+          income_date: "2026-10-01", income_type: "เงินเดือน", source: "web",
+          note: null,
+          created_at: "2026-10-01T10:00:00.000Z", updated_at: "2026-10-01T10:00:00.000Z",
+        },
+      ],
+      billRows: [
+        {
+          id: "b1", user_id: LINKED_PROFILE.id, name: "ค่าไฟ", amount: "800",
+          due_day: 28, category: "บิล", is_active: true,
+          created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+      settingsRow: {
+        id: "f1", user_id: LINKED_PROFILE.id, current_balance: "10000",
+        safety_buffer: "2000", next_income_date: "2026-11-01",
+        next_income_amount: "45000",
+        created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z",
+      },
+    };
+  }
+
+  it("returns the dashboard-core snapshot for a linked user", async () => {
+    const supabase = makeDbStub(summaryTables());
+
+    const snap = await getMonthlySummaryForLine(
+      supabase, LINE_USER_ID, "2026-10-01", UX_NOW
+    );
+
+    expect(snap).not.toBeNull();
+    expect(snap?.monthlyIncome).toBe(45000);
+    expect(snap?.monthlyExpense).toBe(120); // confirmed only
+    expect(snap?.pendingExpenses).toHaveLength(1);
+    expect(snap?.safeToSpend?.safeToSpend).toBe(52200);
+  });
+
+  it("returns null (not an error) when not linked", async () => {
+    const supabase = makeDbStub({ profiles: [] });
+    expect(
+      await getMonthlySummaryForLine(supabase, LINE_USER_ID, "2026-10-01", UX_NOW)
+    ).toBeNull();
+  });
+});
+
+describe("getUpcomingBillsForLine", () => {
+  it("returns active upcoming bills for a linked user", async () => {
+    const supabase = makeDbStub({
+      profiles: [LINKED_PROFILE_ROW],
+      billRows: [
+        {
+          id: "b1", user_id: LINKED_PROFILE.id, name: "ค่าไฟ", amount: "800",
+          due_day: 28, category: "บิล", is_active: true,
+          created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z",
+        },
+        {
+          id: "b2", user_id: LINKED_PROFILE.id, name: "เน็ตเก่า", amount: "599",
+          due_day: 5, category: "บิล", is_active: false,
+          created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z",
+        },
+      ],
+    });
+
+    const bills = await getUpcomingBillsForLine(supabase, LINE_USER_ID, UX_NOW);
+
+    expect(bills?.map((b) => b.name)).toEqual(["ค่าไฟ"]);
+    expect(bills?.[0].nextDueDate).toBe("2026-10-28");
+  });
+});
+
+describe("notification prefs", () => {
+  it("defaults to all-enabled when no prefs row exists", async () => {
+    const supabase = makeDbStub({ profiles: [LINKED_PROFILE_ROW], prefsRow: null });
+    expect(await getLineNotificationPrefs(supabase, LINE_USER_ID)).toEqual({
+      billsEnabled: true,
+      pendingEnabled: true,
+    });
+  });
+
+  it("reads stored switches", async () => {
+    const supabase = makeDbStub({
+      profiles: [LINKED_PROFILE_ROW],
+      prefsRow: {
+        user_id: LINKED_PROFILE.id,
+        bills_enabled: false,
+        pending_enabled: true,
+      },
+    });
+    expect(await getLineNotificationPrefs(supabase, LINE_USER_ID)).toEqual({
+      billsEnabled: false,
+      pendingEnabled: true,
+    });
+  });
+
+  it("upserts partial changes", async () => {
+    const calls: DbCalls = { inserts: [], upserts: [] };
+    const supabase = makeDbStub({ profiles: [LINKED_PROFILE_ROW] }, calls);
+
+    const prefs = await setLineNotificationPrefs(supabase, LINE_USER_ID, {
+      billsEnabled: false,
+    });
+
+    expect(calls.upserts).toEqual([
+      { user_id: LINKED_PROFILE.id, bills_enabled: false },
+    ]);
+    expect(prefs).toEqual({ billsEnabled: false, pendingEnabled: true });
+  });
+
+  it("returns null for unlinked users (caller replies linking info)", async () => {
+    const supabase = makeDbStub({ profiles: [] });
+    expect(await getLineNotificationPrefs(supabase, LINE_USER_ID)).toBeNull();
+  });
+});
+
+describe("listLinkedLineAccounts", () => {
+  it("lists every linked account, ignoring unlinked profiles", async () => {
+    const supabase = makeDbStub({
+      profiles: [
+        { id: "u1", display_name: "a", line_user_id: "U1" },
+        { id: "u2", display_name: "b", line_user_id: null },
+        { id: "u3", display_name: "c", line_user_id: "U3" },
+      ],
+    });
+
+    const accounts = await listLinkedLineAccounts(supabase);
+    expect(accounts).toEqual([
+      { userId: "u1", lineUserId: "U1" },
+      { userId: "u3", lineUserId: "U3" },
+    ]);
   });
 });

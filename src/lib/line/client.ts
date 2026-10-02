@@ -69,6 +69,11 @@ export const ALLOWED_IMAGE_CONTENT_TYPES: readonly string[] = [
 
 const API_BASE = "https://api.line.me/v2/bot";
 
+// Content upload/download endpoints live on a SEPARATE host —
+// confirmed against the Messaging API reference (and the hard way:
+// api.line.me answers 404 there).
+const DATA_API_BASE = "https://api-data.line.me/v2/bot";
+
 // ---------- Shared fetch runner ----------
 
 export type LineClientOptions = {
@@ -150,6 +155,48 @@ export async function replyMessage(
   }
 }
 
+// ---------- Push API ----------
+
+/**
+ * Sends a proactive message via the Push API — used ONLY by the
+ * scheduled notifications (bills / pending reminders). Push messages
+ * count toward the official account's monthly message quota, so the
+ * notification job sends at most one digest per user per day; reply
+ * messages (the webhook's path) stay unlimited.
+ */
+export async function pushMessage(
+  toUserId: string,
+  messages: LineTextMessage[],
+  options: LineClientOptions & { env?: LineEnv } = {}
+): Promise<void> {
+  const env = options.env ?? getLineEnv();
+  if (!env) {
+    throw new LineApiError(
+      "not_configured",
+      "LINE_CHANNEL_ACCESS_TOKEN is not set — push is unavailable"
+    );
+  }
+
+  const response = await fetchWithTimeout(
+    `${API_BASE}/message/push`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ to: toUserId, messages }),
+    },
+    env.channelAccessToken,
+    { ...options, timeoutMs: options.timeoutMs ?? REPLY_TIMEOUT_MS }
+  );
+
+  if (!response.ok) {
+    // Status only — the body may echo credentials, never surface it.
+    throw new LineApiError(
+      "http_error",
+      `LINE push failed (HTTP ${response.status})`
+    );
+  }
+}
+
 // ---------- Message Content API ----------
 
 export type LineMessageContent = {
@@ -178,7 +225,7 @@ export async function downloadMessageContent(
   }
 
   const response = await fetchWithTimeout(
-    `${API_BASE}/message/${encodeURIComponent(messageId)}/content`,
+    `${DATA_API_BASE}/message/${encodeURIComponent(messageId)}/content`,
     { method: "GET" },
     env.channelAccessToken,
     { ...options, timeoutMs: options.timeoutMs ?? CONTENT_TIMEOUT_MS }
