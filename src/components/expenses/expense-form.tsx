@@ -35,7 +35,13 @@ import type {
   ExpenseStatus,
 } from "@/types/finance";
 
-const SOURCE_OPTIONS: ExpenseSource[] = ["web", "discord_text", "discord_receipt"];
+const SOURCE_OPTIONS: ExpenseSource[] = [
+  "web",
+  "discord_text",
+  "discord_receipt",
+  "line_text",
+  "line_receipt",
+];
 const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
 
 type FormErrors = {

@@ -108,5 +108,9 @@ export function formatSource(source: ExpenseSource): string {
       return "Discord (ข้อความ)";
     case "discord_receipt":
       return "Discord (สลิป)";
+    case "line_text":
+      return "LINE (ข้อความ)";
+    case "line_receipt":
+      return "LINE (สลิป)";
   }
 }
