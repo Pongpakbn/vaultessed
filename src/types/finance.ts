@@ -2,7 +2,12 @@
 
 export type ExpenseStatus = "pending" | "confirmed" | "cancelled";
 
-export type ExpenseSource = "web" | "discord_text" | "discord_receipt";
+export type ExpenseSource =
+  | "web"
+  | "discord_text"
+  | "discord_receipt"
+  | "line_text"
+  | "line_receipt";
 
 export type Expense = {
   id: string;
@@ -16,6 +21,8 @@ export type Expense = {
   source: ExpenseSource;
   status: ExpenseStatus;
   note: string | null;
+  /** OCR/vision extraction confidence 0–1; null for non-receipt rows. */
+  aiConfidence?: number | null;
   /** ISO datetime */
   createdAt: string;
   /** ISO datetime — set by the DB trigger on every update (DB rows only). */

@@ -19,5 +19,17 @@
       "@shared/*": ["../src/*"]
     }
   },
-  "include": ["src/**/*", "../src/lib/constants.ts", "../src/lib/supabase/env.ts", "../src/lib/data/expenses-core.ts", "../src/lib/data/incomes-core.ts", "../src/types/finance.ts"]
+  "include": [
+    "src/**/*",
+    "../src/lib/constants.ts",
+    "../src/lib/supabase/env.ts",
+    "../src/lib/dates.ts",
+    "../src/lib/ocr/receipt-ocr.ts",
+    "../src/lib/data/expenses-core.ts",
+    "../src/lib/data/expense-input-core.ts",
+    "../src/lib/data/receipt-expense-core.ts",
+    "../src/lib/data/pending-expense-core.ts",
+    "../src/lib/data/incomes-core.ts",
+    "../src/types/finance.ts"
+  ]
 }

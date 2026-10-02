@@ -5,6 +5,8 @@
 //   • the Discord bot (discord-bot/src/services/expense-service.ts —
 //     server-side service-role client, user_id resolved exclusively
 //     from the profiles.discord_user_id account link)
+//   • the LINE webhook (src/services/line-finance-adapter.ts — same
+//     service-role pattern, resolved from profiles.line_user_id)
 //
 // Portability rules for this module (the bot compiles it directly):
 //   • NO Next.js imports, NO "@/..." aliases — relative imports only
@@ -62,6 +64,7 @@ export type ExpenseRow = {
   source: ExpenseSource;
   status: ExpenseStatus;
   note: string | null;
+  ai_confidence: number | string | null;
   created_at: string;
   updated_at: string;
 };
@@ -77,6 +80,7 @@ export type ExpensePayload = {
   source?: ExpenseSource;
   status?: ExpenseStatus;
   note?: string | null;
+  ai_confidence?: number | null;
 };
 
 export function mapRow(row: ExpenseRow): Expense {
@@ -91,6 +95,8 @@ export function mapRow(row: ExpenseRow): Expense {
     source: row.source,
     status: row.status,
     note: row.note,
+    aiConfidence:
+      row.ai_confidence != null ? Number(row.ai_confidence) : null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -102,6 +108,8 @@ const VALID_SOURCES: readonly ExpenseSource[] = [
   "web",
   "discord_text",
   "discord_receipt",
+  "line_text",
+  "line_receipt",
 ];
 const VALID_STATUSES: readonly ExpenseStatus[] = [
   "pending",
@@ -193,6 +201,7 @@ export async function insertExpenseRow(
       source: input.source,
       status: input.status,
       note: input.note,
+      ai_confidence: input.aiConfidence ?? null,
     })
     .select("*")
     .single();

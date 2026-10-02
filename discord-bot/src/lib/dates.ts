@@ -1,38 +1,6 @@
-// Asia/Bangkok date helpers (UTC+7, no DST) — no timezone library
-// needed. The financial "today" for the bot is the Bangkok calendar
-// day, regardless of where the process runs.
+// Asia/Bangkok date helpers moved to the shared web core
+// (src/lib/dates.ts) so the LINE webhook validates dates with the
+// exact same code. This shim keeps every existing bot import path
+// working — behavior is unchanged.
 
-const BANGKOK_DATE_FORMATTER = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "Asia/Bangkok",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-/** Today's date in Bangkok as YYYY-MM-DD (en-CA formats ISO-style). */
-export function todayInBangkok(now: Date = new Date()): string {
-  return BANGKOK_DATE_FORMATTER.format(now);
-}
-
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-/**
- * Strict YYYY-MM-DD that is also a real calendar date
- * (2026-02-30 and 2026-13-01 are rejected).
- */
-export function isRealIsoDate(value: string): boolean {
-  if (!ISO_DATE_RE.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  const probe = new Date(Date.UTC(year, month - 1, day));
-  return (
-    probe.getUTCFullYear() === year &&
-    probe.getUTCMonth() === month - 1 &&
-    probe.getUTCDate() === day
-  );
-}
-
-/** Formats a YYYY-MM-DD date as DD/MM/YYYY for Thai display. */
-export function formatThaiDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split("-");
-  return `${day}/${month}/${year}`;
-}
+export * from "@shared/lib/dates";

@@ -5,15 +5,22 @@
 // required, so the bot starts and registers commands with NO database
 // credentials. Supabase variables are parsed when present and held
 // for the database round.
+//
+// getOcrEnv moved to the shared OCR core (@shared/lib/ocr/receipt-ocr)
+// and is re-exported below — the LINE webhook reads the same env names.
 
 export type BotConfig = {
   discordBotToken: string;
   discordClientId: string;
   discordGuildId: string;
-  /** Set only when SUPABASE_URL is present; unused this round. */
+  /** Set only when SUPABASE_URL is present. */
   supabaseUrl: string | null;
-  /** Set only when SUPABASE_SERVICE_ROLE_KEY is present; unused this round. */
+  /** Set only when SUPABASE_SERVICE_ROLE_KEY is present. */
   supabaseServiceRoleKey: string | null;
+  /** APP_TIMEZONE — only "Asia/Bangkok" is implemented in this version. */
+  appTimezone: string;
+  /** NODE_ENV as seen at startup ("development" when unset). */
+  nodeEnv: string;
 }
 
 const REQUIRED_KEYS = [
@@ -61,5 +68,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): BotConfig {
     discordGuildId: env.DISCORD_GUILD_ID!.trim(),
     supabaseUrl: optionalValue(env, "SUPABASE_URL"),
     supabaseServiceRoleKey: optionalValue(env, "SUPABASE_SERVICE_ROLE_KEY"),
+    appTimezone: env.APP_TIMEZONE?.trim() || "Asia/Bangkok",
+    nodeEnv: env.NODE_ENV?.trim() || "development",
   };
 }
+
+// ---------- OCR environment (shared with the LINE webhook) ----------
+
+export { getOcrEnv } from "@shared/lib/ocr/receipt-ocr";

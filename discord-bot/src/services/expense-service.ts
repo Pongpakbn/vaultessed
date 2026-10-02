@@ -2,7 +2,9 @@
 //
 // The command handler never touches the database: it collects the
 // Discord interaction options and calls this service. Everything below
-// (1) validates locally, (2) resolves the dashboard user from the
+// (1) validates via the shared expense-input core (src/lib/
+// expense-input-core.ts — the exact same rules the LINE text messages
+// go through), (2) resolves the dashboard user from the
 // profiles.discord_user_id account link — NEVER from user input — and
 // (3) delegates the insert to the shared expenses-core, the exact same
 // code path the web dashboard uses. No business logic is duplicated.
@@ -12,11 +14,13 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { CATEGORIES } from "@shared/lib/constants";
 import { describeError } from "@shared/lib/supabase/env";
-import { insertExpenseRow, isExpensesError } from "@shared/lib/data/expenses-core";
+import {
+  insertExpenseRow,
+  isExpensesError,
+} from "@shared/lib/data/expenses-core";
+import { toValidatedExpenseInput } from "@shared/lib/data/expense-input-core";
 import type { Expense, ExpenseInput } from "../types/finance";
-import { isRealIsoDate, todayInBangkok } from "../lib/dates";
 
 // ---------- Errors ----------
 
@@ -54,88 +58,23 @@ export type DiscordExpenseInput = {
   date?: string | null;
 };
 
-/** Mirrors the Discord option limits — re-checked here so the rule
- *  holds no matter where the input came from. */
-const MAX_MERCHANT_LENGTH = 100;
-const MAX_NOTE_LENGTH = 200;
-
-/** Sanity ceiling for a single Discord-typed expense (10M baht). */
-const MAX_AMOUNT = 10_000_000;
-
-function trimToNull(value: string | null | undefined): string | null {
-  const trimmed = value?.trim();
-  return trimmed ? trimmed : null;
-}
-
 /**
- * Validates Discord input and maps it to an ExpenseInput.
- * Throws ExpenseServiceError("invalid_input") with a Thai message that
- * is safe to show the user directly.
+ * Validates Discord input and maps it to an ExpenseInput through the
+ * shared core. Throws ExpenseServiceError("invalid_input") with a
+ * Thai message that is safe to show the user directly.
  */
 export function toExpenseInputFromDiscord(
   input: DiscordExpenseInput,
   now: Date
 ): ExpenseInput {
-  if (
-    typeof input.amount !== "number" ||
-    !Number.isFinite(input.amount) ||
-    input.amount <= 0
-  ) {
-    throw new ExpenseServiceError(
-      "invalid_input",
-      "จำนวนเงินต้องเป็นตัวเลขมากกว่า 0"
-    );
+  try {
+    return toValidatedExpenseInput(input, now, "discord_text");
+  } catch (error) {
+    if (isExpensesError(error)) {
+      throw new ExpenseServiceError("invalid_input", error.message);
+    }
+    throw error;
   }
-
-  if (input.amount > MAX_AMOUNT) {
-    throw new ExpenseServiceError(
-      "invalid_input",
-      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
-    );
-  }
-
-  const category = input.category?.trim() ?? "";
-  if (!(CATEGORIES as readonly string[]).includes(category)) {
-    throw new ExpenseServiceError(
-      "invalid_input",
-      `หมวดหมู่ไม่ถูกต้อง — ต้องเป็นหนึ่งใน: ${CATEGORIES.join(", ")}`
-    );
-  }
-
-  const merchantName = trimToNull(input.merchant);
-  if (merchantName && merchantName.length > MAX_MERCHANT_LENGTH) {
-    throw new ExpenseServiceError(
-      "invalid_input",
-      `ชื่อร้านค้ายาวเกินไป (สูงสุด ${MAX_MERCHANT_LENGTH} ตัวอักษร)`
-    );
-  }
-
-  const note = trimToNull(input.note);
-  if (note && note.length > MAX_NOTE_LENGTH) {
-    throw new ExpenseServiceError(
-      "invalid_input",
-      `โน้ตยาวเกินไป (สูงสุด ${MAX_NOTE_LENGTH} ตัวอักษร)`
-    );
-  }
-
-  const expenseDate = input.date?.trim() || todayInBangkok(now);
-  if (!isRealIsoDate(expenseDate)) {
-    throw new ExpenseServiceError(
-      "invalid_input",
-      "รูปแบบวันที่ไม่ถูกต้อง — ต้องเป็น YYYY-MM-DD เช่น 2026-09-29"
-    );
-  }
-
-  return {
-    amount: input.amount,
-    merchantName,
-    expenseDate,
-    category,
-    paymentMethod: null, // not collected by /expense in this MVP
-    source: "discord_text",
-    status: "confirmed",
-    note,
-  };
 }
 
 // ---------- Account linking ----------
