@@ -229,6 +229,7 @@ export function BillsContent() {
           <BillTable
             bills={bills}
             now={now}
+            togglingId={togglingId}
             onEdit={openEditForm}
             onDelete={setDeleting}
             onToggleActive={handleToggleActive}

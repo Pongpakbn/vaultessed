@@ -44,10 +44,7 @@ const THEME_OPTIONS = [
   { key: "system", label: "ตามระบบ", icon: Monitor, enabled: false },
 ];
 
-const FUTURE_FEATURES = [
-  "อ่านสลิปด้วย OCR",
-  "ซิงก์รายรับ บิลประจำ และงบประมาณกับฐานข้อมูล",
-];
+const FUTURE_FEATURES = ["อ่านสลิปด้วย OCR บนหน้าเว็บ"];
 
 export function SettingsContent() {
   const { profile } = useFinance();
@@ -360,7 +357,7 @@ function ProfileSettingsForm() {
             <CardTitle>เกี่ยวกับระบบ</CardTitle>
             <CardDescription>
               {user
-                ? "รายจ่ายและโปรไฟล์บันทึกลง Supabase ตามบัญชีของคุณ — รายรับ บิล และงบประมาณยังเป็นตัวอย่างข้อมูล"
+                ? "ข้อมูลทั้งหมด (รายจ่าย รายรับ บิล งบประมาณ และโปรไฟล์) บันทึกลง Supabase ตามบัญชีของคุณ"
                 : "ขั้นตอนนี้เป็น Frontend + Mock Data — ข้อมูลทั้งหมดเป็นข้อมูลสมมติ และไม่มีการบันทึกถาวร (รีเฟรชหน้าแล้วข้อมูลจะกลับเป็นค่าเริ่มต้น)"}
             </CardDescription>
           </CardHeader>

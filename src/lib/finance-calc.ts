@@ -142,16 +142,6 @@ export function upcomingBills(
     .slice(0, limit);
 }
 
-/** Balance = starting balance + all income − all confirmed expenses. */
-export function calculateBalance(
-  startingBalance: number,
-  expenses: Expense[],
-  incomes: Income[]
-): number {
-  const confirmed = expenses.filter((e) => e.status === "confirmed");
-  return startingBalance + totalIncomes(incomes) - totalExpenses(confirmed);
-}
-
 /** Latest expenses first (ISO dates sort lexicographically). */
 export function sortExpensesByDateDesc(expenses: Expense[]): Expense[] {
   return [...expenses].sort((a, b) =>
@@ -214,23 +204,6 @@ export function monthlySeries(
       monthLabel: formatMonthLabel(monthKey),
       ...totals,
     }));
-}
-
-/**
- * Total of active bills whose next due date still falls within the
- * current month — i.e. what has not been paid yet this month.
- */
-export function remainingBillsThisMonth(
-  bills: RecurringBill[],
-  now: Date
-): number {
-  const monthKey = monthKeyOf(now);
-  return bills
-    .filter(
-      (bill) =>
-        bill.isActive && nextDueDateISO(bill, now).slice(0, 7) === monthKey
-    )
-    .reduce((sum, bill) => sum + bill.amount, 0);
 }
 
 export type DailyExpensePoint = {

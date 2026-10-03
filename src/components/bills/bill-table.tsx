@@ -27,12 +27,16 @@ function dueDayLabel(dueDay: number): string {
 export function BillTable({
   bills,
   now,
+  togglingId,
   onEdit,
   onDelete,
   onToggleActive,
 }: {
   bills: RecurringBill[];
   now: Date;
+  /** id of the bill whose active toggle is being written, if any —
+   *  switches are disabled while a toggle is in flight. */
+  togglingId?: string | null;
   onEdit: (bill: RecurringBill) => void;
   onDelete: (bill: RecurringBill) => void;
   onToggleActive: (bill: RecurringBill, isActive: boolean) => void;
@@ -72,6 +76,7 @@ export function BillTable({
                 <TableCell>
                   <Switch
                     checked={bill.isActive}
+                    disabled={togglingId != null}
                     onCheckedChange={(checked) =>
                       onToggleActive(bill, Boolean(checked))
                     }
@@ -119,6 +124,7 @@ export function BillTable({
               <div className="flex items-center gap-2">
                 <Switch
                   checked={bill.isActive}
+                  disabled={togglingId != null}
                   onCheckedChange={(checked) =>
                     onToggleActive(bill, Boolean(checked))
                   }

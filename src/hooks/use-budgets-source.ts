@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import {
+  computeBudgetSummaries,
   getBudgetsWithSummaries,
   isBudgetsError,
 } from "@/lib/data/budgets";
@@ -52,44 +53,18 @@ export function currentMonthStart(now: Date = new Date()): string {
   return `${monthKeyOf(now)}-01`;
 }
 
-/** Mock-mode summaries — same rules as the real data layer. */
+/** Mock-mode summaries — the same computation as the real data layer,
+ *  over the demo dataset, so demo cards can never drift from real
+ *  ones. */
 export function mockBudgetSummaries(
   monthStart: string,
   budgets: Budget[] = mockBudgets
 ): BudgetSummary[] {
   const monthKey = monthStart.slice(0, 7);
-  const spent = new Map<string, number>();
-  for (const expense of mockExpenses) {
-    if (
-      expense.status === "confirmed" &&
-      expense.expenseDate.slice(0, 7) === monthKey
-    ) {
-      spent.set(
-        expense.category,
-        (spent.get(expense.category) ?? 0) + expense.amount
-      );
-    }
-  }
-  return budgets
-    .filter((budget) => budget.monthStart.slice(0, 7) === monthKey)
-    .map((budget) => {
-      const spentAmount = spent.get(budget.category) ?? 0;
-      const percentageUsed =
-        budget.amount > 0 ? (spentAmount / budget.amount) * 100 : 0;
-      return {
-        category: budget.category,
-        budgetAmount: budget.amount,
-        spentAmount,
-        remainingAmount: budget.amount - spentAmount,
-        percentageUsed,
-        status:
-          percentageUsed > 100
-            ? "over"
-            : percentageUsed >= 70
-              ? "warning"
-              : "safe",
-      };
-    });
+  const monthBudgets = budgets.filter(
+    (budget) => budget.monthStart.slice(0, 7) === monthKey
+  );
+  return computeBudgetSummaries(monthBudgets, mockExpenses, monthStart);
 }
 
 /**

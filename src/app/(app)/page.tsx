@@ -23,6 +23,7 @@ import {
   CAN_FALLBACK_TO_DASHBOARD_MOCK,
   useDashboardSource,
 } from "@/hooks/use-dashboard-source";
+import { expensesErrorMessage } from "@/hooks/use-expenses-source";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -46,7 +47,7 @@ import {
 } from "@/lib/finance-calc";
 import { formatCurrency, formatDate, formatMonthLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import type { ExpenseStatus } from "@/types/finance";
+import type { Expense, ExpenseStatus } from "@/types/finance";
 
 // recharts is the heaviest dependency in the app — each chart loads in
 // its own lazily-fetched chunk with the widget skeleton (same grid
@@ -147,36 +148,45 @@ export default function DashboardPage() {
 
   // Pending review actions — real writes wait for the database, then
   // patch the loaded view locally (one month-scoped budget-summary
-  // refresh) instead of reloading all seven dashboard queries.
+  // refresh) instead of reloading all seven dashboard queries. Demo
+  // mode runs the same view transition minus the database.
   async function setExpenseStatus(id: string, next: ExpenseStatus) {
     if (busyExpenseId) return; // one in-flight review action at a time
     setActionError(null);
     setBusyExpenseId(id);
     try {
-      const updated = await updateExpense(id, { status: next });
-      if (updated) {
-        const monthKey = monthStart.slice(0, 7);
-        applyLocalUpdate((current) => {
-          const expenses = current.expenses.map((expense) =>
-            expense.id === id ? updated : expense
-          );
-          const confirmedMonth = expenses.filter(
-            (expense) =>
-              expense.status === "confirmed" &&
-              expense.expenseDate.slice(0, 7) === monthKey
-          );
-          const monthlyExpense = totalExpenses(confirmedMonth);
-          return {
-            ...current,
-            expenses,
-            pendingExpenses: current.pendingExpenses.filter(
-              (expense) => expense.id !== id
-            ),
-            monthlyExpense,
-            monthlyBalance: current.monthlyIncome - monthlyExpense,
-            categoryExpense: categoryTotals(confirmedMonth),
-          };
-        });
+      let expenses: Expense[];
+      if (mode === "mock") {
+        expenses = (data?.expenses ?? []).map((expense) =>
+          expense.id === id ? { ...expense, status: next } : expense
+        );
+      } else {
+        const updated = await updateExpense(id, { status: next });
+        if (!updated) return; // nothing changed — keep the loaded view
+        expenses = (data?.expenses ?? []).map((expense) =>
+          expense.id === id ? updated : expense
+        );
+      }
+      const monthKey = monthStart.slice(0, 7);
+      applyLocalUpdate((current) => {
+        const confirmedMonth = expenses.filter(
+          (expense) =>
+            expense.status === "confirmed" &&
+            expense.expenseDate.slice(0, 7) === monthKey
+        );
+        const monthlyExpense = totalExpenses(confirmedMonth);
+        return {
+          ...current,
+          expenses,
+          pendingExpenses: current.pendingExpenses.filter(
+            (expense) => expense.id !== id
+          ),
+          monthlyExpense,
+          monthlyBalance: current.monthlyIncome - monthlyExpense,
+          categoryExpense: categoryTotals(confirmedMonth),
+        };
+      });
+      if (mode === "real") {
         // Budget bars also depend on confirmed spend — refresh just
         // the summaries (one query); on failure the patched view stays
         // and the next full load is exact again.
@@ -189,10 +199,7 @@ export default function DashboardPage() {
           });
       }
     } catch (error) {
-      setActionError(
-        (error as Error).message ??
-          "เปลี่ยนสถานะไม่สำเร็จ กรุณาลองอีกครั้ง"
-      );
+      setActionError(expensesErrorMessage(error));
     } finally {
       setBusyExpenseId(null);
     }

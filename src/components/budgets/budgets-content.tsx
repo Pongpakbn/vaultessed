@@ -135,19 +135,14 @@ export function BudgetsContent() {
         await updateBudget(editing.id, values);
         setSuccessMessage("บันทึกการแก้ไขเรียบร้อย");
       } else {
-        // Extra client-side guard (the DB UNIQUE is the real wall).
-        if (budgets.some((b) => b.category === values.category)) {
-          setActionError("หมวดหมู่นี้ตั้งงบไว้แล้วในเดือนนี้");
-          throw new Error("duplicate");
-        }
         await createBudget(values);
         setSuccessMessage("เพิ่มงบประมาณเรียบร้อย");
       }
       reload(); // refetch after the database confirmed
     } catch (error) {
-      setActionError((error as Error).message.startsWith("duplicate")
-        ? "หมวดหมู่นี้ตั้งงบไว้แล้วในเดือนนี้"
-        : budgetsErrorMessage(error));
+      // A duplicate category surfaces from the DB UNIQUE as the
+      // "duplicate" error kind with its own Thai message.
+      setActionError(budgetsErrorMessage(error));
       throw error;
     }
   }
