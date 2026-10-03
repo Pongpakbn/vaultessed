@@ -184,7 +184,10 @@ export type LineWebhookDeps = {
   /** Public app URL for linking instructions. */
   appUrl: string;
   now: () => Date;
-};
+  /** Temporary diagnostic: mirror completed reply attempts over the
+   *  push API (the one channel proven to deliver). Absent in tests. */
+  debugPush?: (userId: string, text: string) => Promise<void>;
+}
 
 /** Reply that never throws — a dead reply token must not kill the loop. */
 async function safeReply(
@@ -254,6 +257,18 @@ async function processEvent(
       return; // follow/unfollow etc. — nothing to process
     }
     logEvent("message_processed", { eventType: event.type });
+    // Temporary: the reply attempt above completed — mirror a marker
+    // over push so delivery is observable without Vercel's logs.
+    if (deps.debugPush) {
+      try {
+        await deps.debugPush(
+          userId,
+          "[debug] ตอบกลับแล้วผ่าน reply — ถ้าไม่เห็นข้อความตอบจริงด้านบน แสดงว่า reply ไม่ถึง (ข้อความนี้มาทาง push)"
+        );
+      } catch {
+        // diagnostics must never break the flow
+      }
+    }
   } catch (error) {
     const webhookEventId = (
       event as { webhookEventId?: unknown }

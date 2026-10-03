@@ -23,7 +23,7 @@ import {
   verifyWebhookRequest,
   type LineWebhookDeps,
 } from "@/lib/line/webhook-handler";
-import { downloadMessageContent, replyMessage } from "@/lib/line/client";
+import { downloadMessageContent, pushMessage, replyMessage } from "@/lib/line/client";
 import { extractReceiptData } from "@/lib/ocr/receipt-ocr";
 import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
 
@@ -62,6 +62,8 @@ function buildWebhookDeps(): LineWebhookDeps {
   );
   return {
     reply: (replyToken, messages) => replyMessage(replyToken, messages),
+    debugPush: (userId, text) =>
+      pushMessage(userId, [{ type: "text", text }]).then(() => undefined),
     downloadContent: (messageId) => downloadMessageContent(messageId),
     extractImage: (bytes, contentType) =>
       extractReceiptData(bytes, contentType),
