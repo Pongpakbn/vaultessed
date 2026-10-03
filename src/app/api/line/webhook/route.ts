@@ -29,6 +29,9 @@ import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
 
 // Webhook code uses Node crypto and Buffer — pin the Node runtime.
 export const runtime = "nodejs";
+// The 200 goes out immediately; this budget covers the after() work
+// (image download + OCR worst case ~60s) on serverless platforms.
+export const maxDuration = 60;
 
 /** Real dependencies; tests drive processLineEvents with fakes. */
 function buildWebhookDeps(): LineWebhookDeps {
