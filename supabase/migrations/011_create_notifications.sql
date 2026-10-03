@@ -45,6 +45,10 @@ create table if not exists public.notification_settings (
 comment on table public.notification_settings is
   'Per-user notification switches; a missing row = everything OFF (opt-in)';
 
+-- drop-if-exists first: `create trigger` has no IF NOT EXISTS in
+-- Postgres, and the file header promises safe re-runs.
+drop trigger if exists notification_settings_set_updated_at
+  on public.notification_settings;
 create trigger notification_settings_set_updated_at
   before update on public.notification_settings
   for each row execute function moddatetime (updated_at);
