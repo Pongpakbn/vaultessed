@@ -53,7 +53,7 @@ export function BillTable({
               <TableHead>วันที่ครบกำหนด</TableHead>
               <TableHead>หมวดหมู่</TableHead>
               <TableHead>เปิดใช้งาน</TableHead>
-              <TableHead className="w-[96px] text-right">จัดการ</TableHead>
+              <TableHead className="w-24 text-right">จัดการ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

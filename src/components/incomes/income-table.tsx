@@ -36,7 +36,7 @@ export function IncomeTable({
               <TableHead>ประเภทรายรับ</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
               <TableHead>หมายเหตุ</TableHead>
-              <TableHead className="w-[96px] text-right">จัดการ</TableHead>
+              <TableHead className="w-24 text-right">จัดการ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -49,7 +49,7 @@ export function IncomeTable({
                 <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-success-strong">
                   +{formatCurrency(income.amount)}
                 </TableCell>
-                <TableCell className="max-w-[220px] truncate text-muted-foreground">
+                <TableCell className="max-w-55 truncate text-muted-foreground">
                   {income.note ?? (
                     <span className="text-muted-foreground/60">—</span>
                   )}

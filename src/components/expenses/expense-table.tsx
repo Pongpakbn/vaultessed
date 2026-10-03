@@ -47,7 +47,7 @@ export function ExpenseTable({
               <TableHead>วิธีชำระเงิน</TableHead>
               <TableHead>แหล่งที่มา</TableHead>
               <TableHead>สถานะ</TableHead>
-              <TableHead className="w-[96px] text-right">จัดการ</TableHead>
+              <TableHead className="w-24 text-right">จัดการ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -59,7 +59,7 @@ export function ExpenseTable({
                 <TableCell className="whitespace-nowrap text-muted-foreground">
                   {formatDate(expense.expenseDate)}
                 </TableCell>
-                <TableCell className="max-w-[200px] truncate font-medium">
+                <TableCell className="max-w-50 truncate font-medium">
                   {expense.merchantName ?? (
                     <span className="text-muted-foreground">ไม่ระบุร้าน</span>
                   )}
