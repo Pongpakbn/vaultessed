@@ -1,13 +1,12 @@
-// Webhook event typing/narrowing + duplicate guard tests.
+// Webhook event typing/narrowing tests. Duplicate-event claiming is
+// DB-backed and covered in webhook-handler.test.ts.
 
-import { beforeEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import {
-  clearSeenWebhookEvents,
   getMessageContent,
   getPostbackData,
   getSourceUserId,
-  isDuplicateWebhookEvent,
   isMessageEvent,
   isPostbackEvent,
   parseWebhookPayload,
@@ -85,18 +84,5 @@ describe("event narrowing", () => {
     expect(
       getSourceUserId({ source: { type: "group", groupId: "G1" } })
     ).toBeNull(); // group without a user
-  });
-});
-
-describe("isDuplicateWebhookEvent", () => {
-  beforeEach(() => {
-    clearSeenWebhookEvents();
-  });
-
-  it("flags a redelivered event id exactly once", () => {
-    expect(isDuplicateWebhookEvent("evt-1")).toBe(false); // delivery 1
-    expect(isDuplicateWebhookEvent("evt-1")).toBe(true); // redelivery
-    expect(isDuplicateWebhookEvent("evt-1")).toBe(true); // again
-    expect(isDuplicateWebhookEvent("evt-2")).toBe(false); // other event
   });
 });

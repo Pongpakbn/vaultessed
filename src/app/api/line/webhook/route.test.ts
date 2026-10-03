@@ -8,7 +8,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { after } from "next/server";
 
 import { computeLineSignature } from "@/lib/line/signature";
-import { clearSeenWebhookEvents } from "@/lib/line/webhook-events";
 import { POST } from "./route";
 
 vi.mock("next/server", () => ({
@@ -36,7 +35,6 @@ beforeEach(() => {
   afterMock.mockReset();
   vi.stubEnv("LINE_CHANNEL_SECRET", SECRET);
   vi.stubEnv("LINE_CHANNEL_ACCESS_TOKEN", "token");
-  clearSeenWebhookEvents();
 });
 
 describe("POST /api/line/webhook", () => {

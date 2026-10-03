@@ -6,15 +6,16 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  claimWebhookEvents,
   processLineEvents,
   verifyWebhookRequest,
   type LineWebhookDeps,
 } from "./webhook-handler";
 import { computeLineSignature } from "./signature";
-import {
-  clearSeenWebhookEvents,
-  type LineMessageEvent,
-  type LinePostbackEvent,
+import type {
+  LineMessageEvent,
+  LinePostbackEvent,
+  LineWebhookEvent,
 } from "./webhook-events";
 import { ReceiptOcrError, type ReceiptExtraction } from "@/lib/ocr/receipt-ocr";
 import { LineApiError } from "./client";
@@ -27,7 +28,6 @@ const SECRET = "test-channel-secret";
 beforeEach(() => {
   vi.stubEnv("LINE_CHANNEL_SECRET", SECRET);
   vi.stubEnv("LINE_CHANNEL_ACCESS_TOKEN", "test-access-token");
-  clearSeenWebhookEvents();
 });
 
 afterEach(() => {
@@ -380,21 +380,6 @@ describe("verifyWebhookRequest", () => {
     const check = verifyWebhookRequest(body, signature);
     if (check.status !== 200) throw new Error("expected 200");
     expect(check.events).toHaveLength(1);
-  });
-
-  it("drops a duplicate (redelivered) event id", () => {
-    const event = textEvent("อาหาร 120");
-    const body = JSON.stringify({ events: [event] });
-    const signature = computeLineSignature(body, SECRET);
-
-    const first = verifyWebhookRequest(body, signature);
-    const second = verifyWebhookRequest(body, signature); // redelivery
-
-    if (first.status !== 200 || second.status !== 200) {
-      throw new Error("expected 200");
-    }
-    expect(first.events).toHaveLength(1);
-    expect(second.events).toHaveLength(0);
   });
 
   it("returns 503 when the LINE env is not configured", () => {
@@ -915,5 +900,80 @@ describe("processLineEvents — text commands", () => {
     const { deps, log } = makeDeps({ supabaseConfig: { profile: null } });
     await processLineEvents([textEvent("/notify")], deps);
     expect(firstReplyText(log)).toContain("ยังไม่ได้เชื่อมบัญชี");
+  });
+});
+
+// ---------- claimWebhookEvents (duplicate guard, DB-backed) ----------
+
+type ClaimStubError = { code?: string; message?: string } | null;
+
+function makeClaimStore(behavior: (id: string, seen: boolean) => ClaimStubError) {
+  const inserted: string[] = [];
+  const store = new Set<string>();
+  const supabase = {
+    from(table: string) {
+      if (table !== "webhook_event_log") {
+        throw new Error(`unexpected table: ${table}`);
+      }
+      return {
+        insert(payload: { webhook_event_id: string }) {
+          const id = payload.webhook_event_id;
+          inserted.push(id);
+          const error = behavior(id, store.has(id));
+          store.add(id);
+          return Promise.resolve({ error });
+        },
+      };
+    },
+  } as unknown as SupabaseClient;
+  return { supabase, inserted };
+}
+
+describe("claimWebhookEvents", () => {
+  it("claims every event id on first delivery", async () => {
+    const { supabase, inserted } = makeClaimStore(() => null);
+    const first = textEvent("อาหาร 120");
+    const second = textEvent("เดินทาง 40");
+    const claimed = await claimWebhookEvents(supabase, [first, second]);
+    expect(claimed).toEqual([first, second]);
+    expect(inserted).toHaveLength(2);
+  });
+
+  it("drops a redelivery (23505) but keeps a fresh event in the batch", async () => {
+    // The store behaves like the real table: inserting an id twice
+    // violates the primary key (23505).
+    const { supabase } = makeClaimStore((_id, seen) =>
+      seen ? { code: "23505" } : null
+    );
+    const original = textEvent("อาหาร 120");
+    const claimed = await claimWebhookEvents(supabase, [original]);
+    expect(claimed).toEqual([original]);
+
+    // LINE redelivers the identical event alongside a brand-new one.
+    const redelivered = { ...original }; // same webhookEventId
+    const fresh = textEvent("เดินทาง 40");
+    const second = await claimWebhookEvents(supabase, [redelivered, fresh]);
+    expect(second).toEqual([fresh]);
+  });
+
+  it("fails open when the store is unreachable", async () => {
+    const { supabase } = makeClaimStore(() => ({ message: "connection refused" }));
+    const event = textEvent("อาหาร 120");
+    const claimed = await claimWebhookEvents(supabase, [event]);
+    expect(claimed).toEqual([event]);
+  });
+
+  it("passes events through untouched without a store", async () => {
+    const event = textEvent("อาหาร 120");
+    const claimed = await claimWebhookEvents(null, [event]);
+    expect(claimed).toEqual([event]);
+  });
+
+  it("does not insert for events without a webhookEventId", async () => {
+    const { supabase, inserted } = makeClaimStore(() => null);
+    const follow: LineWebhookEvent = { type: "follow" };
+    const claimed = await claimWebhookEvents(supabase, [follow]);
+    expect(claimed).toEqual([follow]);
+    expect(inserted).toEqual([]);
   });
 });

@@ -1,11 +1,9 @@
-// LINE webhook payload typing + duplicate-event guard.
+// LINE webhook payload typing + event narrowing.
 //
-// LINE redelivers a webhook (same webhookEventId, same body) when it
-// does not get its 200 in time, and double-processing an event would
-// mean double replies and double writes. The guard below is a
-// process-level TTL set over webhookEventIds — exactly the pattern
-// the Discord bot uses for interaction ids. Scope note: it covers one
-// process instance; a multi-instance deployment needs a shared store.
+// Duplicate-event claiming (LINE redelivers the same webhookEventId
+// when its 200 is lost) lives in webhook-handler.ts as
+// claimWebhookEvents — it needs the database, so it runs as an async
+// step between verification and after()-processing.
 
 // ---------- Webhook payload (structural subset) ----------
 
@@ -134,34 +132,4 @@ export function getSourceUserId(event: unknown): string | null {
     (asEvent(event) as { source?: unknown } | null)?.source
   );
   return typeof shape?.userId === "string" ? shape.userId : null;
-}
-
-// ---------- Duplicate-event guard ----------
-
-/** LINE redelivers within minutes; 15 minutes matches the bot's guard. */
-const EVENT_TTL_MS = 15 * 60 * 1000;
-
-const seen = new Map<string, number>();
-
-function prune(now: number): void {
-  for (const [id, seenAt] of seen) {
-    if (now - seenAt > EVENT_TTL_MS) seen.delete(id);
-  }
-}
-
-/**
- * Records the webhookEventId and reports whether this exact event was
- * already handled. Duplicate deliveries are skipped silently (200).
- */
-export function isDuplicateWebhookEvent(webhookEventId: string): boolean {
-  const now = Date.now();
-  prune(now);
-  if (seen.has(webhookEventId)) return true;
-  seen.set(webhookEventId, now);
-  return false;
-}
-
-/** Clears the dedup set — used by tests to isolate cases. */
-export function clearSeenWebhookEvents(): void {
-  seen.clear();
 }

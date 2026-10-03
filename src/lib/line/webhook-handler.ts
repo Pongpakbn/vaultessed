@@ -3,8 +3,14 @@
 //
 //   verifyWebhookRequest (synchronous, runs BEFORE the 200):
 //     env check → HMAC signature over the RAW body (401 on mismatch)
-//     → payload parse → duplicate-event claiming. LINE's verification
-//     ping (empty events) lands here as a plain 200.
+//     → payload parse. LINE's verification ping (empty events) lands
+//     here as a plain 200.
+//
+//   claimWebhookEvents (async, also before the 200 goes out):
+//     duplicate-event guard backed by the webhook_event_log table —
+//     the first delivery to INSERT the webhookEventId owns the event;
+//     redeliveries get 23505 and are dropped. A shared store is
+//     required because serverless instances share nothing.
 //
 //   processLineEvents (async, runs in after()):
 //     the slow half — text parsing, image download, OCR, DB writes and
@@ -62,7 +68,6 @@ import { parsePostbackData } from "./postback";
 import { LINE_SIGNATURE_HEADER, verifyLineSignature } from "./signature";
 import {
   getSourceUserId,
-  isDuplicateWebhookEvent,
   isMessageEvent,
   isPostbackEvent,
   getMessageContent,
@@ -115,11 +120,8 @@ export type WebhookCheck =
   | { status: 200; events: LineWebhookEvent[] }; // claimed (non-duplicate) events
 
 /**
- * Verifies the raw request and claims its events. MUST run over the
- * raw body string, byte-for-byte as LINE sent it, before any JSON
- * handling. Duplicate deliveries (LINE retries carry the same
- * webhookEventId) are claimed away here so after()-time processing
- * never sees the same event twice, even if deliveries overlap.
+ * Verifies the raw request. MUST run over the raw body string,
+ * byte-for-byte as LINE sent it, before any JSON handling.
  */
 export function verifyWebhookRequest(
   rawBody: string,
@@ -148,21 +150,55 @@ export function verifyWebhookRequest(
   if (payload.events.length > 0) {
     logEvent("webhook_received", { received: payload.events.length });
   }
+  return { status: 200, events: payload.events };
+}
 
+/**
+ * Claims events against webhook_event_log so a redelivered event (same
+ * webhookEventId — LINE retries when its 200 is lost) is processed at
+ * most once, whichever serverless instance each delivery lands on.
+ * Runs BEFORE the 200 goes out: two overlapping deliveries then race
+ * on the primary key and exactly one wins. When the store is
+ * unavailable the event is still processed (fail open) — silently
+ * dropping a real user message is worse than a rare duplicate, and
+ * the write itself would fail anyway without the database.
+ */
+export async function claimWebhookEvents(
+  supabase: SupabaseClient | null,
+  events: LineWebhookEvent[]
+): Promise<LineWebhookEvent[]> {
+  if (!supabase) return events;
+
+  const claimed: LineWebhookEvent[] = [];
   let duplicates = 0;
-  const events = payload.events.filter((event) => {
+  let failures = 0;
+  for (const event of events) {
     const id = (event as { webhookEventId?: unknown }).webhookEventId;
-    if (typeof id !== "string") return true;
-    if (isDuplicateWebhookEvent(id)) {
-      duplicates += 1;
-      return false;
+    if (typeof id !== "string") {
+      claimed.push(event); // follow/unfollow etc. — nothing to claim
+      continue;
     }
-    return true;
-  });
+    const { error } = await supabase
+      .from("webhook_event_log")
+      .insert({ webhook_event_id: id });
+    if (error == null) {
+      claimed.push(event);
+      continue;
+    }
+    if ((error as { code?: string } | null)?.code === "23505") {
+      duplicates += 1; // redelivery — already owned by an earlier delivery
+      continue;
+    }
+    failures += 1; // store unreachable — fail open
+    claimed.push(event);
+  }
   if (duplicates > 0) {
     logEvent("event_duplicate", { count: duplicates });
   }
-  return { status: 200, events };
+  if (failures > 0) {
+    logEvent("event_claim_failed", { count: failures });
+  }
+  return claimed;
 }
 
 // ---------- Async processing half ----------

@@ -19,6 +19,7 @@ import { after } from "next/server";
 
 import {
   LINE_SIGNATURE_HEADER,
+  claimWebhookEvents,
   processLineEvents,
   verifyWebhookRequest,
   type LineWebhookDeps,
@@ -64,9 +65,14 @@ export async function POST(request: Request): Promise<Response> {
 
   if (check.events.length > 0) {
     const deps = buildWebhookDeps();
-    after(async () => {
-      await processLineEvents(check.events, deps);
-    });
+    // Claim before the 200 goes out: overlapping redeliveries then
+    // race on the webhook_event_log primary key and one wins.
+    const claimed = await claimWebhookEvents(deps.supabase, check.events);
+    if (claimed.length > 0) {
+      after(async () => {
+        await processLineEvents(claimed, deps);
+      });
+    }
   }
 
   // 200 always (post-verification) — errors are redelivered by LINE
