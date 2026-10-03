@@ -2,9 +2,10 @@
 // its tab image, and sets it as the default menu for all followers.
 //
 // Run from the repo root (needs .env.local with the LINE creds):
-//   node scripts/line-setup-richmenu.mjs
+//   node scripts/line-setup-richmenu.mjs         (uploads to LINE)
+//   node scripts/line-setup-richmenu.mjs --dry   (preview PNG only)
 //
-// Layout (2500×1686, bounds normalized 0..1):
+// Layout (2500×1686 — 6 equal tap zones, 3×2):
 //   ┌────────────┬────────────┬────────────┐
 //   │ เพิ่มรายจ่าย │ สรุปเดือนนี้ │ เปิด Dashboard│
 //   ├────────────┼────────────┼────────────┤
@@ -12,6 +13,12 @@
 //   └────────────┴────────────┴────────────┘
 // Postback data is short and carries nothing sensitive (menu:<action>);
 // the Dashboard button is a plain URI to NEXT_PUBLIC_APP_URL.
+//
+// Visual language mirrors src/styles/tokens.css so the chat menu and
+// the web app read as one product: slate-50 canvas with the app's
+// faint grid motif, white cards with soft elevation, semantic
+// soft/strong icon chips, and an indigo hero card (the app's
+// "emphasis" elevation) on the primary action, เพิ่มรายจ่าย.
 
 import { GlobalFonts, createCanvas } from "@napi-rs/canvas";
 import { writeFileSync } from "node:fs";
@@ -55,20 +62,152 @@ if (!fontRegistered) {
 const W = 2500;
 const H = 1686;
 
+// Palette per the approved reference design: soft mint canvas, white
+// cards, vivid rounded-square chips with white glyphs, centered bold
+// labels. Chip colors are the menu's own (not the app token set) —
+// they follow the reference's saturated semantic rainbow.
+const C = {
+  bg: "#e9f5ee",
+  surface: "#ffffff",
+  text: "#0f172a",
+};
+
 const TILES = [
-  { label: "เพิ่มรายจ่าย", sub: "/expense 120 อาหาร", color: "#0ea5a4", action: { type: "postback", data: "menu:add_expense" } },
-  { label: "สรุปเดือนนี้", sub: "รายรับ · รายจ่าย · คงเหลือ", color: "#2563eb", action: { type: "postback", data: "menu:monthly_summary" } },
-  { label: "เปิด Dashboard", sub: "เว็บดูข้อมูลเต็ม", color: "#7c3aed", action: { type: "uri", uri: `${APP_URL}/expenses` } },
-  { label: "เพิ่มรายรับ", sub: "/income 45000 เงินเดือน", color: "#16a34a", action: { type: "postback", data: "menu:add_income" } },
-  { label: "บิลใกละถึง", sub: "ภายใน 3 วัน", color: "#d97706", action: { type: "postback", data: "menu:upcoming_bills" } },
-  { label: "ช่วยเหลือ", sub: "วิธีใช้ทุกคำสั่ง", color: "#475569", action: { type: "postback", data: "menu:help" } },
+  {
+    label: "เพิ่มรายจ่าย",
+    glyph: "receipt",
+    chip: "#f97316",
+    action: { type: "postback", data: "menu:add_expense" },
+  },
+  {
+    label: "สรุปเดือนนี้",
+    glyph: "chart",
+    chip: "#8b5cf6",
+    action: { type: "postback", data: "menu:monthly_summary" },
+  },
+  {
+    label: "เปิด Dashboard",
+    glyph: "laptop",
+    chip: "#ec4899",
+    action: { type: "uri", uri: `${APP_URL}/expenses` },
+  },
+  {
+    label: "เพิ่มรายรับ",
+    glyph: "moneyBag",
+    chip: "#22c55e",
+    action: { type: "postback", data: "menu:add_income" },
+  },
+  {
+    label: "บิลใกละถึง",
+    glyph: "bell",
+    chip: "#3b82f6",
+    action: { type: "postback", data: "menu:upcoming_bills" },
+  },
+  {
+    label: "ช่วยเหลือ",
+    glyph: "help",
+    chip: "#14b8a6",
+    action: { type: "postback", data: "menu:help" },
+  },
 ];
+
+// White glyphs on vivid chips, drawn in a ±65 box around the chip
+// center so every icon shares one visual weight. ctx is pre-translated
+// with stroke/fill already set to white.
+const GLYPHS = {
+  receipt(ctx) {
+    ctx.beginPath();
+    ctx.moveTo(-42, -58);
+    ctx.lineTo(42, -58);
+    ctx.lineTo(42, 38);
+    ctx.lineTo(21, 52); // zigzag tear edge
+    ctx.lineTo(0, 38);
+    ctx.lineTo(-21, 52);
+    ctx.lineTo(-42, 38);
+    ctx.closePath();
+    ctx.stroke();
+    for (const y of [-30, -8, 14]) {
+      ctx.beginPath();
+      ctx.moveTo(-20, y);
+      ctx.lineTo(y === 14 ? 4 : 20, y); // last line shorter
+      ctx.stroke();
+    }
+  },
+  chart(ctx) {
+    const bars = [
+      { x: -66, h: 58 },
+      { x: -8, h: 96 },
+      { x: 50, h: 134 },
+    ];
+    for (const { x, h } of bars) {
+      ctx.beginPath();
+      ctx.roundRect(x, 46 - h, 40, h, 12);
+      ctx.fill();
+    }
+  },
+  laptop(ctx) {
+    ctx.beginPath();
+    ctx.roundRect(-50, -52, 100, 76, 10); // screen
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-68, 40); // keyboard base
+    ctx.lineTo(68, 40);
+    ctx.stroke();
+  },
+  moneyBag(ctx, font) {
+    ctx.beginPath();
+    ctx.moveTo(-20, -46);
+    ctx.bezierCurveTo(-56, -22, -62, 16, -46, 40);
+    ctx.bezierCurveTo(-24, 60, 24, 60, 46, 40);
+    ctx.bezierCurveTo(62, 16, 56, -22, 20, -46);
+    ctx.closePath(); // bag body
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-22, -46);
+    ctx.lineTo(22, -46);
+    ctx.moveTo(-14, -62); // gathered neck
+    ctx.lineTo(14, -62);
+    ctx.stroke();
+    ctx.font = `bold 76px ${font}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("฿", 0, 8);
+  },
+  bell(ctx) {
+    ctx.beginPath();
+    ctx.arc(0, -12, 46, Math.PI, 0); // dome
+    ctx.moveTo(-46, -12);
+    ctx.lineTo(-46, 26);
+    ctx.moveTo(46, -12);
+    ctx.lineTo(46, 26);
+    ctx.moveTo(-46, 26);
+    ctx.quadraticCurveTo(-52, 40, -64, 44);
+    ctx.moveTo(46, 26);
+    ctx.quadraticCurveTo(52, 40, 64, 44);
+    ctx.moveTo(-64, 44);
+    ctx.lineTo(64, 44);
+    ctx.moveTo(0, -58);
+    ctx.lineTo(0, -70);
+    ctx.stroke();
+    ctx.beginPath(); // clapper
+    ctx.arc(0, 58, 10, 0, Math.PI * 2);
+    ctx.fill();
+  },
+  help(ctx, font) {
+    ctx.font = `bold 132px ${font}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("?", 0, 6);
+  },
+};
 
 async function drawMenuImage() {
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
+  const font = fontRegistered ? "MenuFont" : "sans-serif";
 
-  ctx.fillStyle = "#f8fafc";
+  // Mint canvas, flat like the reference.
+  ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, W, H);
 
   const tileW = W / 3;
@@ -77,33 +216,48 @@ async function drawMenuImage() {
   TILES.forEach((tile, index) => {
     const col = index % 3;
     const row = Math.floor(index / 3);
-    const x = col * tileW;
-    const y = row * tileH;
-    const pad = 28;
+    const pad = 26;
+    const x = col * tileW + pad;
+    const y = row * tileH + pad;
+    const w = tileW - pad * 2;
+    const h = tileH - pad * 2;
+    const midX = x + w / 2;
 
-    // Card
-    ctx.fillStyle = tile.color;
-    const r = 48;
-    const cx = x + pad;
-    const cy = y + pad;
-    const cw = tileW - pad * 2;
-    const ch = tileH - pad * 2;
+    // Card — white with a soft shadow.
+    ctx.save();
+    ctx.fillStyle = C.surface;
+    ctx.shadowColor = "rgba(15, 23, 42, 0.10)";
+    ctx.shadowBlur = 36;
+    ctx.shadowOffsetY = 14;
     ctx.beginPath();
-    ctx.roundRect(cx, cy, cw, ch, r);
+    ctx.roundRect(x, y, w, h, 56);
+    ctx.fill();
+    ctx.restore();
+
+    // Vivid chip (230×230) top-center with the white glyph.
+    const chip = 230;
+    const chipY = y + 168;
+    ctx.fillStyle = tile.chip;
+    ctx.beginPath();
+    ctx.roundRect(midX - chip / 2, chipY, chip, chip, 64);
     ctx.fill();
 
-    // Label (Thai) — centered
+    ctx.save();
+    ctx.translate(midX, chipY + chip / 2);
+    ctx.strokeStyle = "#ffffff";
     ctx.fillStyle = "#ffffff";
+    ctx.lineWidth = 22;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    GLYPHS[tile.glyph](ctx, font);
+    ctx.restore();
+
+    // Centered bold label under the chip.
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.font = `bold 96px ${fontRegistered ? "MenuFont" : "sans-serif"}`;
-    ctx.fillText(tile.label, x + tileW / 2, y + tileH / 2 - 60, cw - 80);
-
-    // Sub-line
-    ctx.font = `${fontRegistered ? "" : ""}52px ${fontRegistered ? "MenuFont" : "sans-serif"}`;
-    ctx.globalAlpha = 0.9;
-    ctx.fillText(tile.sub, x + tileW / 2, y + tileH / 2 + 70, cw - 80);
-    ctx.globalAlpha = 1;
+    ctx.fillStyle = C.text;
+    ctx.font = `bold 96px ${font}`;
+    ctx.fillText(tile.label, midX, y + 560, w - 90);
   });
 
   return canvas.encode("png");
