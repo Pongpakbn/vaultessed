@@ -146,6 +146,17 @@ export async function replyMessage(
     { ...options, timeoutMs: options.timeoutMs ?? REPLY_TIMEOUT_MS }
   );
 
+  // Temporary production diagnostic: reply delivery has been flaky to
+  // observe, so every outcome gets an explicit, searchable log line.
+  // TODO: remove once delivery is confirmed end-to-end.
+  console.log(
+    JSON.stringify({
+      scope: "line_client",
+      event: "reply_finished",
+      status: response.status,
+    })
+  );
+
   if (!response.ok) {
     // Status only — the body may echo credentials, never surface it.
     throw new LineApiError(
