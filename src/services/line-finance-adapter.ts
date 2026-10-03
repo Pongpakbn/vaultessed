@@ -18,6 +18,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import { todayInBangkok } from "@/lib/dates";
+
 import { describeError } from "@/lib/supabase/env";
 import {
   insertExpenseRow,
@@ -323,10 +325,13 @@ export async function getUpcomingBillsForLine(
 ): Promise<UpcomingBill[] | null> {
   const account = await resolveLinkedLineAccount(supabase, lineUserId);
   if (!account) return null;
+  // Bangkok month, not the server's UTC month (17:00–07:00 UTC the
+  // ISO date is already "tomorrow"/"yesterday" relative to Thailand).
+  const monthStart = `${todayInBangkok(now).slice(0, 7)}-01`;
   const snapshot = await loadFinanceSnapshot(
     supabase,
     account.userId,
-    `${now.toISOString().slice(0, 7)}-01`,
+    monthStart,
     now
   );
   return snapshot.upcomingBills;

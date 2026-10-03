@@ -1,8 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
+import { RowActions } from "@/components/shared/row-actions";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -42,7 +40,7 @@ export function BillTable({
   return (
     <>
       {/* Desktop table */}
-      <div className="hidden overflow-x-auto rounded-lg border md:block">
+      <div className="hidden overflow-hidden rounded-lg border md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -81,25 +79,13 @@ export function BillTable({
                   />
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => onEdit(bill)}
-                      aria-label={`แก้ไขบิล ${bill.name}`}
-                    >
-                      <Pencil className="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive"
-                      onClick={() => onDelete(bill)}
-                      aria-label={`ลบบิล ${bill.name}`}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
+                  <RowActions
+                    onEdit={() => onEdit(bill)}
+                    onDelete={() => onDelete(bill)}
+                    editLabel={`แก้ไขบิล ${bill.name}`}
+                    deleteLabel={`ลบบิล ${bill.name}`}
+                    className="justify-end"
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -142,25 +128,12 @@ export function BillTable({
                   {bill.isActive ? "เปิดใช้งาน" : "ปิดใช้งาน"}
                 </span>
               </div>
-              <span className="flex gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => onEdit(bill)}
-                  aria-label={`แก้ไขบิล ${bill.name}`}
-                >
-                  <Pencil className="size-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-destructive"
-                  onClick={() => onDelete(bill)}
-                  aria-label={`ลบบิล ${bill.name}`}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
-              </span>
+              <RowActions
+                onEdit={() => onEdit(bill)}
+                onDelete={() => onDelete(bill)}
+                editLabel={`แก้ไขบิล ${bill.name}`}
+                deleteLabel={`ลบบิล ${bill.name}`}
+              />
             </div>
           </li>
         ))}

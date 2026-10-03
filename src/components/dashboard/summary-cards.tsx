@@ -9,10 +9,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatCurrency } from "@/lib/format";
 
-/** Tiny amber tag marking a number computed from demo (mock) data. */
+/** Tiny tag marking a number computed from demo (mock) data. */
 function MockTag() {
   return (
-    <span className="ml-1.5 rounded bg-amber-500/15 px-1.5 py-0.5 align-middle text-[10px] font-medium text-amber-700 dark:text-amber-300">
+    <span className="ml-1.5 rounded bg-warning/15 px-1.5 py-0.5 align-middle text-[10px] font-medium text-warning-strong">
       ตัวอย่าง
     </span>
   );

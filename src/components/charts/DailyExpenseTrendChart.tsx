@@ -11,7 +11,7 @@ import {
   YAxis,
 } from "recharts";
 
-import { EmptyState } from "@/components/dashboard/recent-expenses";
+import { EmptyState } from "@/components/shared/empty-state";
 import {
   Card,
   CardContent,

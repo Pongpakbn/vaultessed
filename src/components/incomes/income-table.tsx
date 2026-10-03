@@ -1,8 +1,6 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
-
-import { Button } from "@/components/ui/button";
+import { RowActions } from "@/components/shared/row-actions";
 import {
   Table,
   TableBody,
@@ -30,7 +28,7 @@ export function IncomeTable({
   return (
     <>
       {/* Desktop table */}
-      <div className="hidden overflow-x-auto rounded-lg border md:block">
+      <div className="hidden overflow-hidden rounded-lg border md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -57,25 +55,13 @@ export function IncomeTable({
                   )}
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => onEdit(income)}
-                      aria-label={`แก้ไขรายรับ ${income.incomeType}`}
-                    >
-                      <Pencil className="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive"
-                      onClick={() => onDelete(income)}
-                      aria-label={`ลบรายรับ ${income.incomeType}`}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
+                  <RowActions
+                    onEdit={() => onEdit(income)}
+                    onDelete={() => onDelete(income)}
+                    editLabel={`แก้ไขรายรับ ${income.incomeType}`}
+                    deleteLabel={`ลบรายรับ ${income.incomeType}`}
+                    className="justify-end"
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -107,25 +93,13 @@ export function IncomeTable({
               </p>
             ) : null}
 
-            <div className="mt-2 flex justify-end gap-1">
-              <Button
-                variant="ghost"
-                size="icon"
-                onClick={() => onEdit(income)}
-                aria-label={`แก้ไขรายรับ ${income.incomeType}`}
-              >
-                <Pencil className="size-4" />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-destructive"
-                onClick={() => onDelete(income)}
-                aria-label={`ลบรายรับ ${income.incomeType}`}
-              >
-                <Trash2 className="size-4" />
-              </Button>
-            </div>
+            <RowActions
+              className="mt-2 justify-end"
+              onEdit={() => onEdit(income)}
+              onDelete={() => onDelete(income)}
+              editLabel={`แก้ไขรายรับ ${income.incomeType}`}
+              deleteLabel={`ลบรายรับ ${income.incomeType}`}
+            />
           </li>
         ))}
       </ul>

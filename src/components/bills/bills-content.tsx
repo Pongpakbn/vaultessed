@@ -10,20 +10,23 @@
 // the previous list and surface a readable Thai error; successes show
 // a brief confirmation banner.
 
-import { useEffect, useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  CalendarClock,
-  CheckCircle2,
-  Plus,
-  TriangleAlert,
-} from "lucide-react";
+import { useMemo, useState } from "react";
+import { CalendarClock, Plus } from "lucide-react";
 
 import { BillForm } from "@/components/bills/bill-form";
 import { BillTable } from "@/components/bills/bill-table";
-import { EmptyState } from "@/components/dashboard/recent-expenses";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
+import {
+  ActionErrorAlert,
+  DemoBanner,
+  ListErrorCard,
+  ListLoadingCard,
+  newId,
+  SuccessBanner,
+  useAutoHideMessage,
+} from "@/components/shared/list-page";
 import {
   billsErrorMessage,
   CAN_FALLBACK_TO_BILL_MOCK,
@@ -31,7 +34,6 @@ import {
 } from "@/hooks/use-bills-source";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   createRecurringBill,
   deleteRecurringBill,
@@ -42,10 +44,6 @@ import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { formatCurrency } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { BillInput, RecurringBill } from "@/types/finance";
-
-function newId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-}
 
 export function BillsContent() {
   const {
@@ -59,20 +57,13 @@ export function BillsContent() {
     switchToReal,
   } = useBillsSource();
   const [actionError, setActionError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useAutoHideMessage();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringBill | null>(null);
   const [deleting, setDeleting] = useState<RecurringBill | null>(null);
   /** Bill whose active toggle is being written (row switch disabled). */
   const [togglingId, setTogglingId] = useState<string | null>(null);
-
-  // Auto-hide the success feedback after a short moment.
-  useEffect(() => {
-    if (successMessage === null) return;
-    const timer = setTimeout(() => setSuccessMessage(null), 2500);
-    return () => clearTimeout(timer);
-  }, [successMessage]);
 
   const now = useMemo(() => new Date(), []);
   const activeBills = bills.filter((bill) => bill.isActive);
@@ -203,75 +194,30 @@ export function BillsContent() {
       />
 
       {mode === "mock" ? (
-        <div className="mb-4 flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 sm:flex-row sm:items-center sm:justify-between dark:text-amber-300">
-          <p>
-            <span className="font-medium">ตัวอย่างข้อมูล (Demo)</span> —
-            การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง
-          </p>
-          {isSupabaseConfigured ? (
-            <Button variant="outline" size="sm" onClick={handleSwitchToReal}>
-              เชื่อมต่อฐานข้อมูลจริง
-            </Button>
-          ) : null}
-        </div>
+        <DemoBanner
+          message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
+          onSwitchToReal={isSupabaseConfigured ? handleSwitchToReal : undefined}
+        />
       ) : null}
 
       {actionError ? (
-        <div
-          role="alert"
-          className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <p className="flex-1">{actionError}</p>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setActionError(null)}
-            aria-label="ปิดข้อความแจ้งเตือน"
-          >
-            ปิด
-          </Button>
-        </div>
+        <ActionErrorAlert
+          message={actionError}
+          onDismiss={() => setActionError(null)}
+        />
       ) : null}
 
-      {successMessage ? (
-        <div
-          role="status"
-          className="mb-4 flex items-center gap-2 rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm text-success-strong"
-        >
-          <CheckCircle2 className="size-4 shrink-0" />
-          <p className="flex-1">{successMessage}</p>
-        </div>
-      ) : null}
+      {successMessage ? <SuccessBanner message={successMessage} /> : null}
 
       {status === "loading" ? (
-        <Card>
-          <CardContent className="space-y-3">
-            {Array.from({ length: 5 }).map((_, index) => (
-              <Skeleton key={index} className="h-12 w-full" />
-            ))}
-          </CardContent>
-        </Card>
+        <ListLoadingCard rows={5} />
       ) : status === "error" ? (
-        <Card>
-          <CardContent>
-            <EmptyState
-              icon={<AlertTriangle className="size-8 text-destructive/70" />}
-              title="โหลดบิลประจำไม่สำเร็จ"
-              description={loadError ?? "กรุณาลองอีกครั้ง"}
-            />
-            <div className="flex flex-wrap justify-center gap-2 pb-2">
-              <Button variant="outline" onClick={retryLoad}>
-                ลองใหม่
-              </Button>
-              {CAN_FALLBACK_TO_BILL_MOCK ? (
-                <Button variant="ghost" onClick={handleSwitchToMock}>
-                  ใช้ข้อมูลตัวอย่าง (เฉพาะ Development)
-                </Button>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
+        <ListErrorCard
+          title="โหลดบิลประจำไม่สำเร็จ"
+          description={loadError}
+          onRetry={retryLoad}
+          onUseMock={CAN_FALLBACK_TO_BILL_MOCK ? handleSwitchToMock : undefined}
+        />
       ) : bills.length > 0 ? (
         <>
           <p className="mb-2 text-sm text-muted-foreground">

@@ -11,8 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import {
-  getBudgets,
-  getBudgetSummaries,
+  getBudgetsWithSummaries,
   isBudgetsError,
 } from "@/lib/data/budgets";
 import { mockBudgets, mockExpenses } from "@/lib/mock-data";
@@ -42,7 +41,7 @@ export function budgetsErrorMessage(error: unknown): string {
       case "duplicate":
         return error.message; // already a friendly Thai message
       case "database":
-        return `เกิดข้อผิดพลาดกับฐานข้อมูล: ${error.message}`;
+        return "เชื่อมต่อฐานข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง"; // raw driver messages stay out of the UI
     }
   }
   return describeError(error);
@@ -121,8 +120,8 @@ export function useBudgetsSource() {
   useEffect(() => {
     if (mode !== "real") return;
     let cancelled = false;
-    Promise.all([getBudgets(monthStart), getBudgetSummaries(monthStart)])
-      .then(([rows, sums]) => {
+    getBudgetsWithSummaries(monthStart)
+      .then(({ budgets: rows, summaries: sums }) => {
         if (cancelled) return;
         setBudgets(rows);
         setSummaries(sums);

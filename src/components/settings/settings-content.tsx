@@ -50,6 +50,14 @@ const FUTURE_FEATURES = [
 ];
 
 export function SettingsContent() {
+  const { profile } = useFinance();
+  // Remount the form when the real profile replaces the demo
+  // fallback (different id) — the clean "reset state when the
+  // identity changes", without a setState-in-effect sync.
+  return <ProfileSettingsForm key={profile.id} />;
+}
+
+function ProfileSettingsForm() {
   const { profile, updateProfile } = useFinance();
   const { user } = useAuth();
 

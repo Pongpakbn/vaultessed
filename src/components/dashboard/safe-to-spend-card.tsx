@@ -18,6 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { toLocalISODate } from "@/lib/finance-calc";
 import { cn } from "@/lib/utils";
 import type { SafeToSpendResult } from "@/types/finance";
 
@@ -41,11 +42,6 @@ const STATUS_META: Record<
     icon: ShieldAlert,
   },
 };
-
-function toISODate(date: Date): string {
-  const pad2 = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
-}
 
 export function SafeToSpendCard({
   result,
@@ -158,7 +154,7 @@ export function SafeToSpendCard({
                     r.currentBalance + r.expectedIncome
                   )}) — ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))}`
                 : `คำนวณเมื่อ ${formatDate(
-                    toISODate(calculatedAt)
+                    toLocalISODate(calculatedAt)
                   )} · สูตร: เงินปัจจุบัน + รายรับที่คาดว่าจะเข้า − บิลที่กำลังจะถึง − เงินสำรอง`}
             </p>
           </>

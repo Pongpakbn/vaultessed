@@ -16,7 +16,7 @@ import { formatMonthLabel } from "@/lib/format";
 export type MonthOption = {
   /** "YYYY-MM" */
   value: string;
-  /** Thai display label, e.g. "ก.ย. 2026" */
+  /** Thai display label, e.g. "ก.ย. 2569" */
   label: string;
 };
 

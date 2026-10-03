@@ -57,10 +57,15 @@ export function formatDate(date: string | Date): string {
   return `${day} ${monthName} ${year + BUDDHIST_YEAR_OFFSET}`;
 }
 
-/** Month label from a "YYYY-MM" key, e.g. "2026-09" -> "ก.ย.". */
+/** Month label from a "YYYY-MM" key, e.g. "2026-09" -> "ก.ย. 2569"
+ *  (Buddhist year, matching formatDate — the selector spans ±months
+ *  across year boundaries, so the year must be visible). */
 export function formatMonthLabel(monthKey: string): string {
   const month = Number(monthKey.slice(5, 7));
-  return THAI_MONTHS_SHORT[month - 1] ?? monthKey;
+  const year = Number(monthKey.slice(0, 4));
+  const monthName = THAI_MONTHS_SHORT[month - 1];
+  if (!monthName || !year) return monthKey;
+  return `${monthName} ${year + BUDDHIST_YEAR_OFFSET}`;
 }
 
 /** Short day-month label, e.g. "2026-09-15" -> "15 ก.ย.". */

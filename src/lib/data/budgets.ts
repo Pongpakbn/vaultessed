@@ -15,13 +15,17 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { resolveAuthContext } from "@/lib/data/auth-context";
 import {
   describeError,
   SUPABASE_NOT_CONFIGURED_MESSAGE,
 } from "@/lib/supabase/env";
-import { getExpenses } from "@/lib/data/expenses";
-import type { Budget, BudgetInput, BudgetSummary } from "@/types/finance";
+import type {
+  Budget,
+  BudgetInput,
+  BudgetSummary,
+  Expense,
+} from "@/types/finance";
 
 // ---------- Errors ----------
 
@@ -132,20 +136,16 @@ async function requireAuthContext(): Promise<{
   supabase: SupabaseClient;
   userId: string;
 }> {
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) {
-    throw new BudgetsError("not_configured", SUPABASE_NOT_CONFIGURED_MESSAGE);
-  }
-
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) {
+  const ctx = await resolveAuthContext();
+  if (!ctx.ok) {
     throw new BudgetsError(
-      "not_authenticated",
-      "Real budget CRUD requires a signed-in user (auth session missing)"
+      ctx.reason,
+      ctx.reason === "not_configured"
+        ? SUPABASE_NOT_CONFIGURED_MESSAGE
+        : "Real budget CRUD requires a signed-in user (auth session missing)"
     );
   }
-
-  return { supabase, userId: data.user.id };
+  return { supabase: ctx.supabase, userId: ctx.user.id };
 }
 
 /** Wraps a PostgREST error as a typed BudgetsError. */
@@ -293,23 +293,22 @@ function statusOf(percentageUsed: number): BudgetSummary["status"] {
   return "safe";
 }
 
-/**
- * Per-category budget health for the month of `monthStart`:
- *   1. the user's budgets for that month
- *   2. the user's CONFIRMED expenses in that month (RLS-scoped)
- *   3. spent per category → remaining / percentage / status
- *
- * Categories with a budget but no spending still appear (spent = 0).
- */
-export async function getBudgetSummaries(
-  monthStart: string
-): Promise<BudgetSummary[]> {
-  const budgets = await getBudgets(monthStart);
-  if (budgets.length === 0) return [];
+/** Minimal expense shape the summary math reads. */
+type SpendRow = Pick<Expense, "category" | "amount" | "status" | "expenseDate">;
 
-  // Same-month confirmed expenses only — pending/cancelled excluded.
+/**
+ * Pure per-category budget health for the month of `monthStart`:
+ * confirmed spend per category → remaining / percentage / status.
+ * Categories with a budget but no spending still appear (spent = 0).
+ * Callers that already hold the rows (the dashboard's snapshot) pass
+ * them in instead of re-fetching.
+ */
+export function computeBudgetSummaries(
+  budgets: Budget[],
+  expenses: SpendRow[],
+  monthStart: string
+): BudgetSummary[] {
   const monthKey = monthStart.slice(0, 7);
-  const expenses = await getExpenses();
   const spentByCategory = new Map<string, number>();
   for (const expense of expenses) {
     if (
@@ -336,4 +335,74 @@ export async function getBudgetSummaries(
       status: statusOf(percentageUsed),
     };
   });
+}
+
+/** First day of the month AFTER the given "YYYY-MM-01" (Dec → Jan). */
+function nextMonthStart(monthStart: string): string {
+  const [year, month] = monthStart.split("-").map(Number);
+  // month is 1-based here, so its value IS next month's 0-based index.
+  return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+}
+
+/**
+ * The month's CONFIRMED expenses straight from the database — month
+ * window and status filtered in PostgREST, only the columns the
+ * summary math reads. Replaces the old full-history getExpenses()
+ * pull whose cost grew with the account.
+ */
+async function fetchConfirmedMonthSpend(
+  monthStart: string
+): Promise<SpendRow[]> {
+  const { supabase } = await requireAuthContext();
+  const from = `${monthStart.slice(0, 7)}-01`;
+  const { data, error } = await supabase
+    .from("expenses")
+    .select("category, amount, status, expense_date")
+    .eq("status", "confirmed")
+    .gte("expense_date", from)
+    .lt("expense_date", nextMonthStart(from));
+  if (error) throw toBudgetsError(error);
+  const rows = (data ?? []) as {
+    category: string;
+    amount: number | string;
+    status: string;
+    expense_date: string;
+  }[];
+  return rows.map((row) => ({
+    category: row.category,
+    amount: Number(row.amount),
+    status: row.status as Expense["status"],
+    expenseDate: row.expense_date,
+  }));
+}
+
+/**
+ * Per-category budget health for the month of `monthStart`
+ * (see computeBudgetSummaries): one budgets fetch + one month-scoped
+ * expenses fetch.
+ */
+export async function getBudgetSummaries(
+  monthStart: string
+): Promise<BudgetSummary[]> {
+  return (await getBudgetsWithSummaries(monthStart)).summaries;
+}
+
+/**
+ * The month's budgets together with their summaries — the /budgets
+ * screen's single load. Budgets are fetched ONCE (the old
+ * getBudgets + getBudgetSummaries pair read the table twice).
+ */
+export async function getBudgetsWithSummaries(
+  monthStart: string
+): Promise<{ budgets: Budget[]; summaries: BudgetSummary[] }> {
+  const budgets = await getBudgets(monthStart);
+  const summaries =
+    budgets.length === 0
+      ? []
+      : computeBudgetSummaries(
+          budgets,
+          await fetchConfirmedMonthSpend(monthStart),
+          monthStart
+        );
+  return { budgets, summaries };
 }

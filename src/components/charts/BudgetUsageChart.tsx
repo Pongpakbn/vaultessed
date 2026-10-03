@@ -19,7 +19,7 @@ import {
 type ChartValue = number | string | readonly (number | string)[];
 type ChartName = number | string;
 
-import { EmptyState } from "@/components/dashboard/recent-expenses";
+import { EmptyState } from "@/components/shared/empty-state";
 import { BUDGET_STATUS_META } from "@/components/budgets/budget-card";
 import {
   Card,

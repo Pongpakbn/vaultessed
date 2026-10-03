@@ -24,6 +24,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import type { LineTextMessage } from "@/lib/line/messages";
 import { isLineApiError } from "@/lib/line/client";
+import { captureException } from "@/lib/monitoring";
 
 // ---------- Types ----------
 
@@ -159,6 +160,9 @@ export async function runForEligibleUsers(
         userId: account.userId,
         error: error instanceof Error ? error.message : String(error),
       });
+      // One user's failure must not mute the rest — but it should
+      // still reach monitoring, not just the function logs.
+      await captureException(error, { path: "notification_job", type });
     }
   }
   return result;

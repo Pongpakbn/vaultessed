@@ -10,20 +10,22 @@
 // confirms a mutation. Duplicate categories in one month are blocked
 // both in the UI and by the DB's UNIQUE constraint (error 23505).
 
-import { useEffect, useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  CheckCircle2,
-  PiggyBank,
-  Plus,
-  TriangleAlert,
-} from "lucide-react";
+import { useMemo, useState } from "react";
+import { PiggyBank, Plus } from "lucide-react";
 
-import { EmptyState } from "@/components/dashboard/recent-expenses";
+import { EmptyState } from "@/components/shared/empty-state";
 import { BudgetCard } from "@/components/budgets/budget-card";
 import { BudgetForm } from "@/components/budgets/budget-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
+import {
+  ActionErrorAlert,
+  DemoBanner,
+  ListErrorCard,
+  newId,
+  SuccessBanner,
+  useAutoHideMessage,
+} from "@/components/shared/list-page";
 import {
   budgetsErrorMessage,
   CAN_FALLBACK_TO_BUDGET_MOCK,
@@ -46,26 +48,11 @@ import {
   updateBudget,
 } from "@/lib/data/budgets";
 import { CATEGORIES } from "@/lib/constants";
+import { recentMonthOptions } from "@/lib/finance-calc";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { Budget, BudgetInput } from "@/types/finance";
-
-/** Month picker window: 5 back, current, 1 ahead. */
-function monthOptions(): string[] {
-  const now = new Date();
-  const options: string[] = [];
-  for (let offset = -5; offset <= 1; offset++) {
-    const date = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-    const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-    options.push(`${monthKey}-01`);
-  }
-  return options.reverse(); // newest first
-}
-
-function newId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-}
 
 export function BudgetsContent() {
   const {
@@ -84,20 +71,13 @@ export function BudgetsContent() {
     switchToReal,
   } = useBudgetsSource();
   const [actionError, setActionError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useAutoHideMessage();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Budget | null>(null);
   const [deleting, setDeleting] = useState<Budget | null>(null);
 
-  // Auto-hide the success feedback after a short moment.
-  useEffect(() => {
-    if (successMessage === null) return;
-    const timer = setTimeout(() => setSuccessMessage(null), 2500);
-    return () => clearTimeout(timer);
-  }, [successMessage]);
-
-  const months = useMemo(() => monthOptions(), []);
+  const months = useMemo(() => recentMonthOptions(), []);
   const monthLabel = formatMonthLabel(monthStart.slice(0, 7));
 
   // Summaries carry the same totals — use them for the header line so
@@ -212,46 +192,20 @@ export function BudgetsContent() {
       />
 
       {mode === "mock" ? (
-        <div className="mb-4 flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 sm:flex-row sm:items-center sm:justify-between dark:text-amber-300">
-          <p>
-            <span className="font-medium">ตัวอย่างข้อมูล (Demo)</span> —
-            การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง
-          </p>
-          {isSupabaseConfigured ? (
-            <Button variant="outline" size="sm" onClick={handleSwitchToReal}>
-              เชื่อมต่อฐานข้อมูลจริง
-            </Button>
-          ) : null}
-        </div>
+        <DemoBanner
+          message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
+          onSwitchToReal={isSupabaseConfigured ? handleSwitchToReal : undefined}
+        />
       ) : null}
 
       {actionError ? (
-        <div
-          role="alert"
-          className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <p className="flex-1">{actionError}</p>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setActionError(null)}
-            aria-label="ปิดข้อความแจ้งเตือน"
-          >
-            ปิด
-          </Button>
-        </div>
+        <ActionErrorAlert
+          message={actionError}
+          onDismiss={() => setActionError(null)}
+        />
       ) : null}
 
-      {successMessage ? (
-        <div
-          role="status"
-          className="mb-4 flex items-center gap-2 rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm text-success-strong"
-        >
-          <CheckCircle2 className="size-4 shrink-0" />
-          <p className="flex-1">{successMessage}</p>
-        </div>
-      ) : null}
+      {successMessage ? <SuccessBanner message={successMessage} /> : null}
 
       {/* Month selector */}
       <div className="mb-4 flex justify-end">
@@ -289,25 +243,12 @@ export function BudgetsContent() {
           ))}
         </div>
       ) : status === "error" ? (
-        <Card>
-          <CardContent>
-            <EmptyState
-              icon={<AlertTriangle className="size-8 text-destructive/70" />}
-              title="โหลดงบประมาณไม่สำเร็จ"
-              description={loadError ?? "กรุณาลองอีกครั้ง"}
-            />
-            <div className="flex flex-wrap justify-center gap-2 pb-2">
-              <Button variant="outline" onClick={retryLoad}>
-                ลองใหม่
-              </Button>
-              {CAN_FALLBACK_TO_BUDGET_MOCK ? (
-                <Button variant="ghost" onClick={handleSwitchToMock}>
-                  ใช้ข้อมูลตัวอย่าง (เฉพาะ Development)
-                </Button>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
+        <ListErrorCard
+          title="โหลดงบประมาณไม่สำเร็จ"
+          description={loadError}
+          onRetry={retryLoad}
+          onUseMock={CAN_FALLBACK_TO_BUDGET_MOCK ? handleSwitchToMock : undefined}
+        />
       ) : budgets.length > 0 ? (
         <>
           <p className="mb-4 text-sm text-muted-foreground">

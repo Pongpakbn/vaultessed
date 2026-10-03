@@ -1,10 +1,8 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
-
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { RowActions } from "@/components/shared/row-actions";
 import {
   Table,
   TableBody,
@@ -38,7 +36,7 @@ export function ExpenseTable({
   return (
     <>
       {/* Desktop table */}
-      <div className="hidden overflow-x-auto rounded-lg border md:block">
+      <div className="hidden overflow-hidden rounded-lg border md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -88,25 +86,13 @@ export function ExpenseTable({
                   <ExpenseStatusBadge status={expense.status} />
                 </TableCell>
                 <TableCell className="text-right">
-                  <div className="flex justify-end gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => onEdit(expense)}
-                      aria-label={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
-                    >
-                      <Pencil className="size-4" />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive"
-                      onClick={() => onDelete(expense)}
-                      aria-label={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
-                    >
-                      <Trash2 className="size-4" />
-                    </Button>
-                  </div>
+                  <RowActions
+                    onEdit={() => onEdit(expense)}
+                    onDelete={() => onDelete(expense)}
+                    editLabel={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
+                    deleteLabel={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
+                    className="justify-end"
+                  />
                 </TableCell>
               </TableRow>
             ))}
@@ -150,25 +136,13 @@ export function ExpenseTable({
               {expense.paymentMethod ? (
                 <Badge variant="secondary">{expense.paymentMethod}</Badge>
               ) : null}
-              <span className="ml-auto flex gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => onEdit(expense)}
-                  aria-label={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
-                >
-                  <Pencil className="size-4" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="text-destructive"
-                  onClick={() => onDelete(expense)}
-                  aria-label={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
-                >
-                  <Trash2 className="size-4" />
-                </Button>
-              </span>
+              <RowActions
+                className="ml-auto"
+                onEdit={() => onEdit(expense)}
+                onDelete={() => onDelete(expense)}
+                editLabel={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
+                deleteLabel={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
+              />
             </div>
           </li>
         ))}

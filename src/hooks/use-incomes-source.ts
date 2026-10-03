@@ -35,7 +35,7 @@ export function incomesErrorMessage(error: unknown): string {
       case "invalid_input":
         return `ข้อมูลไม่ถูกต้อง: ${error.message}`;
       case "database":
-        return `เกิดข้อผิดพลาดกับฐานข้อมูล: ${error.message}`;
+        return "เชื่อมต่อฐานข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง"; // raw driver messages stay out of the UI
     }
   }
   return describeError(error);

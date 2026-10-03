@@ -3,7 +3,7 @@ import { CheckCircle2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/dashboard/recent-expenses";
+import { EmptyState } from "@/components/shared/empty-state";
 import { formatCategory, formatCurrency, formatDate, formatSource } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Expense } from "@/types/finance";
@@ -11,11 +11,14 @@ import type { Expense } from "@/types/finance";
 /** Expenses waiting for review, with confirm/cancel actions. */
 export function PendingExpenses({
   expenses,
+  busyId,
   onConfirm,
   onCancel,
   className,
 }: {
   expenses: Expense[];
+  /** Row currently being written — its buttons disable until done. */
+  busyId?: string | null;
   onConfirm: (id: string) => void;
   onCancel: (id: string) => void;
   className?: string;
@@ -66,14 +69,16 @@ export function PendingExpenses({
                   <div className="flex gap-2">
                     <Button
                       size="sm"
+                      disabled={busyId === expense.id}
                       onClick={() => onConfirm(expense.id)}
                       aria-label={`ยืนยันรายการ ${expense.merchantName ?? ""}`}
                     >
-                      ยืนยัน
+                      {busyId === expense.id ? "กำลังบันทึก…" : "ยืนยัน"}
                     </Button>
                     <Button
                       size="sm"
                       variant="outline"
+                      disabled={busyId === expense.id}
                       onClick={() => onCancel(expense.id)}
                       aria-label={`ยกเลิกรายการ ${expense.merchantName ?? ""}`}
                     >

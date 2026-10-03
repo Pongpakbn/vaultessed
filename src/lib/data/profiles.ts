@@ -7,7 +7,7 @@
 
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { resolveAuthContext } from "@/lib/data/auth-context";
 import {
   describeError,
   SUPABASE_NOT_CONFIGURED_MESSAGE,
@@ -64,23 +64,16 @@ async function requireAuthContext(): Promise<{
   supabase: SupabaseClient;
   user: User;
 }> {
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) {
+  const ctx = await resolveAuthContext();
+  if (!ctx.ok) {
     throw new ProfileError(
-      "not_configured",
-      SUPABASE_NOT_CONFIGURED_MESSAGE
+      ctx.reason,
+      ctx.reason === "not_configured"
+        ? SUPABASE_NOT_CONFIGURED_MESSAGE
+        : "Profile access requires a signed-in user (auth session missing)"
     );
   }
-
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) {
-    throw new ProfileError(
-      "not_authenticated",
-      "Profile access requires a signed-in user (auth session missing)"
-    );
-  }
-
-  return { supabase, user: data.user };
+  return { supabase: ctx.supabase, user: ctx.user };
 }
 
 // ---------- Public API ----------

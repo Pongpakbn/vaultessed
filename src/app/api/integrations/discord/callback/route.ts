@@ -24,6 +24,7 @@ import {
   OAUTH_STATE_COOKIE_NAME,
   resolveAppBase,
 } from "@/lib/discord-oauth";
+import { captureException } from "@/lib/monitoring";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /** Result flags surfaced on /settings/integrations (Thai banners there). */
@@ -99,11 +100,8 @@ export async function GET(request: Request) {
     ) {
       return backWith("already_used");
     }
-    // Minimal logging: error name/message only — never the code/token.
-    console.error(
-      "[discord-callback] link failed:",
-      error instanceof Error ? `${error.name}: ${error.message}` : error
-    );
+    // Monitoring: scrubbed name/message only — never the code/token.
+    await captureException(error, { path: "discord_callback" });
     return backWith("error");
   }
 }

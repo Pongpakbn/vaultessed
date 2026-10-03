@@ -9,19 +9,16 @@
 // — real and mock are never silently blended.
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { TriangleAlert } from "lucide-react";
 
-import { BudgetUsageChart } from "@/components/charts/BudgetUsageChart";
-import { CashFlowChart } from "@/components/charts/CashFlowChart";
-import { DailyExpenseTrendChart } from "@/components/charts/DailyExpenseTrendChart";
-import { ExpenseByCategoryChart } from "@/components/charts/ExpenseByCategoryChart";
-import { MonthlyIncomeExpenseChart } from "@/components/charts/MonthlyIncomeExpenseChart";
 import { PendingExpenses } from "@/components/dashboard/pending-expenses";
 import { RecentExpenses } from "@/components/dashboard/recent-expenses";
 import { SafeToSpendCard } from "@/components/dashboard/safe-to-spend-card";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
 import { UpcomingBills } from "@/components/dashboard/upcoming-bills";
 import { PageHeader } from "@/components/layout/page-header";
+import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
   CAN_FALLBACK_TO_DASHBOARD_MOCK,
   useDashboardSource,
@@ -37,11 +34,57 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { updateExpense } from "@/lib/data/expenses";
+import { getBudgetSummaries } from "@/lib/data/budgets";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { cashFlowSeries, dailyExpenseSeries, monthlySeries } from "@/lib/finance-calc";
-import { formatDate, formatMonthLabel } from "@/lib/format";
+import {
+  categoryTotals,
+  cashFlowSeries,
+  dailyExpenseSeries,
+  monthlySeries,
+  recentMonthOptions,
+  totalExpenses,
+} from "@/lib/finance-calc";
+import { formatCurrency, formatDate, formatMonthLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ExpenseStatus } from "@/types/finance";
+
+// recharts is the heaviest dependency in the app — each chart loads in
+// its own lazily-fetched chunk with the widget skeleton (same grid
+// span as its final position) as placeholder, keeping the library out
+// of the dashboard's initial bundle.
+const MonthlyIncomeExpenseChart = dynamic(
+  () =>
+    import("@/components/charts/MonthlyIncomeExpenseChart").then(
+      (m) => m.MonthlyIncomeExpenseChart
+    ),
+  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-8" /> }
+);
+const ExpenseByCategoryChart = dynamic(
+  () =>
+    import("@/components/charts/ExpenseByCategoryChart").then(
+      (m) => m.ExpenseByCategoryChart
+    ),
+  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-4" /> }
+);
+const DailyExpenseTrendChart = dynamic(
+  () =>
+    import("@/components/charts/DailyExpenseTrendChart").then(
+      (m) => m.DailyExpenseTrendChart
+    ),
+  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-12" /> }
+);
+const CashFlowChart = dynamic(
+  () =>
+    import("@/components/charts/CashFlowChart").then((m) => m.CashFlowChart),
+  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-8" /> }
+);
+const BudgetUsageChart = dynamic(
+  () =>
+    import("@/components/charts/BudgetUsageChart").then(
+      (m) => m.BudgetUsageChart
+    ),
+  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-12" /> }
+);
 
 /** Placeholder card shown while a widget's data loads. */
 function WidgetSkeleton({ className }: { className?: string }) {
@@ -57,18 +100,6 @@ function WidgetSkeleton({ className }: { className?: string }) {
   );
 }
 
-/** Month picker window: 5 back, current, 1 ahead (newest first). */
-function monthOptions(): string[] {
-  const now = new Date();
-  const options: string[] = [];
-  for (let offset = -5; offset <= 1; offset++) {
-    const date = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-    const monthKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-    options.push(`${monthKey}-01`);
-  }
-  return options.reverse();
-}
-
 export default function DashboardPage() {
   const {
     mode,
@@ -78,15 +109,23 @@ export default function DashboardPage() {
     data,
     loadError,
     retryLoad,
+    applyLocalUpdate,
     switchToMock,
     switchToReal,
   } = useDashboardSource();
   const [actionError, setActionError] = useState<string | null>(null);
+  /** id of the pending expense being confirmed/cancelled — blocks
+   *  double-clicks and shows the busy row in the widget. */
+  const [busyExpenseId, setBusyExpenseId] = useState<string | null>(null);
+  /** Pending expense awaiting the cancel-confirmation dialog. */
+  const [cancellingId, setCancellingId] = useState<string | null>(null);
   const now = useMemo(() => new Date(), []);
-  const months = useMemo(() => monthOptions(), []);
+  const months = useMemo(() => recentMonthOptions(), []);
 
   const loading = status === "loading";
   const isDemoMode = mode === "mock";
+  const cancellingExpense =
+    (data?.pendingExpenses ?? []).find((e) => e.id === cancellingId) ?? null;
   // Demo fallback for one source can only happen in development; the
   // tag marks whichever number then comes from mock data.
   const mockTag = isDemoMode && CAN_FALLBACK_TO_DASHBOARD_MOCK;
@@ -106,20 +145,56 @@ export default function DashboardPage() {
     [data?.incomes, data?.expenses]
   );
 
-  // Pending review actions — real writes wait for the database; the
-  // list updates only after success (no optimistic update).
+  // Pending review actions — real writes wait for the database, then
+  // patch the loaded view locally (one month-scoped budget-summary
+  // refresh) instead of reloading all seven dashboard queries.
   async function setExpenseStatus(id: string, next: ExpenseStatus) {
+    if (busyExpenseId) return; // one in-flight review action at a time
     setActionError(null);
+    setBusyExpenseId(id);
     try {
       const updated = await updateExpense(id, { status: next });
       if (updated) {
-        retryLoad(); // refetch the dashboard after the write confirmed
+        const monthKey = monthStart.slice(0, 7);
+        applyLocalUpdate((current) => {
+          const expenses = current.expenses.map((expense) =>
+            expense.id === id ? updated : expense
+          );
+          const confirmedMonth = expenses.filter(
+            (expense) =>
+              expense.status === "confirmed" &&
+              expense.expenseDate.slice(0, 7) === monthKey
+          );
+          const monthlyExpense = totalExpenses(confirmedMonth);
+          return {
+            ...current,
+            expenses,
+            pendingExpenses: current.pendingExpenses.filter(
+              (expense) => expense.id !== id
+            ),
+            monthlyExpense,
+            monthlyBalance: current.monthlyIncome - monthlyExpense,
+            categoryExpense: categoryTotals(confirmedMonth),
+          };
+        });
+        // Budget bars also depend on confirmed spend — refresh just
+        // the summaries (one query); on failure the patched view stays
+        // and the next full load is exact again.
+        getBudgetSummaries(monthStart)
+          .then((budgetSummary) =>
+            applyLocalUpdate((current) => ({ ...current, budgetSummary }))
+          )
+          .catch(() => {
+            /* keep the locally patched view */
+          });
       }
     } catch (error) {
       setActionError(
         (error as Error).message ??
           "เปลี่ยนสถานะไม่สำเร็จ กรุณาลองอีกครั้ง"
       );
+    } finally {
+      setBusyExpenseId(null);
     }
   }
 
@@ -157,7 +232,7 @@ export default function DashboardPage() {
 
       {/* Data-source banner — always visible, never silent */}
       {isDemoMode ? (
-        <div className="mb-4 flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 sm:flex-row sm:items-center sm:justify-between dark:text-amber-300">
+        <div className="mb-4 flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-strong sm:flex-row sm:items-center sm:justify-between">
           <p>
             <span className="font-medium">ตัวอย่างข้อมูล (Demo)</span> — ทั้งหน้า
             แดชบอร์ดแสดงข้อมูลสมมุติ ไม่ได้เชื่อมต่อฐานข้อมูลจริง
@@ -299,8 +374,9 @@ export default function DashboardPage() {
           ) : (
             <PendingExpenses
               expenses={data?.pendingExpenses ?? []}
+              busyId={busyExpenseId}
               onConfirm={(id) => void setExpenseStatus(id, "confirmed")}
-              onCancel={(id) => void setExpenseStatus(id, "cancelled")}
+              onCancel={setCancellingId}
               className="md:col-span-2 lg:col-span-4"
             />
           )}
@@ -320,6 +396,30 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+      {/* Cancel needs confirmation — a cancelled expense is only
+          recoverable by editing it back on /expenses. */}
+      <ConfirmDeleteDialog
+        open={cancellingId !== null}
+        onOpenChange={(next) => {
+          if (!next) setCancellingId(null);
+        }}
+        title="ยกเลิกรายการนี้"
+        description={
+          cancellingExpense
+            ? `ยกเลิก "${
+                cancellingExpense.merchantName ?? "ไม่ระบุร้าน"
+              }" จำนวน ${formatCurrency(cancellingExpense.amount)} หรือไม่? รายการที่ยกเลิกแล้วจะไม่ถูกนับในยอดรวม และแก้กลับได้ที่หน้ารายจ่าย`
+            : ""
+        }
+        confirmLabel="ยกเลิกรายการ"
+        busyLabel="กำลังยกเลิก…"
+        onConfirm={async () => {
+          if (!cancellingId) return;
+          const id = cancellingId;
+          setCancellingId(null);
+          await setExpenseStatus(id, "cancelled");
+        }}
+      />
     </>
   );
 }

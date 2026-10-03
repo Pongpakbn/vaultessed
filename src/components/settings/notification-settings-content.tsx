@@ -9,7 +9,7 @@ import { useEffect, useState } from "react";
 import { Bell, CheckCircle2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
-import { EmptyState } from "@/components/dashboard/recent-expenses";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   Card,

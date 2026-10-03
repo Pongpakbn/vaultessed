@@ -507,14 +507,13 @@ export function monthlySummaryMessage(input: {
   entryCount: number;
   appUrl: string;
 }): LineTextMessage {
-  const year = input.monthKey.slice(0, 4);
   const top = input.topCategory
     ? `${input.topCategory.category} (${baht(input.topCategory.total)})`
     : "-";
   return {
     type: "text",
     text: [
-      `📊 สรุปเดือน${formatMonthLabel(input.monthKey)} ${year}`,
+      `📊 สรุปเดือน${formatMonthLabel(input.monthKey)}`,
       "",
       `รายรับ: ${baht(input.income)}`,
       `รายจ่าย: ${baht(input.expense)}`,

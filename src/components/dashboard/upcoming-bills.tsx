@@ -3,7 +3,7 @@ import { ArrowRight, CalendarClock } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/dashboard/recent-expenses";
+import { EmptyState } from "@/components/shared/empty-state";
 import type { UpcomingBill } from "@/lib/finance-calc";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";

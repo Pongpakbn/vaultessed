@@ -9,7 +9,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { resolveAuthContext } from "@/lib/data/auth-context";
 import {
   describeError,
   SUPABASE_NOT_CONFIGURED_MESSAGE,
@@ -195,23 +195,16 @@ async function requireAuthContext(): Promise<{
   supabase: SupabaseClient;
   userId: string;
 }> {
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) {
+  const ctx = await resolveAuthContext();
+  if (!ctx.ok) {
     throw new NotificationSettingsError(
-      "not_configured",
-      SUPABASE_NOT_CONFIGURED_MESSAGE
+      ctx.reason,
+      ctx.reason === "not_configured"
+        ? SUPABASE_NOT_CONFIGURED_MESSAGE
+        : "Notification settings require a signed-in user (auth session missing)"
     );
   }
-
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) {
-    throw new NotificationSettingsError(
-      "not_authenticated",
-      "Notification settings require a signed-in user (auth session missing)"
-    );
-  }
-
-  return { supabase, userId: data.user.id };
+  return { supabase: ctx.supabase, userId: ctx.user.id };
 }
 
 /** The signed-in user's effective switches (defaults when unset). */

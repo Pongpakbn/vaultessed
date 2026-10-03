@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 
 import { sanitizeNextPath } from "@/lib/auth";
+import { captureException } from "@/lib/monitoring";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
@@ -19,6 +20,9 @@ export async function GET(request: Request) {
     if (!error) {
       return NextResponse.redirect(`${origin}${nextPath}`);
     }
+    // Surface exchange failures to monitoring — the user only sees the
+    // generic login?error=callback flag.
+    await captureException(error, { path: "auth_callback" });
   }
 
   // Missing/expired code — back to login with a visible flag.

@@ -399,7 +399,7 @@ describe("runMonthlySummary", () => {
     const result = await runMonthlySummary(deps);
 
     expect(result.sent).toBe(1);
-    expect(state.pushes[0].text).toContain("สรุปเดือนก.ย. 2026");
+    expect(state.pushes[0].text).toContain("สรุปเดือนก.ย. 2569");
     expect(state.pushes[0].text).toContain("รายรับ: ฿45,000.00");
     expect(state.pushes[0].text).toContain("รายจ่าย: ฿23,400.00");
     expect(state.pushes[0].text).toContain("คงเหลือจากรายการที่บันทึก: ฿21,600.00");

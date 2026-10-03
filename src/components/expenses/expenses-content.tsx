@@ -7,23 +7,26 @@
 //
 // No optimistic updates: the list only changes AFTER the database
 // confirms a mutation. Failures keep the previous list and surface a
-// readable Thai error instead of being swallowed.
+// readable Thai error; successes show a brief confirmation banner.
 
 import { useMemo, useState } from "react";
-import {
-  AlertTriangle,
-  Plus,
-  Receipt,
-  SearchX,
-  TriangleAlert,
-} from "lucide-react";
+import { Plus, Receipt, SearchX } from "lucide-react";
 
 import { ExpenseFilters } from "@/components/expenses/expense-filters";
 import { ExpenseForm } from "@/components/expenses/expense-form";
 import { ExpenseTable } from "@/components/expenses/expense-table";
 import { PageHeader } from "@/components/layout/page-header";
-import { EmptyState } from "@/components/dashboard/recent-expenses";
+import { EmptyState } from "@/components/shared/empty-state";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
+import {
+  ActionErrorAlert,
+  DemoBanner,
+  ListErrorCard,
+  ListLoadingCard,
+  newId,
+  SuccessBanner,
+  useAutoHideMessage,
+} from "@/components/shared/list-page";
 import {
   CAN_FALLBACK_TO_MOCK,
   expensesErrorMessage,
@@ -31,7 +34,6 @@ import {
 } from "@/hooks/use-expenses-source";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
 import {
   createExpense,
   deleteExpense,
@@ -42,10 +44,6 @@ import { sortExpensesByDateDesc } from "@/lib/finance-calc";
 import { formatCurrency } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
-
-function newId(prefix: string): string {
-  return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-}
 
 export function ExpensesContent() {
   const {
@@ -59,6 +57,7 @@ export function ExpensesContent() {
     switchToReal,
   } = useExpensesSource();
   const [actionError, setActionError] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useAutoHideMessage();
 
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
@@ -132,6 +131,9 @@ export function ExpensesContent() {
               ...prev,
             ]
       );
+      setSuccessMessage(
+        editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)"
+      );
       return;
     }
 
@@ -143,9 +145,11 @@ export function ExpensesContent() {
             prev.map((e) => (e.id === updated.id ? updated : e))
           );
         }
+        setSuccessMessage("บันทึกการแก้ไขเรียบร้อย");
       } else {
         const created = await createExpense(values);
         setExpenses((prev) => [created, ...prev]);
+        setSuccessMessage("เพิ่มรายจ่ายเรียบร้อย");
       }
     } catch (error) {
       setActionError(expensesErrorMessage(error));
@@ -160,6 +164,7 @@ export function ExpensesContent() {
     if (mode === "mock") {
       setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
       setDeleting(null);
+      setSuccessMessage("ลบรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
 
@@ -167,6 +172,7 @@ export function ExpensesContent() {
       await deleteExpense(deleting.id);
       setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
       setDeleting(null);
+      setSuccessMessage("ลบรายจ่ายเรียบร้อย");
     } catch (error) {
       setActionError(expensesErrorMessage(error));
       throw error; // dialog stays open on failure
@@ -189,36 +195,20 @@ export function ExpensesContent() {
       />
 
       {mode === "mock" ? (
-        <div className="mb-4 flex flex-col gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 sm:flex-row sm:items-center sm:justify-between dark:text-amber-300">
-          <p>
-            <span className="font-medium">ตัวอย่างข้อมูล (Demo)</span> —
-            การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง
-          </p>
-          {isSupabaseConfigured ? (
-            <Button variant="outline" size="sm" onClick={handleSwitchToReal}>
-              เชื่อมต่อฐานข้อมูลจริง
-            </Button>
-          ) : null}
-        </div>
+        <DemoBanner
+          message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
+          onSwitchToReal={isSupabaseConfigured ? handleSwitchToReal : undefined}
+        />
       ) : null}
 
       {actionError ? (
-        <div
-          role="alert"
-          className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <p className="flex-1">{actionError}</p>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setActionError(null)}
-            aria-label="ปิดข้อความแจ้งเตือน"
-          >
-            ปิด
-          </Button>
-        </div>
+        <ActionErrorAlert
+          message={actionError}
+          onDismiss={() => setActionError(null)}
+        />
       ) : null}
+
+      {successMessage ? <SuccessBanner message={successMessage} /> : null}
 
       <ExpenseFilters
         search={search}
@@ -232,33 +222,14 @@ export function ExpensesContent() {
       />
 
       {status === "loading" ? (
-        <Card>
-          <CardContent className="space-y-3">
-            {Array.from({ length: 6 }).map((_, index) => (
-              <Skeleton key={index} className="h-12 w-full" />
-            ))}
-          </CardContent>
-        </Card>
+        <ListLoadingCard rows={6} />
       ) : status === "error" ? (
-        <Card>
-          <CardContent>
-            <EmptyState
-              icon={<AlertTriangle className="size-8 text-destructive/70" />}
-              title="โหลดรายจ่ายไม่สำเร็จ"
-              description={loadError ?? "กรุณาลองอีกครั้ง"}
-            />
-            <div className="flex flex-wrap justify-center gap-2 pb-2">
-              <Button variant="outline" onClick={retryLoad}>
-                ลองใหม่
-              </Button>
-              {CAN_FALLBACK_TO_MOCK ? (
-                <Button variant="ghost" onClick={handleSwitchToMock}>
-                  ใช้ข้อมูลตัวอย่าง (เฉพาะ Development)
-                </Button>
-              ) : null}
-            </div>
-          </CardContent>
-        </Card>
+        <ListErrorCard
+          title="โหลดรายจ่ายไม่สำเร็จ"
+          description={loadError}
+          onRetry={retryLoad}
+          onUseMock={CAN_FALLBACK_TO_MOCK ? handleSwitchToMock : undefined}
+        />
       ) : filtered.length > 0 ? (
         <>
           <p className="mb-2 text-sm text-muted-foreground">

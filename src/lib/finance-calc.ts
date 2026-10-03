@@ -12,6 +12,20 @@ export function monthKeyOf(date: Date): string {
   return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
 }
 
+/**
+ * Month picker window shared by the dashboard and budgets screens:
+ * 5 months back, the current month, 1 ahead — as "YYYY-MM-01" values,
+ * newest first.
+ */
+export function recentMonthOptions(now: Date = new Date()): string[] {
+  const options: string[] = [];
+  for (let offset = -5; offset <= 1; offset++) {
+    const date = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+    options.push(`${monthKeyOf(date)}-01`);
+  }
+  return options.reverse();
+}
+
 /** True when an ISO date string (YYYY-MM-DD…) is in the same calendar month as `now`. */
 export function isSameMonth(isoDate: string, now: Date): boolean {
   return isoDate.slice(0, 7) === monthKeyOf(now);

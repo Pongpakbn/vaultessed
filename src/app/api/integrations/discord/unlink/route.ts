@@ -10,6 +10,7 @@ import {
   isDiscordConnectionError,
   unlinkDiscordAccount,
 } from "@/lib/data/discord-connection";
+import { captureException } from "@/lib/monitoring";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST() {
@@ -36,11 +37,8 @@ export async function POST() {
     const status = await unlinkDiscordAccount(supabase, user.id);
     return NextResponse.json({ ok: true, status });
   } catch (error) {
-    // Minimal logging — enough to debug, nothing sensitive involved.
-    console.error(
-      "[discord-unlink] failed:",
-      error instanceof Error ? `${error.name}: ${error.message}` : error
-    );
+    // Monitoring — scrubbed, nothing sensitive involved.
+    await captureException(error, { path: "discord_unlink" });
     const kind = isDiscordConnectionError(error) ? error.kind : "database";
     const message = isDiscordConnectionError(error)
       ? error.message

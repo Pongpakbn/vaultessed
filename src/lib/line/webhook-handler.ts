@@ -184,10 +184,7 @@ export type LineWebhookDeps = {
   /** Public app URL for linking instructions. */
   appUrl: string;
   now: () => Date;
-  /** Temporary diagnostic: mirror completed reply attempts over the
-   *  push API (the one channel proven to deliver). Absent in tests. */
-  debugPush?: (userId: string, text: string) => Promise<void>;
-}
+};
 
 /** Reply that never throws — a dead reply token must not kill the loop. */
 async function safeReply(
@@ -197,9 +194,6 @@ async function safeReply(
 ): Promise<void> {
   try {
     await deps.reply(replyToken, [message]);
-    // Temporary production diagnostic: confirm delivered replies
-    // end-to-end. TODO: remove once delivery is confirmed.
-    logEvent("reply_sent");
   } catch (error) {
     const kind: LineApiErrorKind | "unknown" = isLineApiError(error)
       ? error.kind
@@ -256,19 +250,7 @@ async function processEvent(
     } else {
       return; // follow/unfollow etc. — nothing to process
     }
-    logEvent("message_processed", { eventType: event.type, lineUserId: userId });
-    // Temporary: the reply attempt above completed — mirror a marker
-    // over push so delivery is observable without Vercel's logs.
-    if (deps.debugPush) {
-      try {
-        await deps.debugPush(
-          userId,
-          `[debug] reply สำเร็จแล้ว (ข้อความนี้มาทาง push) · userId: ${userId}`
-        );
-      } catch {
-        // diagnostics must never break the flow
-      }
-    }
+    logEvent("message_processed", { eventType: event.type });
   } catch (error) {
     const webhookEventId = (
       event as { webhookEventId?: unknown }

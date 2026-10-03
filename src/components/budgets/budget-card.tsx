@@ -1,9 +1,7 @@
 "use client";
 
-import { Pencil, Trash2 } from "lucide-react";
-
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { RowActions } from "@/components/shared/row-actions";
 import { Card, CardContent } from "@/components/ui/card";
 import { BudgetProgress } from "@/components/budgets/budget-progress";
 import { getBudgetStatus, type BudgetStatus } from "@/lib/finance-calc";
@@ -37,7 +35,6 @@ export function BudgetCard({
   const percent = limit > 0 ? (used / limit) * 100 : 0;
   const status = getBudgetStatus(percent);
   const statusMeta = BUDGET_STATUS_META[status];
-  const hasActions = onEdit !== undefined || onDelete !== undefined;
 
   return (
     <Card className="h-full">
@@ -48,30 +45,13 @@ export function BudgetCard({
             <Badge className={cn(statusMeta.badgeClass)}>
               {statusMeta.label}
             </Badge>
-            {hasActions ? (
-              <span className="flex gap-1">
-                {onEdit ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    onClick={onEdit}
-                    aria-label={`แก้ไขงบหมวด${category}`}
-                  >
-                    <Pencil className="size-4" />
-                  </Button>
-                ) : null}
-                {onDelete ? (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    className="text-destructive"
-                    onClick={onDelete}
-                    aria-label={`ลบงบหมวด${category}`}
-                  >
-                    <Trash2 className="size-4" />
-                  </Button>
-                ) : null}
-              </span>
+            {onEdit && onDelete ? (
+              <RowActions
+                onEdit={onEdit}
+                onDelete={onDelete}
+                editLabel={`แก้ไขงบหมวด${category}`}
+                deleteLabel={`ลบงบหมวด${category}`}
+              />
             ) : null}
           </div>
         </div>

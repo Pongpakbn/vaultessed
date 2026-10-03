@@ -6,16 +6,21 @@
 // decided inside runScheduledNotifications from the Bangkok clock,
 // so hitting either path manually behaves identically.
 //
-// Auth: the request MUST carry the CRON_SECRET — as an Authorization
-// "Bearer <secret>" header (what Vercel Cron sends) or a ?secret=
-// query parameter (manual runs). Without a configured CRON_SECRET
-// the endpoint refuses to run (401) rather than run unauthenticated.
+// Auth: the request MUST carry the CRON_SECRET as an Authorization
+// "Bearer <secret>" header — exactly what Vercel Cron sends, and what
+// manual runs should send too (curl -H "Authorization: Bearer …").
+// A ?secret= query parameter is deliberately NOT accepted: query
+// strings end up in platform/access logs. The comparison is
+// constant-time. Without a configured CRON_SECRET the endpoint
+// refuses to run (401) rather than run unauthenticated.
 //
 // ?force=1 (still authenticated) bypasses the time windows and the
 // jobs' own calendar gates — manual testing only.
 //
 // Idempotency lives inside the jobs (notification_logs) — calling
 // this twice in a period sends nothing twice.
+
+import { timingSafeEqual } from "node:crypto";
 
 import { pushMessage } from "@/lib/line/client";
 import { captureException } from "@/lib/monitoring";
@@ -27,11 +32,13 @@ function isAuthorized(request: Request): boolean {
   const secret = process.env.CRON_SECRET?.trim();
   if (!secret) return false; // unconfigured = refuse to run
 
-  const header = request.headers.get("authorization");
-  if (header === `Bearer ${secret}`) return true;
-
-  const url = new URL(request.url);
-  return url.searchParams.get("secret") === secret;
+  const header = request.headers.get("authorization") ?? "";
+  if (!header.startsWith("Bearer ")) return false;
+  const presented = Buffer.from(header.slice("Bearer ".length), "utf8");
+  const expected = Buffer.from(secret, "utf8");
+  return (
+    presented.length === expected.length && timingSafeEqual(presented, expected)
+  );
 }
 
 export async function handleNotificationsCronRequest(

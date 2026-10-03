@@ -119,7 +119,7 @@ describe("notification push builders", () => {
       appUrl: "https://fin.example.com",
     }).text;
 
-    expect(text).toContain("สรุปเดือนก.ย. 2026");
+    expect(text).toContain("สรุปเดือนก.ย. 2569");
     expect(text).toContain("รายรับ: ฿45,000.00");
     expect(text).toContain("รายจ่าย: ฿23,400.00");
     expect(text).toContain("คงเหลือจากรายการที่บันทึก: ฿21,600.00");

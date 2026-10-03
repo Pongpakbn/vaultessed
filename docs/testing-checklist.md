@@ -36,7 +36,7 @@
 **คำสั่งรัน notifications แทน cron (ใช้ cmd):**
 
 ```cmd
-curl -s -X POST "http://localhost:4000/api/notifications/cron/morning?force=1&secret=b4202790ccf3e04ad37d3fa438f8cf7ced949bafc4b2fb0d"
+curl -s -X POST -H "Authorization: Bearer $CRON_SECRET" "http://localhost:4000/api/notifications/cron/morning?force=1"
 ```
 
 (force = รันทุก job ไม่สนเวลา 20:00/09:00 — ทุก job กันส่งซ้ำเองอยู่แล้ว ยิงวันละ

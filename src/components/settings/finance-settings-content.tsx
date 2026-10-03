@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, PiggyBank, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
-import { EmptyState } from "@/components/dashboard/recent-expenses";
+import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import {

@@ -1,0 +1,199 @@
+// Direct tests for finance-calc — the most widely imported module in
+// the app (bill due-date math, month bucketing, totals, chart
+// series). Until now it was only covered transitively via
+// dashboard-core/safe-to-spend suites.
+
+import { describe, expect, it } from "vitest";
+
+import {
+  categoryTotals,
+  countableExpensesInMonth,
+  getBudgetStatus,
+  incomesInMonth,
+  isSameMonth,
+  monthKeyOf,
+  nextDueDateISO,
+  recentMonthOptions,
+  sortExpensesByDateDesc,
+  toLocalISODate,
+  totalExpenses,
+  totalIncomes,
+  upcomingBills,
+} from "@/lib/finance-calc";
+import type { Expense, Income, RecurringBill } from "@/types/finance";
+
+const USER = "user-1";
+
+function expense(overrides: Partial<Expense>): Expense {
+  return {
+    id: "e1",
+    userId: USER,
+    amount: 100,
+    merchantName: null,
+    expenseDate: "2026-09-15",
+    category: "อาหาร",
+    paymentMethod: null,
+    source: "web",
+    status: "confirmed",
+    note: null,
+    createdAt: "2026-09-15T10:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function income(overrides: Partial<Income>): Income {
+  return {
+    id: "i1",
+    userId: USER,
+    amount: 1000,
+    incomeDate: "2026-09-01",
+    incomeType: "เงินเดือน",
+    source: "web",
+    note: null,
+    createdAt: "2026-09-01T10:00:00.000Z",
+    ...overrides,
+  };
+}
+
+function bill(overrides: Partial<RecurringBill>): RecurringBill {
+  return {
+    id: "b1",
+    userId: USER,
+    name: "ค่าเช่า",
+    amount: 5000,
+    dueDay: 1,
+    category: "ที่อยู่อาศัย",
+    isActive: true,
+    ...overrides,
+  };
+}
+
+describe("month helpers", () => {
+  it("monthKeyOf formats year-month with zero padding", () => {
+    expect(monthKeyOf(new Date(2026, 0, 15))).toBe("2026-01");
+    expect(monthKeyOf(new Date(2026, 11, 31))).toBe("2026-12");
+  });
+
+  it("recentMonthOptions spans 5 back → 1 ahead, newest first", () => {
+    const options = recentMonthOptions(new Date(2026, 9, 10)); // Oct 2026
+    expect(options).toHaveLength(7);
+    expect(options[0]).toBe("2026-11-01"); // newest first
+    expect(options[6]).toBe("2026-05-01");
+  });
+
+  it("recentMonthOptions rolls over the year boundary", () => {
+    const options = recentMonthOptions(new Date(2026, 0, 20)); // Jan 2026
+    expect(options[0]).toBe("2026-02-01");
+    expect(options[6]).toBe("2025-08-01");
+  });
+
+  it("isSameMonth compares the YYYY-MM keys", () => {
+    const now = new Date(2026, 8, 30);
+    expect(isSameMonth("2026-09-01", now)).toBe(true);
+    expect(isSameMonth("2026-08-31", now)).toBe(false);
+  });
+});
+
+describe("totals", () => {
+  it("countableExpensesInMonth counts ONLY confirmed rows of the month", () => {
+    const rows = [
+      expense({ id: "a", amount: 50, expenseDate: "2026-09-01" }),
+      expense({ id: "b", amount: 30, status: "pending", expenseDate: "2026-09-02" }),
+      expense({ id: "c", amount: 20, status: "cancelled", expenseDate: "2026-09-03" }),
+      expense({ id: "d", amount: 10, expenseDate: "2026-08-31" }),
+    ];
+    const result = countableExpensesInMonth(rows, new Date(2026, 8, 15));
+    expect(result.map((r) => r.id)).toEqual(["a"]);
+    expect(totalExpenses(result)).toBe(50);
+  });
+
+  it("incomesInMonth filters to the month regardless of source", () => {
+    const rows = [
+      income({ id: "a", amount: 100, incomeDate: "2026-09-05" }),
+      income({ id: "b", amount: 200, incomeDate: "2026-10-01" }),
+    ];
+    const result = incomesInMonth(rows, new Date(2026, 8, 15));
+    expect(result.map((r) => r.id)).toEqual(["a"]);
+    expect(totalIncomes(result)).toBe(100);
+  });
+
+  it("categoryTotals sums the given rows per category, highest first", () => {
+    // Contract: callers pass the rows they want counted (the data
+    // layer filters to confirmed-month rows first).
+    const rows = [
+      expense({ id: "a", amount: 300, category: "อาหาร" }),
+      expense({ id: "b", amount: 100, category: "อาหาร" }),
+      expense({ id: "c", amount: 500, category: "เดินทาง" }),
+    ];
+    expect(categoryTotals(rows)).toEqual([
+      { category: "เดินทาง", total: 500 },
+      { category: "อาหาร", total: 400 },
+    ]);
+  });
+});
+
+describe("bill due dates", () => {
+  it("toLocalISODate formats the LOCAL calendar date", () => {
+    expect(toLocalISODate(new Date(2026, 8, 5))).toBe("2026-09-05");
+  });
+
+  it("nextDueDateISO stays in the current month when the day is still ahead", () => {
+    expect(nextDueDateISO(bill({ dueDay: 20 }), new Date(2026, 8, 10))).toBe(
+      "2026-09-20"
+    );
+  });
+
+  it("nextDueDateISO rolls to next month when the day has passed", () => {
+    expect(nextDueDateISO(bill({ dueDay: 5 }), new Date(2026, 8, 10))).toBe(
+      "2026-10-05"
+    );
+  });
+
+  it("nextDueDateISO clamps day 31 to shorter months (Feb → 28/29)", () => {
+    // "On/after today": during February, day 31 lands on month-end.
+    expect(nextDueDateISO(bill({ dueDay: 31 }), new Date(2027, 1, 10))).toBe(
+      "2027-02-28"
+    );
+    // Leap year: Feb 2028 has 29 days.
+    expect(nextDueDateISO(bill({ dueDay: 31 }), new Date(2028, 1, 10))).toBe(
+      "2028-02-29"
+    );
+  });
+
+  it("upcomingBills keeps only active bills, sorted by soonest, capped", () => {
+    const rows = [
+      bill({ id: "late", dueDay: 28, isActive: false }),
+      bill({ id: "far", dueDay: 25 }),
+      bill({ id: "soon", dueDay: 11 }),
+      bill({ id: "mid", dueDay: 15 }),
+    ];
+    const result = upcomingBills(rows, new Date(2026, 8, 10), 2);
+    expect(result.map((r) => r.id)).toEqual(["soon", "mid"]);
+    expect(result[0].daysUntil).toBe(1);
+  });
+});
+
+describe("budget status thresholds", () => {
+  it("splits at 70% and 100%", () => {
+    expect(getBudgetStatus(69.99)).toBe("ok");
+    expect(getBudgetStatus(70)).toBe("warning");
+    expect(getBudgetStatus(100)).toBe("warning");
+    expect(getBudgetStatus(100.01)).toBe("over");
+  });
+});
+
+describe("sorting", () => {
+  it("sortExpensesByDateDesc sorts by date only, newest first, pure", () => {
+    // Same-date rows keep their input order (stable sort) — the data
+    // layer already orders by created_at before handing rows over.
+    const rows = [
+      expense({ id: "first", expenseDate: "2026-09-01" }),
+      expense({ id: "second", expenseDate: "2026-09-01" }),
+      expense({ id: "latest", expenseDate: "2026-09-02" }),
+    ];
+    const sorted = sortExpensesByDateDesc(rows);
+    expect(sorted.map((r) => r.id)).toEqual(["latest", "first", "second"]);
+    // pure — the caller's array keeps its order
+    expect(rows[0].id).toBe("first");
+  });
+});

@@ -1,0 +1,49 @@
+"use client";
+
+// The edit/delete icon-button pair every row list offers — shared by
+// the desktop table cells and mobile cards of expenses, incomes and
+// bills, and by the budget cards. One implementation, one a11y rule:
+// callers pass item-specific accessible labels.
+
+import { Pencil, Trash2 } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+export function RowActions({
+  onEdit,
+  onDelete,
+  editLabel,
+  deleteLabel,
+  className,
+}: {
+  onEdit: () => void;
+  onDelete: () => void;
+  /** Accessible label for the edit button, e.g. "แก้ไขรายการ อาหาร". */
+  editLabel: string;
+  /** Accessible label for the delete button. */
+  deleteLabel: string;
+  className?: string;
+}) {
+  return (
+    <div className={cn("flex gap-1", className)}>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={onEdit}
+        aria-label={editLabel}
+      >
+        <Pencil className="size-4" />
+      </Button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className="text-destructive"
+        onClick={onDelete}
+        aria-label={deleteLabel}
+      >
+        <Trash2 className="size-4" />
+      </Button>
+    </div>
+  );
+}

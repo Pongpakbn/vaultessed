@@ -7,7 +7,10 @@
 //   • Signed-in users hitting /login or /register are sent to /.
 //   • /auth/callback is excluded — it exchanges its own code.
 //   • Without Supabase credentials (pure frontend demo) nothing is
-//     protected: login would be impossible, so the app stays browsable.
+//     protected OUTSIDE production: login would be impossible, so the
+//     app stays browsable. A production build missing its env vars
+//     fails closed instead — app pages redirect to /login rather than
+//     silently becoming public (data is RLS-safe either way).
 
 import { NextResponse, type NextRequest } from "next/server";
 
@@ -34,10 +37,28 @@ function matches(pathname: string, exact: string[], prefixes: string[]): boolean
   );
 }
 
+/** Login redirect that remembers where the user was headed. */
+function redirectToLogin(request: NextRequest, pathname: string): NextResponse {
+  const loginUrl = request.nextUrl.clone();
+  loginUrl.pathname = "/login";
+  loginUrl.search = "";
+  if (pathname !== "/") loginUrl.searchParams.set("next", pathname);
+  return NextResponse.redirect(loginUrl);
+}
+
 export async function proxy(request: NextRequest) {
   const { response, user } = await updateSession(request);
 
-  if (!isSupabaseConfigured) return response;
+  if (!isSupabaseConfigured) {
+    if (process.env.NODE_ENV !== "production") return response;
+    // Production without credentials: fail closed. The login page
+    // renders its "Supabase not configured" notice instead.
+    const { pathname } = request.nextUrl;
+    if (matches(pathname, PROTECTED_EXACT, PROTECTED_PREFIXES)) {
+      return redirectToLogin(request, pathname);
+    }
+    return response;
+  }
 
   const { pathname } = request.nextUrl;
   const isProtected = matches(pathname, PROTECTED_EXACT, PROTECTED_PREFIXES);
@@ -45,11 +66,7 @@ export async function proxy(request: NextRequest) {
 
   // Not signed in → go log in first, remembering where they were headed.
   if (isProtected && !user) {
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.search = "";
-    if (pathname !== "/") loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+    return redirectToLogin(request, pathname);
   }
 
   // Already signed in → auth pages have nothing to offer.

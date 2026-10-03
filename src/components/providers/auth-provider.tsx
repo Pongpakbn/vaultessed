@@ -63,13 +63,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let cancelled = false;
 
     // Initial check + subscribe to every later change (login/logout
-    // anywhere in the app, token refresh, tab sync).
+    // anywhere in the app, token refresh, tab sync). getSession() reads
+    // the stored session — no network round-trip; token refreshes and
+    // sign-ins still arrive through onAuthStateChange below.
     supabase.auth
-      .getUser()
+      .getSession()
       .then(async ({ data }) => {
         if (cancelled) return;
-        setUser(data.user ?? null);
-        if (data.user) await loadProfile();
+        const user = data.session?.user ?? null;
+        setUser(user);
+        if (user) await loadProfile();
         if (!cancelled) setReady(true);
       })
       .catch(() => {

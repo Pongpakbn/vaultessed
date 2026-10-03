@@ -4,6 +4,7 @@ import { ArrowRight, Inbox } from "lucide-react";
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCategory, formatCurrency, formatDate } from "@/lib/format";
+import { EmptyState } from "@/components/shared/empty-state";
 import { cn } from "@/lib/utils";
 import type { Expense } from "@/types/finance";
 
@@ -66,32 +67,5 @@ export function RecentExpenses({
         )}
       </CardContent>
     </Card>
-  );
-}
-
-export function EmptyState({
-  icon,
-  title,
-  description,
-  className,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description?: string;
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center gap-1 px-6 py-10 text-center",
-        className
-      )}
-    >
-      {icon}
-      <p className="mt-2 text-sm font-medium">{title}</p>
-      {description ? (
-        <p className="text-xs text-muted-foreground">{description}</p>
-      ) : null}
-    </div>
   );
 }

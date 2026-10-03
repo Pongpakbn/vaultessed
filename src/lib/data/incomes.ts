@@ -28,7 +28,7 @@ import {
   type IncomeRow,
   IncomesError,
 } from "@/lib/data/incomes-core";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { resolveAuthContext } from "@/lib/data/auth-context";
 import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
 import { incomesInMonth, totalIncomes } from "@/lib/finance-calc";
 import type { Income, IncomeInput } from "@/types/finance";
@@ -61,20 +61,16 @@ async function requireAuthContext(): Promise<{
   supabase: SupabaseClient;
   userId: string;
 }> {
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) {
-    throw new IncomesError("not_configured", SUPABASE_NOT_CONFIGURED_MESSAGE);
-  }
-
-  const { data, error } = await supabase.auth.getUser();
-  if (error || !data.user) {
+  const ctx = await resolveAuthContext();
+  if (!ctx.ok) {
     throw new IncomesError(
-      "not_authenticated",
-      "Real income CRUD requires a signed-in user (auth session missing)"
+      ctx.reason,
+      ctx.reason === "not_configured"
+        ? SUPABASE_NOT_CONFIGURED_MESSAGE
+        : "Real income CRUD requires a signed-in user (auth session missing)"
     );
   }
-
-  return { supabase, userId: data.user.id };
+  return { supabase: ctx.supabase, userId: ctx.user.id };
 }
 
 // ---------- Public API ----------

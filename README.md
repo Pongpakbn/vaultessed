@@ -1,68 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Finance Dashboard
 
-## Getting Started
+แดชบอร์ดการเงินส่วนบุคคล — บันทึกรายรับ/รายจ่าย บิลประจำ งบประมาณต่อหมวด
+Safe-to-Spend และรับข้อมูลผ่าน LINE (ข้อความ + สลิป OCR) และ Discord
 
-First, run the development server:
+## Stack
+
+- **Next.js 16 (App Router)** + React 19 + TypeScript
+- **Tailwind CSS 4** + design tokens ใน `src/styles/tokens.css`
+- **Supabase** (Postgres + Auth + RLS — ทุกตารางกรองตาม `auth.uid()`)
+- **recharts** (โหลดแบบ lazy ต่อกราฟ), **@base-ui/react** primitives
+- **LINE Messaging API** (webhook + push สำหรับแจ้งเตือน), **Discord bot** (อยู่ใน `discord-bot/`)
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local   # แล้วเติมค่าจริง
+npm run dev                  # รันที่ http://localhost:4000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## คำสั่งหลัก
 
-You can start editing the project by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+npm run typecheck   # tsc --noEmit
+npm run lint        # eslint
+npm test            # vitest run
+npm run build       # next build
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize Geist, a new font family for Vercel.
+## โครงสร้างสำคัญ
 
-## Learn More
+| เส้นทาง | หน้าที่ |
+| --- | --- |
+| `src/app/(app)/` | หน้าหลักทั้งหมดหลัง login (dashboard, expenses, incomes, bills, budgets, settings) |
+| `src/lib/data/` | data layer — ไฟล์เดียวต่อตาราง, ทุก query ผ่าน RLS, error เป็น typed |
+| `src/lib/data/*-core.ts` | shared cores ที่ Discord bot กับ LINE ใช้ร่วมกับเว็บ (ตัวเลขตรงกันเสมอ) |
+| `src/hooks/use-*-source.ts` | state machine real/mock ต่อหน้า |
+| `src/lib/line/` | LINE webhook (HMAC verify, dedup, after()), parser, messages |
+| `src/jobs/` | notification jobs รันผ่าน Vercel Cron (`/api/notifications/cron/*`) |
+| `supabase/migrations/` | schema + RLS (รันผ่าน SQL Editor ตามลำดับเลข) |
 
-To learn more about Next.js, take a look at these resources:
+## เอกสารที่เกี่ยวข้อง
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome.
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=default-template&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more information.
-
-## LINE Messaging API intake
-
-`POST /api/line/webhook` is the LINE Official Account entry point
-(LINE → webhook → finance adapter → Supabase → dashboard). The
-Discord bot keeps working unchanged; both channels share the same
-cores (`src/lib/data/*`, `src/lib/ocr/receipt-ocr.ts`).
-
-Setup:
-
-1. Run `supabase/migrations/009_add_line_integration.sql` in the
-   Supabase SQL Editor (adds `profiles.line_user_id` and the
-   `line_text` / `line_receipt` expense sources).
-2. Copy the LINE + OCR + service-role variables from
-   `.env.example` into `.env.local` and fill them in. The channel
-   secret/access token and the Supabase service-role key are
-   server-side only — never `NEXT_PUBLIC_`.
-3. Create the bot on [manager.line.biz](https://manager.line.biz)
-   (a LINE Official Account) and enable its Messaging API — since
-   2024-09-04 channels can NOT be created from the Developers
-   Console. The account then appears as a channel on
-   [developers.line.biz](https://developers.line.biz): set the
-   webhook URL to `<NEXT_PUBLIC_APP_URL>/api/line/webhook`, enable
-   "Use webhook", and disable auto-reply messages.
-4. Link accounts by setting `profiles.line_user_id` to the LINE user
-   id (`U...`, from the webhook's `source.userId` or the LINE
-   console) — a dashboard-side linking UI (LINE Login) is planned.
-
-Supported messages: `/expense 120 อาหาร ร้านกาแฟ`, `อาหาร 120`,
-receipt images (OCR → pending expense → quick-reply
-ยืนยัน/แก้ไข/ยกเลิก), and `/edit <id> <ยอด> <หมวด> [ร้าน]`.
-Unlinked users get a reply pointing them at the dashboard.
+- [DEPLOY.md](DEPLOY.md) — คู่มือ deploy + ops + monitoring
+- [docs/known-issues.md](docs/known-issues.md) — ปัญหาที่รู้แล้ว
+- [discord-bot/](discord-bot/) — บอท Discord และคู่มือของตัวเอง
