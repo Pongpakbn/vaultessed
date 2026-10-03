@@ -1,11 +1,14 @@
 // Discord account-link data layer — the ONLY module that writes
 // profiles.discord_user_id from the web side.
 //
-// Every function runs through the signed-in user's OWN authenticated
-// Supabase session (client injected by the caller): RLS owner-only
-// policies (003_profiles_for_auth.sql) let each user touch just their
-// own row, so a client can never write another account's profile —
-// and NO service role key is ever used here.
+// The WRITE functions must be called with the service-role client:
+// 012_protect_identity_links.sql revokes UPDATE/INSERT on
+// discord_user_id/line_user_id from the authenticated role (any
+// signed-in user could otherwise claim someone else's chat identity
+// over PostgREST), so RLS alone is deliberately not enough here.
+// Ownership still holds because callers pass the user id from the
+// SERVER session (auth.getUser), never from the request, and every
+// write filters .eq("id", userId).
 //
 // Duplicate protection is the partial unique index
 // profiles_discord_user_id_key: linking a Discord id already owned by

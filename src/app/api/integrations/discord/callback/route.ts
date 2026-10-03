@@ -25,6 +25,7 @@ import {
   resolveAppBase,
 } from "@/lib/discord-oauth";
 import { captureException } from "@/lib/monitoring";
+import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 /** Result flags surfaced on /settings/integrations (Thai banners there). */
@@ -73,6 +74,14 @@ export async function GET(request: Request) {
     return backWith("not_configured");
   }
 
+  // Identity columns are server-managed (012 revokes them from the
+  // authenticated role), so the link write runs on the service-role
+  // client — checked up front, before the single-use code is spent.
+  const service = getSupabaseServiceRoleClient();
+  if (!service) {
+    return backWith("not_configured");
+  }
+
   // The link is written as the signed-in user — session required.
   let user: User | null = null;
   let supabase = null;
@@ -91,7 +100,7 @@ export async function GET(request: Request) {
   try {
     const token = await exchangeDiscordCode({ code, ...oauthEnv });
     const profile = await fetchDiscordUserProfile(token.access_token);
-    await linkDiscordAccount(supabase, user.id, profile.id);
+    await linkDiscordAccount(service, user.id, profile.id);
     return backWith("linked");
   } catch (error) {
     if (

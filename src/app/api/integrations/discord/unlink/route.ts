@@ -1,8 +1,9 @@
 // POST /api/integrations/discord/unlink
 //
 // Removes the Discord link from the signed-in user's own profile.
-// Runs through the user's authenticated session (RLS owner-only) —
-// no service role key, and the id filter comes from the session.
+// The write runs on the service-role client: identity columns are
+// server-managed (012 revokes them from the authenticated role).
+// The id filter still comes from the server session, never the request.
 
 import { NextResponse } from "next/server";
 
@@ -11,6 +12,7 @@ import {
   unlinkDiscordAccount,
 } from "@/lib/data/discord-connection";
 import { captureException } from "@/lib/monitoring";
+import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function POST() {
@@ -33,8 +35,16 @@ export async function POST() {
     );
   }
 
+  const service = getSupabaseServiceRoleClient();
+  if (!service) {
+    return NextResponse.json(
+      { error: "not_configured", message: "ระบบยังไม่ได้เชื่อมต่อฐานข้อมูล" },
+      { status: 503 }
+    );
+  }
+
   try {
-    const status = await unlinkDiscordAccount(supabase, user.id);
+    const status = await unlinkDiscordAccount(service, user.id);
     return NextResponse.json({ ok: true, status });
   } catch (error) {
     // Monitoring — scrubbed, nothing sensitive involved.
