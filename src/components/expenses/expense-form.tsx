@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { CATEGORIES, PAYMENT_METHODS } from "@/lib/constants";
-import { toLocalISODate } from "@/lib/finance-calc";
+import { toBangkokISODate } from "@/lib/finance-calc";
 import { formatSource, getStatusLabel } from "@/lib/format";
 import type {
   Expense,
@@ -64,7 +64,7 @@ export function ExpenseForm({
 }) {
   const [amount, setAmount] = useState(expense ? String(expense.amount) : "");
   const [expenseDate, setExpenseDate] = useState(
-    expense?.expenseDate ?? toLocalISODate(new Date())
+    expense?.expenseDate ?? toBangkokISODate(new Date())
   );
   const [merchantName, setMerchantName] = useState(expense?.merchantName ?? "");
   const [category, setCategory] = useState(expense?.category ?? CATEGORIES[0]);

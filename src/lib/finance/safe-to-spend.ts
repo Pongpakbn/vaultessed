@@ -16,7 +16,11 @@
 //     known and ahead) or the last day of the current month otherwise.
 //     Next-due-date computation clamps due_day 29–31 to short months.
 
-import { nextDueDateISO, toLocalISODate } from "@/lib/finance-calc";
+import {
+  bangkokEndOfMonthISO,
+  nextDueDateISO,
+  toBangkokISODate,
+} from "@/lib/finance-calc";
 import type { SafeToSpendResult } from "@/types/finance";
 
 /** The bill fields the calculation needs (keeps tests lightweight). */
@@ -38,12 +42,6 @@ export type SafeToSpendInput = {
   now: Date;
 };
 
-/** ISO date of the LAST day of the given date's month. */
-function endOfMonthISO(date: Date): string {
-  const lastDay = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-  return toLocalISODate(lastDay);
-}
-
 /**
  * Computes the safe-to-spend breakdown. Pure: same inputs → same
  * outputs, no side effects.
@@ -52,7 +50,7 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
   const { currentBalance, safetyBuffer, nextIncomeDate, nextIncomeAmount, bills, now } =
     input;
 
-  const today = toLocalISODate(now);
+  const today = toBangkokISODate(now);
 
   // Income that has not arrived yet counts; a passed date does not.
   const incomeAhead =
@@ -64,7 +62,9 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
   // Window: until the next income date if it lies ahead, otherwise the
   // rest of the current month.
   const windowEnd =
-    incomeAhead && nextIncomeDate != null ? nextIncomeDate : endOfMonthISO(now);
+    incomeAhead && nextIncomeDate != null
+      ? nextIncomeDate
+      : bangkokEndOfMonthISO(now);
 
   let upcomingBills = 0;
   for (const bill of bills) {

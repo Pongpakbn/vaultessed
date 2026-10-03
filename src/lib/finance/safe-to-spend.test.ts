@@ -20,6 +20,21 @@ function input(overrides: Partial<Parameters<typeof calculateSafeToSpend>[0]> = 
 }
 
 describe("calculateSafeToSpend", () => {
+  it("00:30 กทม. ขึ้นวันที่ 1 แล้ว (UTC ยังเมื่อวาน) — หน้าต่างคือสิ้นเดือนใหม่", () => {
+    // UTC hosts (Vercel) still sit on Mar 31 at 17:30Z; the financial
+    // window must already be APRIL, or every April bill falls out and
+    // safe-to-spend is overstated by the whole month.
+    const result = calculateSafeToSpend(
+      input({
+        currentBalance: 5000,
+        bills: [{ amount: 800, dueDay: 5, isActive: true }],
+        now: new Date("2026-04-01T00:30:00+07:00"),
+      })
+    );
+    expect(result.upcomingBills).toBe(800);
+    expect(result.safeToSpend).toBe(4200);
+  });
+
   it("1) ไม่มีรายรับถัดไป — expectedIncome = 0, หน้าต่างคือสิ้นเดือนนี้", () => {
     const result = calculateSafeToSpend(
       input({

@@ -15,7 +15,7 @@ import {
   nextDueDateISO,
   recentMonthOptions,
   sortExpensesByDateDesc,
-  toLocalISODate,
+  toBangkokISODate,
   totalExpenses,
   totalIncomes,
   upcomingBills,
@@ -133,8 +133,30 @@ describe("totals", () => {
 });
 
 describe("bill due dates", () => {
-  it("toLocalISODate formats the LOCAL calendar date", () => {
-    expect(toLocalISODate(new Date(2026, 8, 5))).toBe("2026-09-05");
+  it("toBangkokISODate formats the BANGKOK calendar date", () => {
+    expect(toBangkokISODate(new Date(2026, 8, 5))).toBe("2026-09-05");
+  });
+
+  // 00:30 Bangkok on Apr 1 is still Mar 31 in UTC — every helper below
+  // must read the Bangkok calendar even when the host runs in UTC
+  // (Vercel serverless). Instants carry explicit offsets so the tests
+  // pin behavior regardless of the machine running them.
+  it("month helpers use the Bangkok day across the UTC midnight boundary", () => {
+    const justPastBangkokMidnight = new Date("2026-04-01T00:30:00+07:00"); // 2026-03-31T17:30Z
+    expect(monthKeyOf(justPastBangkokMidnight)).toBe("2026-04");
+    expect(toBangkokISODate(justPastBangkokMidnight)).toBe("2026-04-01");
+    expect(
+      recentMonthOptions(justPastBangkokMidnight)[0]
+    ).toBe("2026-05-01");
+  });
+
+  it("nextDueDateISO uses the Bangkok day across the UTC midnight boundary", () => {
+    const justPastBangkokMidnight = new Date("2026-04-01T00:30:00+07:00");
+    // Bangkok it is already the 1st: a bill due the 15th is due THIS
+    // Bangkok month, not March.
+    expect(
+      nextDueDateISO(bill({ dueDay: 15 }), justPastBangkokMidnight)
+    ).toBe("2026-04-15");
   });
 
   it("nextDueDateISO stays in the current month when the day is still ahead", () => {

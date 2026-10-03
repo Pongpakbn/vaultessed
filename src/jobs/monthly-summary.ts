@@ -22,9 +22,12 @@ import {
   type NotificationJobDeps,
 } from "./shared";
 
-/** Sends on the 1st from 09:00 Bangkok — other days are a no-op
- *  unless force (manual testing). */
+/** Sends from 09:00 Bangkok on the 1st, retrying through the 3rd —
+ *  a single failed cron on the 1st must not drop the month's recap
+ *  (period_key makes a late retry impossible to double-send). Other
+ *  days are a no-op unless force (manual testing). */
 export const MONTHLY_SUMMARY_DAY = 1;
+export const MONTHLY_SUMMARY_RETRY_DAYS = 2;
 export const MONTHLY_SUMMARY_HOUR = 9;
 
 /** "2026-10-01" → "2026-09" (the month being summarized). */
@@ -43,7 +46,9 @@ export async function runMonthlySummary(
   const day = Number(today.slice(8, 10));
   if (
     !deps.force &&
-    (day !== MONTHLY_SUMMARY_DAY || hourInBangkok(deps.now()) < MONTHLY_SUMMARY_HOUR)
+    (day < MONTHLY_SUMMARY_DAY ||
+      day > MONTHLY_SUMMARY_DAY + MONTHLY_SUMMARY_RETRY_DAYS ||
+      hourInBangkok(deps.now()) < MONTHLY_SUMMARY_HOUR)
   ) {
     logEvent("job_not_due", { type: "monthly_summary" });
     return { sent: 0, skippedDuplicate: 0, failed: 0, usersConsidered: 0 };

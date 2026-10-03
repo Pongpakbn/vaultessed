@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { INCOME_TYPES } from "@/lib/constants";
-import { toLocalISODate } from "@/lib/finance-calc";
+import { toBangkokISODate } from "@/lib/finance-calc";
 import type { Income, IncomeInput } from "@/types/finance";
 
 type FormErrors = {
@@ -49,7 +49,7 @@ export function IncomeForm({
 }) {
   const [amount, setAmount] = useState(income ? String(income.amount) : "");
   const [incomeDate, setIncomeDate] = useState(
-    income?.incomeDate ?? toLocalISODate(new Date())
+    income?.incomeDate ?? toBangkokISODate(new Date())
   );
   const [incomeType, setIncomeType] = useState(
     income?.incomeType ?? INCOME_TYPES[0]

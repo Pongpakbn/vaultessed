@@ -18,7 +18,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { toLocalISODate } from "@/lib/finance-calc";
+import { toBangkokISODate } from "@/lib/finance-calc";
 import { cn } from "@/lib/utils";
 import type { SafeToSpendResult } from "@/types/finance";
 
@@ -154,7 +154,7 @@ export function SafeToSpendCard({
                     r.currentBalance + r.expectedIncome
                   )}) — ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))}`
                 : `คำนวณเมื่อ ${formatDate(
-                    toLocalISODate(calculatedAt)
+                    toBangkokISODate(calculatedAt)
                   )} · สูตร: เงินปัจจุบัน + รายรับที่คาดว่าจะเข้า − บิลที่กำลังจะถึง − เงินสำรอง`}
             </p>
           </>

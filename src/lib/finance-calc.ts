@@ -1,15 +1,31 @@
 // Pure calculation helpers over the domain types. No React, no I/O —
 // everything takes its inputs (including "now") as arguments so results
 // are deterministic and testable.
+//
+// The financial calendar is the BANGKOK calendar day, whatever timezone
+// the process runs in: these functions run in the browser (Thailand)
+// AND on the server (Vercel = UTC), and "today"/month boundaries must
+// not flip depending on the host.
 
 import type { Expense, Income, RecurringBill } from "@/types/finance";
+import { todayInBangkok } from "@/lib/dates";
 import { formatDayMonth, formatMonthLabel } from "@/lib/format";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
-/** "YYYY-MM" for the given date. */
+/** Bangkok calendar parts of an instant (UTC+7, no DST). */
+function bkkParts(now: Date): {
+  year: number;
+  monthIndex: number;
+  day: number;
+} {
+  const [year, month, day] = todayInBangkok(now).split("-").map(Number);
+  return { year, monthIndex: month - 1, day };
+}
+
+/** "YYYY-MM" of the Bangkok calendar month the instant falls in. */
 export function monthKeyOf(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}`;
+  return todayInBangkok(date).slice(0, 7);
 }
 
 /**
@@ -18,10 +34,13 @@ export function monthKeyOf(date: Date): string {
  * newest first.
  */
 export function recentMonthOptions(now: Date = new Date()): string[] {
+  const { year, monthIndex } = bkkParts(now);
   const options: string[] = [];
   for (let offset = -5; offset <= 1; offset++) {
-    const date = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-    options.push(`${monthKeyOf(date)}-01`);
+    const month = new Date(Date.UTC(year, monthIndex + offset, 1));
+    options.push(
+      `${month.getUTCFullYear()}-${pad2(month.getUTCMonth() + 1)}-01`
+    );
   }
   return options.reverse();
 }
@@ -72,23 +91,32 @@ export type UpcomingBill = RecurringBill & {
 };
 
 function daysInMonth(year: number, monthIndex: number): number {
-  return new Date(year, monthIndex + 1, 0).getDate();
+  return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
 }
 
-/** Local-timezone "YYYY-MM-DD" for the given date. */
-export function toLocalISODate(date: Date): string {
-  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+/** Bangkok calendar date "YYYY-MM-DD" for the given instant. */
+export function toBangkokISODate(date: Date): string {
+  return todayInBangkok(date);
 }
 
-/** Next occurrence of a bill on/after today; dueDay is clamped to the month length. */
+/** ISO date of the LAST day of the Bangkok month the instant falls in. */
+export function bangkokEndOfMonthISO(now: Date): string {
+  const { year, monthIndex } = bkkParts(now);
+  return `${year}-${pad2(monthIndex + 1)}-${pad2(daysInMonth(year, monthIndex))}`;
+}
+
+/** Next occurrence of a bill on/after today (Bangkok calendar); dueDay is clamped to the month length. */
 export function nextDueDateISO(bill: RecurringBill, now: Date): string {
-  if (bill.dueDay < now.getDate()) {
-    const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-    const day = Math.min(bill.dueDay, daysInMonth(nextMonth.getFullYear(), nextMonth.getMonth()));
-    return `${nextMonth.getFullYear()}-${pad2(nextMonth.getMonth() + 1)}-${pad2(day)}`;
+  const { year, monthIndex, day } = bkkParts(now);
+  if (bill.dueDay < day) {
+    const nextMonth = new Date(Date.UTC(year, monthIndex + 1, 1));
+    const ny = nextMonth.getUTCFullYear();
+    const nm = nextMonth.getUTCMonth();
+    const due = Math.min(bill.dueDay, daysInMonth(ny, nm));
+    return `${ny}-${pad2(nm + 1)}-${pad2(due)}`;
   }
-  const day = Math.min(bill.dueDay, daysInMonth(now.getFullYear(), now.getMonth()));
-  return `${now.getFullYear()}-${pad2(now.getMonth() + 1)}-${pad2(day)}`;
+  const due = Math.min(bill.dueDay, daysInMonth(year, monthIndex));
+  return `${year}-${pad2(monthIndex + 1)}-${pad2(due)}`;
 }
 
 function daysBetween(fromISO: string, toISO: string): number {
@@ -103,7 +131,7 @@ export function upcomingBills(
   now: Date,
   limit = 4
 ): UpcomingBill[] {
-  const today = toLocalISODate(now);
+  const today = toBangkokISODate(now);
   return bills
     .filter((b) => b.isActive)
     .map((b) => {
@@ -223,7 +251,8 @@ export function dailyExpenseSeries(
     byDay.set(day, (byDay.get(day) ?? 0) + expense.amount);
   }
   const series: DailyExpensePoint[] = [];
-  for (let day = 1; day <= now.getDate(); day++) {
+  const todayDay = bkkParts(now).day;
+  for (let day = 1; day <= todayDay; day++) {
     series.push({
       day,
       date: `${monthKeyOf(now)}-${pad2(day)}`,

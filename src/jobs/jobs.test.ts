@@ -423,15 +423,21 @@ describe("runMonthlySummary", () => {
     expect(second.skippedDuplicate).toBe(1);
   });
 
-  it("is a no-op on any other day (timezone/calendar gate)", async () => {
+  it("retries through the 3rd when the 1st was missed, then no-ops", async () => {
+    // Oct 3, 09:05 Bangkok — still inside the retry window: the
+    // September recap goes out (a missed cron on the 1st self-heals).
     const state = freshState();
-    // Oct 3, 09:05 Bangkok — not the 1st.
-    const deps = makeDeps(SEPTEMBER, state, MORNING);
+    const retryDeps = makeDeps(SEPTEMBER, state, MORNING);
+    const retried = await runMonthlySummary(retryDeps);
+    expect(retried.sent).toBe(1);
+    expect(state.log[0]).toMatchObject({ period_key: "2026-09" });
 
-    const result = await runMonthlySummary(deps);
-
-    expect(result.sent).toBe(0);
-    expect(state.log).toHaveLength(0);
+    // Oct 4, 09:05 Bangkok — past the window: nothing.
+    const lateState = freshState();
+    const lateDeps = makeDeps(SEPTEMBER, lateState, new Date("2026-10-04T02:05:00.000Z"));
+    const late = await runMonthlySummary(lateDeps);
+    expect(late.sent).toBe(0);
+    expect(lateState.log).toHaveLength(0);
   });
 
   it("marks a zero-activity month skipped instead of pushing", async () => {
