@@ -263,7 +263,7 @@ async function processEvent(
       try {
         await deps.debugPush(
           userId,
-          "[debug] ตอบกลับแล้วผ่าน reply — ถ้าไม่เห็นข้อความตอบจริงด้านบน แสดงว่า reply ไม่ถึง (ข้อความนี้มาทาง push)"
+          `[debug] reply สำเร็จแล้ว (ข้อความนี้มาทาง push) · userId: ${userId}`
         );
       } catch {
         // diagnostics must never break the flow
