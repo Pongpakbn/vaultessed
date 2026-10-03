@@ -256,7 +256,7 @@ async function processEvent(
     } else {
       return; // follow/unfollow etc. — nothing to process
     }
-    logEvent("message_processed", { eventType: event.type });
+    logEvent("message_processed", { eventType: event.type, lineUserId: userId });
     // Temporary: the reply attempt above completed — mirror a marker
     // over push so delivery is observable without Vercel's logs.
     if (deps.debugPush) {
