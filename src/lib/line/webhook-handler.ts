@@ -194,11 +194,17 @@ async function safeReply(
 ): Promise<void> {
   try {
     await deps.reply(replyToken, [message]);
+    // Temporary production diagnostic: confirm delivered replies
+    // end-to-end. TODO: remove once delivery is confirmed.
+    logEvent("reply_sent");
   } catch (error) {
     const kind: LineApiErrorKind | "unknown" = isLineApiError(error)
       ? error.kind
       : "unknown";
-    logEvent("line_reply_failed", { replyErrorKind: kind });
+    logEvent("line_reply_failed", {
+      replyErrorKind: kind,
+      ...(error instanceof Error ? { reason: error.message } : {}), // status only, never a body
+    });
   }
 }
 

@@ -41,6 +41,25 @@ function buildWebhookDeps(): LineWebhookDeps {
   } catch {
     supabase = null; // events degrade to a graceful error reply
   }
+  // Temporary production diagnostic: the Supabase pair has been
+  // failing on Vercel while working locally — log which host the
+  // runtime sees (the URL is public-by-design; never the key).
+  // TODO: remove once the env mismatch is fixed.
+  console.info(
+    JSON.stringify({
+      scope: "line_webhook",
+      event: "env_check",
+      timestamp: new Date().toISOString(),
+      supabaseHost: (() => {
+        try {
+          return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").host;
+        } catch {
+          return null;
+        }
+      })(),
+      hasServiceKey: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim()),
+    })
+  );
   return {
     reply: (replyToken, messages) => replyMessage(replyToken, messages),
     downloadContent: (messageId) => downloadMessageContent(messageId),
