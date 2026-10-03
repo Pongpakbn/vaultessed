@@ -506,7 +506,7 @@ function makeDbStub(
       if (table === "profiles") {
         return { select: () => filterable(options.profiles) };
       }
-      if (table === "line_notification_prefs") {
+      if (table === "notification_settings") {
         return {
           select: () => filterable(options.prefsRow ? [options.prefsRow] : []),
           upsert: (payload: Row) => {
@@ -514,7 +514,12 @@ function makeDbStub(
             return {
               select: () => ({
                 single: async () => ({
-                  data: { bills_enabled: true, pending_enabled: true, ...payload },
+                  // New model: absent columns default OFF (opt-in).
+                  data: {
+                    bill_reminder_enabled: false,
+                    pending_receipt_reminder_enabled: false,
+                    ...payload,
+                  },
                   error: null,
                 }),
               }),
@@ -718,11 +723,11 @@ describe("getUpcomingBillsForLine", () => {
 });
 
 describe("notification prefs", () => {
-  it("defaults to all-enabled when no prefs row exists", async () => {
+  it("defaults to all-OFF when no settings row exists (opt-in)", async () => {
     const supabase = makeDbStub({ profiles: [LINKED_PROFILE_ROW], prefsRow: null });
     expect(await getLineNotificationPrefs(supabase, LINE_USER_ID)).toEqual({
-      billsEnabled: true,
-      pendingEnabled: true,
+      billsEnabled: false,
+      pendingEnabled: false,
     });
   });
 
@@ -731,8 +736,8 @@ describe("notification prefs", () => {
       profiles: [LINKED_PROFILE_ROW],
       prefsRow: {
         user_id: LINKED_PROFILE.id,
-        bills_enabled: false,
-        pending_enabled: true,
+        bill_reminder_enabled: false,
+        pending_receipt_reminder_enabled: true,
       },
     });
     expect(await getLineNotificationPrefs(supabase, LINE_USER_ID)).toEqual({
@@ -750,9 +755,9 @@ describe("notification prefs", () => {
     });
 
     expect(calls.upserts).toEqual([
-      { user_id: LINKED_PROFILE.id, bills_enabled: false },
+      { user_id: LINKED_PROFILE.id, bill_reminder_enabled: false },
     ]);
-    expect(prefs).toEqual({ billsEnabled: false, pendingEnabled: true });
+    expect(prefs).toEqual({ billsEnabled: false, pendingEnabled: false });
   });
 
   it("returns null for unlinked users (caller replies linking info)", async () => {

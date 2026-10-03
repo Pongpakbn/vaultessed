@@ -18,6 +18,18 @@ export function todayInBangkok(now: Date = new Date()): string {
   return BANGKOK_DATE_FORMATTER.format(now);
 }
 
+// hourCycle "h23" pins 00–23 (hour12:false alone can yield "24:00").
+const BANGKOK_HOUR_FORMATTER = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Asia/Bangkok",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/** The current hour of the day in Bangkok, 0–23. */
+export function hourInBangkok(now: Date = new Date()): number {
+  return Number(BANGKOK_HOUR_FORMATTER.format(now));
+}
+
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /**

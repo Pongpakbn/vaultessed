@@ -1,8 +1,12 @@
 {
   "crons": [
     {
-      "path": "/api/line/cron",
+      "path": "/api/notifications/cron/morning",
       "schedule": "5 2 * * *"
+    },
+    {
+      "path": "/api/notifications/cron/evening",
+      "schedule": "5 13 * * *"
     }
   ]
 }

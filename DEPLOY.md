@@ -147,8 +147,8 @@ https://your-domain.com/api/line/webhook
 
 ## 8. Security summary
 
-- RLS เปิดทุกตาราง (migrations 001–007) · service-role ใช้เฉพาะ
-  webhook path ฝั่ง server
+- RLS เปิดทุกตาราง (migrations 001–007, 009, 011) · service-role ใช้
+  เฉพาะ webhook + cron path ฝั่ง server
 - ทุก confirm/edit/cancel กรอง `id + user_id + status='pending'`
   ใน WHERE — คนอื่นแตะไม่ได้ (not_found เหมือน id ไม่มี)
 - รูป: ≤10MB, content-type ตรงตัว (jpeg/png/webp), timeout ทุก
@@ -231,26 +231,34 @@ node scripts/line-setup-richmenu.mjs --dry  # วาดภาพอย่าง�
 "ช่วยเหลือ"/"สรุปเดือนนี้") · `/income <ยอด> <ประเภท> [โน้ต]` · `/notify`
 (+ `/notify bills|pending on|off`) — ทุกคำสั่งเช็ค account link เหมือนเดิม
 
-### Scheduled notifications (migration 010 + CRON_SECRET)
+### Scheduled notifications (migration 011 + CRON_SECRET)
 
-1. รัน `supabase/migrations/010_line_notifications.sql` (สร้าง
-   `line_notification_prefs` + `line_notification_log` — idempotency
-   ผ่าน unique `(user_id, dedup_key)`)
+1. รัน `supabase/migrations/011_create_notifications.sql` (สร้าง
+   `notification_settings` + `notification_logs` — idempotency ผ่าน
+   unique `(user_id, notification_type, period_key)`; migration แทนที่
+   ตารางของ 010 และ drop ให้ถ้ามี)
 2. ตั้ง `CRON_SECRET` ใน env
-3. **Vercel**: `vercel.json` ลงทะเบียน cron รายวัน (02:05 UTC ≈ 09:05
-   กรุงเทพฯ) ให้อัตโนมัติ — ตั้ง `CRON_SECRET` ใน project env แล้ Vercel
-   จะยิงพร้อม header ให้เอง
-4. **Local/self-host**: ยิงเองด้วย scheduler ใดก็ได้:
+3. **Vercel**: `vercel.json` ลงทะเบียน cron 2 รอบ — เช้า 02:05 UTC
+   (≈ 09:05 กรุงเทพฯ: สรุปรายเดือนวันที่ 1 + บิล + เกินงบ + สลิปค้าง)
+   และเย็น 13:05 UTC (≈ 20:05: สรุปรายวัน) — ตั้ง `CRON_SECRET` ใน
+   project env แล้ว Vercel จะยิงพร้อม header ให้เอง
+4. **Local/self-host**: ยิงเองด้วย scheduler ใดก็ได้ (ตัว endpoint เลือก
+   ชุดงานจากเวลากรุงเทพฯ เอง; `?force=1` = รันทุก job สำหรับทดสอบ):
 
 ```bash
 curl -X POST -H "Authorization: Bearer $CRON_SECRET" \
-  https://your-domain.com/api/line/cron
+  https://your-domain.com/api/notifications/cron/morning
+curl -X POST -H "Authorization: Bearer $CRON_SECRET" \
+  "https://your-domain.com/api/notifications/cron/evening?force=1"
 ```
 
-พฤติกรรม: บิลถึงใน 3 วัน → digest 1 ข้อความ/คน/วัน · สลิป pending
-เกิน 24 ชม. → เตือน 1 ครั้ง/คน/วัน · ผู้ใช้ปิดได้ด้วย `/notify` · push
-ล้มเหลว (block) = บันทึก failed ไม่ส่งซ้ำในวันเดียวกัน · **push นับโควตา
-ข้อความรายเดือน** (แพ็กฟรี ~200 ข้อความ — ใช้ส่วนตัวเหลือเฟือ)
+พฤติกรรม (ผู้ใช้เปิด toggle ที่ /settings/notifications หรือ `/notify`
+เท่านั้น — ค่าเริ่มต้นปิดทั้งหมด): สรุปรายวัน 20:00 · สรุปเดือนก่อน 09:00
+วันที่ 1 · บิลเหลือ ≤3 วัน → 1 ครั้ง/บิล/รอบ · งบ ≥80% หรือเกิน →
+1 ครั้ง/หมวด/เดือน · สลิป pending เกิน 24 ชม. → 1 ครั้ง/คน/วัน ·
+push ล้มเหลว (block) = บันทึก failed + error_code ไม่ส่งซ้ำในรอบเดิม ·
+**push นับโควตาข้อความรายเดือน** (แพ็กฟรี ~200 ข้อความ — ใช้ส่วนตัว
+เหลือเฟือ)
 
 ### Error monitoring (SENTRY_DSN — optional)
 

@@ -464,37 +464,135 @@ export function notifyUsageMessage(): LineTextMessage {
   };
 }
 
-// ---------- Scheduled notifications (push digests) ----------
+// ---------- Scheduled notifications (pushes from the jobs) ----------
 
-/** Bills-due digest pushed when a bill is within the lead window. */
-export function billReminderMessage(
-  bills: UpcomingBill[]
-): LineTextMessage {
-  const lines = ["🔔 บิลใกล้ถึงกำหนด", ""];
-  for (const bill of bills) {
-    const when =
-      bill.daysUntil === 0
-        ? "วันนี้"
-        : `อีก ${bill.daysUntil} วัน (${formatThaiDate(bill.nextDueDate)})`;
-    lines.push(`• ${bill.name} — ${baht(bill.amount)} · ${when}`);
-  }
-  lines.push("", "ดูค่าใช้จ่ายได้ที่หน้า Dashboard หรือพิมพ์ /bills");
-  return { type: "text", text: lines.join("\n") };
+/** Dashboard link, with a hint when the app URL is not configured. */
+function dashboardLink(appUrl: string, path = ""): string {
+  const base = appUrl.replace(/\/+$/, "");
+  return base ? `${base}${path}` : "(ตั้ง NEXT_PUBLIC_APP_URL)";
 }
 
-/** Pending-receipt digest pushed when a receipt has waited >24h. */
-export function pendingReminderMessage(
-  expenses: Expense[]
+/** 20:00 daily recap — today's spend, the month so far, pending. */
+export function dailySummaryMessage(input: {
+  dateISO: string;
+  todayTotal: number;
+  todayCount: number;
+  monthTotal: number;
+  pendingCount: number;
+  appUrl: string;
+}): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      `📊 สรุปประจำวัน — ${formatThaiDate(input.dateISO)}`,
+      "",
+      `รายจ่ายวันนี้: ${baht(input.todayTotal)} (${input.todayCount} รายการ)`,
+      `รายจ่ายเดือนนี้: ${baht(input.monthTotal)}`,
+      `รายการรอตรวจสอบ: ${input.pendingCount} รายการ`,
+      "",
+      `ดูรายละเอียด: ${dashboardLink(input.appUrl)}`,
+    ].join("\n"),
+  };
+}
+
+/** 1st-of-month recap of the month that just ended. */
+export function monthlySummaryMessage(input: {
+  monthKey: string;
+  income: number;
+  expense: number;
+  balance: number;
+  /** Highest-spending confirmed category, null when nothing was spent. */
+  topCategory: { category: string; total: number } | null;
+  /** Confirmed expense entries of the month. */
+  entryCount: number;
+  appUrl: string;
+}): LineTextMessage {
+  const year = input.monthKey.slice(0, 4);
+  const top = input.topCategory
+    ? `${input.topCategory.category} (${baht(input.topCategory.total)})`
+    : "-";
+  return {
+    type: "text",
+    text: [
+      `📊 สรุปเดือน${formatMonthLabel(input.monthKey)} ${year}`,
+      "",
+      `รายรับ: ${baht(input.income)}`,
+      `รายจ่าย: ${baht(input.expense)}`,
+      `คงเหลือจากรายการที่บันทึก: ${baht(input.balance)}`,
+      `หมวดหมู่ที่ใช้มากที่สุด: ${top}`,
+      `จำนวนรายการ: ${input.entryCount} รายการ`,
+      "",
+      `ดูรายละเอียด: ${dashboardLink(input.appUrl)}`,
+    ].join("\n"),
+  };
+}
+
+/** One push per bill inside the 3-day lead window. */
+export function billReminderMessage(
+  bill: UpcomingBill,
+  appUrl: string
 ): LineTextMessage {
-  const lines = [
-    "⏰ มีสลิปที่รอตรวจสอบ",
-    "",
-    ...expenses.map(
-      (expense) =>
-        `• ${formatThaiDate(expense.expenseDate)} ${baht(expense.amount)} ${expense.category}`
-    ),
-    "",
-    "กดปุ่มด้านล่างเพื่อยืนยัน หรือพิมพ์ /summary เพื่อดูรายการทั้งหมด",
-  ];
-  return { type: "text", text: lines.join("\n") };
+  const when =
+    bill.daysUntil === 0
+      ? `ครบกำหนดวันนี้ (${formatThaiDate(bill.nextDueDate)})`
+      : `ครบกำหนด ${formatThaiDate(bill.nextDueDate)} (เหลืออีก ${bill.daysUntil} วัน)`;
+  return {
+    type: "text",
+    text: [
+      "🔔 บิลใกล้ครบกำหนด",
+      "",
+      `${bill.name} — ${baht(bill.amount)}`,
+      when,
+      "",
+      `ดูบิลทั้งหมด: ${dashboardLink(appUrl, "/bills")}`,
+    ].join("\n"),
+  };
+}
+
+/** Budget at ≥80% used, or over budget. */
+export function budgetWarningMessage(input: {
+  category: string;
+  budgetAmount: number;
+  spentAmount: number;
+  remainingAmount: number;
+  /** true when spent exceeds the budget (not merely close). */
+  over: boolean;
+  appUrl: string;
+}): LineTextMessage {
+  const percentUsed = input.budgetAmount > 0
+    ? Math.round((input.spentAmount / input.budgetAmount) * 100)
+    : 100;
+  const remainingLine = input.over
+    ? `เกินงบไปแล้ว: ${baht(Math.abs(input.remainingAmount))}`
+    : `ยอดคงเหลือ: ${baht(input.remainingAmount)}`;
+  return {
+    type: "text",
+    text: [
+      `⚠️ งบประมาณหมวด ${input.category}`,
+      "",
+      `งบประมาณ: ${baht(input.budgetAmount)}`,
+      `ยอดใช้ไป: ${baht(input.spentAmount)} (${percentUsed}%)`,
+      remainingLine,
+      `สถานะ: ${input.over ? "เกินงบ" : "ใกล้เกินงบ"}`,
+      "",
+      `ดูงบประมาณ: ${dashboardLink(input.appUrl, "/budgets")}`,
+    ].join("\n"),
+  };
+}
+
+/** Pending receipts that have waited more than 24 hours — count only. */
+export function pendingReminderMessage(
+  pendingCount: number,
+  appUrl: string
+): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      "⏰ มีสลิปที่รอตรวจสอบ",
+      "",
+      `จำนวน ${pendingCount} รายการที่รอตรวจสอบมากกว่า 24 ชั่วโมง`,
+      "",
+      `ตรวจสอบได้ที่: ${dashboardLink(appUrl)}`,
+    ].join("\n"),
+  };
 }

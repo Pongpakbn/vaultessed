@@ -73,7 +73,7 @@ function makeSupabaseStub(
           }),
         };
       }
-      if (table === "line_notification_prefs") {
+      if (table === "notification_settings") {
         return {
           select: () => ({
             eq: () => ({
@@ -88,9 +88,10 @@ function makeSupabaseStub(
             return {
               select: () => ({
                 single: async () => ({
+                  // New model: absent columns default OFF (opt-in).
                   data: {
-                    bills_enabled: true,
-                    pending_enabled: true,
+                    bill_reminder_enabled: false,
+                    pending_receipt_reminder_enabled: false,
                     ...payload,
                   },
                   error: null,
@@ -881,27 +882,27 @@ describe("processLineEvents — text commands", () => {
     expect(firstReplyText(log)).toContain("ประเภทรายรับไม่ถูกต้อง");
   });
 
-  it("replies notify status (defaults all ON) for /notify", async () => {
+  it("replies notify status (defaults all OFF — opt-in) for /notify", async () => {
     const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
     await processLineEvents([textEvent("/notify")], deps);
     const text = firstReplyText(log);
-    expect(text).toContain("บิลใกล้ถึงกำหนด: เปิด");
-    expect(text).toContain("เตือนสลิปที่รอตรวจสอบ: เปิด");
+    expect(text).toContain("บิลใกล้ถึงกำหนด: ปิด");
+    expect(text).toContain("เตือนสลิปที่รอตรวจสอบ: ปิด");
   });
 
-  it("toggles one switch with /notify bills off", async () => {
+  it("toggles one switch with /notify bills on", async () => {
     const { deps, log, supabaseCalls } = makeDeps({
       supabaseConfig: { profile: LINKED_PROFILE },
     });
-    await processLineEvents([textEvent("/notify bills off")], deps);
+    await processLineEvents([textEvent("/notify bills on")], deps);
 
     expect(supabaseCalls.prefsUpserts).toEqual([
-      { user_id: LINKED_PROFILE.id, bills_enabled: false },
+      { user_id: LINKED_PROFILE.id, bill_reminder_enabled: true },
     ]);
     const text = firstReplyText(log);
     expect(text).toContain("ตั้งค่าการแจ้งเตือนแล้ว");
-    expect(text).toContain("บิลใกล้ถึงกำหนด: ปิด");
-    expect(text).toContain("เตือนสลิปที่รอตรวจสอบ: เปิด");
+    expect(text).toContain("บิลใกล้ถึงกำหนด: เปิด");
+    expect(text).toContain("เตือนสลิปที่รอตรวจสอบ: ปิด");
   });
 
   it("replies notify usage for malformed switches", async () => {

@@ -242,6 +242,24 @@ export function SettingsContent() {
           </CardContent>
         </Card>
 
+        {/* Notifications (LINE push switches) */}
+        <Card>
+          <CardHeader>
+            <CardTitle>การแจ้งเตือน</CardTitle>
+            <CardDescription>
+              สรุปรายวัน สรุปรายเดือน บิลใกล้ครบกำหนด และการแจ้งเตือนงบประมาณ ผ่าน LINE
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link
+              href="/settings/notifications"
+              className="text-sm font-medium text-primary hover:underline"
+            >
+              จัดการการแจ้งเตือน →
+            </Link>
+          </CardContent>
+        </Card>
+
         {/* Integrations (Discord account linking) */}
         <Card>
           <CardHeader>

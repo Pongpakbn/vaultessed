@@ -333,12 +333,27 @@ export async function getUpcomingBillsForLine(
 }
 
 // ---------- Notification preferences ----------
+// Backed by notification_settings (migration 011) — the SAME table
+// the /settings/notifications page writes. /notify covers the two
+// toggles it always had; a missing row means everything OFF (opt-in).
 
-/** Effective switches — a missing prefs row means everything ON. */
+/** Effective switches — a missing settings row means everything OFF. */
 export type LineNotificationPrefs = {
   billsEnabled: boolean;
   pendingEnabled: boolean;
 };
+
+type SettingsToggleRow = {
+  bill_reminder_enabled: boolean | null;
+  pending_receipt_reminder_enabled: boolean | null;
+};
+
+function prefsFromRow(row: SettingsToggleRow | null): LineNotificationPrefs {
+  return {
+    billsEnabled: row?.bill_reminder_enabled ?? false,
+    pendingEnabled: row?.pending_receipt_reminder_enabled ?? false,
+  };
+}
 
 /**
  * Reads the user's notification switches. Unlinked users get null —
@@ -352,8 +367,8 @@ export async function getLineNotificationPrefs(
   if (!account) return null;
 
   const { data, error } = await supabase
-    .from("line_notification_prefs")
-    .select("bills_enabled, pending_enabled")
+    .from("notification_settings")
+    .select("bill_reminder_enabled, pending_receipt_reminder_enabled")
     .eq("user_id", account.userId)
     .maybeSingle();
   if (error) {
@@ -362,16 +377,12 @@ export async function getLineNotificationPrefs(
       `notification prefs lookup failed: ${describeError(error)}`
     );
   }
-  if (!data) return { billsEnabled: true, pendingEnabled: true };
-  const row = data as { bills_enabled: boolean | null; pending_enabled: boolean | null };
-  return {
-    billsEnabled: row.bills_enabled ?? true,
-    pendingEnabled: row.pending_enabled ?? true,
-  };
+  return prefsFromRow(data as SettingsToggleRow | null);
 }
 
 /**
- * Upserts the user's switches (partial — only provided keys change).
+ * Upserts the user's switches (partial — only provided keys change;
+ * the first toggle-on INSERTs the row, like the settings page).
  */
 export async function setLineNotificationPrefs(
   supabase: SupabaseClient,
@@ -387,15 +398,20 @@ export async function setLineNotificationPrefs(
   }
 
   const { data, error } = await supabase
-    .from("line_notification_prefs")
-    .upsert({
-      user_id: account.userId,
-      ...(changes.billsEnabled == null ? {} : { bills_enabled: changes.billsEnabled }),
-      ...(changes.pendingEnabled == null
-        ? {}
-        : { pending_enabled: changes.pendingEnabled }),
-    })
-    .select("bills_enabled, pending_enabled")
+    .from("notification_settings")
+    .upsert(
+      {
+        user_id: account.userId,
+        ...(changes.billsEnabled == null
+          ? {}
+          : { bill_reminder_enabled: changes.billsEnabled }),
+        ...(changes.pendingEnabled == null
+          ? {}
+          : { pending_receipt_reminder_enabled: changes.pendingEnabled }),
+      },
+      { onConflict: "user_id" }
+    )
+    .select("bill_reminder_enabled, pending_receipt_reminder_enabled")
     .single();
   if (error) {
     throw new LineExpenseError(
@@ -403,11 +419,7 @@ export async function setLineNotificationPrefs(
       `notification prefs write failed: ${describeError(error)}`
     );
   }
-  const row = data as { bills_enabled: boolean | null; pending_enabled: boolean | null };
-  return {
-    billsEnabled: row.bills_enabled ?? true,
-    pendingEnabled: row.pending_enabled ?? true,
-  };
+  return prefsFromRow(data as SettingsToggleRow);
 }
 
 // ---------- Cron-side listing (service-role only) ----------
