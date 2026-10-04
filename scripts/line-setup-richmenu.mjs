@@ -262,6 +262,34 @@ async function drawMenuImage() {
     const h = tileH - pad * 2;
     const midX = x + w / 2;
 
+    // Primary tile: the user's illustration pasted FULL-BLEED over the
+    // whole card, label overlaid on a bottom scrim. Every other tile
+    // keeps the white card + pastel chip language.
+    if (tile.glyph === "addExpenseImage") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, 64);
+      ctx.clip();
+      // Cover-fit: scale to fill the tile, center-crop the overflow.
+      const scale = Math.max(w / addExpenseArt.width, h / addExpenseArt.height);
+      const drawW = addExpenseArt.width * scale;
+      const drawH = addExpenseArt.height * scale;
+      ctx.drawImage(addExpenseArt, x + (w - drawW) / 2, y + (h - drawH) / 2, drawW, drawH);
+      // Bottom scrim so the label always reads.
+      const scrim = ctx.createLinearGradient(0, y + h - 300, 0, y + h);
+      scrim.addColorStop(0, "rgba(20, 38, 29, 0)");
+      scrim.addColorStop(1, "rgba(20, 38, 29, 0.82)");
+      ctx.fillStyle = scrim;
+      ctx.fillRect(x, y + h - 300, w, 300);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `bold 96px ${font}`;
+      ctx.fillText(tile.label, midX, y + h - 110, w - 90);
+      ctx.restore();
+      return;
+    }
+
     // Card — white, generous radius, wide soft shadow.
     ctx.save();
     ctx.fillStyle = C.surface;
@@ -273,58 +301,32 @@ async function drawMenuImage() {
     ctx.fill();
     ctx.restore();
 
-    // Chip: the primary action shows the supplied illustration clipped
-    // into the chip (its cream background blends into the card);
-    // everything else stays pastel + ink glyph. The menu renders at
-    // ~1/6 scale on a phone, so glyphs run bold and oversize here.
-    const chip = tile.primary ? 250 : 230;
+    // Chip: pastel + ink glyph; the menu renders at ~1/6 scale on a
+    // phone, so glyphs run bold and oversize here.
+    const chip = 230;
     const chipY = y + 160;
     const chipInk = tile.chip.solid ? "#ffffff" : tile.chip.ink;
 
-    if (tile.glyph === "addExpenseImage") {
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(midX - chip / 2, chipY, chip, chip, 72);
-      ctx.clip();
-      // Fill with the artwork's own background so the contain-fit
-      // letterboxing is invisible.
-      ctx.fillStyle = "#FAFAF7";
-      ctx.fillRect(midX - chip / 2, chipY, chip, chip);
-      const scale = Math.min(chip / addExpenseArt.width, chip / addExpenseArt.height);
-      const drawW = addExpenseArt.width * scale;
-      const drawH = addExpenseArt.height * scale;
-      ctx.drawImage(
-        addExpenseArt,
-        midX - drawW / 2,
-        chipY + (chip - drawH) / 2,
-        drawW,
-        drawH
-      );
-      ctx.restore();
-    } else {
-      ctx.fillStyle = tile.chip.solid ?? tile.chip.bg;
-      ctx.beginPath();
-      ctx.roundRect(midX - chip / 2, chipY, chip, chip, 72);
-      ctx.fill();
-    }
+    ctx.fillStyle = tile.chip.solid ?? tile.chip.bg;
+    ctx.beginPath();
+    ctx.roundRect(midX - chip / 2, chipY, chip, chip, 72);
+    ctx.fill();
 
-    if (tile.glyph !== "addExpenseImage") {
-      ctx.save();
-      ctx.translate(midX, chipY + chip / 2);
-      ctx.scale(1.14, 1.14);
-      ctx.strokeStyle = chipInk;
-      ctx.fillStyle = chipInk;
-      ctx.lineWidth = 24;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      GLYPHS[tile.glyph](ctx, font);
-      ctx.restore();
-    }
+    ctx.save();
+    ctx.translate(midX, chipY + chip / 2);
+    ctx.scale(1.14, 1.14);
+    ctx.strokeStyle = chipInk;
+    ctx.fillStyle = chipInk;
+    ctx.lineWidth = 24;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    GLYPHS[tile.glyph](ctx, font);
+    ctx.restore();
 
-    // Centered label — the eye should land on เพิ่มรายจ่าย first.
+    // Centered label.
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = tile.primary ? C.text : "#334155";
+    ctx.fillStyle = "#334155";
     ctx.font = `bold 94px ${font}`;
     ctx.fillText(tile.label, midX, y + 570, w - 90);
   });
