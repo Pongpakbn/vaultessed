@@ -263,8 +263,8 @@ async function drawMenuImage() {
     const midX = x + w / 2;
 
     // Primary tile: the user's illustration pasted FULL-BLEED over the
-    // whole card, label overlaid on a bottom scrim. Every other tile
-    // keeps the white card + pastel chip language.
+    // whole card — image only, no text. Every other tile keeps the
+    // white card + pastel chip language.
     if (tile.glyph === "addExpenseImage") {
       ctx.save();
       ctx.beginPath();
@@ -275,17 +275,6 @@ async function drawMenuImage() {
       const drawW = addExpenseArt.width * scale;
       const drawH = addExpenseArt.height * scale;
       ctx.drawImage(addExpenseArt, x + (w - drawW) / 2, y + (h - drawH) / 2, drawW, drawH);
-      // Bottom scrim so the label always reads.
-      const scrim = ctx.createLinearGradient(0, y + h - 300, 0, y + h);
-      scrim.addColorStop(0, "rgba(20, 38, 29, 0)");
-      scrim.addColorStop(1, "rgba(20, 38, 29, 0.82)");
-      ctx.fillStyle = scrim;
-      ctx.fillRect(x, y + h - 300, w, 300);
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillStyle = "#ffffff";
-      ctx.font = `bold 96px ${font}`;
-      ctx.fillText(tile.label, midX, y + h - 110, w - 90);
       ctx.restore();
       return;
     }
