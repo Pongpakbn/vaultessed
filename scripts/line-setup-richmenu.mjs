@@ -20,7 +20,7 @@
 // soft/strong icon chips, and an indigo hero card (the app's
 // "emphasis" elevation) on the primary action, เพิ่มรายจ่าย.
 
-import { GlobalFonts, createCanvas } from "@napi-rs/canvas";
+import { GlobalFonts, createCanvas, loadImage } from "@napi-rs/canvas";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,52 +62,58 @@ if (!fontRegistered) {
 const W = 2500;
 const H = 1686;
 
-// Palette per the approved reference design: soft mint canvas, white
-// cards, vivid rounded-square chips with white glyphs, centered bold
-// labels. Chip colors are the menu's own (not the app token set) —
-// they follow the reference's saturated semantic rainbow.
+// Palette per the approved reference design (soft mint canvas, white
+// cards, centered labels), tuned for production: ONE solid chip marks
+// the primary action (เพิ่มรายจ่าย — emerald, white glyph); every
+// other tile uses a pastel chip with a strong same-hue glyph. A
+// single accent beats six saturated blocks of equal weight.
 const C = {
-  bg: "#e9f5ee",
+  bgTop: "#edf6f1",
+  bgBottom: "#e3efe8",
   surface: "#ffffff",
   text: "#0f172a",
+  sub: "#64748b",
 };
 
 const TILES = [
   {
     label: "เพิ่มรายจ่าย",
-    glyph: "receipt",
-    chip: "#f97316",
+    // The user-supplied illustration (scripts/assets/add-expense.png)
+    // replaces the drawn glyph on the primary tile.
+    glyph: "addExpenseImage",
+    chip: { solid: "#0e9f6e" },
     action: { type: "postback", data: "menu:add_expense" },
+    primary: true,
   },
   {
     label: "สรุปเดือนนี้",
     glyph: "chart",
-    chip: "#8b5cf6",
+    chip: { bg: "#eef2ff", ink: "#4f46e5" },
     action: { type: "postback", data: "menu:monthly_summary" },
   },
   {
     label: "เปิด Dashboard",
     glyph: "laptop",
-    chip: "#ec4899",
+    chip: { bg: "#f1f5f9", ink: "#475569" },
     action: { type: "uri", uri: `${APP_URL}/expenses` },
   },
   {
     label: "เพิ่มรายรับ",
     glyph: "moneyBag",
-    chip: "#22c55e",
+    chip: { bg: "#e0f2fe", ink: "#0284c7" },
     action: { type: "postback", data: "menu:add_income" },
   },
   {
     label: "บิลใกละถึง",
     glyph: "bell",
-    chip: "#3b82f6",
+    chip: { bg: "#fef3c7", ink: "#d97706" },
     action: { type: "postback", data: "menu:upcoming_bills" },
   },
   {
-    label: "ช่วยเหลือ",
-    glyph: "help",
-    chip: "#14b8a6",
-    action: { type: "postback", data: "menu:help" },
+    label: "สลิปรอตรวจ",
+    glyph: "pending",
+    chip: { bg: "#ccfbf1", ink: "#0d9488" },
+    action: { type: "postback", data: "menu:pending" },
   },
 ];
 
@@ -168,7 +174,7 @@ const GLYPHS = {
     ctx.moveTo(-14, -62); // gathered neck
     ctx.lineTo(14, -62);
     ctx.stroke();
-    ctx.font = `bold 76px ${font}`;
+    ctx.font = `bold 96px ${font}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("฿", 0, 8);
@@ -194,10 +200,28 @@ const GLYPHS = {
     ctx.fill();
   },
   help(ctx, font) {
-    ctx.font = `bold 132px ${font}`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 64, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.font = `bold 96px ${font}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText("?", 0, 6);
+  },
+  // Clipboard with a check — pending receipts awaiting review.
+  pending(ctx) {
+    ctx.beginPath();
+    ctx.roundRect(-48, -62, 96, 124, 12); // board
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.roundRect(-20, -74, 40, 22, 6); // clip
+    ctx.stroke();
+    ctx.lineWidth = 20;
+    ctx.beginPath();
+    ctx.moveTo(-22, 6);
+    ctx.lineTo(-6, 24);
+    ctx.lineTo(26, -16);
+    ctx.stroke(); // check
   },
 };
 
@@ -205,10 +229,25 @@ async function drawMenuImage() {
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
   const font = fontRegistered ? "MenuFont" : "sans-serif";
+  const addExpenseArt = await loadImage(
+    new URL("./assets/add-expense.png", import.meta.url)
+  );
 
-  // Mint canvas, flat like the reference.
-  ctx.fillStyle = C.bg;
+  // Mint canvas with a soft vertical gradient + a barely-there dot
+  // grid — depth and texture without competing with the cards.
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, C.bgTop);
+  bg.addColorStop(1, C.bgBottom);
+  ctx.fillStyle = bg;
   ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(15, 23, 42, 0.028)";
+  for (let gy = 40; gy < H; gy += 44) {
+    for (let gx = 40 + ((gy / 44) % 2) * 22; gx < W; gx += 44) {
+      ctx.beginPath();
+      ctx.arc(gx, gy, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
 
   const tileW = W / 3;
   const tileH = H / 2;
@@ -223,41 +262,71 @@ async function drawMenuImage() {
     const h = tileH - pad * 2;
     const midX = x + w / 2;
 
-    // Card — white with a soft shadow.
+    // Card — white, generous radius, wide soft shadow.
     ctx.save();
     ctx.fillStyle = C.surface;
-    ctx.shadowColor = "rgba(15, 23, 42, 0.10)";
-    ctx.shadowBlur = 36;
-    ctx.shadowOffsetY = 14;
+    ctx.shadowColor = "rgba(15, 23, 42, 0.08)";
+    ctx.shadowBlur = 52;
+    ctx.shadowOffsetY = 20;
     ctx.beginPath();
-    ctx.roundRect(x, y, w, h, 56);
+    ctx.roundRect(x, y, w, h, 64);
     ctx.fill();
     ctx.restore();
 
-    // Vivid chip (230×230) top-center with the white glyph.
-    const chip = 230;
-    const chipY = y + 168;
-    ctx.fillStyle = tile.chip;
-    ctx.beginPath();
-    ctx.roundRect(midX - chip / 2, chipY, chip, chip, 64);
-    ctx.fill();
+    // Chip: the primary action shows the supplied illustration clipped
+    // into the chip (its cream background blends into the card);
+    // everything else stays pastel + ink glyph. The menu renders at
+    // ~1/6 scale on a phone, so glyphs run bold and oversize here.
+    const chip = tile.primary ? 250 : 230;
+    const chipY = y + 160;
+    const chipInk = tile.chip.solid ? "#ffffff" : tile.chip.ink;
 
-    ctx.save();
-    ctx.translate(midX, chipY + chip / 2);
-    ctx.strokeStyle = "#ffffff";
-    ctx.fillStyle = "#ffffff";
-    ctx.lineWidth = 22;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    GLYPHS[tile.glyph](ctx, font);
-    ctx.restore();
+    if (tile.glyph === "addExpenseImage") {
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(midX - chip / 2, chipY, chip, chip, 72);
+      ctx.clip();
+      // Fill with the artwork's own background so the contain-fit
+      // letterboxing is invisible.
+      ctx.fillStyle = "#FAFAF7";
+      ctx.fillRect(midX - chip / 2, chipY, chip, chip);
+      const scale = Math.min(chip / addExpenseArt.width, chip / addExpenseArt.height);
+      const drawW = addExpenseArt.width * scale;
+      const drawH = addExpenseArt.height * scale;
+      ctx.drawImage(
+        addExpenseArt,
+        midX - drawW / 2,
+        chipY + (chip - drawH) / 2,
+        drawW,
+        drawH
+      );
+      ctx.restore();
+    } else {
+      ctx.fillStyle = tile.chip.solid ?? tile.chip.bg;
+      ctx.beginPath();
+      ctx.roundRect(midX - chip / 2, chipY, chip, chip, 72);
+      ctx.fill();
+    }
 
-    // Centered bold label under the chip.
+    if (tile.glyph !== "addExpenseImage") {
+      ctx.save();
+      ctx.translate(midX, chipY + chip / 2);
+      ctx.scale(1.14, 1.14);
+      ctx.strokeStyle = chipInk;
+      ctx.fillStyle = chipInk;
+      ctx.lineWidth = 24;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      GLYPHS[tile.glyph](ctx, font);
+      ctx.restore();
+    }
+
+    // Centered label — the eye should land on เพิ่มรายจ่าย first.
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillStyle = C.text;
-    ctx.font = `bold 96px ${font}`;
-    ctx.fillText(tile.label, midX, y + 560, w - 90);
+    ctx.fillStyle = tile.primary ? C.text : "#334155";
+    ctx.font = `bold 94px ${font}`;
+    ctx.fillText(tile.label, midX, y + 570, w - 90);
   });
 
   return canvas.encode("png");
