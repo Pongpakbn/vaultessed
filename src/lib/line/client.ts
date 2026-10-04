@@ -6,7 +6,7 @@
 //
 // fetch is injectable so tests run without any network.
 
-import type { LineTextMessage } from "./messages";
+import type { LineMessage } from "./messages";
 
 // ---------- Environment ----------
 
@@ -124,7 +124,7 @@ async function fetchWithTimeout(
  */
 export async function replyMessage(
   replyToken: string,
-  messages: LineTextMessage[],
+  messages: LineMessage[],
   options: LineClientOptions & { env?: LineEnv } = {}
 ): Promise<void> {
   const env = options.env ?? getLineEnv();
@@ -166,7 +166,7 @@ export async function replyMessage(
  */
 export async function pushMessage(
   toUserId: string,
-  messages: LineTextMessage[],
+  messages: LineMessage[],
   options: LineClientOptions & { env?: LineEnv } = {}
 ): Promise<void> {
   const env = options.env ?? getLineEnv();

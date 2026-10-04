@@ -11,6 +11,27 @@ import {
   type NotificationJobDeps,
 } from "./shared";
 import { LineApiError } from "@/lib/line/client";
+/** Flattens a push message (text or flex card) to one string. */
+function flattenPush(message: { type: string; text?: string; altText?: string; contents?: unknown }): string {
+  if (message.type === "text") return message.text ?? "";
+  const parts: string[] = [message.altText ?? ""];
+  const walk = (node: unknown) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (typeof node !== "object" || node === null) return;
+    const obj = node as Record<string, unknown>;
+    if (obj.type === "text" && typeof obj.text === "string") parts.push(obj.text);
+    if (obj.type === "button" && obj.action && typeof obj.action === "object") {
+      const action = obj.action as { label?: string; uri?: string; text?: string };
+      parts.push(String(action.label ?? ""), action.uri ?? "", action.text ?? "");
+    }
+    for (const key of ["contents", "header", "body", "footer"]) {
+      if (obj[key] !== undefined) walk(obj[key]);
+    }
+  };
+  walk(message.contents);
+  return parts.join(" ");
+}
+
 
 // ---------- Supabase stub ----------
 
@@ -127,7 +148,7 @@ function makeDeps(config: StubConfig, state: StubState): NotificationJobDeps {
       if (config.pushFailsFor?.[toUserId]) {
         throw new LineApiError("http_error", "LINE push failed (HTTP 403)");
       }
-      state.pushes.push({ to: toUserId, text: messages[0]?.text ?? "" });
+      state.pushes.push({ to: toUserId, text: messages[0] ? flattenPush(messages[0]) : "" });
     },
     now: () => now,
     appUrl: "https://fin.example.com",

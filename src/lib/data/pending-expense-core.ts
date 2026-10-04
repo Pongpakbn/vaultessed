@@ -132,6 +132,26 @@ export async function getPendingExpense(
   return loadPendingExpense(supabase, expenseId, userId);
 }
 
+/**
+ * The owner's pending expenses, oldest first — the chat's way back to
+ * review cards that have scrolled out of history.
+ */
+export async function listPendingExpenses(
+  supabase: SupabaseClient,
+  userId: string,
+  limit = 10
+): Promise<Expense[]> {
+  const { data, error } = await supabase
+    .from("expenses")
+    .select("*")
+    .eq("user_id", userId) // ownership — never load without it
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .limit(limit);
+  if (error) throw toServiceError(error);
+  return (data ?? []).map((row) => mapRow(row as ExpenseRow));
+}
+
 /** Shared UPDATE with the status guard in the WHERE clause. */
 async function transitionStatus(
   supabase: SupabaseClient,

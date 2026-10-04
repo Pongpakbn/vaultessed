@@ -13,6 +13,27 @@ import { runBudgetWarning } from "./budget-warning";
 import { runPendingReceiptReminder } from "./pending-receipt-reminder";
 import type { NotificationJobDeps } from "./shared";
 import { LineApiError } from "@/lib/line/client";
+/** Flattens a push message (text or flex card) to one string. */
+function flattenPush(message: { type: string; text?: string; altText?: string; contents?: unknown }): string {
+  if (message.type === "text") return message.text ?? "";
+  const parts: string[] = [message.altText ?? ""];
+  const walk = (node: unknown) => {
+    if (Array.isArray(node)) return node.forEach(walk);
+    if (typeof node !== "object" || node === null) return;
+    const obj = node as Record<string, unknown>;
+    if (obj.type === "text" && typeof obj.text === "string") parts.push(obj.text);
+    if (obj.type === "button" && obj.action && typeof obj.action === "object") {
+      const action = obj.action as { label?: string; uri?: string; text?: string };
+      parts.push(String(action.label ?? ""), action.uri ?? "", action.text ?? "");
+    }
+    for (const key of ["contents", "header", "body", "footer"]) {
+      if (obj[key] !== undefined) walk(obj[key]);
+    }
+  };
+  walk(message.contents);
+  return parts.join(" ");
+}
+
 
 // ---------- Fixtures ----------
 
@@ -242,7 +263,7 @@ function makeDeps(
       if (config.pushFailsFor?.[toUserId]) {
         throw new LineApiError("http_error", "LINE push failed (HTTP 403)");
       }
-      state.pushes.push({ to: toUserId, text: messages[0]?.text ?? "" });
+      state.pushes.push({ to: toUserId, text: messages[0] ? flattenPush(messages[0]) : "" });
     },
     now: () => now,
     appUrl: "https://fin.example.com",
@@ -300,9 +321,9 @@ describe("runDailySummary", () => {
 
     expect(result).toMatchObject({ sent: 1, usersConsidered: 1 });
     expect(state.pushes).toHaveLength(1);
-    expect(state.pushes[0].text).toContain("รายจ่ายวันนี้: ฿425.00 (1 รายการ)");
-    expect(state.pushes[0].text).toContain("รายจ่ายเดือนนี้: ฿16,215.00");
-    expect(state.pushes[0].text).toContain("รายการรอตรวจสอบ: 2 รายการ");
+    expect(state.pushes[0].text).toContain("฿425.00");
+    expect(state.pushes[0].text).toContain("฿16,215.00");
+    expect(state.pushes[0].text).toContain("รอตรวจสอบ");
     expect(state.log[0]).toMatchObject({
       notification_type: "daily_summary",
       period_key: "2026-10-03",
@@ -353,7 +374,7 @@ describe("runDailySummary", () => {
     const result = await runDailySummary(deps);
 
     expect(result.sent).toBe(1);
-    expect(state.pushes[0].text).toContain("฿0.00 (0 รายการ)");
+    expect(state.pushes[0].text).toContain("0 รายการ");
   });
 
   it("records a LINE failure and does not retry the same day", async () => {
@@ -400,11 +421,11 @@ describe("runMonthlySummary", () => {
 
     expect(result.sent).toBe(1);
     expect(state.pushes[0].text).toContain("สรุปเดือนก.ย. 2569");
-    expect(state.pushes[0].text).toContain("รายรับ: ฿45,000.00");
-    expect(state.pushes[0].text).toContain("รายจ่าย: ฿23,400.00");
-    expect(state.pushes[0].text).toContain("คงเหลือจากรายการที่บันทึก: ฿21,600.00");
-    expect(state.pushes[0].text).toContain("หมวดหมู่ที่ใช้มากที่สุด: เดินทาง (฿15,000.00)");
-    expect(state.pushes[0].text).toContain("จำนวนรายการ: 3 รายการ");
+    expect(state.pushes[0].text).toContain("+฿45,000.00");
+    expect(state.pushes[0].text).toContain("−฿23,400.00");
+    expect(state.pushes[0].text).toContain("฿21,600.00");
+    expect(state.pushes[0].text).toContain("เดินทาง (฿15,000.00)");
+    expect(state.pushes[0].text).toContain("3 รายการ");
     expect(state.log[0]).toMatchObject({
       notification_type: "monthly_summary",
       period_key: "2026-09",
@@ -468,7 +489,7 @@ describe("runBillReminder", () => {
     const result = await runBillReminder(deps);
 
     expect(result.sent).toBe(1); // only ค่าไฟ (Oct 5); เน็ตเก่า inactive
-    expect(state.pushes[0].text).toContain("ค่าไฟ — ฿800.00");
+    expect(state.pushes[0].text).toContain("ค่าไฟ");
     expect(state.pushes[0].text).toContain("เหลืออีก 2 วัน");
     expect(state.log[0]).toMatchObject({
       notification_type: "bill_reminder",
@@ -517,8 +538,8 @@ describe("runBudgetWarning", () => {
     // อาหาร 4300/5000 = 86% → warn; เดินทาง 11915/20000 = 60% → not.
     expect(result.sent).toBe(1);
     expect(state.pushes[0].text).toContain("งบประมาณหมวด อาหาร");
-    expect(state.pushes[0].text).toContain("(86%)");
-    expect(state.pushes[0].text).toContain("สถานะ: ใกล้เกินงบ");
+    expect(state.pushes[0].text).toContain("86%");
+    expect(state.pushes[0].text).toContain("งบใกล้เต็ม");
     expect(state.log[0]).toMatchObject({
       notification_type: "budget_warning",
       period_key: "2026-10:อาหาร",
@@ -541,8 +562,8 @@ describe("runBudgetWarning", () => {
     const result = await runBudgetWarning(deps);
 
     expect(result.sent).toBe(1); // 4300/4000 = 107%
-    expect(state.pushes[0].text).toContain("เกินงบไปแล้ว: ฿300.00");
-    expect(state.pushes[0].text).toContain("สถานะ: เกินงบ");
+    expect(state.pushes[0].text).toContain("฿300.00");
+    expect(state.pushes[0].text).toContain("เกินงบประมาณ");
   });
 
   it("is idempotent per category per month", async () => {

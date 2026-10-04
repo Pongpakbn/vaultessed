@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   buildMenuPostbackData,
+  isPendingCommand,
   isBillsCommand,
   parseLinkCommand,
   isHelpCommand,
@@ -122,5 +123,19 @@ describe("parseLinkCommand", () => {
     expect(parseLinkCommand("/link 1234567")).toBeNull();
     expect(parseLinkCommand("/link abc123")).toBeNull();
     expect(parseLinkCommand("link 123456")).toBeNull();
+  });
+});
+
+describe("isPendingCommand + menu pending action", () => {
+  it("accepts /pending and the Thai aliases", () => {
+    expect(isPendingCommand("/pending")).toBe(true);
+    expect(isPendingCommand("  สลิปรอตรวจ  ")).toBe(true);
+    expect(isPendingCommand("รายการค้าง")).toBe(true);
+    expect(isPendingCommand("/pendings")).toBe(false);
+    expect(isPendingCommand("/bills")).toBe(false);
+  });
+
+  it("parses the menu:pending postback", () => {
+    expect(parseMenuPostbackData("menu:pending")).toBe("pending");
   });
 });

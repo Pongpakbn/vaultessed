@@ -113,7 +113,7 @@ export function IntegrationsContent({
   const [localBanner, setLocalBanner] = useState<Banner | null>(
     initialError ? { kind: "error", text: initialError } : null
   );
-  const [lineStatus, setLineStatus] = useState(initialLineStatus);
+  const [lineStatus] = useState(initialLineStatus);
   const [pairing, setPairing] = useState(false);
   const [pairingCode, setPairingCode] = useState<string | null>(null);
 

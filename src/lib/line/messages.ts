@@ -34,39 +34,177 @@ export type LineTextMessage = {
   quickReply?: LineQuickReply;
 };
 
-/** The review quick reply shared by pending/edit cards. */
-function reviewQuickReply(expenseId: string): LineQuickReply {
+// ---------- Flex (styled cards) ----------
+//
+// The chat equivalent of the Rich Menu redesign: one card per reply,
+// mint/emerald palette, a colored header band with the emoji + title,
+// label-left/value-right rows, hairline separators, one big accent
+// number, and pill footer buttons — the layout of the approved
+// reference, expressed in LINE's Flex Message schema.
+
+export type FlexAction =
+  | (LinePostbackAction & { type: "postback" })
+  | { type: "uri"; uri: string; label: string }
+  /** Sends the text as if the user typed it — tappable examples. */
+  | { type: "message"; label: string; text: string };
+
+export type FlexTextSize =
+  | "xxs" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
+
+export type FlexComponent =
+  | {
+      type: "box";
+      layout: "vertical" | "horizontal" | "baseline";
+      contents: FlexComponent[];
+      flex?: number;
+      spacing?: string;
+      margin?: string;
+      backgroundColor?: string;
+      borderColor?: string;
+      cornerRadius?: string;
+      borderWidth?: string;
+      paddingAll?: string;
+      justifyContent?: "flex-start" | "center" | "flex-end" | "space-between";
+      alignItems?: "flex-start" | "center" | "flex-end";
+      width?: string;
+      maxWidth?: string;
+      height?: string;
+      action?: FlexAction;
+    }
+  | {
+      type: "text";
+      text: string;
+      size?: FlexTextSize;
+      weight?: "bold" | "regular";
+      color?: string;
+      wrap?: boolean;
+      align?: "start" | "center" | "end";
+      flex?: number;
+      maxLines?: number;
+      margin?: string;
+      gravity?: "top" | "center" | "bottom";
+    }
+  | { type: "separator"; margin?: string; color?: string }
+  | {
+      type: "button";
+      action: FlexAction;
+      style?: "primary" | "secondary" | "link";
+      color?: string;
+      height?: "sm" | "md";
+      margin?: string;
+    }
+  | { type: "filler"; flex?: number }
+  | { type: "spacer"; size?: FlexTextSize };
+
+/** A single Flex bubble (one card). */
+export type FlexBubble = {
+  type: "bubble";
+  header?: { type: "box"; layout: "vertical" | "horizontal"; contents: FlexComponent[]; backgroundColor?: string; paddingTop?: string; paddingBottom?: string; paddingStart?: string; paddingEnd?: string };
+  body?: { type: "box"; layout: "vertical"; contents: FlexComponent[]; spacing?: string; paddingAll?: string };
+  footer?: { type: "box"; layout: "vertical"; contents: FlexComponent[]; spacing?: string };
+  styles?: { header?: { backgroundColor?: string; separator?: boolean }; footer?: { separator?: boolean } };
+};
+
+/** Several bubbles the user swipes through (≤ 10). */
+export type FlexCarousel = {
+  type: "carousel";
+  contents: FlexBubble[];
+};
+
+export type LineFlexMessage = {
+  type: "flex";
+  /** Shown in the notification preview — keep it the old first line. */
+  altText: string;
+  contents: FlexBubble | FlexCarousel;
+};
+
+export type LineMessage = LineTextMessage | LineFlexMessage;
+
+const FLEX = {
+  emerald: "#0E9F6E",
+  emeraldInk: "#0A7A54",
+  coral: "#E0472F",
+  coralSoft: "#FDE7E2",
+  amber: "#D97706",
+  ink: "#14261D",
+  slate: "#5F7D6C",
+  hairline: "#E5EEE8",
+  pill: "#EFF5F1",
+  white: "#FFFFFF",
+} as const;
+
+/** Colored header band: emoji + bold white title + white date line. */
+function flexHeader(bg: string, title: string, caption?: string): FlexBubble["header"] {
+  const contents: FlexComponent[] = [
+    { type: "text", text: title, size: "lg", weight: "bold", color: FLEX.white },
+  ];
+  if (caption) {
+    // LINE flex colors are hex-only (8-digit hex carries alpha).
+    contents.push({ type: "text", text: caption, size: "xs", color: "#FFFFFFD9", margin: "3px" });
+  }
+  return { type: "box", layout: "vertical", contents, backgroundColor: bg, paddingTop: "18px", paddingBottom: "18px", paddingStart: "24px", paddingEnd: "24px" };
+}
+
+/** Label-left / value-right row. */
+function flexRow(label: string, value: string, valueColor: string = FLEX.ink): FlexComponent {
   return {
-    items: [
-      {
-        type: "action",
-        action: {
-          type: "postback",
-          label: "ยืนยัน",
-          data: buildPostbackData("confirm", expenseId),
-          displayText: "ยืนยันรายการ",
-        },
-      },
-      {
-        type: "action",
-        action: {
-          type: "postback",
-          label: "แก้ไข",
-          data: buildPostbackData("edit", expenseId),
-          displayText: "แก้ไขรายการ",
-        },
-      },
-      {
-        type: "action",
-        action: {
-          type: "postback",
-          label: "ยกเลิก",
-          data: buildPostbackData("cancel", expenseId),
-          displayText: "ยกเลิกรายการ",
-        },
-      },
+    type: "box",
+    layout: "horizontal",
+    contents: [
+      { type: "text", text: label, size: "sm", color: FLEX.slate, flex: 1 },
+      { type: "text", text: value, size: "sm", weight: "bold", color: valueColor, align: "end", wrap: true },
     ],
   };
+}
+
+/** The one big number of the card. */
+function flexAmount(text: string, color: string): FlexComponent {
+  return { type: "text", text, size: "xxl", weight: "bold", color };
+}
+
+function flexDivider(): FlexComponent {
+  return { type: "separator", color: FLEX.hairline, margin: "md" };
+}
+
+/** Pill footer button row (max 3 — LINE's per-row limit). */
+function flexButtons(actions: FlexAction[]): NonNullable<FlexBubble["footer"]> {
+  return {
+    type: "box",
+    layout: "vertical",
+    spacing: "8px",
+    contents: actions.map((action) => ({
+      type: "button" as const,
+      action,
+      height: "sm" as const,
+      style: "secondary" as const,
+    })),
+  };
+}
+
+/** Proportional fill bar — two stacked boxes, fill vs track. */
+function flexGauge(percent: number, fillColor: string): FlexComponent {
+  const clamped = Math.max(0, Math.min(100, Math.round(percent)));
+  return {
+    type: "box",
+    layout: "vertical",
+    contents: [
+      {
+        type: "box",
+        layout: "horizontal",
+        contents: [
+          { type: "box", layout: "horizontal", contents: [], backgroundColor: fillColor, flex: clamped, height: "12px", cornerRadius: "6px" },
+          { type: "box", layout: "horizontal", contents: [], backgroundColor: "#E5EEE8", flex: 100 - clamped, height: "12px", cornerRadius: "6px" },
+        ],
+        spacing: "0px",
+      },
+    ],
+    paddingAll: "0px",
+  };
+}
+
+/** A small fixed-height text line (used inside gauge labels etc.). */
+function flexNote(text: string): FlexComponent {
+  return { type: "text", text, size: "xs", color: FLEX.slate, wrap: true };
 }
 
 /** ฿ with thousands separators — e.g. ฿45,000.00 */
@@ -83,30 +221,58 @@ function percent(confidence: number | null | undefined): string {
 
 // ---------- Generic ----------
 
-/** Usage help — sent for unparseable text messages. */
-export function usageMessage(): LineTextMessage {
+/** Usage help — a tappable mini-card, so a parse mistake becomes a
+ *  one-tap retry instead of retyping. */
+export function usageMessage(): LineMessage {
   return {
-    type: "text",
-    text: [
-      "รูปแบบที่รองรับ:",
-      "• /expense 120 อาหาร ร้านกาแฟ",
-      "• อาหาร 120",
-      "• /edit <id> <ยอด> <หมวด> [ร้าน] — แก้ไขรายการที่รอตรวจสอบ",
-      "",
-      "หรือส่งรูปใบเสร็จ/สลิปมาได้เลย ระบบจะอ่านแล้วให้ยืนยัน",
-    ].join("\n"),
+    type: "flex",
+    altText: "รูปแบบที่รองรับ — กดปุ่มด้านล่างเพื่อลองเลย",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.slate, "💬 รูปแบบที่รองรับ"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "8px",
+        contents: [
+          { type: "text", text: "บันทึกรายจ่ายด้วยข้อความ:", size: "sm", color: FLEX.slate },
+          { type: "text", text: "• /expense 120 อาหาร ร้านกาแฟ\n• อาหาร 120", size: "sm", color: FLEX.ink, wrap: true },
+          flexDivider(),
+          { type: "text", text: "หรือส่งรูปใบเสร็จ/สลิปมาได้เลย ระบบจะอ่านแล้วให้ยืนยัน", size: "sm", color: FLEX.slate, wrap: true },
+        ],
+      },
+      footer: flexButtons([
+        { type: "message", label: "ลองเลย: อาหาร 120", text: "อาหาร 120" },
+        { type: "message", label: "แบบเต็ม: /expense 120 อาหาร ร้านกาแฟ", text: "/expense 120 อาหาร ร้านกาแฟ" },
+      ]),
+    },
   };
 }
 
-/** Account not linked — the user must connect from the dashboard. */
-export function accountNotLinkedMessage(appUrl: string): LineTextMessage {
+/** Account not linked — the card that ends the dead end: steps plus
+ *  a button straight to the page that issues the pairing code. */
+export function accountNotLinkedMessage(appUrl: string): LineMessage {
   return {
-    type: "text",
-    text: [
-      "ยังไม่ได้เชื่อมบัญชี LINE กับ Dashboard",
-      "",
-      `สร้างรหัสเชื่อมต่อได้ที่ ${appUrl}/settings/integrations (เชื่อมต่อ LINE → รับรหัส) แล้วส่ง /link <รหัส> กลับมาที่แชทนี้`,
-    ].join("\n"),
+    type: "flex",
+    altText: "ยังไม่ได้เชื่อมบัญชี LINE กับ Dashboard",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, "🔗 เชื่อมบัญชี LINE กับ Dashboard"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          { type: "text", text: "เชื่อมครั้งเดียว ใช้ได้ทั้งบันทึกผ่านแชทและรับการแจ้งเตือน", size: "sm", color: FLEX.slate, wrap: true },
+          flexDivider(),
+          flexRow("1️⃣", "กดปุ่มด้านล่างเพื่อรับรหัส 6 หลัก"),
+          flexRow("2️⃣", "ส่ง /link <รหัส> กลับมาที่แชทนี้"),
+        ],
+      },
+      footer: flexButtons([
+        { type: "uri", uri: `${appUrl}/settings/integrations`, label: "รับรหัสเชื่อมต่อ" },
+      ]),
+    },
   };
 }
 
@@ -167,54 +333,92 @@ export function genericErrorMessage(): LineTextMessage {
 // ---------- Text expense ----------
 
 /** Success card for a confirmed chat-typed expense. */
-export function expenseSavedMessage(expense: Expense): LineTextMessage {
+export function expenseSavedMessage(expense: Expense, appUrl?: string): LineMessage {
+  const footer = appUrl
+    ? flexButtons([
+        { type: "uri", uri: `${appUrl}/expenses`, label: "ดูรายจ่ายทั้งหมด" },
+      ])
+    : undefined;
   return {
-    type: "text",
-    text: [
-      "บันทึกรายจ่ายแล้ว",
-      "",
-      `ร้านค้า: ${expense.merchantName ?? "-"}`,
-      `จำนวนเงิน: ${baht(expense.amount)}`,
-      `วันที่: ${formatThaiDate(expense.expenseDate)}`,
-      `หมวดหมู่: ${expense.category}`,
-      "สถานะ: ยืนยันแล้ว",
-    ].join("\n"),
+    type: "flex",
+    altText: "บันทึกรายจ่ายแล้ว",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, "✅ บันทึกรายจ่ายแล้ว", formatThaiDate(expense.expenseDate)),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          flexAmount(`−${baht(expense.amount)}`, FLEX.coral),
+          flexDivider(),
+          flexRow("ร้านค้า", expense.merchantName ?? "-"),
+          flexRow("หมวดหมู่", expense.category),
+          ...(expense.paymentMethod ? [flexRow("วิธีชำระเงิน", expense.paymentMethod)] : []),
+          flexRow("สถานะ", "ยืนยันแล้ว", FLEX.emeraldInk),
+        ],
+      },
+      ...(footer ? { footer } : {}),
+    },
   };
 }
 
 // ---------- Receipt (image) flow ----------
 
-/** The pending-review card with confirm/edit/cancel quick replies. */
-export function pendingReviewMessage(expense: Expense): LineTextMessage {
+/** The pending-review card with confirm/edit/cancel footer buttons. */
+export function pendingReviewMessage(expense: Expense): LineMessage {
   return {
-    type: "text",
-    text: [
-      "📄 รายการจากสลิป — รอตรวจสอบ",
-      "",
-      `ร้านค้า: ${expense.merchantName ?? "-"}`,
-      `จำนวนเงิน: ${baht(expense.amount)}`,
-      `วันที่: ${formatThaiDate(expense.expenseDate)}`,
-      `หมวดหมู่: ${expense.category}`,
-      `วิธีชำระเงิน: ${expense.paymentMethod ?? "-"}`,
-      `ความมั่นใจ (AI): ${percent(expense.aiConfidence)}`,
-      "สถานะ: รอตรวจสอบ",
-      "",
-      "กดปุ่มด้านล่างเพื่อยืนยัน แก้ไข หรือยกเลิกรายการนี้",
-    ].join("\n"),
-    quickReply: reviewQuickReply(expense.id),
+    type: "flex",
+    altText: "รายการจากสลิป — รอตรวจสอบ",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.amber, "📄 รายการจากสลิป — รอตรวจสอบ", formatThaiDate(expense.expenseDate)),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          flexAmount(baht(expense.amount), FLEX.ink),
+          flexDivider(),
+          flexRow("ร้านค้า", expense.merchantName ?? "-"),
+          flexRow("หมวดหมู่", expense.category),
+          flexRow("วิธีชำระเงิน", expense.paymentMethod ?? "-"),
+          flexRow("ความมั่นใจ (AI)", percent(expense.aiConfidence), FLEX.slate),
+          flexRow("สถานะ", "รอตรวจสอบ", FLEX.amber),
+          { type: "text", text: "กดปุ่มด้านล่างเพื่อยืนยัน แก้ไข หรือยกเลิกรายการนี้", size: "xs", color: FLEX.slate, wrap: true, margin: "md" },
+        ],
+      },
+      footer: flexButtons([
+        { type: "postback", label: "✓ ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
+        { type: "postback", label: "✎ แก้ไข", data: buildPostbackData("edit", expense.id), displayText: "แก้ไขรายการ" },
+        { type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" },
+      ]),
+    },
   };
 }
 
 /** OCR ran but the amount was unreadable — nothing was created. */
-export function amountUnreadableMessage(): LineTextMessage {
+export function amountUnreadableMessage(): LineMessage {
   return {
-    type: "text",
-    text: [
-      "อ่านยอดรวมจากสลิปไม่ได้ ระบบยังไม่ได้บันทึกรายการ (ไม่ใช้ยอด 0)",
-      "",
-      "กรุณาพิมพ์ยอดเองด้วยรูปแบบ /expense <ยอด> <หมวด> [ร้าน]",
-      "เช่น /expense 185 อาหาร ร้านกาแฟ",
-    ].join("\n"),
+    type: "flex",
+    altText: "อ่านยอดรวมจากสลิปไม่ได้ — ยังไม่ได้บันทึกรายการ",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.amber, "🧾 อ่านยอดรวมจากสลิปไม่ได้"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          { type: "text", text: "ระบบยังไม่ได้บันทึกรายการ (ไม่ใช้ยอด 0 แทน)", size: "sm", color: FLEX.ink, wrap: true },
+          flexDivider(),
+          { type: "text", text: "พิมพ์ยอดเองด้วยรูปแบบ /expense <ยอด> <หมวด> [ร้าน]", size: "sm", color: FLEX.slate, wrap: true },
+        ],
+      },
+      footer: flexButtons([
+        { type: "message", label: "พิมพ์เองเลย: /expense 185 อาหาร ร้านกาแฟ", text: "/expense 185 อาหาร ร้านกาแฟ" },
+      ]),
+    },
   };
 }
 
@@ -237,65 +441,161 @@ export function invalidImageTypeMessage(): LineTextMessage {
 // ---------- Review actions ----------
 
 /** Final card after a successful confirm. */
-export function expenseConfirmedMessage(expense: Expense): LineTextMessage {
+export function expenseConfirmedMessage(expense: Expense): LineMessage {
   return {
-    type: "text",
-    text: [
-      "บันทึกรายจ่ายแล้ว",
-      "",
-      `ร้านค้า: ${expense.merchantName ?? "-"}`,
-      `จำนวนเงิน: ${baht(expense.amount)}`,
-      `หมวดหมู่: ${expense.category}`,
-      "สถานะ: ยืนยันแล้ว",
-    ].join("\n"),
+    type: "flex",
+    altText: "บันทึกรายจ่ายแล้ว",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, "✅ บันทึกรายจ่ายแล้ว", formatThaiDate(expense.expenseDate)),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          flexAmount(`−${baht(expense.amount)}`, FLEX.coral),
+          flexDivider(),
+          flexRow("ร้านค้า", expense.merchantName ?? "-"),
+          flexRow("หมวดหมู่", expense.category),
+          flexRow("สถานะ", "ยืนยันแล้ว", FLEX.emeraldInk),
+        ],
+      },
+    },
   };
 }
 
 /** Final card after a cancellation — the row is kept, never deleted. */
-export function expenseCancelledMessage(expense: Expense): LineTextMessage {
+export function expenseCancelledMessage(expense: Expense): LineMessage {
   return {
-    type: "text",
-    text: [
-      "ยกเลิกรายการแล้ว",
-      "",
-      `ร้านค้า: ${expense.merchantName ?? "-"}`,
-      `จำนวนเงิน: ${baht(expense.amount)}`,
-      `วันที่: ${formatThaiDate(expense.expenseDate)}`,
-      "สถานะ: ยกเลิก (ประวัติยังถูกเก็บไว้)",
-    ].join("\n"),
+    type: "flex",
+    altText: "ยกเลิกรายการแล้ว",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.slate, "🚫 ยกเลิกรายการแล้ว", formatThaiDate(expense.expenseDate)),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          flexAmount(baht(expense.amount), FLEX.slate),
+          flexDivider(),
+          flexRow("ร้านค้า", expense.merchantName ?? "-"),
+          flexRow("สถานะ", "ยกเลิก (ประวัติยังถูกเก็บไว้)", FLEX.slate),
+        ],
+      },
+    },
   };
 }
 
 /** Card after a successful edit — still pending, buttons back. */
-export function expenseEditedMessage(expense: Expense): LineTextMessage {
+export function expenseEditedMessage(expense: Expense): LineMessage {
   return {
-    type: "text",
-    text: [
-      "แก้ไขรายการแล้ว — ยังรอตรวจสอบ",
-      "",
-      `ร้านค้า: ${expense.merchantName ?? "-"}`,
-      `จำนวนเงิน: ${baht(expense.amount)}`,
-      `วันที่: ${formatThaiDate(expense.expenseDate)}`,
-      `หมวดหมู่: ${expense.category}`,
-      "",
-      "กดปุ่มด้านล่างเพื่อยืนยันหรือยกเลิกรายการนี้",
-    ].join("\n"),
-    quickReply: reviewQuickReply(expense.id),
+    type: "flex",
+    altText: "แก้ไขรายการแล้ว — ยังรอตรวจสอบ",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.amber, "✎ แก้ไขรายการแล้ว — ยังรอตรวจสอบ", formatThaiDate(expense.expenseDate)),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          flexAmount(baht(expense.amount), FLEX.ink),
+          flexDivider(),
+          flexRow("ร้านค้า", expense.merchantName ?? "-"),
+          flexRow("หมวดหมู่", expense.category),
+          flexRow("สถานะ", "รอตรวจสอบ", FLEX.amber),
+          { type: "text", text: "กดปุ่มด้านล่างเพื่อยืนยันหรือยกเลิกรายการนี้", size: "xs", color: FLEX.slate, wrap: true, margin: "md" },
+        ],
+      },
+      footer: flexButtons([
+        { type: "postback", label: "✓ ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
+        { type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" },
+      ]),
+    },
   };
 }
 
-/** How to edit — LINE has no modal, so editing happens by message. */
-export function editPromptMessage(expense: Expense): LineTextMessage {
+/** /pending — every pending item as its own swipeable card with the
+ *  confirm/edit/cancel buttons back on it. */
+export function pendingListMessage(expenses: Expense[]): LineMessage {
+  if (expenses.length === 0) {
+    return {
+      type: "flex",
+      altText: "ไม่มีรายการรอตรวจสอบ",
+      contents: {
+        type: "bubble",
+        header: flexHeader(FLEX.emerald, "✅ ไม่มีรายการรอตรวจสอบ"),
+        body: {
+          type: "box",
+          layout: "vertical",
+          spacing: "sm",
+          contents: [
+            { type: "text", text: "สลิปทุกใบถูกตรวจสอบแล้ว — ส่งรูปใบเสร็จมาเพิ่มได้เลยเมื่อไหร่ก็ได้", size: "sm", color: FLEX.slate, wrap: true },
+          ],
+        },
+      },
+    };
+  }
+
+  const bubbles: FlexBubble[] = expenses.map((expense, index) => ({
+    type: "bubble",
+    header: flexHeader(FLEX.amber, `⏳ รอตรวจสอบ (${index + 1}/${expenses.length})`, formatThaiDate(expense.expenseDate)),
+    body: {
+      type: "box",
+      layout: "vertical",
+      spacing: "10px",
+      contents: [
+        flexAmount(baht(expense.amount), FLEX.ink),
+        flexDivider(),
+        flexRow("ร้านค้า", expense.merchantName ?? "-"),
+        flexRow("หมวดหมู่", expense.category),
+        ...(expense.paymentMethod ? [flexRow("วิธีชำระเงิน", expense.paymentMethod)] : []),
+        ...(expense.source === "line_receipt" && expense.aiConfidence != null
+          ? [flexRow("ความมั่นใจ (AI)", percent(expense.aiConfidence), FLEX.slate)]
+          : []),
+      ],
+    },
+    footer: flexButtons([
+      { type: "postback", label: "✓ ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
+      { type: "postback", label: "✎ แก้ไข", data: buildPostbackData("edit", expense.id), displayText: "แก้ไขรายการ" },
+      { type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" },
+    ]),
+  }));
+
   return {
-    type: "text",
-    text: [
-      "แก้ไขรายการด้วยการพิมพ์ข้อความ:",
-      "",
-      `/edit ${expense.id} <ยอด> <หมวด> [ร้าน]`,
-      "",
-      `ค่าปัจจุบัน — ยอด ${baht(expense.amount)} · หมวด ${expense.category} · ร้าน ${expense.merchantName ?? "-"}`,
-      `ตัวอย่าง: /edit ${expense.id} 200 อาหาร ร้านใหม่`,
-    ].join("\n"),
+    type: "flex",
+    altText: `มีรายการรอตรวจสอบ ${expenses.length} รายการ`,
+    contents: { type: "carousel", contents: bubbles },
+  };
+}
+
+/** How to edit — the template as a card, with a ready-to-send
+ *  example button so editing is taps, not typing a uuid. */
+export function editPromptMessage(expense: Expense): LineMessage {
+  return {
+    type: "flex",
+    altText: "แก้ไขรายการด้วยการพิมพ์ข้อความ",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.amber, "✎ วิธีแก้ไขรายการ"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          { type: "text", text: `/edit ${expense.id} <ยอด> <หมวด> [ร้าน]`, size: "sm", color: FLEX.ink, wrap: true },
+          flexDivider(),
+          flexRow("ยอดปัจจุบัน", baht(expense.amount)),
+          flexRow("หมวดปัจจุบัน", expense.category),
+          flexRow("ร้านปัจจุบัน", expense.merchantName ?? "-"),
+          flexNote("แก้ได้เฉพาะ ยอด · หมวด · ร้าน (แก้แล้วยังรอตรวจสอบเหมือนเดิม)"),
+        ],
+      },
+      footer: flexButtons([
+        { type: "message", label: "ตัวอย่าง: แก้เป็น ฿200 อาหาร", text: `/edit ${expense.id} 200 อาหาร ร้านใหม่` },
+      ]),
+    },
   };
 }
 
@@ -325,91 +625,162 @@ export function expenseAlreadyActionedMessage(): LineTextMessage {
 
 // ---------- UX round: menu / help / summary / bills / income / notify ----------
 
-/** Full usage guide — the menu:help answer and /help reply. */
-export function helpMessage(appUrl: string): LineTextMessage {
+/** Full usage guide — a swipeable carousel, one topic per card. */
+export function helpMessage(appUrl: string): LineMessage {
+  const card = (
+    title: string,
+    lines: string[],
+    buttons: FlexAction[] = []
+  ): FlexBubble => ({
+    type: "bubble",
+    header: flexHeader(FLEX.emerald, title),
+    body: {
+      type: "box",
+      layout: "vertical",
+      spacing: "10px",
+      contents: [
+        { type: "text", text: lines.join("\n"), size: "sm", color: FLEX.ink, wrap: true },
+      ],
+    },
+    ...(buttons.length ? { footer: flexButtons(buttons) } : {}),
+  });
+
   return {
-    type: "text",
-    text: [
-      "📖 วิธีใช้งาน",
-      "",
-      "บันทึกรายจ่าย (ยืนยันทันที)",
-      "• /expense 120 อาหาร ร้านกาแฟ",
-      "• อาหาร 120",
-      "",
-      "บันทึกรายรับ",
-      "• /income 45000 เงินเดือน",
-      "",
-      "ส่งรูปใบเสร็จ/สลิป มาได้เลย — ระบบอ่านแล้วให้กดยืนยัน",
-      "",
-      "คำสั่งอื่น ๆ",
-      "• /summary — สรุปเดือนนี้",
-      "• /bills — บิลใกล้ถึงกำหนด",
-      "• /edit <id> <ยอด> <หมวด> [ร้าน] — แก้ไขรายการที่รอตรวจสอบ",
-      "• /notify — ดู/ตั้งค่าการแจ้งเตือน (เช่น /notify bills off)",
-      "• /link <รหัส> — เชื่อมต่อบัญชีนี้กับเว็บ (สร้างรหัสที่หน้าการเชื่อมต่อ)",
-      "",
-      `ดูข้อมูลทั้งหมด: ${appUrl || "(ตั้ง NEXT_PUBLIC_APP_URL)"}`,
-      "หรือกดปุ่มที่แถบเมนูด้านล่างแทนก็ได้",
-    ].join("\n"),
+    type: "flex",
+    altText: "📖 วิธีใช้งาน — เลื่อนดูการ์ด",
+    contents: {
+      type: "carousel",
+      contents: [
+        card(
+          "📖 วิธีใช้งาน (1/4)",
+          ["บันทึกรายจ่ายด้วยข้อความ ยืนยันทันที:", "• /expense 120 อาหาร ร้านกาแฟ", "• อาหาร 120"],
+          [
+            { type: "message", label: "ลองเลย: อาหาร 120", text: "อาหาร 120" },
+            { type: "message", label: "ลองเลย: /expense 120 อาหาร ร้านกาแฟ", text: "/expense 120 อาหาร ร้านกาแฟ" },
+          ]
+        ),
+        card(
+          "💰 รายรับ และสลิป (2/4)",
+          ["บันทึกรายรับ:", "• /income 45000 เงินเดือน", "", "ส่งรูปใบเสร็จ/สลิปมาได้เลย — ระบบอ่านแล้วให้กดยืนยัน"],
+          [{ type: "message", label: "ลองเลย: /income 45000 เงินเดือน", text: "/income 45000 เงินเดือน" }]
+        ),
+        card(
+          "⚡ คำสั่งอื่น ๆ (3/4)",
+          [
+            "• /summary — สรุปเดือนนี้",
+            "• /bills — บิลใกล้ถึงกำหนด",
+            "• /pending — สลิป/รายการที่รอตรวจสอบ",
+            "• /edit <id> <ยอด> <หมวด> [ร้าน] — แก้ไขรายการที่รอตรวจสอบ",
+            "• /notify — ดู/ตั้งค่าการแจ้งเตือน",
+            "• /link <รหัส> — เชื่อมบัญชีกับเว็บ",
+          ],
+          [
+            { type: "message", label: "ดูสรุปเดือนนี้", text: "/summary" },
+            { type: "message", label: "ดูสลิปรอตรวจ", text: "/pending" },
+          ]
+        ),
+        card(
+          "🖥 เว็บแอป (4/4)",
+          ["ดูข้อมูลทั้งหมดบนหน้าเว็บ หรือกดปุ่มที่แถบเมนูด้านล่างแทนก็ได้"],
+          appUrl
+            ? [{ type: "uri", uri: appUrl, label: "เปิดเว็บแอป" }]
+            : []
+        ),
+      ],
+    },
   };
 }
 
 /** Menu tap → guide the user into the matching message format. */
-export function addExpensePromptMessage(): LineTextMessage {
+export function addExpensePromptMessage(): LineMessage {
   return {
-    type: "text",
-    text: [
-      "กรอกรายจ่ายจากข้อความเลย:",
-      "",
-      "/expense <ยอด> <หมวด> [ร้าน]",
-      "เช่น /expense 120 อาหาร ร้านกาแฟ",
-      "หรือแบบสั้น: อาหาร 120",
-      "",
-      "ส่งรูปสลิปมาก็ได้ ระบบจะอ่านให้แล้วรอคุณยืนยัน",
-    ].join("\n"),
+    type: "flex",
+    altText: "กรอกรายจ่ายจากข้อความเลย",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, "🧾 กรอกรายจ่ายจากข้อความเลย"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          { type: "text", text: "/expense <ยอด> <หมวด> [ร้าน]", size: "sm", color: FLEX.ink, wrap: true },
+          { type: "text", text: "หรือแบบสั้น: อาหาร 120", size: "sm", color: FLEX.slate, wrap: true },
+          flexDivider(),
+          flexNote("ส่งรูปสลิปมาก็ได้ ระบบจะอ่านให้แล้วรอคุณยืนยัน"),
+        ],
+      },
+      footer: flexButtons([
+        { type: "message", label: "ลองเลย: อาหาร 120", text: "อาหาร 120" },
+        { type: "message", label: "ลองเลย: /expense 120 อาหาร ร้านกาแฟ", text: "/expense 120 อาหาร ร้านกาแฟ" },
+      ]),
+    },
   };
 }
 
 /** Menu tap → income format guide. */
-export function addIncomePromptMessage(): LineTextMessage {
+export function addIncomePromptMessage(): LineMessage {
   return {
-    type: "text",
-    text: [
-      "กรอกรายรับจากข้อความเลย:",
-      "",
-      "/income <ยอด> <ประเภท> [โน้ต]",
-      "เช่น /income 45000 เงินเดือน",
-      "",
-      `ประเภทที่รองรับ: เงินเดือน, โบนัส, ฟรีแลนซ์, ขายของ, ดอกเบี้ย/เงินปันผล, อื่น ๆ`,
-    ].join("\n"),
+    type: "flex",
+    altText: "กรอกรายรับจากข้อความเลย",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, "💰 กรอกรายรับจากข้อความเลย"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          { type: "text", text: "/income <ยอด> <ประเภท> [โน้ต]", size: "sm", color: FLEX.ink, wrap: true },
+          flexDivider(),
+          flexNote("ประเภทที่รองรับ: เงินเดือน, โบนัส, ฟรีแลนซ์, ขายของ, ดอกเบี้ย/เงินปันผล, อื่น ๆ"),
+        ],
+      },
+      footer: flexButtons([
+        { type: "message", label: "ลองเลย: /income 45000 เงินเดือน", text: "/income 45000 เงินเดือน" },
+      ]),
+    },
   };
 }
 
 /** Empty-state rule: no data is shown as no data — never fake zeros
  *  dressed up as a summary. */
-export function summaryMessage(snap: FinanceSnapshot): LineTextMessage {
+export function summaryMessage(snap: FinanceSnapshot, appUrl?: string): LineMessage {
+  const monthLabel = `สรุปเดือน${formatMonthLabel(snap.monthStart.slice(0, 7))}`;
   const hasAny =
     snap.monthlyIncome !== 0 || snap.monthlyExpense !== 0 ||
     snap.pendingExpenses.length > 0;
 
-  const lines = [
-    `📊 สรุปเดือน${formatMonthLabel(snap.monthStart.slice(0, 7))}`,
-    "",
-  ];
-
   if (!hasAny) {
-    lines.push("ยังไม่มีข้อมูลในเดือนนี้", "", "เริ่มบันทึกด้วยข้อความ เช่น อาหาร 120 หรือส่งรูปสลิปมาได้เลย");
-    return { type: "text", text: lines.join("\n") };
+    return {
+      type: "flex",
+      altText: monthLabel,
+      contents: {
+        type: "bubble",
+        header: flexHeader(FLEX.emerald, `📊 ${monthLabel}`),
+        body: {
+          type: "box",
+          layout: "vertical",
+          spacing: "sm",
+          contents: [
+            { type: "text", text: "ยังไม่มีข้อมูลในเดือนนี้", size: "md", weight: "bold", color: FLEX.ink },
+            { type: "text", text: "เริ่มบันทึกด้วยข้อความ เช่น อาหาร 120 หรือส่งรูปสลิปมาได้เลย", size: "sm", color: FLEX.slate, wrap: true, margin: "md" },
+          ],
+        },
+      },
+    };
   }
 
-  lines.push(
-    `รายรับ: ${baht(snap.monthlyIncome)}`,
-    `รายจ่าย (ยืนยันแล้ว): ${baht(snap.monthlyExpense)}`,
-    `คงเหลือจากรายการ: ${baht(snap.monthlyBalance)}`
-  );
+  const rows: FlexComponent[] = [
+    flexRow("รายรับ", `+${baht(snap.monthlyIncome)}`, FLEX.emeraldInk),
+    flexRow("รายจ่าย (ยืนยันแล้ว)", `−${baht(snap.monthlyExpense)}`, FLEX.coral),
+    flexDivider(),
+    { type: "text", text: "คงเหลือจากรายการ", size: "sm", color: FLEX.slate },
+    flexAmount(baht(snap.monthlyBalance), FLEX.ink),
+  ];
 
   if (snap.pendingExpenses.length > 0) {
-    lines.push(`รอตรวจสอบ: ${snap.pendingExpenses.length} รายการ`);
+    rows.push(flexDivider(), flexRow("รอตรวจสอบ", `${snap.pendingExpenses.length} รายการ`, FLEX.amber));
   }
 
   if (snap.safeToSpend) {
@@ -419,95 +790,205 @@ export function summaryMessage(snap: FinanceSnapshot): LineTextMessage {
         : snap.safeToSpend.status === "caution"
           ? "ควรระวัง"
           : "เสี่ยงเกินงบ";
-    lines.push(
-      `ใช้ได้สบาย ๆ (Safe to Spend): ${baht(snap.safeToSpend.safeToSpend)} — ${status}`
+    rows.push(
+      flexDivider(),
+      flexRow(
+        `ใช้ได้สบาย ๆ (${status})`,
+        baht(snap.safeToSpend.safeToSpend),
+        snap.safeToSpend.status === "safe" ? FLEX.emeraldInk : FLEX.amber
+      )
     );
   } else {
-    lines.push("", "ยังไม่ได้ตั้งค่า Safe to Spend (ตั้งได้บนหน้าเว็บ → การตั้งค่าทางการเงิน)");
+    rows.push(
+      flexDivider(),
+      { type: "text", text: "ยังไม่ได้ตั้งค่า Safe to Spend (ตั้งได้บนหน้าเว็บ → การตั้งค่าทางการเงิน)", size: "xs", color: FLEX.slate, wrap: true }
+    );
   }
 
-  return { type: "text", text: lines.join("\n") };
+  const footer = appUrl
+    ? flexButtons([{ type: "uri", uri: appUrl, label: "เปิดเว็บแอป" }])
+    : undefined;
+
+  return {
+    type: "flex",
+    altText: monthLabel,
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, `📊 ${monthLabel}`),
+      body: { type: "box", layout: "vertical", spacing: "10px", contents: rows },
+      ...(footer ? { footer } : {}),
+    },
+  };
 }
 
 /** Upcoming bills list — empty state included. */
-export function billsMessage(bills: UpcomingBill[]): LineTextMessage {
+export function billsMessage(bills: UpcomingBill[]): LineMessage {
   if (bills.length === 0) {
     return {
       type: "text",
       text: "ไม่มีบิลที่กำลังจะถึงกำหนด (เพิ่มบิลรายเดือนได้บนหน้าเว็บ → บิลรายเดือน)",
     };
   }
-  const lines = ["🔔 บิลใกล้ถึงกำหนด", ""];
-  for (const bill of bills) {
+  const rows: FlexComponent[] = [];
+  bills.forEach((bill, index) => {
+    if (index > 0) rows.push(flexDivider());
     const when =
       bill.daysUntil === 0
-        ? "วันนี้"
+        ? "ครบกำหนดวันนี้"
         : `อีก ${bill.daysUntil} วัน (${formatThaiDate(bill.nextDueDate)})`;
-    lines.push(`• ${bill.name} — ${baht(bill.amount)} · ${when}`);
-  }
-  return { type: "text", text: lines.join("\n") };
+    rows.push({
+      type: "box",
+      layout: "horizontal",
+      contents: [
+        {
+          type: "box",
+          layout: "vertical",
+          flex: 1,
+          contents: [
+            { type: "text", text: bill.name, size: "md", weight: "bold", color: FLEX.ink, wrap: true },
+            { type: "text", text: when, size: "xs", color: bill.daysUntil === 0 ? FLEX.coral : FLEX.amber, margin: "3px" },
+          ],
+        },
+        { type: "text", text: baht(bill.amount), size: "md", weight: "bold", color: FLEX.ink, align: "end", gravity: "center" },
+      ],
+    });
+  });
+  return {
+    type: "flex",
+    altText: "บิลใกล้ถึงกำหนด",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.amber, "🔔 บิลใกล้ถึงกำหนด"),
+      body: { type: "box", layout: "vertical", spacing: "14px", contents: rows },
+    },
+  };
 }
 
 /** Income saved card. */
-export function incomeSavedMessage(income: Income): LineTextMessage {
+export function incomeSavedMessage(income: Income, appUrl?: string): LineMessage {
+  const footer = appUrl
+    ? flexButtons([{ type: "uri", uri: `${appUrl}/incomes`, label: "ดูรายรับทั้งหมด" }])
+    : undefined;
   return {
-    type: "text",
-    text: [
-      "บันทึกรายรับแล้ว",
-      "",
-      `จำนวนเงิน: ${baht(income.amount)}`,
-      `วันที่: ${formatThaiDate(income.incomeDate)}`,
-      `ประเภท: ${income.incomeType}`,
-    ].join("\n"),
+    type: "flex",
+    altText: "บันทึกรายรับแล้ว",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, "💰 บันทึกรายรับแล้ว", formatThaiDate(income.incomeDate)),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          flexAmount(`+${baht(income.amount)}`, FLEX.emeraldInk),
+          flexDivider(),
+          flexRow("ประเภท", income.incomeType),
+        ],
+      },
+      ...(footer ? { footer } : {}),
+    },
   };
 }
 
 /** Malformed /income. */
-export function incomeUsageMessage(): LineTextMessage {
+export function incomeUsageMessage(): LineMessage {
   return {
-    type: "text",
-    text: 'รูปแบบรายรับไม่ถูกต้อง — ใช้ /income <ยอด> <ประเภท> [โน้ต] เช่น /income 45000 เงินเดือน',
+    type: "flex",
+    altText: "รูปแบบรายรับไม่ถูกต้อง",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.slate, "💬 รูปแบบรายรับไม่ถูกต้อง"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          { type: "text", text: "ใช้ /income <ยอด> <ประเภท> [โน้ต]", size: "sm", color: FLEX.ink, wrap: true },
+          flexNote("ประเภท: เงินเดือน, โบนัส, ฟรีแลนซ์, ขายของ, ดอกเบี้ย/เงินปันผล, อื่น ๆ"),
+        ],
+      },
+      footer: flexButtons([
+        { type: "message", label: "ลองเลย: /income 45000 เงินเดือน", text: "/income 45000 เงินเดือน" },
+      ]),
+    },
   };
 }
 
-function notifyLabel(prefs: LineNotificationPrefs): string {
+function notifySwitchRows(prefs: LineNotificationPrefs): FlexComponent[] {
   return [
-    `• บิลใกล้ถึงกำหนด: ${prefs.billsEnabled ? "เปิด" : "ปิด"}`,
-    `• เตือนสลิปที่รอตรวจสอบ: ${prefs.pendingEnabled ? "เปิด" : "ปิด"}`,
-  ].join("\n");
+    flexRow("🔔 บิลใกล้ถึงกำหนด", prefs.billsEnabled ? "เปิด" : "ปิด", prefs.billsEnabled ? FLEX.emeraldInk : FLEX.slate),
+    flexRow("⏰ เตือนสลิปที่รอตรวจสอบ", prefs.pendingEnabled ? "เปิด" : "ปิด", prefs.pendingEnabled ? FLEX.emeraldInk : FLEX.slate),
+  ];
 }
 
 /** /notify — current switches. */
 export function notifyStatusMessage(
   prefs: LineNotificationPrefs
-): LineTextMessage {
+): LineMessage {
   return {
-    type: "text",
-    text: [
-      "🔔 การแจ้งเตือน",
-      "",
-      notifyLabel(prefs),
-      "",
-      "เปลี่ยนได้ด้วย /notify bills on|off · /notify pending on|off · /notify on|off",
-    ].join("\n"),
+    type: "flex",
+    altText: "🔔 การแจ้งเตือน",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, "🔔 การแจ้งเตือน"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          ...notifySwitchRows(prefs),
+          flexDivider(),
+          flexNote("ตั้งค่าอีก 3 อย่าง (สรุปรายวัน/รายเดือน/เตือนงบ) ได้บนหน้าเว็บ → การตั้งค่าการแจ้งเตือน"),
+        ],
+      },
+      footer: flexButtons([
+        { type: "message", label: "เปิด/ปิดทั้งหมด: /notify on", text: "/notify on" },
+        { type: "message", label: "เช่น /notify bills off", text: "/notify bills off" },
+      ]),
+    },
   };
 }
 
 /** After a successful switch change. */
 export function notifyUpdatedMessage(
   prefs: LineNotificationPrefs
-): LineTextMessage {
+): LineMessage {
   return {
-    type: "text",
-    text: ["ตั้งค่าการแจ้งเตือนแล้ว", "", notifyLabel(prefs)].join("\n"),
+    type: "flex",
+    altText: "ตั้งค่าการแจ้งเตือนแล้ว",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, "✅ ตั้งค่าการแจ้งเตือนแล้ว"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: notifySwitchRows(prefs),
+      },
+    },
   };
 }
 
 /** Malformed /notify. */
-export function notifyUsageMessage(): LineTextMessage {
+export function notifyUsageMessage(): LineMessage {
   return {
-    type: "text",
-    text: 'รูปแบบไม่ถูกต้อง — ใช้ /notify · /notify on|off · /notify bills on|off · /notify pending on|off',
+    type: "flex",
+    altText: "รูปแบบ /notify ไม่ถูกต้อง",
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.slate, "💬 รูปแบบ /notify ไม่ถูกต้อง"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "8px",
+        contents: [
+          { type: "text", text: "ใช้ /notify ดูสถานะ หรือ /notify <เป้าหมาย> on|off", size: "sm", color: FLEX.ink, wrap: true },
+        ],
+      },
+      footer: flexButtons([
+        { type: "message", label: "ดูสถานะ: /notify", text: "/notify" },
+      ]),
+    },
   };
 }
 
@@ -527,18 +1008,28 @@ export function dailySummaryMessage(input: {
   monthTotal: number;
   pendingCount: number;
   appUrl: string;
-}): LineTextMessage {
+}): LineMessage {
   return {
-    type: "text",
-    text: [
-      `📊 สรุปประจำวัน — ${formatThaiDate(input.dateISO)}`,
-      "",
-      `รายจ่ายวันนี้: ${baht(input.todayTotal)} (${input.todayCount} รายการ)`,
-      `รายจ่ายเดือนนี้: ${baht(input.monthTotal)}`,
-      `รายการรอตรวจสอบ: ${input.pendingCount} รายการ`,
-      "",
-      `ดูรายละเอียด: ${dashboardLink(input.appUrl)}`,
-    ].join("\n"),
+    type: "flex",
+    altText: `สรุปประจำวัน — รายจ่ายวันนี้ ${baht(input.todayTotal)}`,
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, "📊 สรุปประจำวัน", formatThaiDate(input.dateISO)),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          { type: "text", text: "รายจ่ายวันนี้", size: "sm", color: FLEX.slate },
+          flexAmount(baht(input.todayTotal), FLEX.coral),
+          { type: "text", text: `${input.todayCount} รายการ`, size: "xs", color: FLEX.slate },
+          flexDivider(),
+          flexRow("รายจ่ายเดือนนี้", baht(input.monthTotal)),
+          flexRow("รอตรวจสอบ", `${input.pendingCount} รายการ`, input.pendingCount > 0 ? FLEX.amber : FLEX.slate),
+        ],
+      },
+      ...(input.appUrl.trim() ? { footer: flexButtons([{ type: "uri", uri: dashboardLink(input.appUrl), label: "ดูรายละเอียด" }]) } : {}),
+    },
   };
 }
 
@@ -553,23 +1044,31 @@ export function monthlySummaryMessage(input: {
   /** Confirmed expense entries of the month. */
   entryCount: number;
   appUrl: string;
-}): LineTextMessage {
-  const top = input.topCategory
-    ? `${input.topCategory.category} (${baht(input.topCategory.total)})`
-    : "-";
+}): LineMessage {
+  const label = `สรุปเดือน${formatMonthLabel(input.monthKey)}`;
   return {
-    type: "text",
-    text: [
-      `📊 สรุปเดือน${formatMonthLabel(input.monthKey)}`,
-      "",
-      `รายรับ: ${baht(input.income)}`,
-      `รายจ่าย: ${baht(input.expense)}`,
-      `คงเหลือจากรายการที่บันทึก: ${baht(input.balance)}`,
-      `หมวดหมู่ที่ใช้มากที่สุด: ${top}`,
-      `จำนวนรายการ: ${input.entryCount} รายการ`,
-      "",
-      `ดูรายละเอียด: ${dashboardLink(input.appUrl)}`,
-    ].join("\n"),
+    type: "flex",
+    altText: label,
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, `📊 ${label}`),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          flexRow("รายรับ", `+${baht(input.income)}`, FLEX.emeraldInk),
+          flexRow("รายจ่าย", `−${baht(input.expense)}`, FLEX.coral),
+          flexDivider(),
+          { type: "text", text: "คงเหลือจากรายการที่บันทึก", size: "sm", color: FLEX.slate },
+          flexAmount(baht(input.balance), FLEX.ink),
+          flexDivider(),
+          flexRow("หมวดหมู่ที่ใช้มากที่สุด", input.topCategory ? `${input.topCategory.category} (${baht(input.topCategory.total)})` : "-"),
+          flexRow("จำนวนรายการ", `${input.entryCount} รายการ`),
+        ],
+      },
+      ...(input.appUrl.trim() ? { footer: flexButtons([{ type: "uri", uri: dashboardLink(input.appUrl), label: "ดูรายละเอียด" }]) } : {}),
+    },
   };
 }
 
@@ -577,25 +1076,32 @@ export function monthlySummaryMessage(input: {
 export function billReminderMessage(
   bill: UpcomingBill,
   appUrl: string
-): LineTextMessage {
-  const when =
-    bill.daysUntil === 0
-      ? `ครบกำหนดวันนี้ (${formatThaiDate(bill.nextDueDate)})`
-      : `ครบกำหนด ${formatThaiDate(bill.nextDueDate)} (เหลืออีก ${bill.daysUntil} วัน)`;
+): LineMessage {
+  const dueToday = bill.daysUntil === 0;
+  const when = dueToday
+    ? "ครบกำหนดวันนี้"
+    : `ครบกำหนด ${formatThaiDate(bill.nextDueDate)} (เหลืออีก ${bill.daysUntil} วัน)`;
   return {
-    type: "text",
-    text: [
-      "🔔 บิลใกล้ครบกำหนด",
-      "",
-      `${bill.name} — ${baht(bill.amount)}`,
-      when,
-      "",
-      `ดูบิลทั้งหมด: ${dashboardLink(appUrl, "/bills")}`,
-    ].join("\n"),
+    type: "flex",
+    altText: `บิลใกล้ครบกำหนด: ${bill.name} ${baht(bill.amount)}`,
+    contents: {
+      type: "bubble",
+      header: flexHeader(dueToday ? FLEX.coral : FLEX.amber, "🔔 บิลใกล้ครบกำหนด", when),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          { type: "text", text: bill.name, size: "md", weight: "bold", color: FLEX.ink, wrap: true },
+          flexAmount(baht(bill.amount), FLEX.ink),
+        ],
+      },
+      ...(appUrl.trim() ? { footer: flexButtons([{ type: "uri", uri: dashboardLink(appUrl, "/bills"), label: "ดูบิลทั้งหมด" }]) } : {}),
+    },
   };
 }
 
-/** Budget at ≥80% used, or over budget. */
+/** Budget at ≥80% used, or over budget — with a proportional bar. */
 export function budgetWarningMessage(input: {
   category: string;
   budgetAmount: number;
@@ -604,25 +1110,34 @@ export function budgetWarningMessage(input: {
   /** true when spent exceeds the budget (not merely close). */
   over: boolean;
   appUrl: string;
-}): LineTextMessage {
+}): LineMessage {
   const percentUsed = input.budgetAmount > 0
     ? Math.round((input.spentAmount / input.budgetAmount) * 100)
     : 100;
-  const remainingLine = input.over
-    ? `เกินงบไปแล้ว: ${baht(Math.abs(input.remainingAmount))}`
-    : `ยอดคงเหลือ: ${baht(input.remainingAmount)}`;
+  const barColor = input.over ? FLEX.coral : FLEX.amber;
   return {
-    type: "text",
-    text: [
-      `⚠️ งบประมาณหมวด ${input.category}`,
-      "",
-      `งบประมาณ: ${baht(input.budgetAmount)}`,
-      `ยอดใช้ไป: ${baht(input.spentAmount)} (${percentUsed}%)`,
-      remainingLine,
-      `สถานะ: ${input.over ? "เกินงบ" : "ใกล้เกินงบ"}`,
-      "",
-      `ดูงบประมาณ: ${dashboardLink(input.appUrl, "/budgets")}`,
-    ].join("\n"),
+    type: "flex",
+    altText: `งบประมาณหมวด ${input.category}: ใช้ไป ${percentUsed}%`,
+    contents: {
+      type: "bubble",
+      header: flexHeader(barColor, input.over ? "🚨 เกินงบประมาณ" : "⚠️ งบใกล้เต็ม", `หมวด ${input.category}`),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          flexAmount(`${percentUsed}%`, barColor),
+          flexGauge(percentUsed, barColor),
+          flexDivider(),
+          flexRow("งบประมาณ", baht(input.budgetAmount)),
+          flexRow("ยอดใช้ไป", baht(input.spentAmount)),
+          input.over
+            ? flexRow("เกินงบไปแล้ว", baht(Math.abs(input.remainingAmount)), FLEX.coral)
+            : flexRow("ยอดคงเหลือ", baht(input.remainingAmount), FLEX.emeraldInk),
+        ],
+      },
+      ...(input.appUrl.trim() ? { footer: flexButtons([{ type: "uri", uri: dashboardLink(input.appUrl, "/budgets"), label: "ดูงบประมาณ" }]) } : {}),
+    },
   };
 }
 
@@ -630,15 +1145,23 @@ export function budgetWarningMessage(input: {
 export function pendingReminderMessage(
   pendingCount: number,
   appUrl: string
-): LineTextMessage {
+): LineMessage {
   return {
-    type: "text",
-    text: [
-      "⏰ มีสลิปที่รอตรวจสอบ",
-      "",
-      `จำนวน ${pendingCount} รายการที่รอตรวจสอบมากกว่า 24 ชั่วโมง`,
-      "",
-      `ตรวจสอบได้ที่: ${dashboardLink(appUrl)}`,
-    ].join("\n"),
+    type: "flex",
+    altText: `มีสลิปรอตรวจสอบ ${pendingCount} รายการ`,
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.amber, "⏰ มีสลิปที่รอตรวจสอบ"),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          flexAmount(`${pendingCount} รายการ`, FLEX.amber),
+          flexNote("ค้างรอตรวจสอบมากกว่า 24 ชั่วโมง — เปิดเว็บเพื่อยืนยันหรือยกเลิกได้เลย"),
+        ],
+      },
+      ...(appUrl.trim() ? { footer: flexButtons([{ type: "uri", uri: dashboardLink(appUrl), label: "ตรวจสอบรายการ" }]) } : {}),
+    },
   };
 }

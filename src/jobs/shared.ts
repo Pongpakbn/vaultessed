@@ -22,7 +22,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { LineTextMessage } from "@/lib/line/messages";
+import type { LineMessage } from "@/lib/line/messages";
 import { isLineApiError } from "@/lib/line/client";
 import { captureException } from "@/lib/monitoring";
 
@@ -55,7 +55,7 @@ export const TOGGLE_COLUMN: NotificationToggleColumn = {
 export type NotificationJobDeps = {
   supabase: SupabaseClient;
   /** Push API wrapper (LINE_CLIENT). */
-  push: (toUserId: string, messages: LineTextMessage[]) => Promise<void>;
+  push: (toUserId: string, messages: LineMessage[]) => Promise<void>;
   now: () => Date;
   /** Dashboard base URL for the pushed links. */
   appUrl: string;
@@ -236,7 +236,7 @@ export async function sendNotification(
     lineUserId: string;
     type: NotificationType;
     periodKey: string;
-    message: LineTextMessage;
+    message: LineMessage;
   },
   result: JobRunResult
 ): Promise<"sent" | "duplicate" | "failed"> {
@@ -286,7 +286,7 @@ export async function sendReservedNotification(
     logRowId: string;
     lineUserId: string;
     type: NotificationType;
-    message: LineTextMessage;
+    message: LineMessage;
   },
   result: JobRunResult
 ): Promise<"sent" | "failed"> {

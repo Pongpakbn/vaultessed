@@ -33,6 +33,7 @@ import {
   cancelPendingExpense as cancelForUser,
   confirmPendingExpense as confirmForUser,
   getPendingExpense as getForUser,
+  listPendingExpenses as listForUser,
   looksLikeExpenseId,
   PendingExpenseError,
   updatePendingExpense as updateForUser,
@@ -514,6 +515,21 @@ export async function getPendingExpenseForLineUser(
 ): Promise<Expense> {
   const userId = await resolveForLine(supabase, expenseId, lineUserId);
   return getForUser(supabase, expenseId, userId);
+}
+
+/**
+ * The linked account's pending expenses, oldest first — null when the
+ * LINE user has no linked account (the caller replies with linking
+ * info).
+ */
+export async function listPendingExpensesForLineUser(
+  supabase: SupabaseClient,
+  lineUserId: string,
+  limit = 10
+): Promise<Expense[] | null> {
+  const account = await resolveLinkedLineAccount(supabase, lineUserId);
+  if (!account) return null;
+  return listForUser(supabase, account.userId, limit);
 }
 
 /** Confirms the owner's pending expense (pending → confirmed). */

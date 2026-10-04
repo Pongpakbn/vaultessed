@@ -26,7 +26,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { getLineEnv, isLineApiError, type LineApiErrorKind } from "./client";
-import type { LineTextMessage } from "./messages";
+import type { LineMessage } from "./messages";
 import {
   accountNotLinkedMessage,
   addExpensePromptMessage,
@@ -52,6 +52,7 @@ import {
   linkSuccessMessage,
   linkUsageMessage,
   notifyStatusMessage,
+  pendingListMessage,
   notifyUpdatedMessage,
   notifyUsageMessage,
   ocrFailedMessage,
@@ -62,6 +63,7 @@ import {
 import { parseEditText, parseExpenseText } from "./parse-text";
 import {
   isBillsCommand,
+  isPendingCommand,
   isHelpCommand,
   isSummaryCommand,
   parseIncomeText,
@@ -99,6 +101,7 @@ import {
   getMonthlySummaryForLine,
   getPendingExpenseForLineUser,
   getUpcomingBillsForLine,
+  listPendingExpensesForLineUser,
   isLineExpenseError,
   resolveLinkedLineAccount,
   setLineNotificationPrefs,
@@ -213,7 +216,7 @@ export async function claimWebhookEvents(
 
 export type LineWebhookDeps = {
   /** Reply API wrapper. */
-  reply: (replyToken: string, messages: LineTextMessage[]) => Promise<void>;
+  reply: (replyToken: string, messages: LineMessage[]) => Promise<void>;
   /** Message Content API wrapper (image download). */
   downloadContent: (
     messageId: string
@@ -234,7 +237,7 @@ export type LineWebhookDeps = {
 async function safeReply(
   deps: LineWebhookDeps,
   replyToken: string,
-  message: LineTextMessage
+  message: LineMessage
 ): Promise<void> {
   try {
     await deps.reply(replyToken, [message]);
@@ -249,7 +252,7 @@ async function safeReply(
   }
 }
 
-function notLinked(deps: LineWebhookDeps): LineTextMessage {
+function notLinked(deps: LineWebhookDeps): LineMessage {
   return accountNotLinkedMessage(deps.appUrl);
 }
 
@@ -257,7 +260,7 @@ function notLinked(deps: LineWebhookDeps): LineTextMessage {
 function replyForPendingError(
   deps: LineWebhookDeps,
   kind: PendingExpenseErrorKind
-): LineTextMessage {
+): LineMessage {
   switch (kind) {
     case "not_found":
       return expenseNotFoundMessage();
@@ -348,7 +351,27 @@ async function replySummary(
     return;
   }
   logEvent("summary_sent");
-  await safeReply(deps, replyToken, summaryMessage(snapshot));
+  await safeReply(deps, replyToken, summaryMessage(snapshot, deps.appUrl));
+}
+
+/** Replies the pending-review list — the way back to cards that
+ *  scrolled out of chat history. */
+async function replyPendingList(
+  deps: LineWebhookDeps,
+  replyToken: string,
+  userId: string
+): Promise<void> {
+  if (!deps.supabase) {
+    await safeReply(deps, replyToken, genericErrorMessage());
+    return;
+  }
+  const pending = await listPendingExpensesForLineUser(deps.supabase, userId);
+  if (pending === null) {
+    await safeReply(deps, replyToken, notLinked(deps));
+    return;
+  }
+  logEvent("pending_list_sent", { count: pending.length });
+  await safeReply(deps, replyToken, pendingListMessage(pending));
 }
 
 /** Replies the upcoming-bills list. */
@@ -393,6 +416,9 @@ async function handleMenuAction(
       return;
     case "upcoming_bills":
       await replyBills(deps, replyToken, _userId);
+      return;
+    case "pending":
+      await replyPendingList(deps, replyToken, _userId);
       return;
   }
 }
@@ -576,6 +602,10 @@ async function handleTextMessage(
     await replyBills(deps, replyToken, userId);
     return;
   }
+  if (isPendingCommand(trimmed)) {
+    await replyPendingList(deps, replyToken, userId);
+    return;
+  }
   if (trimmed.toLowerCase().startsWith("/income")) {
     const parsedIncome = parseIncomeText(trimmed);
     if (!parsedIncome) {
@@ -590,7 +620,7 @@ async function handleTextMessage(
         { now: deps.now() }
       );
       logEvent("income_created");
-      await safeReply(deps, replyToken, incomeSavedMessage(income));
+      await safeReply(deps, replyToken, incomeSavedMessage(income, deps.appUrl));
     } catch (error) {
       if (isLineExpenseError(error)) {
         const message =
@@ -622,7 +652,7 @@ async function handleTextMessage(
       now: deps.now(),
     });
     logEvent("expense_created", { source: expense.source });
-    await safeReply(deps, replyToken, expenseSavedMessage(expense));
+    await safeReply(deps, replyToken, expenseSavedMessage(expense, deps.appUrl));
   } catch (error) {
     if (isLineExpenseError(error)) {
       const message =

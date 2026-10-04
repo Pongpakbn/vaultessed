@@ -19,6 +19,7 @@ export type MenuPostbackAction =
   | "monthly_summary"
   | "add_income"
   | "upcoming_bills"
+  | "pending"
   | "help";
 
 const MENU_ACTIONS: readonly MenuPostbackAction[] = [
@@ -26,6 +27,7 @@ const MENU_ACTIONS: readonly MenuPostbackAction[] = [
   "monthly_summary",
   "add_income",
   "upcoming_bills",
+  "pending",
   "help",
 ];
 
@@ -145,4 +147,16 @@ export function parseLinkCommand(text: string): string | null {
   if (tokens[0]?.toLowerCase() !== "/link") return null;
   const code = tokens[1] ?? "";
   return LINK_CODE_RE.test(code) ? code : null;
+}
+
+// ---------- /pending ----------
+
+/** /pending or สลิปรอตรวจ — re-surface pending review items. */
+export function isPendingCommand(text: string): boolean {
+  const command = text.trim().toLowerCase();
+  return (
+    command === "/pending" ||
+    command === "สลิปรอตรวจ" ||
+    command === "รายการค้าง"
+  );
 }

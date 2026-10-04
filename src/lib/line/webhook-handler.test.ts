@@ -19,7 +19,7 @@ import type {
 } from "./webhook-events";
 import { ReceiptOcrError, type ReceiptExtraction } from "@/lib/ocr/receipt-ocr";
 import { LineApiError } from "./client";
-import type { LineTextMessage } from "./messages";
+import type { LineMessage } from "./messages";
 
 // ---------- Environment ----------
 
@@ -47,6 +47,8 @@ type StubConfig = {
   prefsRow?: Record<string, unknown> | null;
   /** Rows for the dashboard-core list read (empty by default). */
   expenseRows?: ExpenseRowLike[];
+  /** Rows for the /pending list read (empty by default). */
+  pendingRows?: ExpenseRowLike[];
   /** Row behind /link <code> (line_link_codes). */
   linkCodeRow?: { user_id: string; code: string; expires_at: string } | null;
 };
@@ -190,11 +192,17 @@ function makeSupabaseStub(
           },
           select: () => ({
             eq: () => ({
-              // pending-expense-core load chain
+              // pending-expense-core load chain + /pending list chain
               eq: () => ({
                 maybeSingle: async () => ({
                   data: config.expense ?? null,
                   error: null,
+                }),
+                order: () => ({
+                  limit: async () => ({
+                    data: config.pendingRows ?? [],
+                    error: null,
+                  }),
                 }),
               }),
               // dashboard-core selectAll chain
@@ -270,7 +278,7 @@ const EXTRACTION: ReceiptExtraction = {
 };
 
 type DepsLog = {
-  replies: { replyToken: string; messages: LineTextMessage[] }[];
+  replies: { replyToken: string; messages: LineMessage[] }[];
   downloads: string[];
   extractions: { byteLength: number; contentType: string }[];
 };
@@ -365,11 +373,35 @@ function postbackEvent(data: string, userId = "U123"): LinePostbackEvent {
 }
 
 /** First reply message text of the (single) recorded reply. */
+/** Collects every text component inside a message (text or flex). */
+function messageTexts(message: LineMessage): string[] {
+  if (message.type === "text") return [message.text];
+  const texts: string[] = [message.altText];
+  const walk = (node: unknown) => {
+    if (Array.isArray(node)) {
+      node.forEach(walk);
+      return;
+    }
+    if (typeof node !== "object" || node === null) return;
+    const obj = node as Record<string, unknown>;
+    if (obj.type === "text" && typeof obj.text === "string") texts.push(obj.text);
+    if (obj.type === "button" && obj.action && typeof obj.action === "object") {
+      const action = obj.action as { label?: string; uri?: string; text?: string };
+      texts.push(String(action.label ?? ""));
+      if (action.uri) texts.push(action.uri);
+      if (action.text) texts.push(action.text);
+    }
+    for (const key of ["contents", "header", "body", "footer"]) {
+      if (obj[key] !== undefined) walk(obj[key]);
+    }
+  };
+  walk(message.contents);
+  return texts;
+}
+
 function firstReplyText(log: DepsLog): string {
   expect(log.replies).toHaveLength(1);
-  const message = log.replies[0].messages[0];
-  expect(message.type).toBe("text");
-  return (message as { text: string }).text;
+  return messageTexts(log.replies[0].messages[0]).join(" ");
 }
 
 // ---------- verifyWebhookRequest ----------
@@ -506,12 +538,20 @@ describe("processLineEvents — image messages", () => {
 
     const text = firstReplyText(log);
     expect(text).toContain("รอตรวจสอบ");
-    const quickReply = log.replies[0].messages[0].quickReply;
-    expect(quickReply?.items.map((item) => item.action.label)).toEqual([
-      "ยืนยัน",
-      "แก้ไข",
-      "ยกเลิก",
-    ]);
+    // The review actions now live as flex footer buttons.
+    const reply = log.replies[0].messages[0];
+    if (reply.type !== "flex" || reply.contents.type !== "bubble") {
+      throw new Error("expected a flex bubble");
+    }
+    const labels = (reply.contents.footer?.contents ?? [])
+      .filter((c) => c.type === "button")
+      .map((c) =>
+        c.type === "button" && "label" in c.action ? c.action.label : ""
+      )
+      .join(",");
+    expect(labels).toContain("ยืนยัน");
+    expect(labels).toContain("แก้ไข");
+    expect(labels).toContain("ยกเลิก");
   });
 
   it("never persists image bytes or content URLs — structured fields only", async () => {
@@ -723,7 +763,8 @@ describe("processLineEvents — /edit", () => {
     });
     const text = firstReplyText(log);
     expect(text).toContain("แก้ไขรายการแล้ว");
-    expect(log.replies[0].messages[0].quickReply).toBeDefined();
+    const reply = log.replies[0].messages[0];
+    expect(reply.type).toBe("flex"); // card with confirm/cancel buttons
   });
 
   it("replies the edit usage for a malformed /edit", async () => {
@@ -891,8 +932,8 @@ describe("processLineEvents — text commands", () => {
     const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
     await processLineEvents([textEvent("/notify")], deps);
     const text = firstReplyText(log);
-    expect(text).toContain("บิลใกล้ถึงกำหนด: ปิด");
-    expect(text).toContain("เตือนสลิปที่รอตรวจสอบ: ปิด");
+    expect(text).toContain("บิลใกล้ถึงกำหนด ปิด");
+    expect(text).toContain("เตือนสลิปที่รอตรวจสอบ ปิด");
   });
 
   it("toggles one switch with /notify bills on", async () => {
@@ -906,14 +947,14 @@ describe("processLineEvents — text commands", () => {
     ]);
     const text = firstReplyText(log);
     expect(text).toContain("ตั้งค่าการแจ้งเตือนแล้ว");
-    expect(text).toContain("บิลใกล้ถึงกำหนด: เปิด");
-    expect(text).toContain("เตือนสลิปที่รอตรวจสอบ: ปิด");
+    expect(text).toContain("บิลใกล้ถึงกำหนด เปิด");
+    expect(text).toContain("เตือนสลิปที่รอตรวจสอบ ปิด");
   });
 
   it("replies notify usage for malformed switches", async () => {
     const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
     await processLineEvents([textEvent("/notify บางอย่าง on")], deps);
-    expect(firstReplyText(log)).toContain("รูปแบบไม่ถูกต้อง");
+    expect(firstReplyText(log)).toContain("รูปแบบ /notify ไม่ถูกต้อง");
   });
 
   it("replies the linking instruction for /notify when unlinked", async () => {
@@ -1083,5 +1124,64 @@ describe("claimWebhookEvents", () => {
     const claimed = await claimWebhookEvents(supabase, [follow]);
     expect(claimed).toEqual([follow]);
     expect(inserted).toEqual([]);
+  });
+});
+
+// ---------- /pending — the way back to review cards ----------
+
+describe("processLineEvents — /pending", () => {
+  const PENDING_ROW = {
+    id: "33333333-3333-3333-3333-333333333333",
+    user_id: "11111111-1111-1111-1111-111111111111",
+    amount: "250",
+    merchant_name: "ร้านข้าวมันไก่",
+    expense_date: "2026-10-01",
+    category: "อาหาร",
+    payment_method: "เงินสด",
+    source: "line_receipt",
+    status: "pending",
+    note: null,
+    ai_confidence: 0.88,
+    created_at: "2026-10-01T10:00:00.000Z",
+    updated_at: "2026-10-01T10:00:00.000Z",
+  };
+
+  it("lists pending items as a flex carousel with review buttons", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: { profile: LINKED_PROFILE, pendingRows: [PENDING_ROW] },
+    });
+    await processLineEvents([textEvent("/pending")], deps);
+    const reply = log.replies[0].messages[0];
+    expect(reply.type).toBe("flex");
+    if (reply.type !== "flex") return;
+    expect(reply.contents.type).toBe("carousel");
+    const text = firstReplyText(log);
+    expect(text).toContain("รอตรวจสอบ");
+    expect(text).toContain("฿250.00");
+    expect(text).toContain("ร้านข้าวมันไก่");
+    expect(text).toContain("ยืนยัน");
+    expect(text).toContain("ยกเลิก");
+  });
+
+  it("replies the all-clear card when nothing is pending", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: { profile: LINKED_PROFILE, pendingRows: [] },
+    });
+    await processLineEvents([textEvent("สลิปรอตรวจ")], deps);
+    expect(firstReplyText(log)).toContain("ไม่มีรายการรอตรวจสอบ");
+  });
+
+  it("unlinked users get the linking card", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: null } });
+    await processLineEvents([textEvent("/pending")], deps);
+    expect(firstReplyText(log)).toContain("ยังไม่ได้เชื่อมบัญชี");
+  });
+
+  it("menu:pending postback reaches the same list", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: { profile: LINKED_PROFILE, pendingRows: [PENDING_ROW] },
+    });
+    await processLineEvents([postbackEvent("menu:pending")], deps);
+    expect(firstReplyText(log)).toContain("รอตรวจสอบ");
   });
 });
