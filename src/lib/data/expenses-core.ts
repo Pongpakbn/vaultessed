@@ -19,6 +19,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { describeError } from "../supabase/env";
+import { MAX_TRANSACTION_AMOUNT } from "../constants";
 import type {
   Expense,
   ExpenseInput,
@@ -128,6 +129,32 @@ export function assertValidExpenseInput(
       fields.amount <= 0)
   ) {
     throw new ExpensesError("invalid_input", "amount must be greater than 0");
+  }
+  if (
+    "amount" in fields &&
+    typeof fields.amount === "number" &&
+    Number.isFinite(fields.amount) &&
+    fields.amount > MAX_TRANSACTION_AMOUNT
+  ) {
+    // Same ceiling as the chat side (expense-input-core) so one typo
+    // cannot silently store a ฿99M row the web form used to allow.
+    throw new ExpensesError(
+      "invalid_input",
+      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
+    );
+  }
+  if (
+    "amount" in fields &&
+    typeof fields.amount === "number" &&
+    Number.isFinite(fields.amount) &&
+    Math.round(fields.amount * 100) / 100 !== fields.amount
+  ) {
+    // numeric(12,2) rounds silently — reject instead of storing a
+    // different number than the user typed.
+    throw new ExpensesError(
+      "invalid_input",
+      "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
+    );
   }
   if ("expenseDate" in fields && !fields.expenseDate) {
     throw new ExpensesError("invalid_input", "expenseDate is required");

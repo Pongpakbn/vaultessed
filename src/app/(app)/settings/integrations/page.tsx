@@ -12,6 +12,10 @@ import {
   isDiscordConnectionError,
   type DiscordConnectionStatus,
 } from "@/lib/data/discord-connection";
+import {
+  getLineConnectionStatus,
+  type LineLinkStatus,
+} from "@/lib/data/line-link";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
@@ -24,6 +28,10 @@ export default async function IntegrationsPage() {
     connected: false,
     discordUserId: null,
   };
+  let initialLineStatus: LineLinkStatus = {
+    linked: false,
+    lineUserId: null,
+  };
   let initialError: string | null = null;
 
   try {
@@ -33,6 +41,7 @@ export default async function IntegrationsPage() {
       signedIn = true;
       try {
         initialStatus = await getDiscordConnectionStatus(supabase, data.user.id);
+        initialLineStatus = await getLineConnectionStatus(supabase, data.user.id);
       } catch (error) {
         initialError = isDiscordConnectionError(error)
           ? error.message
@@ -48,6 +57,7 @@ export default async function IntegrationsPage() {
       <IntegrationsContent
         signedIn={signedIn}
         initialStatus={initialStatus}
+        initialLineStatus={initialLineStatus}
         initialError={initialError}
       />
     </Suspense>

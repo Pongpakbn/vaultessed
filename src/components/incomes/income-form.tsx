@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { INCOME_TYPES } from "@/lib/constants";
+import { INCOME_TYPES, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import type { Income, IncomeInput } from "@/types/finance";
 
@@ -66,6 +66,10 @@ export function IncomeForm({
     const nextErrors: FormErrors = {};
     if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
       nextErrors.amount = "กรุณาระบุจำนวนเงินมากกว่า 0";
+    } else if (amountNumber > MAX_TRANSACTION_AMOUNT) {
+      nextErrors.amount = "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)";
+    } else if (Math.round(amountNumber * 100) / 100 !== amountNumber) {
+      nextErrors.amount = "ระบุได้ไม่เกิน 2 ตำแหน่งทศนิยม";
     }
     if (!incomeDate) {
       nextErrors.incomeDate = "กรุณาเลือกวันที่";

@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CATEGORIES } from "@/lib/constants";
+import { CATEGORIES, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import type { Budget, BudgetInput } from "@/types/finance";
 
 type FormErrors = {
@@ -72,6 +72,10 @@ export function BudgetForm({
     }
     if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
       nextErrors.amount = "กรุณาระบุงบประมาณมากกว่า 0";
+    } else if (amountNumber > MAX_TRANSACTION_AMOUNT) {
+      nextErrors.amount = "งบประมาณสูงเกินไป (สูงสุด 10,000,000 บาท)";
+    } else if (Math.round(amountNumber * 100) / 100 !== amountNumber) {
+      nextErrors.amount = "ระบุได้ไม่เกิน 2 ตำแหน่งทศนิยม";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;

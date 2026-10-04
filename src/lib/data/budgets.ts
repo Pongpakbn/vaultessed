@@ -16,6 +16,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { resolveAuthContext } from "@/lib/data/auth-context";
+import { MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import {
   describeError,
   SUPABASE_NOT_CONFIGURED_MESSAGE,
@@ -121,6 +122,28 @@ function assertValid(fields: Partial<BudgetInput>): void {
     throw new BudgetsError(
       "invalid_input",
       "amount must be greater than 0"
+    );
+  }
+  if (
+    "amount" in fields &&
+    typeof fields.amount === "number" &&
+    Number.isFinite(fields.amount) &&
+    fields.amount > MAX_TRANSACTION_AMOUNT
+  ) {
+    throw new BudgetsError(
+      "invalid_input",
+      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
+    );
+  }
+  if (
+    "amount" in fields &&
+    typeof fields.amount === "number" &&
+    Number.isFinite(fields.amount) &&
+    Math.round(fields.amount * 100) / 100 !== fields.amount
+  ) {
+    throw new BudgetsError(
+      "invalid_input",
+      "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
     );
   }
 }

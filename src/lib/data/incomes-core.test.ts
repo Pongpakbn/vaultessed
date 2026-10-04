@@ -160,4 +160,16 @@ describe("assertValidIncomeInput", () => {
       );
     }
   });
+
+  it("rejects amounts above the shared 10M ceiling", () => {
+    expect(() =>
+      assertValidIncomeInput({ ...VALID, amount: 99_999_999 })
+    ).toThrowError(/สูงเกินไป/);
+  });
+
+  it("rejects more than two decimal places instead of rounding", () => {
+    expect(() =>
+      assertValidIncomeInput({ ...VALID, amount: 10.999 })
+    ).toThrowError(/ทศนิยม/);
+  });
 });

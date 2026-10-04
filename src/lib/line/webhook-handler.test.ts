@@ -47,6 +47,8 @@ type StubConfig = {
   prefsRow?: Record<string, unknown> | null;
   /** Rows for the dashboard-core list read (empty by default). */
   expenseRows?: ExpenseRowLike[];
+  /** Row behind /link <code> (line_link_codes). */
+  linkCodeRow?: { user_id: string; code: string; expires_at: string } | null;
 };
 
 type SupabaseCalls = {
@@ -70,6 +72,24 @@ function makeSupabaseStub(
                 error: null,
               }),
             }),
+          }),
+          update: (payload: Record<string, unknown>) => ({
+            eq: async () => ({ data: null, error: null, payload }),
+          }),
+        };
+      }
+      if (table === "line_link_codes") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: config.linkCodeRow ?? null,
+                error: null,
+              }),
+            }),
+          }),
+          delete: () => ({
+            eq: async () => ({ error: null }),
           }),
         };
       }
@@ -900,6 +920,94 @@ describe("processLineEvents — text commands", () => {
     const { deps, log } = makeDeps({ supabaseConfig: { profile: null } });
     await processLineEvents([textEvent("/notify")], deps);
     expect(firstReplyText(log)).toContain("ยังไม่ได้เชื่อมบัญชี");
+  });
+});
+
+// ---------- /link pairing + group gate ----------
+
+const FUTURE_ISO = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+const PAST_ISO = "2020-01-01T00:00:00.000Z";
+
+describe("processLineEvents — /link pairing", () => {
+  it("links the account and replies success", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: {
+        linkCodeRow: { user_id: "11111111-1111-1111-1111-111111111111", code: "123456", expires_at: FUTURE_ISO },
+        profile: null,
+      },
+    });
+    await processLineEvents([textEvent("/link 123456")], deps);
+    expect(firstReplyText(log)).toContain("เชื่อมต่อ LINE กับบัญชีสำเร็จแล้ว");
+  });
+
+  it("replies invalid-code when no row matches", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: { linkCodeRow: null, profile: null },
+    });
+    await processLineEvents([textEvent("/link 123456")], deps);
+    expect(firstReplyText(log)).toContain("รหัสเชื่อมต่อไม่ถูกต้อง");
+  });
+
+  it("replies invalid-code when the code expired", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: {
+        linkCodeRow: { user_id: "11111111-1111-1111-1111-111111111111", code: "123456", expires_at: PAST_ISO },
+        profile: null,
+      },
+    });
+    await processLineEvents([textEvent("/link 123456")], deps);
+    expect(firstReplyText(log)).toContain("รหัสเชื่อมต่อไม่ถูกต้อง");
+  });
+
+  it("replies already-linked when this LINE id is the same account", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: {
+        linkCodeRow: { user_id: "11111111-1111-1111-1111-111111111111", code: "123456", expires_at: FUTURE_ISO },
+        profile: LINKED_PROFILE,
+      },
+    });
+    await processLineEvents([textEvent("/link 123456")], deps);
+    expect(firstReplyText(log)).toContain("เชื่อมต่อกับบัญชีของคุณอยู่แล้ว");
+  });
+
+  it("replies line-taken when this LINE id belongs to another account", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: {
+        linkCodeRow: { user_id: "11111111-1111-1111-1111-111111111111", code: "123456", expires_at: FUTURE_ISO },
+        profile: { id: "99999999-9999-9999-9999-999999999999", display_name: "คนอื่น" },
+      },
+    });
+    await processLineEvents([textEvent("/link 123456")], deps);
+    expect(firstReplyText(log)).toContain("ถูกเชื่อมต่อกับบัญชีอื่นอยู่");
+  });
+
+  it("replies usage for a malformed code", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    await processLineEvents([textEvent("/link abc")], deps);
+    expect(firstReplyText(log)).toContain("ใช้ /link <รหัส 6 หลัก>");
+  });
+});
+
+describe("processLineEvents — group gate", () => {
+  it("ignores group events entirely (no reply, personal data stays 1:1)", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    const groupEvent = {
+      ...textEvent("/summary"),
+      source: { type: "group", groupId: "G1", userId: "U123" },
+    };
+    await processLineEvents([groupEvent], deps);
+    expect(log.replies).toHaveLength(0);
+  });
+
+  it("ignores room events too", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    const roomEvent = {
+      ...textEvent("อาหาร 120"),
+      source: { type: "room", roomId: "R1", userId: "U123" },
+    };
+    await processLineEvents([roomEvent], deps);
+    expect(log.replies).toHaveLength(0);
+    expect(log.downloads).toHaveLength(0);
   });
 });
 

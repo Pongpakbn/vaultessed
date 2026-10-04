@@ -1,0 +1,143 @@
+// Pairing-code linking tests — the web issues a code (owner session),
+// the LINE side consumes it (service role). Stubbed Supabase client,
+// same style as the other data-layer suites.
+
+import { describe, expect, it } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+import {
+  consumeLineLinkCode,
+  createLineLinkCode,
+  getLineConnectionStatus,
+} from "@/lib/data/line-link";
+
+type Row = Record<string, unknown>;
+
+function makeSupabase(config: {
+  profilesByLineId?: Row | null;
+  linkCodeRow?: Row | null;
+}) {
+  const calls = {
+    upserts: [] as Row[],
+    updates: [] as Row[],
+    deletes: [] as Row[],
+  };
+  const supabase = {
+    from(table: string) {
+      if (table === "profiles") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: config.profilesByLineId ?? null,
+                error: null,
+              }),
+            }),
+          }),
+          update: (payload: Row) => {
+            calls.updates.push(payload);
+            return {
+              eq: async () => ({ data: null, error: null }),
+            };
+          },
+        };
+      }
+      if (table === "line_link_codes") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: config.linkCodeRow ?? null,
+                error: null,
+              }),
+            }),
+          }),
+          upsert: (payload: Row) => {
+            calls.upserts.push(payload);
+            return { error: null };
+          },
+          delete: () => ({
+            eq: async () => {
+              calls.deletes.push({});
+              return { error: null };
+            },
+          }),
+        };
+      }
+      throw new Error(`unexpected table: ${table}`);
+    },
+  } as unknown as SupabaseClient;
+  return { supabase, calls };
+}
+
+const USER = "11111111-1111-1111-1111-111111111111";
+
+describe("getLineConnectionStatus", () => {
+  it("reports linked with the LINE id from the profile", async () => {
+    const { supabase } = makeSupabase({
+      profilesByLineId: { id: USER, line_user_id: "U123" },
+    });
+    expect(await getLineConnectionStatus(supabase, USER)).toEqual({
+      linked: true,
+      lineUserId: "U123",
+    });
+  });
+});
+
+describe("createLineLinkCode", () => {
+  it("upserts a 6-digit code with a future expiry", async () => {
+    const { supabase, calls } = makeSupabase({});
+    const { code, expiresAt } = await createLineLinkCode(supabase, USER);
+    expect(code).toMatch(/^\d{6}$/);
+    expect(expiresAt.getTime()).toBeGreaterThan(Date.now());
+    expect(calls.upserts[0]).toMatchObject({ user_id: USER, code });
+  });
+});
+
+describe("consumeLineLinkCode", () => {
+  const future = new Date(Date.now() + 5 * 60 * 1000).toISOString();
+
+  it("links and burns the code", async () => {
+    const { supabase, calls } = makeSupabase({
+      linkCodeRow: { user_id: USER, code: "123456", expires_at: future },
+      profilesByLineId: null,
+    });
+    const result = await consumeLineLinkCode(supabase, "U999", "123456");
+    expect(result).toEqual({ kind: "linked" });
+    expect(calls.updates[0]).toEqual({ line_user_id: "U999" });
+    expect(calls.deletes).toHaveLength(1);
+  });
+
+  it("invalid when the code is unknown or expired", async () => {
+    const missing = makeSupabase({ linkCodeRow: null });
+    expect(await consumeLineLinkCode(missing.supabase, "U1", "000000")).toEqual({
+      kind: "invalid_code",
+    });
+    const expired = makeSupabase({
+      linkCodeRow: { user_id: USER, code: "123456", expires_at: "2020-01-01T00:00:00Z" },
+    });
+    expect(await consumeLineLinkCode(expired.supabase, "U1", "123456")).toEqual({
+      kind: "invalid_code",
+    });
+  });
+
+  it("already_linked when this LINE id already maps to the same user", async () => {
+    const { supabase } = makeSupabase({
+      linkCodeRow: { user_id: USER, code: "123456", expires_at: future },
+      profilesByLineId: { id: USER },
+    });
+    expect(await consumeLineLinkCode(supabase, "U1", "123456")).toEqual({
+      kind: "already_linked",
+    });
+  });
+
+  it("line_taken when this LINE id belongs to another account", async () => {
+    const { supabase } = makeSupabase({
+      linkCodeRow: { user_id: USER, code: "123456", expires_at: future },
+      profilesByLineId: { id: "99999999-9999-9999-9999-999999999999" },
+    });
+    expect(await consumeLineLinkCode(supabase, "U1", "123456")).toEqual({
+      kind: "line_taken",
+    });
+  });
+});

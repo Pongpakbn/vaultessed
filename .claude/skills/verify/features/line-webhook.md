@@ -7,6 +7,11 @@
 - dedup ตาม webhookEventId (DB: webhook_event_log — migration 013)
 - ข้อความ "อาหาร 120" → สร้าง expense (line_text/confirmed)
 - postback ยืนยัน/ยกเลิก pending จากสลิป
+- **/link <รหัส 6 หลัก>** — เชื่อมบัญชี self-service (คู่กับปุ่ม
+  "รับรหัสเชื่อมต่อ LINE" บน /settings/integrations · ตาราง
+  line_link_codes — migration 014 · รหัสอายุ 10 นาที ใช้ครั้งเดียว)
+- **group gate** — เหตุการณ์จาก group/room ถูกทิ้งเงียบ ๆ (ตอบใน
+  กลุ่ม = แพร่ข้อมูลเงินของผู้ใช้ จึงรองรับแชทส่วนตัว 1:1 เท่านั้น)
 
 ## How to get to it (user POV)
 

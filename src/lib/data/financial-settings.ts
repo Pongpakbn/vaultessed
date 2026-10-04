@@ -11,6 +11,7 @@ import {
   describeError,
   SUPABASE_NOT_CONFIGURED_MESSAGE,
 } from "@/lib/supabase/env";
+import { MAX_SETTINGS_AMOUNT } from "@/lib/constants";
 import type { FinancialSettings } from "@/types/finance";
 
 // ---------- Errors ----------
@@ -86,6 +87,15 @@ function assertValid(input: FinancialSettingsInput): void {
       "ยอดเงินปัจจุบันต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป"
     );
   }
+  if (input.currentBalance > MAX_SETTINGS_AMOUNT) {
+    // numeric(12,2) caps at 9,999,999,999.99 — over that, Postgres
+    // rejects the row and the failure used to masquerade as a
+    // connection error.
+    throw new FinancialSettingsError(
+      "invalid_input",
+      "ยอดเงินปัจจุบันต้องน้อยกว่า 1,000,000,000 บาท"
+    );
+  }
   if (
     typeof input.safetyBuffer !== "number" ||
     !Number.isFinite(input.safetyBuffer) ||
@@ -94,6 +104,12 @@ function assertValid(input: FinancialSettingsInput): void {
     throw new FinancialSettingsError(
       "invalid_input",
       "เงินสำรองขั้นต่ำต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป"
+    );
+  }
+  if (input.safetyBuffer > MAX_SETTINGS_AMOUNT) {
+    throw new FinancialSettingsError(
+      "invalid_input",
+      "เงินสำรองขั้นต่ำต้องน้อยกว่า 1,000,000,000 บาท"
     );
   }
   const { nextIncomeDate, nextIncomeAmount } = input;
@@ -106,6 +122,12 @@ function assertValid(input: FinancialSettingsInput): void {
     throw new FinancialSettingsError(
       "invalid_input",
       "จำนวนรายรับครั้งถัดไปต้องมากกว่า 0 (หรือเว้นว่างไว้)"
+    );
+  }
+  if (nextIncomeAmount != null && nextIncomeAmount > MAX_SETTINGS_AMOUNT) {
+    throw new FinancialSettingsError(
+      "invalid_input",
+      "จำนวนรายรับครั้งถัดไปต้องน้อยกว่า 1,000,000,000 บาท"
     );
   }
   if (nextIncomeDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(nextIncomeDate)) {

@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildMenuPostbackData,
   isBillsCommand,
+  parseLinkCommand,
   isHelpCommand,
   isSummaryCommand,
   parseIncomeText,
@@ -106,5 +107,20 @@ describe("parseNotifyCommand", () => {
     expect(parseNotifyCommand("/notify bills maybe")).toBeNull();
     expect(parseNotifyCommand("/notify บางอย่าง on")).toBeNull();
     expect(parseNotifyCommand("notify on")).toBeNull();
+  });
+});
+
+describe("parseLinkCommand", () => {
+  it("parses a 6-digit code", () => {
+    expect(parseLinkCommand("/link 123456")).toBe("123456");
+    expect(parseLinkCommand("  /LINK 000000  ")).toBe("000000");
+  });
+
+  it("rejects wrong arity, non-digits, and short codes", () => {
+    expect(parseLinkCommand("/link")).toBeNull();
+    expect(parseLinkCommand("/link 12345")).toBeNull();
+    expect(parseLinkCommand("/link 1234567")).toBeNull();
+    expect(parseLinkCommand("/link abc123")).toBeNull();
+    expect(parseLinkCommand("link 123456")).toBeNull();
   });
 });

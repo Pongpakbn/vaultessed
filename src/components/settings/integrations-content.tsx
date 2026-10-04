@@ -7,7 +7,7 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bot, Check, Link2, Link2Off, TriangleAlert } from "lucide-react";
+import { Bot, Check, Link2, Link2Off, MessageCircle, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import type { DiscordConnectionStatus } from "@/lib/data/discord-connection";
+import type { LineLinkStatus } from "@/lib/data/line-link";
 
 // ---------- Callback result banners ----------
 
@@ -92,10 +93,12 @@ function BannerView({ banner }: { banner: Banner }) {
 export function IntegrationsContent({
   signedIn,
   initialStatus,
+  initialLineStatus,
   initialError,
 }: {
   signedIn: boolean;
   initialStatus: DiscordConnectionStatus;
+  initialLineStatus: LineLinkStatus;
   initialError: string | null;
 }) {
   const router = useRouter();
@@ -110,6 +113,9 @@ export function IntegrationsContent({
   const [localBanner, setLocalBanner] = useState<Banner | null>(
     initialError ? { kind: "error", text: initialError } : null
   );
+  const [lineStatus, setLineStatus] = useState(initialLineStatus);
+  const [pairing, setPairing] = useState(false);
+  const [pairingCode, setPairingCode] = useState<string | null>(null);
 
   // The OAuth callback banner wins until the user acts again; after an
   // action the local banner reflects that action's result.
@@ -152,6 +158,35 @@ export function IntegrationsContent({
     }
   }
 
+  async function requestPairingCode() {
+    if (pairing) return;
+    setPairing(true);
+    setLocalBanner(null);
+    try {
+      const response = await fetch("/api/integrations/line/code", {
+        method: "POST",
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { ok?: boolean; code?: string }
+        | null;
+      if (response.ok && data?.ok && data.code) {
+        setPairingCode(data.code);
+      } else {
+        setLocalBanner({
+          kind: "error",
+          text: "สร้างรหัสเชื่อมต่อไม่สำเร็จ โปรดลองอีกครั้ง",
+        });
+      }
+    } catch {
+      setLocalBanner({
+        kind: "error",
+        text: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
+      });
+    } finally {
+      setPairing(false);
+    }
+  }
+
   return (
     <>
       <PageHeader
@@ -161,6 +196,84 @@ export function IntegrationsContent({
 
       <div className="mx-auto w-full max-w-3xl space-y-6">
         {banner ? <BannerView banner={banner} /> : null}
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <MessageCircle className="size-5" />
+              LINE
+            </CardTitle>
+            <CardDescription>
+              เชื่อมบัญชี LINE เพื่อบันทึกรายการและรับการแจ้งเตือนจากแชท —
+              หนึ่ง LINE เชื่อมได้กับหนึ่งบัญชีเท่านั้น
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {!signedIn ? (
+              <p className="text-sm text-muted-foreground">
+                กรุณาเข้าสู่ระบบก่อนเชื่อมต่อบัญชี
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium">สถานะการเชื่อมต่อ</p>
+                    {lineStatus.linked ? (
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        LINE ID: {lineStatus.lineUserId}
+                      </p>
+                    ) : (
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        ยังไม่ได้เชื่อมต่อ — บันทึกผ่านแชทและการแจ้งเตือนยังใช้งานไม่ได้
+                      </p>
+                    )}
+                  </div>
+                  {lineStatus.linked ? (
+                    <Badge>เชื่อมต่อแล้ว</Badge>
+                  ) : (
+                    <Badge variant="outline">ยังไม่เชื่อมต่อ</Badge>
+                  )}
+                </div>
+
+                {!lineStatus.linked ? (
+                  pairingCode ? (
+                    <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
+                      <p className="text-sm">
+                        ส่งข้อความนี้ไปยังบัญชี Official Account ใน LINE:
+                      </p>
+                      <p className="text-center font-mono text-3xl font-semibold tracking-[0.3em]">
+                        /link {pairingCode}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        รหัสหมดอายุใน 10 นาที · ส่งจาก LINE ที่ต้องการเชื่อมเท่านั้น ·
+                        ลองใหม่ได้เสมอ
+                      </p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={requestPairingCode}
+                        disabled={pairing}
+                      >
+                        {pairing ? "กำลังสร้าง…" : "สร้างรหัสใหม่"}
+                      </Button>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      <p className="text-sm text-muted-foreground">
+                        กดรับรหัส 6 หลัก แล้วส่งรหัสนั้นจาก LINE ของคุณ —
+                        ใช้ได้ทั้งบันทึกข้อความ สลิป และรับการแจ้งเตือน
+                      </p>
+                      <Button onClick={requestPairingCode} disabled={pairing}>
+                        <Link2 className="size-4" />
+                        {pairing ? "กำลังสร้างรหัส…" : "รับรหัสเชื่อมต่อ LINE"}
+                      </Button>
+                    </div>
+                  )
+                ) : null}
+              </>
+            )}
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>

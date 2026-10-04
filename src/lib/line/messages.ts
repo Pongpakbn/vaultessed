@@ -105,7 +105,53 @@ export function accountNotLinkedMessage(appUrl: string): LineTextMessage {
     text: [
       "ยังไม่ได้เชื่อมบัญชี LINE กับ Dashboard",
       "",
-      `เชื่อมบัญชีที่ ${appUrl}/settings/integrations ก่อนเริ่มใช้งาน (หากยังเชื่อมไม่ได้ ติดต่อผู้ดูแลระบบ)`,
+      `สร้างรหัสเชื่อมต่อได้ที่ ${appUrl}/settings/integrations (เชื่อมต่อ LINE → รับรหัส) แล้วส่ง /link <รหัส> กลับมาที่แชทนี้`,
+    ].join("\n"),
+  };
+}
+
+/** /link <code> — pairing-code link results (the web issues the code). */
+export function linkSuccessMessage(): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      "เชื่อมต่อ LINE กับบัญชีสำเร็จแล้ว 🎉",
+      "",
+      'ลองบันทึกรายการแรกเลย: ส่ง "อาหาร 120" หรือรูปใบเสร็จมาได้เลย',
+    ].join("\n"),
+  };
+}
+
+export function linkInvalidCodeMessage(): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      "รหัสเชื่อมต่อไม่ถูกต้องหรือหมดอายุ (อายุ 10 นาที)",
+      "สร้างรหัสใหม่ได้ที่หน้าเว็บ: การตั้งค่า → การเชื่อมต่อ → เชื่อมต่อ LINE",
+    ].join("\n"),
+  };
+}
+
+export function linkAlreadyLinkedMessage(): LineTextMessage {
+  return {
+    type: "text",
+    text: "LINE นี้เชื่อมต่อกับบัญชีของคุณอยู่แล้ว — ใช้งานได้เลย",
+  };
+}
+
+export function linkLineTakenMessage(): LineTextMessage {
+  return {
+    type: "text",
+    text: "LINE นี้ถูกเชื่อมต่อกับบัญชีอื่นอยู่ — ยกเลิกการเชื่อมต่อจากบัญชีเดิมก่อน แล้วลองอีกครั้ง",
+  };
+}
+
+export function linkUsageMessage(): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      "รูปแบบไม่ถูกต้อง — ใช้ /link <รหัส 6 หลัก> เช่น /link 123456",
+      "สร้างรหัสได้ที่หน้าเว็บ: การตั้งค่า → การเชื่อมต่อ → เชื่อมต่อ LINE",
     ].join("\n"),
   };
 }
@@ -300,6 +346,7 @@ export function helpMessage(appUrl: string): LineTextMessage {
       "• /bills — บิลใกล้ถึงกำหนด",
       "• /edit <id> <ยอด> <หมวด> [ร้าน] — แก้ไขรายการที่รอตรวจสอบ",
       "• /notify — ดู/ตั้งค่าการแจ้งเตือน (เช่น /notify bills off)",
+      "• /link <รหัส> — เชื่อมต่อบัญชีนี้กับเว็บ (สร้างรหัสที่หน้าการเชื่อมต่อ)",
       "",
       `ดูข้อมูลทั้งหมด: ${appUrl || "(ตั้ง NEXT_PUBLIC_APP_URL)"}`,
       "หรือกดปุ่มที่แถบเมนูด้านล่างแทนก็ได้",

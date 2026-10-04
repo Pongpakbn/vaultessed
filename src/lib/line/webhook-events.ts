@@ -133,3 +133,18 @@ export function getSourceUserId(event: unknown): string | null {
   );
   return typeof shape?.userId === "string" ? shape.userId : null;
 }
+
+/**
+ * Where the event came from: "user" (1:1 chat), "group", or "room".
+ * Group/room events are dropped by the handler — replying there would
+ * broadcast the user's finances to everyone present.
+ */
+export function getSourceType(event: unknown): "user" | "group" | "room" | null {
+  const shape = asEvent(
+    (asEvent(event) as { source?: unknown } | null)?.source
+  );
+  const type = (shape as { type?: unknown } | null)?.type;
+  return type === "user" || type === "group" || type === "room"
+    ? type
+    : null;
+}

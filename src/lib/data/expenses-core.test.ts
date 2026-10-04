@@ -193,4 +193,20 @@ describe("assertValidExpenseInput", () => {
       );
     }
   });
+
+  it("rejects amounts above the shared 10M ceiling", () => {
+    // One extra digit must not silently store ฿99M (measured gap).
+    expect(() =>
+      assertValidExpenseInput({ ...VALID, amount: 99_999_999 })
+    ).toThrowError(/สูงเกินไป/);
+  });
+
+  it("rejects more than two decimal places instead of rounding", () => {
+    expect(() =>
+      assertValidExpenseInput({ ...VALID, amount: 10.999 })
+    ).toThrowError(/ทศนิยม/);
+    expect(() =>
+      assertValidExpenseInput({ ...VALID, amount: 10.99 })
+    ).not.toThrow();
+  });
 });

@@ -130,3 +130,19 @@ export function parseNotifyCommand(text: string): ParsedNotifyCommand | null {
   if (!target || (switchRaw !== "on" && switchRaw !== "off")) return null;
   return { kind: "set", target, enabled: switchRaw === "on" };
 }
+
+// ---------- /link ----------
+
+/** 6-digit pairing code issued by the web settings page. */
+const LINK_CODE_RE = /^\d{6}$/;
+
+/**
+ * Parses "/link <code>" — e.g. "/link 123456". Returns the code when
+ * the syntax matches, null otherwise (the caller replies with usage).
+ */
+export function parseLinkCommand(text: string): string | null {
+  const tokens = text.trim().split(/\s+/);
+  if (tokens[0]?.toLowerCase() !== "/link") return null;
+  const code = tokens[1] ?? "";
+  return LINK_CODE_RE.test(code) ? code : null;
+}

@@ -25,7 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { CATEGORIES, PAYMENT_METHODS } from "@/lib/constants";
+import { CATEGORIES, PAYMENT_METHODS, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { formatSource, getStatusLabel } from "@/lib/format";
 import type {
@@ -87,6 +87,10 @@ export function ExpenseForm({
     const nextErrors: FormErrors = {};
     if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
       nextErrors.amount = "กรุณาระบุจำนวนเงินมากกว่า 0";
+    } else if (amountNumber > MAX_TRANSACTION_AMOUNT) {
+      nextErrors.amount = "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)";
+    } else if (Math.round(amountNumber * 100) / 100 !== amountNumber) {
+      nextErrors.amount = "ระบุได้ไม่เกิน 2 ตำแหน่งทศนิยม";
     }
     if (!expenseDate) {
       nextErrors.expenseDate = "กรุณาเลือกวันที่";

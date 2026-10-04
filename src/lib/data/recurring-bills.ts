@@ -20,6 +20,7 @@ import {
   SUPABASE_NOT_CONFIGURED_MESSAGE,
 } from "@/lib/supabase/env";
 import { upcomingBills, type UpcomingBill } from "@/lib/finance-calc";
+import { MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import type { BillInput, RecurringBill } from "@/types/finance";
 
 // ---------- Errors ----------
@@ -114,6 +115,28 @@ function assertValid(fields: Partial<BillInput>): void {
     throw new RecurringBillsError(
       "invalid_input",
       "amount must be greater than 0"
+    );
+  }
+  if (
+    "amount" in fields &&
+    typeof fields.amount === "number" &&
+    Number.isFinite(fields.amount) &&
+    fields.amount > MAX_TRANSACTION_AMOUNT
+  ) {
+    throw new RecurringBillsError(
+      "invalid_input",
+      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
+    );
+  }
+  if (
+    "amount" in fields &&
+    typeof fields.amount === "number" &&
+    Number.isFinite(fields.amount) &&
+    Math.round(fields.amount * 100) / 100 !== fields.amount
+  ) {
+    throw new RecurringBillsError(
+      "invalid_input",
+      "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
     );
   }
   if (

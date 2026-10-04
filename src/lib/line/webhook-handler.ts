@@ -46,6 +46,11 @@ import {
   incomeUsageMessage,
   invalidEditUsageMessage,
   invalidImageTypeMessage,
+  linkAlreadyLinkedMessage,
+  linkInvalidCodeMessage,
+  linkLineTakenMessage,
+  linkSuccessMessage,
+  linkUsageMessage,
   notifyStatusMessage,
   notifyUpdatedMessage,
   notifyUsageMessage,
@@ -60,6 +65,7 @@ import {
   isHelpCommand,
   isSummaryCommand,
   parseIncomeText,
+  parseLinkCommand,
   parseMenuPostbackData,
   parseNotifyCommand,
   type MenuPostbackAction,
@@ -67,6 +73,7 @@ import {
 import { parsePostbackData } from "./postback";
 import { LINE_SIGNATURE_HEADER, verifyLineSignature } from "./signature";
 import {
+  getSourceType,
   getSourceUserId,
   isMessageEvent,
   isPostbackEvent,
@@ -78,6 +85,7 @@ import {
   type LineWebhookEvent,
 } from "./webhook-events";
 import { isPendingExpenseError, type PendingExpenseErrorKind } from "@/lib/data/pending-expense-core";
+import { consumeLineLinkCode } from "@/lib/data/line-link";
 import { isReceiptOcrError, type ReceiptExtraction } from "@/lib/ocr/receipt-ocr";
 import { todayInBangkok } from "@/lib/dates";
 import { captureException } from "@/lib/monitoring";
@@ -278,6 +286,15 @@ async function processEvent(
     return;
   }
 
+  // This is a personal-finance bot: answering inside a group or room
+  // would broadcast the user's money data to everyone present, so
+  // group events are dropped even when they carry a user id. The
+  // 1:1 chat is the only supported surface.
+  if (getSourceType(event) !== "user") {
+    logEvent("event_skipped_group", { sourceType: getSourceType(event) });
+    return;
+  }
+
   try {
     if (isMessageEvent(event)) {
       await handleMessageEvent(event, deps, replyToken, userId);
@@ -468,6 +485,36 @@ async function handleTextMessage(
   }
 
   const trimmed = text.trim();
+
+  // /link <code> — pairing-code linking. Handled BEFORE anything that
+  // needs a linked account: this is the one command an unlinked user
+  // must be able to run.
+  if (trimmed.toLowerCase().startsWith("/link")) {
+    const code = parseLinkCommand(trimmed);
+    if (!code) {
+      await safeReply(deps, replyToken, linkUsageMessage());
+      return;
+    }
+    const result = await consumeLineLinkCode(deps.supabase, userId, code);
+    switch (result.kind) {
+      case "linked":
+        logEvent("line_linked");
+        await safeReply(deps, replyToken, linkSuccessMessage());
+        return;
+      case "invalid_code":
+        await safeReply(deps, replyToken, linkInvalidCodeMessage());
+        return;
+      case "already_linked":
+        await safeReply(deps, replyToken, linkAlreadyLinkedMessage());
+        return;
+      case "line_taken":
+        await safeReply(deps, replyToken, linkLineTakenMessage());
+        return;
+      case "database":
+        await safeReply(deps, replyToken, genericErrorMessage());
+        return;
+    }
+  }
 
   // /edit <expenseId> <amount> <category> [merchant]
   if (trimmed.toLowerCase().startsWith("/edit")) {

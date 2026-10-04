@@ -20,6 +20,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { describeError } from "../supabase/env";
+import { MAX_TRANSACTION_AMOUNT } from "../constants";
 import type { Income, IncomeInput } from "../../types/finance";
 
 // ---------- Errors ----------
@@ -96,6 +97,28 @@ export function assertValidIncomeInput(fields: Partial<IncomeInput>): void {
       fields.amount <= 0)
   ) {
     throw new IncomesError("invalid_input", "amount must be greater than 0");
+  }
+  if (
+    "amount" in fields &&
+    typeof fields.amount === "number" &&
+    Number.isFinite(fields.amount) &&
+    fields.amount > MAX_TRANSACTION_AMOUNT
+  ) {
+    throw new IncomesError(
+      "invalid_input",
+      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
+    );
+  }
+  if (
+    "amount" in fields &&
+    typeof fields.amount === "number" &&
+    Number.isFinite(fields.amount) &&
+    Math.round(fields.amount * 100) / 100 !== fields.amount
+  ) {
+    throw new IncomesError(
+      "invalid_input",
+      "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
+    );
   }
   if ("incomeDate" in fields && !fields.incomeDate) {
     throw new IncomesError("invalid_input", "incomeDate is required");

@@ -296,9 +296,11 @@ export function BudgetsContent() {
         </Card>
       )}
 
+      {/* The full-category lock applies to ADDING only — editing an
+          existing budget must always open. */}
       <BudgetForm
         key={editing?.id ?? "new"}
-        open={formOpen && !allCategoriesTaken}
+        open={formOpen && (!allCategoriesTaken || editing !== null)}
         onOpenChange={setFormOpen}
         budget={editing}
         takenCategories={takenCategories}
