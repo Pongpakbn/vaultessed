@@ -16,9 +16,7 @@
 // (the FIRST linked account — on a personal install that is you).
 
 import { writeFileSync } from "node:fs";
-import {
-  pendingListMessage,
-} from "../src/lib/line/messages.ts";
+import { expenseSavedMessage } from "../src/lib/line/messages.ts";
 
 const DRY = process.argv.includes("--dry");
 
@@ -48,38 +46,21 @@ const to = profile[0].line_user_id;
 console.log("sending preview to LINE user:", to.slice(0, 8) + "…");
 
 const messages = [
-  pendingListMessage([
-    {
-      id: "33333333-3333-3333-3333-333333333333",
-      userId: "preview",
-      amount: 250,
-      merchantName: "ร้านข้าวมันไก่",
-      expenseDate: "2026-10-01",
-      category: "อาหาร",
-      paymentMethod: "เงินสด",
-      source: "line_receipt",
-      status: "pending",
-      note: null,
-      aiConfidence: 0.88,
-      createdAt: "2026-10-01T10:00:00.000Z",
-      updatedAt: "2026-10-01T10:00:00.000Z",
-    },
-    {
-      id: "44444444-4444-4444-4444-444444444444",
-      userId: "preview",
-      amount: 1290,
-      merchantName: "คาเฟ่มืดคม",
-      expenseDate: "2026-10-02",
-      category: "บันเทิง",
-      paymentMethod: "บัตร",
-      source: "line_receipt",
-      status: "pending",
-      note: null,
-      aiConfidence: 0.75,
-      createdAt: "2026-10-02T10:00:00.000Z",
-      updatedAt: "2026-10-02T10:00:00.000Z",
-    },
-  ]),
+  expenseSavedMessage({
+    id: "22222222-2222-2222-2222-222222222222",
+    userId: "preview",
+    amount: 185,
+    merchantName: "ร้านกาแฟอร่อยมาก",
+    expenseDate: new Date(Date.now() + 7 * 3600_000).toISOString().slice(0, 10),
+    category: "อาหาร",
+    paymentMethod: "พร้อมเพย์",
+    source: "line_text",
+    status: "confirmed",
+    note: null,
+    aiConfidence: null,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  }, "https://vaultessed.vercel.app"),
 ];
 
 // Dump the JSON for eyeballing/preview tools before pushing.
@@ -101,4 +82,4 @@ if (!response.ok) {
   console.error("push failed:", response.status, await response.text());
   process.exit(1);
 }
-console.log("✅ pushed /pending carousel preview (2 items)");
+console.log("✅ pushed hero-card preview (saved expense with illustration)");
