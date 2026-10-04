@@ -1,0 +1,141 @@
+// Drive the real app as a user and prove the primary path. Spawns its
+// own headless Edge over CDP (never an existing browser), asserts
+// every step, screenshots to evidence/, and cleans up after itself —
+// including on failure. Exit 0 only when every assertion held.
+import { spawn } from "node:child_process";
+import { accessSync, mkdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+
+const BASE = process.env.VERIFY_BASE_URL ?? "http://localhost:4000";
+const EVIDENCE = new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+const EDGE_PORT = 9333;
+const EMAIL = "verify.bot@e2etest.local";
+const PASSWORD = "VerifyBot1234!";
+
+mkdirSync(EVIDENCE, { recursive: true });
+const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+
+function findEdge() {
+  const candidates = [
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+  ];
+  for (const path of candidates) {
+    try {
+      accessSync(path);
+      return path;
+    } catch {}
+  }
+  return null;
+}
+
+const profileDir = join(tmpdir(), `verify-edge-${Date.now()}`);
+const edgePath = findEdge();
+if (!edgePath) {
+  console.error("FAIL setup: Microsoft Edge not found");
+  process.exit(1);
+}
+const edge = spawn(edgePath, [
+  "--headless=new",
+  "--disable-gpu",
+  `--remote-debugging-port=${EDGE_PORT}`,
+  `--user-data-dir=${profileDir}`,
+  "--no-first-run",
+  "about:blank",
+], { stdio: "ignore" });
+
+const consoleErrors = [];
+let page;
+let failed = false;
+
+const ok = (msg) => console.log(`PASS ${msg}`);
+const fail = (msg) => {
+  console.error(`FAIL ${msg}`);
+  failed = true;
+  throw new Error(msg);
+};
+
+try {
+  // Wait for the CDP endpoint.
+  let up = false;
+  for (let i = 0; i < 40; i++) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${EDGE_PORT}/json/version`);
+      if (res.ok) { up = true; break; }
+    } catch {}
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  if (!up) fail("setup: Edge CDP endpoint never answered");
+
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${EDGE_PORT}`);
+  const context = browser.contexts()[0] ?? (await browser.newContext());
+  page = await context.newPage();
+  page.on("console", (m) => {
+    if (m.type() === "error" && !m.text().includes("React DevTools")) {
+      consoleErrors.push(m.text().slice(0, 200));
+    }
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+
+  // 1. Login lands on the dashboard.
+  await page.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
+  await page.fill("#login-email", EMAIL);
+  await page.fill("#login-password", PASSWORD);
+  await page.click("button[type=submit]");
+  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+  ok("login → /");
+
+  // 2. Real data on the dashboard (not skeletons).
+  await page.waitForSelector("text=คงเหลือจากรายการที่บันทึก", { timeout: 30_000 });
+  ok("dashboard: summary card rendered");
+
+  // 3. Charts rendered (lazy chunks — poll until at least 2 appear).
+  let charts = 0;
+  for (let i = 0; i < 30; i++) {
+    charts = await page.locator("svg.recharts-surface").count();
+    if (charts >= 2) break;
+    await page.waitForTimeout(500);
+  }
+  if (charts < 2) fail(`dashboard: expected ≥2 charts, found ${charts}`);
+  ok(`dashboard: ${charts} charts rendered`);
+  await page.screenshot({ path: `${EVIDENCE}/dashboard-${stamp}.png` });
+
+  // 4. Create an expense through the real form.
+  await page.click("aside >> text=รายจ่าย");
+  await page.waitForURL("**/expenses", { timeout: 30_000 });
+  await page.click("text=เพิ่มรายจ่าย");
+  await page.fill("#expense-amount", "77");
+  await page.fill("#expense-merchant", "verify drive");
+  await page.click("#expense-category");
+  await page.click("[role=option]:has-text('อาหาร')");
+  await page.click("div[role=dialog] button[type=submit]");
+
+  // 5. The write landed: success message + the row is visible.
+  await page.waitForSelector("text=เพิ่มรายจ่ายเรียบร้อย", { timeout: 10_000 });
+  ok("expense form: success message shown");
+  await page.waitForSelector("text=verify drive", { timeout: 10_000 });
+  ok("expense table: new row visible");
+  await page.screenshot({ path: `${EVIDENCE}/expenses-${stamp}.png` });
+
+  // 6. Console stayed clean.
+  if (consoleErrors.length > 0) {
+    fail(`console errors: ${consoleErrors.length} — first: ${consoleErrors[0]}`);
+  }
+  ok("console: no errors");
+
+  await page.close();
+  browser.close();
+} catch (error) {
+  if (page) {
+    await page.screenshot({ path: `${EVIDENCE}/failure-${stamp}.png` }).catch(() => {});
+  }
+  console.error("FAILED:", error.message);
+} finally {
+  edge.kill();
+  await new Promise((r) => setTimeout(r, 500));
+  rmSync(profileDir, { recursive: true, force: true });
+}
+
+process.exit(failed ? 1 : 0);

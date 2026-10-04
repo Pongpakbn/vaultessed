@@ -1,0 +1,147 @@
+// Idempotent verify account: ensures the Supabase user exists with
+// the known password, is email-confirmed, has a profile name, and has
+// seed data for the current Bangkok month. Prints credentials JSON.
+// Never depends on hand-set passwords — it resets them via the admin
+// API when they drift.
+import { readFileSync } from "node:fs";
+
+const EMAIL = "verify.bot@e2etest.local";
+const PASSWORD = "VerifyBot1234!";
+const NAME = "ตัวตรวจสอบระบบ";
+
+const env = Object.fromEntries(
+  readFileSync(".env.local", "utf8")
+    .split("\n")
+    .filter((l) => l.includes("=") && !l.trim().startsWith("#"))
+    .map((l) => [
+      l.slice(0, l.indexOf("=")).trim(),
+      l.slice(l.indexOf("=") + 1).trim(),
+    ])
+);
+const BASE = env.NEXT_PUBLIC_SUPABASE_URL;
+const SERVICE = env.SUPABASE_SERVICE_ROLE_KEY;
+if (!BASE || !SERVICE) {
+  console.error("missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local");
+  process.exit(1);
+}
+const userHeaders = {
+  apikey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? SERVICE,
+  "Content-Type": "application/json",
+};
+const adminHeaders = {
+  apikey: SERVICE,
+  Authorization: `Bearer ${SERVICE}`,
+  "Content-Type": "application/json",
+};
+
+async function j(url, opts) {
+  const res = await fetch(url, opts);
+  const body = await res.json().catch(() => ({}));
+  return { res, body };
+}
+
+// 1. Sign-in with the known password?
+const signIn = await j(`${BASE}/auth/v1/token?grant_type=password`, {
+  method: "POST",
+  headers: userHeaders,
+  body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
+});
+if (signIn.res.ok) {
+  await seed(signIn.body.user.id);
+  console.log(JSON.stringify({ email: EMAIL, password: PASSWORD, userId: signIn.body.user.id, repaired: false }));
+  process.exit(0);
+}
+
+// 2. Otherwise create it (email_confirm: true — no email round-trip).
+const create = await j(`${BASE}/auth/v1/admin/users`, {
+  method: "POST",
+  headers: adminHeaders,
+  body: JSON.stringify({ email: EMAIL, password: PASSWORD, email_confirm: true, user_metadata: { display_name: NAME } }),
+});
+if (create.res.status === 201) {
+  await seed(create.body.id, create.res.ok);
+  console.log(JSON.stringify({ email: EMAIL, password: PASSWORD, userId: create.body.id, repaired: "created" }));
+  process.exit(0);
+}
+
+// 3. Exists but the password drifted → find id, reset password.
+const list = await j(`${BASE}/auth/v1/admin/users?per_page=1000`, { headers: adminHeaders });
+const found = list.body.users?.find((u) => u.email === EMAIL);
+if (!found) {
+  console.error("account lookup failed:", create.body, list.body);
+  process.exit(1);
+}
+const reset = await j(`${BASE}/auth/v1/admin/users/${found.id}`, {
+  method: "PUT",
+  headers: adminHeaders,
+  body: JSON.stringify({ password: PASSWORD, email_confirm: true }),
+});
+if (!reset.res.ok) {
+  console.error("password reset failed:", reset.body);
+  process.exit(1);
+}
+await seed(found.id, true);
+console.log(JSON.stringify({ email: EMAIL, password: PASSWORD, userId: found.id, repaired: "password" }));
+
+// Seed the current Bangkok month once (skips when data exists).
+// Column names mirror the app's own data-layer row types
+// (expenses.merchant_name, incomes.income_type — NOT guessed).
+async function seed(userId) {
+  await fetch(`${BASE}/rest/v1/profiles?id=eq.${userId}`, {
+    method: "PATCH",
+    headers: adminHeaders,
+    body: JSON.stringify({ display_name: NAME, starting_balance: 12000 }),
+  });
+
+  const existing = await j(
+    `${BASE}/rest/v1/expenses?select=id&user_id=eq.${userId}&limit=1`,
+    { headers: adminHeaders }
+  );
+  if (Array.isArray(existing.body) && existing.body.length > 0) return;
+
+  const bkk = new Date(Date.now() + 7 * 3600_000);
+  const month = bkk.toISOString().slice(0, 7);
+  const has = async (table) => {
+    const rows = await j(`${BASE}/rest/v1/${table}?select=id&user_id=eq.${userId}&limit=1`, { headers: adminHeaders });
+    return Array.isArray(rows.body) && rows.body.length > 0;
+  };
+  const post = async (table, rows) => {
+    const res = await fetch(`${BASE}/rest/v1/${table}`, {
+      method: "POST",
+      headers: { ...adminHeaders, Prefer: "return=minimal" },
+      body: JSON.stringify(rows),
+    });
+    if (!res.ok) {
+      console.error(`seed insert into ${table} failed:`, res.status, await res.text());
+      process.exit(1);
+    }
+  };
+  if (!(await has("incomes"))) await post("incomes", [{ user_id: userId, income_type: "เงินเดือน", source: "web", amount: 45000, income_date: `${month}-01` }]);
+  await post("expenses", [
+    ["อาหาร", 120, "ก๋วยเตี๋ยว", "confirmed", "เงินสด"],
+    ["เดินทาง", 45, "รถไฟฟ้า", "confirmed", "บัตร"],
+    ["อาหาร", 380, "ซูชิ", "confirmed", "โอนเงิน"],
+  ].map(([category, amount, merchant, status, payment], i) => ({
+    user_id: userId, category, amount, merchant_name: merchant,
+    expense_date: `${month}-0${i + 1}`, status, payment_method: payment, source: "web",
+  })));
+  if (!(await has("recurring_bills"))) await post("recurring_bills", [
+    { user_id: userId, name: "ค่าเช่าบ้าน", amount: 6500, due_day: 5, category: "ที่อยู่อาศัย", is_active: true },
+    { user_id: userId, name: "ค่ามือถือ", amount: 450, due_day: 12, category: "เดินทาง", is_active: true },
+  ]);
+  if (!(await has("budgets"))) await post("budgets", [
+    { user_id: userId, category: "อาหาร", amount: 8000, month_start: `${month}-01` },
+    { user_id: userId, category: "เดินทาง", amount: 3000, month_start: `${month}-01` },
+  ]);
+
+  // Prove the seed landed — an unchecked insert here once left the
+  // dashboard showing ฿0.00 while everything "passed".
+  const check = await j(
+    `${BASE}/rest/v1/expenses?select=id&user_id=eq.${userId}`,
+    { headers: adminHeaders }
+  );
+  if (!Array.isArray(check.body) || check.body.length === 0) {
+    console.error("seed verification failed: no expenses after insert");
+    process.exit(1);
+  }
+}
