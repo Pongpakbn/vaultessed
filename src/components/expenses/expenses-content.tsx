@@ -45,7 +45,12 @@ import { formatCurrency } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
 
-export function ExpensesContent() {
+export function ExpensesContent({
+  initialAddOpen = false,
+}: {
+  /** Set by /expenses?add=1 (the mobile quick-add FAB). */
+  initialAddOpen?: boolean;
+}) {
   const {
     mode,
     status,
@@ -62,7 +67,7 @@ export function ExpensesContent() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [statusFilter, setStatusFilter] = useState<ExpenseStatus | "all">("all");
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(initialAddOpen);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [deleting, setDeleting] = useState<Expense | null>(null);
 

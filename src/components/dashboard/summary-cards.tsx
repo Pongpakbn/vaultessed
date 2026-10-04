@@ -93,28 +93,9 @@ export function SummaryCards({
 }) {
   return (
     <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {/* 1 — รายรับเดือนนี้ */}
-      <StatCard
-        label="รายรับเดือนนี้"
-        amount={monthIncome}
-        icon={TrendingUp}
-        iconClass="bg-success-soft text-success-strong"
-        mock={incomeMock}
-        loading={incomeLoading}
-      />
-
-      {/* 2 — รายจ่ายเดือนนี้ (confirmed เท่านั้น) */}
-      <StatCard
-        label="รายจ่ายเดือนนี้"
-        amount={monthExpense}
-        icon={TrendingDown}
-        iconClass="bg-danger-soft text-danger"
-        mock={expenseMock}
-        loading={expenseLoading}
-      />
-
-      {/* 3 — คงเหลือจากรายการที่บันทึก (สูตรเบื้องต้น) */}
-      <div className="relative overflow-hidden rounded-xl bg-primary p-5 text-primary-foreground shadow-emphasis sm:col-span-2 lg:col-span-1">
+      {/* 1 — คงเหลือจากรายการที่บันทึก (สูตรเบื้องต้น) — the hero
+          comes FIRST: it is the number the user came for. */}
+      <div className="relative overflow-hidden rounded-xl bg-primary p-5 text-primary-foreground shadow-emphasis">
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -top-10 -right-10 size-36 rounded-full bg-white/10"
@@ -147,6 +128,26 @@ export function SummaryCards({
           </div>
         </div>
       </div>
+
+      {/* 2 — รายรับเดือนนี้ */}
+      <StatCard
+        label="รายรับเดือนนี้"
+        amount={monthIncome}
+        icon={TrendingUp}
+        iconClass="bg-success-soft text-success-strong"
+        mock={incomeMock}
+        loading={incomeLoading}
+      />
+
+      {/* 3 — รายจ่ายเดือนนี้ (confirmed เท่านั้น) */}
+      <StatCard
+        label="รายจ่ายเดือนนี้"
+        amount={monthExpense}
+        icon={TrendingDown}
+        iconClass="bg-danger-soft text-danger"
+        mock={expenseMock}
+        loading={expenseLoading}
+      />
     </div>
   );
 }

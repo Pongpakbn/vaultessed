@@ -6,6 +6,12 @@ export const metadata: Metadata = {
   title: "รายจ่าย",
 };
 
-export default function ExpensesPage() {
-  return <ExpensesContent />;
+// ?add=1 (the mobile quick-add FAB) opens the create form on arrival.
+export default async function ExpensesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ add?: string }>;
+}) {
+  const params = await searchParams;
+  return <ExpensesContent initialAddOpen={params.add === "1"} />;
 }

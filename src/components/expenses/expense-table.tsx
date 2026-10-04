@@ -44,8 +44,8 @@ export function ExpenseTable({
               <TableHead>ชื่อร้านค้า</TableHead>
               <TableHead>หมวดหมู่</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
-              <TableHead>วิธีชำระเงิน</TableHead>
-              <TableHead>แหล่งที่มา</TableHead>
+              <TableHead className="hidden xl:table-cell">วิธีชำระเงิน</TableHead>
+              <TableHead className="hidden xl:table-cell">แหล่งที่มา</TableHead>
               <TableHead>สถานะ</TableHead>
               <TableHead className="w-24 text-right">จัดการ</TableHead>
             </TableRow>
@@ -74,12 +74,12 @@ export function ExpenseTable({
                     −{formatCurrency(expense.amount)}
                   </span>
                 </TableCell>
-                <TableCell className="whitespace-nowrap">
+                <TableCell className="hidden whitespace-nowrap xl:table-cell">
                   {expense.paymentMethod ?? (
                     <span className="text-muted-foreground">—</span>
                   )}
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-muted-foreground">
+                <TableCell className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
                   {formatSource(expense.source)}
                 </TableCell>
                 <TableCell>

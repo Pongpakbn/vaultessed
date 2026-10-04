@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Wallet } from "lucide-react";
+import { Plus, Wallet } from "lucide-react";
 
 import { useFinance } from "@/components/providers/finance-provider";
 import { APP_NAME, isActivePath, NAV_ITEMS } from "@/lib/navigation";
@@ -11,10 +11,20 @@ import { cn } from "@/lib/utils";
 /**
  * Mobile chrome — a top header plus a fixed bottom navigation bar.
  * Hidden from the `lg` breakpoint up, where the Sidebar takes over.
+ *
+ * The bar carries the five destinations (settings lives behind the
+ * header avatar) and a floating "+" in its center: the one place a
+ * mobile thumb rests, spent on the most common action — recording an
+ * expense (/expenses?add=1 opens the form directly).
  */
 export function MobileNavigation() {
   const pathname = usePathname();
   const { profile } = useFinance();
+
+  const items = NAV_ITEMS.filter((item) => item.href !== "/settings");
+  // Five slots: two items, FAB, two items — keeps destinations even.
+  const left = items.slice(0, 2);
+  const right = items.slice(2, 4);
 
   return (
     <>
@@ -35,33 +45,56 @@ export function MobileNavigation() {
         </Link>
       </header>
 
-      {/* Bottom navigation */}
+      {/* Bottom navigation with a floating quick-add */}
       <nav
         className="fixed inset-x-0 bottom-0 z-40 border-t bg-card/95 backdrop-blur lg:hidden"
         aria-label="เมนูหลักบนมือถือ"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="grid grid-cols-6">
-          {NAV_ITEMS.map((item) => {
-            const active = isActivePath(pathname, item.href);
-            const Icon = item.icon;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "flex flex-col items-center gap-1 py-2 text-[10px] whitespace-nowrap transition-colors",
-                  active ? "text-primary" : "text-muted-foreground"
-                )}
-              >
-                <Icon className="size-5" />
-                {item.label}
-              </Link>
-            );
-          })}
+        <div className="relative grid grid-cols-5">
+          {left.map((item) => (
+            <NavItem key={item.href} item={item} pathname={pathname} />
+          ))}
+
+          <Link
+            href="/expenses?add=1"
+            aria-label="เพิ่มรายจ่าย"
+            className="flex flex-col items-center pb-2"
+          >
+            <span className="-mt-5 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-emphasis transition-transform active:scale-95">
+              <Plus className="size-6" />
+            </span>
+          </Link>
+
+          {right.map((item) => (
+            <NavItem key={item.href} item={item} pathname={pathname} />
+          ))}
         </div>
       </nav>
     </>
+  );
+}
+
+function NavItem({
+  item,
+  pathname,
+}: {
+  item: (typeof NAV_ITEMS)[number];
+  pathname: string;
+}) {
+  const active = isActivePath(pathname, item.href);
+  const Icon = item.icon;
+  return (
+    <Link
+      href={item.href}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "flex flex-col items-center gap-1 py-2 text-[10px] whitespace-nowrap transition-colors",
+        active ? "text-primary" : "text-muted-foreground"
+      )}
+    >
+      <Icon className="size-5" />
+      {item.label}
+    </Link>
   );
 }

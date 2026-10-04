@@ -101,6 +101,18 @@ function WidgetSkeleton({ className }: { className?: string }) {
   );
 }
 
+/** Slim note shown instead of a chart whose data is not there yet —
+ *  an honest hint beats an empty plot area. */
+function SparseChartNote({ className, text }: { className?: string; text: string }) {
+  return (
+    <Card className={cn("flex items-center justify-center", className)}>
+      <CardContent className="px-6 py-8 text-center">
+        <p className="text-sm text-muted-foreground">{text}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function DashboardPage() {
   const {
     mode,
@@ -251,10 +263,9 @@ export default function DashboardPage() {
           ) : null}
         </div>
       ) : (
-        <div className="mb-4 rounded-lg border border-primary/25 bg-primary-soft/50 px-4 py-3 text-sm text-primary-dark dark:text-primary-foreground/90">
-          แสดงข้อมูลจริงจากฐานข้อมูลของคุณ · ยอดรายจ่ายนับเฉพาะรายการที่{" "}
-          <span className="font-medium">ยืนยันแล้ว</span> เท่านั้น
-        </div>
+        <p className="mb-4 text-xs text-muted-foreground">
+          แสดงข้อมูลจริงจากฐานข้อมูลของคุณ · ยอดรายจ่ายนับเฉพาะรายการที่ยืนยันแล้วเท่านั้น
+        </p>
       )}
 
       {status === "error" ? (
@@ -298,14 +309,8 @@ export default function DashboardPage() {
       ) : null}
 
       <div className="space-y-6">
-        {/* Row 0 — safe to spend (pre-computed in the data layer) */}
-        <SafeToSpendCard
-          result={data?.safeToSpend ?? null}
-          calculatedAt={now}
-          loading={loading}
-        />
-
-        {/* Row 1 — month metrics */}
+        {/* Row 0 — month metrics. Numbers first; the safe-to-spend
+            setup nudge follows and stays out of the way. */}
         <SummaryCards
           monthIncome={data?.monthlyIncome ?? 0}
           monthExpense={data?.monthlyExpense ?? 0}
@@ -318,10 +323,23 @@ export default function DashboardPage() {
           balanceLoading={loading}
         />
 
+        {/* Row 1 — safe to spend (pre-computed in the data layer).
+            Unconfigured, it renders a slim invitation line. */}
+        <SafeToSpendCard
+          result={data?.safeToSpend ?? null}
+          calculatedAt={now}
+          loading={loading}
+        />
+
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
           {/* Row 2 — monthly comparison + category share */}
           {loading ? (
             <WidgetSkeleton className="md:col-span-2 lg:col-span-8" />
+          ) : monthlyData.length < 2 ? (
+            <SparseChartNote
+              className="md:col-span-2 lg:col-span-8"
+              text="กราฟเปรียบเทียบรายเดือนจะเริ่มแสดงเมื่อมีข้อมูลตั้งแต่ 2 เดือนขึ้นไป"
+            />
           ) : (
             <MonthlyIncomeExpenseChart
               data={monthlyData}
@@ -330,6 +348,11 @@ export default function DashboardPage() {
           )}
           {loading ? (
             <WidgetSkeleton className="md:col-span-2 lg:col-span-4" />
+          ) : (data?.categoryExpense ?? []).length === 0 ? (
+            <SparseChartNote
+              className="md:col-span-2 lg:col-span-4"
+              text="ยังไม่มีค่าใช้จ่ายในหมวดไหนเลยในเดือนนี้"
+            />
           ) : (
             <ExpenseByCategoryChart
               data={(data?.categoryExpense ?? []).map(
@@ -342,6 +365,11 @@ export default function DashboardPage() {
           {/* Row 3 — daily trend (current month), full width */}
           {loading ? (
             <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
+          ) : dailyData.every((point) => point.amount === 0) ? (
+            <SparseChartNote
+              className="md:col-span-2 lg:col-span-12"
+              text="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้ — เริ่มบันทึกแล้วกราฟจะขึ้นที่นี่"
+            />
           ) : (
             <DailyExpenseTrendChart
               data={dailyData}
@@ -370,6 +398,11 @@ export default function DashboardPage() {
           {/* Row 5 — cash flow (current month) + pending review */}
           {loading ? (
             <WidgetSkeleton className="md:col-span-2 lg:col-span-8" />
+          ) : cashFlowData.length === 0 ? (
+            <SparseChartNote
+              className="md:col-span-2 lg:col-span-8"
+              text="ยังไม่มีรายรับหรือรายจ่ายที่ยืนยันแล้วในเดือนนี้ — กราฟกระแสเงินสดจะขึ้นเองเมื่อเริ่มบันทึก"
+            />
           ) : (
             <CashFlowChart
               data={cashFlowData}
@@ -391,6 +424,11 @@ export default function DashboardPage() {
           {/* Row 6 — budget summary for the selected month */}
           {loading ? (
             <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
+          ) : (data?.budgetSummary ?? []).length === 0 ? (
+            <SparseChartNote
+              className="md:col-span-2 lg:col-span-12"
+              text="ยังไม่ได้ตั้งงบประมาณสำหรับเดือนนี้ — ตั้งได้ที่หน้างบประมาณ"
+            />
           ) : (
             <BudgetUsageChart
               data={(data?.budgetSummary ?? []).map((summary) => ({

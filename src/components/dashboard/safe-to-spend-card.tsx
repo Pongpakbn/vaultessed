@@ -56,6 +56,26 @@ export function SafeToSpendCard({
   const isSetup = !loading && r === null;
   const isLoading = loading && r === null;
 
+  // Unconfigured: a slim one-line invitation, not a full card — the
+  // setup state must not out-rank the user's actual numbers above it.
+  if (isSetup) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed px-4 py-2.5 text-sm text-muted-foreground">
+        <span className="inline-flex items-center gap-2">
+          <ShieldQuestion className="size-4 shrink-0" />
+          ยังไม่ได้ตั้งค่าข้อมูลการเงิน — ตั้งแล้วจะเห็นยอดที่ใช้ได้อย่างปลอดภัยตรงนี้
+        </span>
+        <Link
+          href="/settings/finance"
+          className="inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-1 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+        >
+          <Settings2 className="size-4" />
+          ตั้งค่า
+        </Link>
+      </div>
+    );
+  }
+
   return (
     <Card className="overflow-hidden">
       <CardContent className="space-y-4">
