@@ -1,0 +1,34 @@
+# CI — the same gate the repo runs locally, enforced on every push
+# and PR: typecheck, lint, unit tests, production build. No env vars
+# needed: without Supabase credentials the app builds in demo mode.
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run lint
+
+      - run: npm run test
+
+      - run: npm run build
+        env:
+          # The build never reads secrets (they are runtime-only);
+          # NEXT_PUBLIC_APP_URL only affects link text.
+          NEXT_PUBLIC_APP_URL: https://vaultessed.vercel.app
