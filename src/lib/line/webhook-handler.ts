@@ -794,7 +794,7 @@ async function handlePostbackEvent(
         userId
       );
       logEvent("expense_confirmed");
-      await safeReply(deps, replyToken, expenseConfirmedMessage(expense));
+      await safeReply(deps, replyToken, expenseConfirmedMessage(expense, deps.appUrl));
     } else if (parsed.action === "cancel") {
       const expense = await cancelPendingExpenseForLineUser(
         deps.supabase,

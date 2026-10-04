@@ -86,6 +86,13 @@ export type FlexComponent =
     }
   | { type: "separator"; margin?: string; color?: string }
   | {
+      type: "image";
+      url: string;
+      size?: "full" | "xs" | "sm" | "md" | "lg" | "xl" | "xxl";
+      aspectRatio?: string;
+      aspectMode?: "cover" | "fit";
+    }
+  | {
       type: "button";
       action: FlexAction;
       style?: "primary" | "secondary" | "link";
@@ -100,6 +107,7 @@ export type FlexComponent =
 export type FlexBubble = {
   type: "bubble";
   header?: { type: "box"; layout: "vertical" | "horizontal"; contents: FlexComponent[]; backgroundColor?: string; paddingTop?: string; paddingBottom?: string; paddingStart?: string; paddingEnd?: string };
+  hero?: { type: "image"; url: string; size: "full"; aspectRatio: string; aspectMode: "cover" | "fit" };
   body?: { type: "box"; layout: "vertical"; contents: FlexComponent[]; spacing?: string; paddingAll?: string };
   footer?: { type: "box"; layout: "vertical"; contents: FlexComponent[]; spacing?: string };
   styles?: { header?: { backgroundColor?: string; separator?: boolean }; footer?: { separator?: boolean } };
@@ -332,6 +340,17 @@ export function genericErrorMessage(): LineTextMessage {
 
 // ---------- Text expense ----------
 
+/** The user's add-expense illustration, served from the app itself. */
+function expenseHero(appUrl: string): NonNullable<FlexBubble["hero"]> {
+  return {
+    type: "image",
+    url: `${appUrl.replace(/\/+$/, "")}/line/add-expense.jpg`,
+    size: "full",
+    aspectRatio: "1024:683",
+    aspectMode: "cover",
+  };
+}
+
 /** Success card for a confirmed chat-typed expense. */
 export function expenseSavedMessage(expense: Expense, appUrl?: string): LineMessage {
   const footer = appUrl
@@ -345,6 +364,7 @@ export function expenseSavedMessage(expense: Expense, appUrl?: string): LineMess
     contents: {
       type: "bubble",
       header: flexHeader(FLEX.emerald, "✅ บันทึกรายจ่ายแล้ว", formatThaiDate(expense.expenseDate)),
+      ...(appUrl ? { hero: expenseHero(appUrl) } : {}),
       body: {
         type: "box",
         layout: "vertical",
@@ -441,13 +461,14 @@ export function invalidImageTypeMessage(): LineTextMessage {
 // ---------- Review actions ----------
 
 /** Final card after a successful confirm. */
-export function expenseConfirmedMessage(expense: Expense): LineMessage {
+export function expenseConfirmedMessage(expense: Expense, appUrl?: string): LineMessage {
   return {
     type: "flex",
     altText: "บันทึกรายจ่ายแล้ว",
     contents: {
       type: "bubble",
       header: flexHeader(FLEX.emerald, "✅ บันทึกรายจ่ายแล้ว", formatThaiDate(expense.expenseDate)),
+      ...(appUrl ? { hero: expenseHero(appUrl) } : {}),
       body: {
         type: "box",
         layout: "vertical",
