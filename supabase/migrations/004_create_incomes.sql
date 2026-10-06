@@ -5,7 +5,9 @@
 -- applied for expenses RLS and profiles.)
 --
 -- How to run: Supabase Dashboard → SQL Editor → paste → Run.
--- Run AFTER 001–003. Idempotent — safe to re-run.
+-- Run AFTER 001–003.
+-- ⚠ NOT safe to re-run: the drop table below deletes every row.
+--   Run once, on a project that has never had this table.
 --
 -- ⚠ Replaces the demo incomes table (text ids, user_id 'user-001').
 --   It was empty at migration time — nothing to migrate.
