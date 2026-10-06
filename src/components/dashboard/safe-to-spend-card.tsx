@@ -149,7 +149,7 @@ export function SafeToSpendCard({
         ) : r ? (
           <>
             <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-lg border bg-muted/40 p-3 text-sm sm:grid-cols-4">
-              <BreakdownItem label="ยอดเงินปัจจุบัน" amount={r.currentBalance} />
+              <BreakdownItem label="ยอดเงินโดยประมาณ" amount={r.liveBalance} />
               <BreakdownItem
                 label="รายรับที่คาดว่าจะเข้า"
                 amount={r.expectedIncome}
@@ -167,15 +167,29 @@ export function SafeToSpendCard({
               />
             </div>
             <p className="text-xs text-muted-foreground">
+              ยอดเงินโดยประมาณ = ยอดที่บันทึกไว้ {formatCurrency(r.currentBalance)} เมื่อ{" "}
+              {formatDate(toBangkokISODate(new Date(r.balanceAsOf)))}
+              {r.spentSinceBalance > 0
+                ? ` − ใช้ไปหลังจากนั้น ${formatCurrency(r.spentSinceBalance)}`
+                : ""}
+              {r.receivedSinceBalance > 0
+                ? ` + รับเข้าหลังจากนั้น ${formatCurrency(r.receivedSinceBalance)}`
+                : ""}
+              {" · "}
+              <Link href="/settings/finance" className="underline">
+                อัปเดตยอดจริง
+              </Link>
+            </p>
+            <p className="text-xs text-muted-foreground">
               {r.safeToSpend < 0
                 ? `ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรอง (${formatCurrency(
                     r.upcomingBills + r.safetyBuffer
                   )}) มากกว่าเงินที่มีและรายรับที่คาดว่าจะเข้า (${formatCurrency(
-                    r.currentBalance + r.expectedIncome
+                    r.liveBalance + r.expectedIncome
                   )}) — ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))}`
                 : `คำนวณเมื่อ ${formatDate(
                     toBangkokISODate(calculatedAt)
-                  )} · สูตร: เงินปัจจุบัน + รายรับที่คาดว่าจะเข้า − บิลที่กำลังจะถึง − เงินสำรอง`}
+                  )} · สูตร: ยอดเงินโดยประมาณ + รายรับที่คาดว่าจะเข้า − บิลที่กำลังจะถึง − เงินสำรอง`}
             </p>
           </>
         ) : null}

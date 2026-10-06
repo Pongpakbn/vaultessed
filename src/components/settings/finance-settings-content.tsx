@@ -1,9 +1,11 @@
 "use client";
 
 // Financial settings page (/settings/finance) — the manual inputs of
-// the safe-to-spend MVP. The breakdown is computed by the shared pure
-// function @/lib/finance/safe-to-spend (never inline in a component),
-// using the user's real recurring bills.
+// safe-to-spend. The breakdown is computed by the shared pure function
+// @/lib/finance/safe-to-spend (never inline in a component), using the
+// user's real bills and transactions. The balance field opens on the
+// LIVE balance (stated balance adjusted by later transactions), so
+// saving it unchanged restates the same number as of now.
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, PiggyBank, TriangleAlert } from "lucide-react";
@@ -23,15 +25,21 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  getFinancialSettings,
+  loadFinanceSnapshot,
+  type FinanceSnapshot,
+} from "@/lib/data/dashboard-core";
+import {
   isFinancialSettingsError,
   upsertFinancialSettings,
 } from "@/lib/data/financial-settings";
-import { getRecurringBills } from "@/lib/data/recurring-bills";
+import { toBangkokISODate } from "@/lib/finance-calc";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
-import { formatCurrency } from "@/lib/format";
-import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
-import type { FinancialSettings } from "@/types/finance";
+import { formatCurrency, formatDate } from "@/lib/format";
+import {
+  describeError,
+  getSupabaseBrowserClient,
+  isSupabaseConfigured,
+} from "@/lib/supabase/client";
 
 type FormErrors = {
   currentBalance?: string;
@@ -40,10 +48,12 @@ type FormErrors = {
   nextIncomeAmount?: string;
 };
 
-type Loaded = {
-  settings: FinancialSettings | null;
-  bills: Awaited<ReturnType<typeof getRecurringBills>>;
-};
+type Loaded = Pick<
+  FinanceSnapshot,
+  "financialSettings" | "safeToSpend" | "bills" | "expenses" | "incomes"
+>;
+
+const roundBaht = (amount: number) => Math.round(amount * 100) / 100;
 
 function settingsErrorMessage(error: unknown): string {
   if (isFinancialSettingsError(error)) {
@@ -73,15 +83,18 @@ export function FinanceSettingsContent() {
   useEffect(() => {
     if (!isSupabaseConfigured) return;
     let cancelled = false;
-    Promise.all([
-      getFinancialSettings(),
-      getRecurringBills(),
-    ])
-      .then(([settings, bills]) => {
+    const client = getSupabaseBrowserClient();
+    if (!client) return;
+    const now = new Date();
+    loadFinanceSnapshot(client, null, `${toBangkokISODate(now).slice(0, 7)}-01`, now)
+      .then((snapshot) => {
         if (cancelled) return;
-        setLoaded({ settings, bills });
+        setLoaded(snapshot);
+        const settings = snapshot.financialSettings;
         if (settings) {
-          setCurrentBalance(String(settings.currentBalance));
+          setCurrentBalance(
+            String(roundBaht(snapshot.safeToSpend?.liveBalance ?? settings.currentBalance))
+          );
           setSafetyBuffer(String(settings.safetyBuffer));
           setNextIncomeDate(settings.nextIncomeDate ?? "");
           setNextIncomeAmount(
@@ -106,21 +119,26 @@ export function FinanceSettingsContent() {
     return () => clearTimeout(timer);
   }, [savedAt]);
 
-  /** Live breakdown from the shared pure function (spec formula). */
+  /** What the dashboard will show right after saving: the typed
+   *  balance restated as of now. */
   const preview = useMemo(() => {
     if (!loaded) return null;
     const balance = Number(currentBalance);
     const buffer = Number(safetyBuffer);
     const incomeAmount = nextIncomeAmount.trim() ? Number(nextIncomeAmount) : null;
     if (Number.isNaN(balance) || Number.isNaN(buffer)) return null;
+    const now = new Date();
     return calculateSafeToSpend({
       currentBalance: balance,
+      balanceAsOf: now.toISOString(),
       safetyBuffer: Number.isNaN(buffer) ? 0 : buffer,
       nextIncomeDate: nextIncomeDate || null,
       nextIncomeAmount:
         incomeAmount != null && !Number.isNaN(incomeAmount) ? incomeAmount : null,
       bills: loaded.bills,
-      now: new Date(),
+      expenses: loaded.expenses,
+      incomes: loaded.incomes,
+      now,
     });
   }, [loaded, currentBalance, safetyBuffer, nextIncomeDate, nextIncomeAmount]);
 
@@ -136,8 +154,8 @@ export function FinanceSettingsContent() {
       : null;
 
     const nextErrors: FormErrors = {};
-    if (!currentBalance.trim() || Number.isNaN(balance) || balance < 0) {
-      nextErrors.currentBalance = "กรุณาระบุยอดเงินปัจจุบันเป็นตัวเลขตั้งแต่ 0 ขึ้นไป";
+    if (!currentBalance.trim() || Number.isNaN(balance)) {
+      nextErrors.currentBalance = "กรุณาระบุยอดเงินปัจจุบันเป็นตัวเลข";
     }
     if (!safetyBuffer.trim() || Number.isNaN(buffer) || buffer < 0) {
       nextErrors.safetyBuffer = "กรุณาระบุเงินสำรองขั้นต่ำเป็นตัวเลขตั้งแต่ 0 ขึ้นไป";
@@ -165,7 +183,7 @@ export function FinanceSettingsContent() {
         nextIncomeDate: nextIncomeDate || null,
         nextIncomeAmount: incomeAmount,
       });
-      setLoaded((prev) => (prev ? { ...prev, settings } : prev));
+      setLoaded((prev) => (prev ? { ...prev, financialSettings: settings } : prev));
       setSavedAt(Date.now());
     } catch (error) {
       setSaveError(settingsErrorMessage(error));
@@ -209,7 +227,7 @@ export function FinanceSettingsContent() {
               <CardHeader>
                 <CardTitle>ข้อมูลการเงินของคุณ</CardTitle>
                 <CardDescription>
-                  {loaded.settings
+                  {loaded.financialSettings
                     ? "แก้ไขข้อมูลแล้วกดบันทึก — ยอดใช้ได้อย่างปลอดภัยบนแดชบอร์ดจะอัปเดตตาม"
                     : "ยังไม่เคยตั้งค่า — กรอกข้อมูลเบื้องต้นเพื่อเริ่มใช้งาน"}
                 </CardDescription>
@@ -241,16 +259,24 @@ export function FinanceSettingsContent() {
                         id="current-balance"
                         type="number"
                         step="0.01"
-                        min="0"
                         inputMode="decimal"
                         placeholder="0.00"
                         value={currentBalance}
                         onChange={(event) => setCurrentBalance(event.target.value)}
                         aria-invalid={!!errors.currentBalance}
+                        aria-describedby="current-balance-hint"
                       />
                       {errors.currentBalance ? (
                         <p className="text-xs text-destructive">
                           {errors.currentBalance}
+                        </p>
+                      ) : null}
+                      {loaded.financialSettings ? (
+                        <p id="current-balance-hint" className="text-xs text-muted-foreground">
+                          ประมาณจากยอดที่บันทึกเมื่อ{" "}
+                          {formatDate(toBangkokISODate(new Date(loaded.financialSettings.balanceAsOf)))}{" "}
+                          หักรายจ่ายและบวกรายรับที่บันทึกหลังจากนั้น
+                          แก้ให้ตรงกับยอดในบัญชีจริงได้
                         </p>
                       ) : null}
                     </div>

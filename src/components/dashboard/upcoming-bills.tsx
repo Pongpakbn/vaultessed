@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarClock } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
 import type { UpcomingBill } from "@/lib/finance-calc";
@@ -15,12 +16,15 @@ function dueLabel(daysUntil: number): string {
   return `อีก ${daysUntil} วัน`;
 }
 
-/** Active bills sorted by their next due date. */
+/** Active bills sorted by their next unpaid due date. */
 export function UpcomingBills({
   bills,
+  onPay,
   className,
 }: {
   bills: UpcomingBill[];
+  /** Records this occurrence as paid; omitted in demo mode. */
+  onPay?: (bill: UpcomingBill) => void;
   className?: string;
 }) {
   const hasBills = bills.length > 0;
@@ -59,14 +63,26 @@ export function UpcomingBills({
                     <span className="text-sm font-semibold tabular-nums">
                       {formatCurrency(bill.amount)}
                     </span>
-                    <Badge
-                      variant="outline"
-                      className={cn(
-                        urgent && "border-warning/40 bg-warning-soft text-warning-strong"
-                      )}
-                    >
-                      {dueLabel(bill.daysUntil)}
-                    </Badge>
+                    <div className="flex items-center gap-1.5">
+                      <Badge
+                        variant="outline"
+                        className={cn(
+                          urgent && "border-warning/40 bg-warning-soft text-warning-strong"
+                        )}
+                      >
+                        {dueLabel(bill.daysUntil)}
+                      </Badge>
+                      {onPay ? (
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => onPay(bill)}
+                          aria-label={`บันทึกว่าจ่ายบิล ${bill.name} แล้ว`}
+                        >
+                          บันทึกจ่าย
+                        </Button>
+                      ) : null}
+                    </div>
                   </div>
                 </li>
               );

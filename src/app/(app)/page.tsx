@@ -36,10 +36,15 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { updateExpense } from "@/lib/data/expenses";
 import { getBudgetSummaries } from "@/lib/data/budgets";
+import {
+  isRecurringBillsError,
+  payRecurringBill,
+} from "@/lib/data/recurring-bills";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   categoryTotals,
   cashFlowSeries,
+  type UpcomingBill,
   dailyExpenseSeries,
   monthlySeries,
   recentMonthOptions,
@@ -132,6 +137,8 @@ export default function DashboardPage() {
   const [busyExpenseId, setBusyExpenseId] = useState<string | null>(null);
   /** Pending expense awaiting the cancel-confirmation dialog. */
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  /** Bill occurrence awaiting the "paid" confirmation dialog. */
+  const [payingBill, setPayingBill] = useState<UpcomingBill | null>(null);
   const now = useMemo(() => new Date(), []);
   const months = useMemo(() => recentMonthOptions(), []);
 
@@ -391,6 +398,7 @@ export default function DashboardPage() {
           ) : (
             <UpcomingBills
               bills={data?.upcomingBills ?? []}
+              onPay={mode === "real" ? setPayingBill : undefined}
               className="lg:col-span-6"
             />
           )}
@@ -441,6 +449,38 @@ export default function DashboardPage() {
           )}
         </div>
       </div>
+      {/* Paying records a confirmed expense dated today and marks the
+          occurrence paid; the full reload then shows the lower balance
+          and the bill's next due date. */}
+      <ConfirmDeleteDialog
+        open={payingBill !== null}
+        onOpenChange={(next) => {
+          if (!next) setPayingBill(null);
+        }}
+        title="บันทึกว่าจ่ายบิลแล้ว"
+        description={
+          payingBill
+            ? `บันทึกการจ่าย "${payingBill.name}" งวดวันที่ ${formatDate(
+                payingBill.nextDueDate
+              )} จำนวน ${formatCurrency(payingBill.amount)} เป็นรายจ่ายของวันนี้ แล้วบิลงวดนี้จะไม่ถูกนับเป็นบิลที่กำลังจะถึงอีก`
+            : ""
+        }
+        confirmLabel="บันทึกว่าจ่ายแล้ว"
+        busyLabel="กำลังบันทึก…"
+        onConfirm={async () => {
+          if (!payingBill) return;
+          setActionError(null);
+          try {
+            await payRecurringBill(payingBill.id, payingBill.nextDueDate);
+          } catch (error) {
+            setActionError(
+              isRecurringBillsError(error) ? error.message : expensesErrorMessage(error)
+            );
+            throw error; // keep the dialog open
+          }
+          retryLoad();
+        }}
+      />
       {/* Cancel needs confirmation — a cancelled expense is only
           recoverable by editing it back on /expenses. */}
       <ConfirmDeleteDialog
