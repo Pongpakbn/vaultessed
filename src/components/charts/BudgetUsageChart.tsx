@@ -36,7 +36,7 @@ import {
   CHART_TRACK,
   formatAxisTick,
 } from "@/lib/chart-theme";
-import { getBudgetStatus } from "@/lib/finance-calc";
+import { BUDGET_WARNING_PERCENT, getBudgetStatus } from "@/lib/finance-calc";
 import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -109,8 +109,8 @@ export function BudgetUsageChart({
       <CardHeader>
         <CardTitle>การใช้งบประมาณของแต่ละหมวด</CardTitle>
         <CardDescription>
-          แถบคือยอดที่ใช้ไปเทียบกับงบเต็ม — เขียว ต่ำกว่า 70% · เหลือง
-          70–100% · แดง เกินงบ
+          แถบคือยอดที่ใช้ไปเทียบกับงบเต็ม — เขียว ต่ำกว่า {BUDGET_WARNING_PERCENT}% · เหลือง
+          {BUDGET_WARNING_PERCENT}–100% · แดง เกินงบ
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -204,10 +204,14 @@ export function sortIncomesByDateDesc(incomes: Income[]): Income[] {
 
 export type BudgetStatus = "ok" | "warning" | "over";
 
-/** Budget health from usage percent: <70% ok, 70–100% warning, >100% over. */
+/** Usage at which a budget turns "warning" — on the web and in the
+ *  LINE budget alert alike. */
+export const BUDGET_WARNING_PERCENT = 80;
+
+/** Budget health from usage percent: under 80% ok, 80–100% warning, >100% over. */
 export function getBudgetStatus(usagePercent: number): BudgetStatus {
   if (usagePercent > 100) return "over";
-  if (usagePercent >= 70) return "warning";
+  if (usagePercent >= BUDGET_WARNING_PERCENT) return "warning";
   return "ok";
 }
 

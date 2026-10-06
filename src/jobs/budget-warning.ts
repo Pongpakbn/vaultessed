@@ -1,9 +1,10 @@
 // Budget-warning job — morning cron. For every enabled+linked user,
 // each budget of the CURRENT Bangkok month whose confirmed spending
-// reached BUDGET_WARNING_THRESHOLD_PERCENT (80%) or exceeded it gets
-// one push: category, budget, spent, remaining, and the near/over
-// status. period_key = "<month>:<category>" — one warning per
-// category per month, ever.
+// reached the warning level (getBudgetStatus: 80%, the same threshold
+// the web uses) gets a push: category, budget, spent, remaining, and
+// the near/over status. One push per level per category per month:
+// period_key "<month>:<category>" for the warning and
+// "<month>:<category>:over" once spending exceeds the budget.
 //
 // Spending per category comes from the dashboard snapshot
 // (categoryExpense — confirmed expenses only); budget rows come from
@@ -12,6 +13,7 @@
 import { loadFinanceSnapshot } from "@/lib/data/dashboard-core";
 import { getBudgetsForUser } from "@/lib/data/budgets";
 import { budgetWarningMessage } from "@/lib/line/messages";
+import { getBudgetStatus } from "@/lib/finance-calc";
 import { todayInBangkok } from "@/lib/dates";
 
 import {
@@ -20,9 +22,6 @@ import {
   type JobRunResult,
   type NotificationJobDeps,
 } from "./shared";
-
-/** Warn from this much of the budget used (inclusive). */
-export const BUDGET_WARNING_THRESHOLD_PERCENT = 80;
 
 export async function runBudgetWarning(
   deps: NotificationJobDeps
@@ -43,8 +42,8 @@ export async function runBudgetWarning(
         snapshot.categoryExpense.find(
           (entry) => entry.category === budget.category
         )?.total ?? 0;
-      const percentUsed = (spent / budget.amount) * 100;
-      if (percentUsed < BUDGET_WARNING_THRESHOLD_PERCENT) continue;
+      const status = getBudgetStatus((spent / budget.amount) * 100);
+      if (status === "ok") continue;
 
       await sendNotification(
         deps,
@@ -52,7 +51,12 @@ export async function runBudgetWarning(
           userId: account.userId,
           lineUserId: account.lineUserId,
           type: "budget_warning",
-          periodKey: `${monthKey}:${budget.category}`,
+          // One alert per level per month: the 80% warning keeps its
+          // original key, going over budget later earns a second one.
+          periodKey:
+            status === "over"
+              ? `${monthKey}:${budget.category}:over`
+              : `${monthKey}:${budget.category}`,
           message: budgetWarningMessage({
             category: budget.category,
             budgetAmount: budget.amount,

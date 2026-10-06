@@ -82,9 +82,8 @@ export type BudgetSummary = {
   budgetAmount: number;
   spentAmount: number;
   remainingAmount: number;
-  /** used / budget × 100 */
+  /** used / budget × 100 (health: getBudgetStatus in finance-calc) */
   percentageUsed: number;
-  status: "safe" | "warning" | "over";
 };
 
 export type Profile = {

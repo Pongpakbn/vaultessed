@@ -309,13 +309,6 @@ export async function deleteBudget(id: string): Promise<void> {
 
 // ---------- Aggregates ----------
 
-/** Status thresholds: <70% safe · 70–100% warning · >100% over. */
-function statusOf(percentageUsed: number): BudgetSummary["status"] {
-  if (percentageUsed > 100) return "over";
-  if (percentageUsed >= 70) return "warning";
-  return "safe";
-}
-
 /** Minimal expense shape the summary math reads. */
 type SpendRow = Pick<Expense, "category" | "amount" | "status" | "expenseDate">;
 
@@ -355,7 +348,6 @@ export function computeBudgetSummaries(
       spentAmount,
       remainingAmount: budget.amount - spentAmount,
       percentageUsed,
-      status: statusOf(percentageUsed),
     };
   });
 }
