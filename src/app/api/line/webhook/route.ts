@@ -19,13 +19,18 @@ import { after } from "next/server";
 
 import {
   LINE_SIGNATURE_HEADER,
+  LOADING_SECONDS,
   REPLY_BUDGET_MS,
   claimWebhookEvents,
   processLineEvents,
   verifyWebhookRequest,
   type LineWebhookDeps,
 } from "@/lib/line/webhook-handler";
-import { downloadMessageContent, replyMessage } from "@/lib/line/client";
+import {
+  downloadMessageContent,
+  replyMessage,
+  startLoadingAnimation,
+} from "@/lib/line/client";
 import { extractReceiptData } from "@/lib/ocr/receipt-ocr";
 import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
 
@@ -46,6 +51,8 @@ function buildWebhookDeps(receivedAt: number): LineWebhookDeps {
   }
   return {
     reply: (replyToken, messages) => replyMessage(replyToken, messages),
+    showLoading: (lineUserId) =>
+      startLoadingAnimation(lineUserId, LOADING_SECONDS),
     downloadContent: (messageId, timeoutMs) =>
       downloadMessageContent(messageId, { timeoutMs }),
     extractImage: (bytes, contentType, deadline) =>

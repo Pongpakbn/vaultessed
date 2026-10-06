@@ -224,10 +224,15 @@ export const REPLY_BUDGET_MS = 50_000;
 const REPLY_RESERVE_MS = 12_000;
 /** A receipt image is small; longer than this means LINE is struggling. */
 const IMAGE_DOWNLOAD_TIMEOUT_MS = 10_000;
+/** Typing animation length while a receipt is read: the whole reply
+ *  budget (LINE needs a multiple of 5). The reply clears it earlier. */
+export const LOADING_SECONDS = REPLY_BUDGET_MS / 1000;
 
 export type LineWebhookDeps = {
   /** Reply API wrapper. */
   reply: (replyToken: string, messages: LineMessage[]) => Promise<void>;
+  /** Shows the typing animation in the user's chat. */
+  showLoading: (lineUserId: string) => Promise<void>;
   /** Message Content API wrapper (image download). */
   downloadContent: (
     messageId: string,
@@ -701,6 +706,17 @@ async function handleImageMessage(
     logEvent("image_rejected_not_linked");
     await safeReply(deps, replyToken, notLinked(deps));
     return;
+  }
+
+  // Reading a slip takes seconds with nothing on screen, and users then
+  // resend it (a duplicate pending expense). The animation is cosmetic:
+  // a failure is logged and the slip is still read.
+  try {
+    await deps.showLoading(userId);
+  } catch (error) {
+    logEvent("loading_animation_failed", {
+      errorKind: isLineApiError(error) ? error.kind : "unknown",
+    });
   }
 
   // Time left for download + OCR, keeping room for the insert and the

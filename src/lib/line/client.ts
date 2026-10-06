@@ -55,6 +55,8 @@ export function isLineApiError(error: unknown): error is LineApiError {
 // ---------- Limits ----------
 
 export const REPLY_TIMEOUT_MS = 10_000;
+/** The animation is cosmetic; never wait long for it. */
+export const LOADING_TIMEOUT_MS = 3_000;
 export const CONTENT_TIMEOUT_MS = 30_000;
 
 /** Same cap the Discord bot applies to receipt attachments. */
@@ -198,6 +200,45 @@ export async function pushMessage(
     throw new LineApiError(
       "http_error",
       `LINE push failed (HTTP ${response.status})`
+    );
+  }
+}
+
+// ---------- Loading animation ----------
+
+/**
+ * Shows LINE's typing animation in a one-on-one chat until the account
+ * sends its next message or `seconds` (5–60, a multiple of 5) pass.
+ * It is not a message. Shown only while the user has the chat open.
+ */
+export async function startLoadingAnimation(
+  chatId: string,
+  seconds: number,
+  options: LineClientOptions & { env?: LineEnv } = {}
+): Promise<void> {
+  const env = options.env ?? getLineEnv();
+  if (!env) {
+    throw new LineApiError(
+      "not_configured",
+      "LINE_CHANNEL_ACCESS_TOKEN is not set — loading animation is unavailable"
+    );
+  }
+
+  const response = await fetchWithTimeout(
+    `${API_BASE}/chat/loading/start`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chatId, loadingSeconds: seconds }),
+    },
+    env.channelAccessToken,
+    { ...options, timeoutMs: options.timeoutMs ?? LOADING_TIMEOUT_MS }
+  );
+
+  if (!response.ok) {
+    throw new LineApiError(
+      "http_error",
+      `LINE loading animation failed (HTTP ${response.status})`
     );
   }
 }
