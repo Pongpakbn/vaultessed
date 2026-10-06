@@ -17,7 +17,12 @@ import type {
   LinePostbackEvent,
   LineWebhookEvent,
 } from "./webhook-events";
-import { ReceiptOcrError, type ReceiptExtraction } from "@/lib/ocr/receipt-ocr";
+import {
+  extractReceiptData,
+  ReceiptOcrError,
+  type ReceiptExtraction,
+  type ReceiptOcrProvider,
+} from "@/lib/ocr/receipt-ocr";
 import { LineApiError } from "./client";
 import type { LineMessage } from "./messages";
 
@@ -287,13 +292,8 @@ type DepsOverrides = {
   supabase?: SupabaseClient | null;
   supabaseConfig?: StubConfig;
   supabaseCalls?: SupabaseCalls;
-  extractImage?: (
-    bytes: Uint8Array,
-    contentType: string
-  ) => Promise<ReceiptExtraction>;
-  downloadContent?: (
-    messageId: string
-  ) => Promise<{ bytes: Uint8Array; contentType: string }>;
+  extractImage?: LineWebhookDeps["extractImage"];
+  downloadContent?: LineWebhookDeps["downloadContent"];
   reply?: LineWebhookDeps["reply"];
 };
 
@@ -328,6 +328,7 @@ function makeDeps(overrides: DepsOverrides = {}): {
         : makeSupabaseStub(overrides.supabaseConfig, supabaseCalls),
     appUrl: "http://localhost:4000",
     now: () => new Date("2026-10-02T03:00:00.000Z"),
+    deadline: Date.parse("2026-10-02T03:00:00.000Z") + 50_000,
   };
   return { deps, log, supabaseCalls };
 }
@@ -1183,5 +1184,73 @@ describe("processLineEvents — /pending", () => {
     });
     await processLineEvents([postbackEvent("menu:pending")], deps);
     expect(firstReplyText(log)).toContain("รอตรวจสอบ");
+  });
+});
+
+// ---------- Image time budget ----------
+// The route's function is killed at maxDuration (60s) and the event is
+// already claimed, so an image that overruns is lost with no reply.
+// Every image must be answered before deps.deadline.
+
+describe("processLineEvents — image time budget", () => {
+  afterEach(() => vi.useRealTimers());
+
+  const hangingProvider: ReceiptOcrProvider = {
+    name: "hanging",
+    extract: (_bytes, _type, { signal }) =>
+      new Promise((_resolve, reject) => {
+        signal.addEventListener("abort", () =>
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" }))
+        );
+      }),
+  };
+
+  /** Download that takes `ms`, or fails at the caller's timeout first. */
+  const slowDownload =
+    (ms: number): LineWebhookDeps["downloadContent"] =>
+    (_messageId, timeoutMs) =>
+      new Promise((resolve, reject) => {
+        setTimeout(
+          () =>
+            timeoutMs < ms
+              ? reject(new LineApiError("timeout", `no answer within ${timeoutMs}ms`))
+              : resolve({ bytes: new Uint8Array([1]), contentType: "image/jpeg" }),
+          Math.min(ms, timeoutMs)
+        );
+      });
+
+  async function replyDelayMs(downloadMs: number): Promise<{ delay: number; text: string }> {
+    vi.useFakeTimers({ now: new Date("2026-10-02T03:00:00.000Z") });
+    const start = Date.now();
+    let delay = -1;
+    const { deps, log } = makeDeps({
+      supabaseConfig: { profile: LINKED_PROFILE },
+      downloadContent: slowDownload(downloadMs),
+      extractImage: (bytes, contentType, deadline) =>
+        extractReceiptData(bytes, contentType, { provider: hangingProvider, deadline }),
+      reply: async () => {
+        delay = Date.now() - start;
+      },
+    });
+    deps.now = () => new Date();
+    deps.deadline = start + 50_000;
+
+    const run = processLineEvents([imageEvent()], deps);
+    await vi.advanceTimersByTimeAsync(180_000);
+    await run;
+    return { delay, text: firstReplyText(log) };
+  }
+
+  it("answers before the deadline when OCR hangs on every attempt", async () => {
+    const { delay, text } = await replyDelayMs(5_000);
+    expect(delay).toBeGreaterThanOrEqual(0);
+    expect(delay).toBeLessThanOrEqual(50_000);
+    expect(text).toContain("อ่านสลิปไม่สำเร็จ");
+  });
+
+  it("answers before the deadline when the image download is slow", async () => {
+    const { delay } = await replyDelayMs(29_000);
+    expect(delay).toBeGreaterThanOrEqual(0);
+    expect(delay).toBeLessThanOrEqual(50_000);
   });
 });
