@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import {
   categoryTotals,
   countableExpensesInMonth,
+  expenseListTotal,
   getBudgetStatus,
   incomesInMonth,
   isSameMonth,
@@ -105,6 +106,17 @@ describe("totals", () => {
     const result = countableExpensesInMonth(rows, new Date(2026, 8, 15));
     expect(result.map((r) => r.id)).toEqual(["a"]);
     expect(totalExpenses(result)).toBe(50);
+  });
+
+  it("expenseListTotal counts only confirmed rows under the 'all' filter", () => {
+    const rows = [
+      expense({ id: "a", amount: 1000 }),
+      expense({ id: "b", amount: 500, status: "pending" }),
+      expense({ id: "c", amount: 200, status: "cancelled" }),
+    ];
+    expect(expenseListTotal(rows, "all")).toEqual({ status: "confirmed", total: 1000 });
+    expect(expenseListTotal(rows, "pending")).toEqual({ status: "pending", total: 500 });
+    expect(expenseListTotal(rows, "cancelled")).toEqual({ status: "cancelled", total: 200 });
   });
 
   it("incomesInMonth filters to the month regardless of source", () => {

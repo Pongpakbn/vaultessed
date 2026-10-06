@@ -7,7 +7,12 @@
 // AND on the server (Vercel = UTC), and "today"/month boundaries must
 // not flip depending on the host.
 
-import type { Expense, Income, RecurringBill } from "@/types/finance";
+import type {
+  Expense,
+  ExpenseStatus,
+  Income,
+  RecurringBill,
+} from "@/types/finance";
 import { todayInBangkok } from "@/lib/dates";
 import { formatDayMonth, formatMonthLabel } from "@/lib/format";
 
@@ -62,6 +67,22 @@ export function countableExpensesInMonth(
 
 export function totalExpenses(expenses: Expense[]): number {
   return expenses.reduce((sum, e) => sum + e.amount, 0);
+}
+
+/**
+ * The total shown above a filtered expense list. Under "all" only
+ * confirmed rows count (the dashboard's rule); a single-status filter
+ * totals that status, so the label can say which one it is.
+ */
+export function expenseListTotal(
+  expenses: Expense[],
+  statusFilter: ExpenseStatus | "all"
+): { status: ExpenseStatus; total: number } {
+  const status = statusFilter === "all" ? "confirmed" : statusFilter;
+  return {
+    status,
+    total: totalExpenses(expenses.filter((e) => e.status === status)),
+  };
 }
 
 export function incomesInMonth(incomes: Income[], now: Date): Income[] {

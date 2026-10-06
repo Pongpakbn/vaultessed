@@ -40,8 +40,8 @@ import {
   updateExpense,
 } from "@/lib/data/expenses";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { sortExpensesByDateDesc } from "@/lib/finance-calc";
-import { formatCurrency } from "@/lib/format";
+import { expenseListTotal, sortExpensesByDateDesc } from "@/lib/finance-calc";
+import { formatCurrency, getStatusLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
 
@@ -89,7 +89,7 @@ export function ExpensesContent({
     );
   }, [expenses, search, category, statusFilter]);
 
-  const filteredTotal = filtered.reduce((sum, e) => sum + e.amount, 0);
+  const listTotal = expenseListTotal(filtered, statusFilter);
 
   function resetFilters() {
     setSearch("");
@@ -238,9 +238,10 @@ export function ExpensesContent({
       ) : filtered.length > 0 ? (
         <>
           <p className="mb-2 text-sm text-muted-foreground">
-            พบ {filtered.length} รายการ · ยอดรวม{" "}
+            พบ {filtered.length} รายการ · ยอดรวม (
+            {getStatusLabel(listTotal.status)}){" "}
             <span className="font-medium text-foreground">
-              {formatCurrency(filteredTotal)}
+              {formatCurrency(listTotal.total)}
             </span>
           </p>
           <ExpenseTable
