@@ -2,11 +2,12 @@
 //
 // profiles.line_user_id is server-managed (012): the web session can
 // never write it directly. Linking works by pairing code — the signed-
-// in user issues a short-lived 6-digit code (their own session writes
-// it to line_link_codes), then sends "/link <code>" from LINE; the
-// webhook consumes the code on the service-role connection. Possession
-// of a live code is the proof of ownership, so no identity can be
-// claimed from outside.
+// in user asks the server for a short-lived 6-digit code (issued on the
+// service-role connection; 016 gives the web session no access to
+// line_link_codes, so nobody can pick their own code or expiry), then
+// sends "/link <code>" from LINE; the webhook consumes the code on the
+// same service-role connection. Possession of a live code is the proof
+// of ownership, so no identity can be claimed from outside.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
@@ -71,8 +72,9 @@ function randomCode(): string {
 }
 
 /**
- * Issues (or replaces) the signed-in user's pairing code. Returns the
- * code and its expiry for display.
+ * Issues (or replaces) a user's pairing code. `supabase` must be the
+ * service-role client and `userId` the session-verified user. Returns
+ * the code and its expiry for display.
  */
 export async function createLineLinkCode(
   supabase: SupabaseClient,

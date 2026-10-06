@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { createLineLinkCode, isLineLinkError } from "@/lib/data/line-link";
 import { captureException } from "@/lib/monitoring";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
 
 export async function POST() {
   let supabase = null;
@@ -32,7 +33,12 @@ export async function POST() {
   }
 
   try {
-    const { code, expiresAt } = await createLineLinkCode(supabase, user.id);
+    // Migration 016 revokes line_link_codes from the authenticated role:
+    // the code and its expiry are server-issued, never user-written.
+    const { code, expiresAt } = await createLineLinkCode(
+      getSupabaseServiceRoleClient(),
+      user.id
+    );
     return NextResponse.json({ ok: true, code, expiresAt: expiresAt.toISOString() });
   } catch (error) {
     await captureException(error, { path: "line_link_code" });
