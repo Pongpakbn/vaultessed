@@ -566,6 +566,23 @@ describe("runBudgetWarning", () => {
     expect(state.pushes[0].text).toContain("เกินงบประมาณ");
   });
 
+  it("warns again when a category already warned at 80% goes over budget", async () => {
+    const state = freshState();
+    await runBudgetWarning(makeDeps(OCTOBER, state, MORNING)); // 4300/5000 = 86%
+
+    const overBudget = {
+      ...OCTOBER,
+      budgets: [{ id: "bud-1", category: "อาหาร", monthStart: "2026-10-01", amount: 4000 }],
+    };
+    const second = await runBudgetWarning(makeDeps(overBudget, state, MORNING));
+    const third = await runBudgetWarning(makeDeps(overBudget, state, MORNING));
+
+    expect(second.sent).toBe(1); // 4300/4000 = 107%
+    expect(state.pushes[1].text).toContain("เกินงบประมาณ");
+    expect(state.log[1]).toMatchObject({ period_key: "2026-10:อาหาร:over" });
+    expect(third.sent).toBe(0); // the over alert is sent once too
+  });
+
   it("is idempotent per category per month", async () => {
     const state = freshState();
     const deps = makeDeps(OCTOBER, state, MORNING);
