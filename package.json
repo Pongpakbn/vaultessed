@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "db": "node scripts/supabase.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.8.0",
@@ -26,12 +27,13 @@
   "devDependencies": {
     "@napi-rs/canvas": "^1.0.10",
     "@tailwindcss/postcss": "^4",
-    "shadcn": "^4.21.0",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.3.6",
+    "shadcn": "^4.21.0",
+    "supabase": "^2.120.0",
     "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^3.2.7"
