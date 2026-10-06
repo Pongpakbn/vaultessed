@@ -82,17 +82,21 @@ export type LineClientOptions = {
   timeoutMs?: number;
 };
 
-async function fetchWithTimeout(
+/** The timeout covers `read` too: a body that trickles in counts
+ *  against the same budget as the headers. */
+async function fetchWithTimeout<T = Response>(
   url: string,
   init: RequestInit,
   accessToken: string,
-  options: LineClientOptions
-): Promise<Response> {
+  options: LineClientOptions,
+  read: (response: Response) => Promise<T> = async (response) =>
+    response as T
+): Promise<T> {
   const doFetch = options.fetch ?? fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? 10_000);
   try {
-    return await doFetch(url, {
+    const response = await doFetch(url, {
       ...init,
       signal: controller.signal,
       headers: {
@@ -100,6 +104,7 @@ async function fetchWithTimeout(
         Authorization: `Bearer ${accessToken}`,
       },
     });
+    return await read(response);
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
       throw new LineApiError(
@@ -224,13 +229,16 @@ export async function downloadMessageContent(
     );
   }
 
-  const response = await fetchWithTimeout(
+  return fetchWithTimeout(
     `${DATA_API_BASE}/message/${encodeURIComponent(messageId)}/content`,
     { method: "GET" },
     env.channelAccessToken,
-    { ...options, timeoutMs: options.timeoutMs ?? CONTENT_TIMEOUT_MS }
+    { ...options, timeoutMs: options.timeoutMs ?? CONTENT_TIMEOUT_MS },
+    (response) => readImage(response)
   );
+}
 
+async function readImage(response: Response): Promise<LineMessageContent> {
   if (!response.ok) {
     throw new LineApiError(
       "http_error",

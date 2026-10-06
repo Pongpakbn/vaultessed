@@ -84,6 +84,8 @@ export function isReceiptOcrError(
 export const OCR_TIMEOUT_MS = 30_000;
 /** One retry — never more (free-tier quota friendly). */
 export const OCR_RETRIES = 1;
+/** An attempt with less time than this left is not started. */
+const MIN_OCR_ATTEMPT_MS = 5_000;
 
 const MAX_MERCHANT_LENGTH = 100;
 const MAX_PAYMENT_METHOD_LENGTH = 30;
@@ -164,6 +166,9 @@ export type ExtractOptions = {
   provider?: ReceiptOcrProvider;
   timeoutMs?: number;
   retries?: number;
+  /** Epoch ms by which OCR must give up, retries included. Attempts are
+   *  shortened to fit and skipped once too little time is left. */
+  deadline?: number;
 };
 
 /**
@@ -186,8 +191,18 @@ export async function extractReceiptData(
   );
 
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    const attemptMs = Math.min(
+      timeoutMs,
+      (options.deadline ?? Infinity) - Date.now()
+    );
+    if (attemptMs < MIN_OCR_ATTEMPT_MS) {
+      if (attempt === 1) {
+        lastError = new ReceiptOcrError("timeout", "no time left for OCR");
+      }
+      break;
+    }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const timer = setTimeout(() => controller.abort(), attemptMs);
     try {
       const raw = await provider.extract(imageBuffer, contentType, {
         signal: controller.signal,
@@ -201,7 +216,7 @@ export async function extractReceiptData(
       if (error instanceof Error && error.name === "AbortError") {
         lastError = new ReceiptOcrError(
           "timeout",
-          `OCR did not finish within ${timeoutMs}ms`
+          `OCR did not finish within ${attemptMs}ms`
         );
         continue;
       }

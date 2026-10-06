@@ -19,6 +19,7 @@ import { after } from "next/server";
 
 import {
   LINE_SIGNATURE_HEADER,
+  REPLY_BUDGET_MS,
   claimWebhookEvents,
   processLineEvents,
   verifyWebhookRequest,
@@ -30,12 +31,13 @@ import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
 
 // Webhook code uses Node crypto and Buffer — pin the Node runtime.
 export const runtime = "nodejs";
-// The 200 goes out immediately; this budget covers the after() work
-// (image download + OCR worst case ~60s) on serverless platforms.
+// The 200 goes out immediately; this budget covers the after() work.
+// Image handling is held to REPLY_BUDGET_MS (50s) inside it, so every
+// event is answered before the platform kills the function.
 export const maxDuration = 60;
 
 /** Real dependencies; tests drive processLineEvents with fakes. */
-function buildWebhookDeps(): LineWebhookDeps {
+function buildWebhookDeps(receivedAt: number): LineWebhookDeps {
   let supabase: ReturnType<typeof getSupabaseServiceRoleClient> | null = null;
   try {
     supabase = getSupabaseServiceRoleClient();
@@ -44,16 +46,19 @@ function buildWebhookDeps(): LineWebhookDeps {
   }
   return {
     reply: (replyToken, messages) => replyMessage(replyToken, messages),
-    downloadContent: (messageId) => downloadMessageContent(messageId),
-    extractImage: (bytes, contentType) =>
-      extractReceiptData(bytes, contentType),
+    downloadContent: (messageId, timeoutMs) =>
+      downloadMessageContent(messageId, { timeoutMs }),
+    extractImage: (bytes, contentType, deadline) =>
+      extractReceiptData(bytes, contentType, { deadline }),
     supabase,
     appUrl: process.env.NEXT_PUBLIC_APP_URL?.trim() ?? "",
     now: () => new Date(),
+    deadline: receivedAt + REPLY_BUDGET_MS,
   };
 }
 
 export async function POST(request: Request): Promise<Response> {
+  const receivedAt = Date.now();
   // Raw body first — the signature is computed over these exact bytes.
   const rawBody = await request.text();
   const signature = request.headers.get(LINE_SIGNATURE_HEADER);
@@ -64,7 +69,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   if (check.events.length > 0) {
-    const deps = buildWebhookDeps();
+    const deps = buildWebhookDeps(receivedAt);
     // Claim before the 200 goes out: overlapping redeliveries then
     // race on the webhook_event_log primary key and one wins.
     const claimed = await claimWebhookEvents(deps.supabase, check.events);

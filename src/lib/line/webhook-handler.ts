@@ -214,23 +214,38 @@ export async function claimWebhookEvents(
 
 // ---------- Async processing half ----------
 
+/**
+ * Every reply must be sent this long after the request arrived. The
+ * route's maxDuration is 60s and the event is already claimed by then,
+ * so work that overruns is killed with no reply and never retried.
+ */
+export const REPLY_BUDGET_MS = 50_000;
+/** Kept free at the end of the budget for the insert and the reply. */
+const REPLY_RESERVE_MS = 12_000;
+/** A receipt image is small; longer than this means LINE is struggling. */
+const IMAGE_DOWNLOAD_TIMEOUT_MS = 10_000;
+
 export type LineWebhookDeps = {
   /** Reply API wrapper. */
   reply: (replyToken: string, messages: LineMessage[]) => Promise<void>;
   /** Message Content API wrapper (image download). */
   downloadContent: (
-    messageId: string
+    messageId: string,
+    timeoutMs: number
   ) => Promise<{ bytes: Uint8Array; contentType: string }>;
-  /** OCR orchestrator. */
+  /** OCR orchestrator; must give up by `deadline` (epoch ms). */
   extractImage: (
     bytes: Uint8Array,
-    contentType: string
+    contentType: string,
+    deadline: number
   ) => Promise<ReceiptExtraction>;
   /** Service-role client; null when Supabase env is missing. */
   supabase: SupabaseClient | null;
   /** Public app URL for linking instructions. */
   appUrl: string;
   now: () => Date;
+  /** Epoch ms by which every reply of this request must be sent. */
+  deadline: number;
 };
 
 /** Reply that never throws — a dead reply token must not kill the loop. */
@@ -688,10 +703,23 @@ async function handleImageMessage(
     return;
   }
 
+  // Time left for download + OCR, keeping room for the insert and the
+  // reply. A batch shares one deadline, so a late image may get none.
+  const workDeadline = deps.deadline - REPLY_RESERVE_MS;
+  const downloadMs = Math.min(
+    IMAGE_DOWNLOAD_TIMEOUT_MS,
+    workDeadline - deps.now().getTime()
+  );
+  if (downloadMs <= 0) {
+    logEvent("image_skipped_no_time");
+    await safeReply(deps, replyToken, ocrFailedMessage());
+    return;
+  }
+
   // 2. Download the content (memory only — dropped after OCR).
   let content: { bytes: Uint8Array; contentType: string };
   try {
-    content = await deps.downloadContent(messageId);
+    content = await deps.downloadContent(messageId, downloadMs);
   } catch (error) {
     if (isLineApiError(error) && error.kind === "bad_content") {
       logEvent("image_rejected_bad_content");
@@ -713,7 +741,11 @@ async function handleImageMessage(
   const ocrStartedAt = Date.now();
   logEvent("ocr_started");
   try {
-    extraction = await deps.extractImage(content.bytes, content.contentType);
+    extraction = await deps.extractImage(
+      content.bytes,
+      content.contentType,
+      workDeadline
+    );
   } catch (error) {
     const kind = isReceiptOcrError(error) ? error.kind : "unknown";
     logEvent("ocr_failed", {
