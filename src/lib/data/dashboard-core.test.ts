@@ -173,8 +173,12 @@ describe("loadFinanceSnapshot", () => {
     expect(snap.upcomingBills.map((b) => b.name)).toEqual(["ค่าไฟ"]);
     expect(snap.upcomingBills[0].nextDueDate).toBe("2026-10-28");
     expect(snap.safeToSpend).not.toBeNull();
-    // 10000 + 45000 (income ahead) − 800 (bill in window) − 2000 (buffer)
-    expect(snap.safeToSpend?.safeToSpend).toBe(52200);
+    // No balance_as_of in the fixture → updated_at (1 Jan) stands in, so
+    // every later transaction adjusts the stated 10000:
+    //   − 120 − 80 (confirmed) + 45000 + 3000 (incomes) = live 57800
+    //   + 45000 (income ahead) − 800 (bill in window) − 2000 (buffer)
+    expect(snap.safeToSpend?.liveBalance).toBe(57800);
+    expect(snap.safeToSpend?.safeToSpend).toBe(100000);
   });
 
   it("returns null safe-to-spend when settings are not set up (empty state, no fake numbers)", async () => {

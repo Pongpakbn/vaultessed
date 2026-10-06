@@ -45,6 +45,7 @@ type FinancialSettingsRow = {
   id: string;
   user_id: string;
   current_balance: number | string;
+  balance_as_of: string;
   safety_buffer: number | string;
   next_income_date: string | null;
   next_income_amount: number | string | null;
@@ -57,6 +58,7 @@ function mapRow(row: FinancialSettingsRow): FinancialSettings {
     id: row.id,
     userId: row.user_id,
     currentBalance: Number(row.current_balance),
+    balanceAsOf: row.balance_as_of,
     safetyBuffer: Number(row.safety_buffer),
     nextIncomeDate: row.next_income_date,
     nextIncomeAmount:
@@ -79,15 +81,14 @@ export type FinancialSettingsInput = {
 function assertValid(input: FinancialSettingsInput): void {
   if (
     typeof input.currentBalance !== "number" ||
-    !Number.isFinite(input.currentBalance) ||
-    input.currentBalance < 0
+    !Number.isFinite(input.currentBalance)
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "ยอดเงินปัจจุบันต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป"
+      "ยอดเงินปัจจุบันต้องเป็นตัวเลข"
     );
   }
-  if (input.currentBalance > MAX_SETTINGS_AMOUNT) {
+  if (Math.abs(input.currentBalance) > MAX_SETTINGS_AMOUNT) {
     // numeric(12,2) caps at 9,999,999,999.99 — over that, Postgres
     // rejects the row and the failure used to masquerade as a
     // connection error.
@@ -178,7 +179,9 @@ export async function getFinancialSettings(): Promise<FinancialSettings | null> 
 
 /**
  * Creates or updates the signed-in user's single settings row
- * (upsert scoped to their own user_id — never anyone else's).
+ * (upsert scoped to their own user_id — never anyone else's). Saving
+ * restates the balance as of now: transactions recorded before this
+ * moment stop adjusting it.
  */
 export async function upsertFinancialSettings(
   input: FinancialSettingsInput
@@ -192,6 +195,7 @@ export async function upsertFinancialSettings(
       {
         user_id: userId,
         current_balance: input.currentBalance,
+        balance_as_of: new Date().toISOString(),
         safety_buffer: input.safetyBuffer,
         next_income_date: input.nextIncomeDate ?? null,
         next_income_amount: input.nextIncomeAmount ?? null,

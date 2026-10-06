@@ -43,6 +43,7 @@ type RecurringBillRow = {
   due_day: number;
   category: string;
   is_active: boolean;
+  last_paid_due_date?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -51,6 +52,8 @@ type FinancialSettingsRow = {
   id: string;
   user_id: string;
   current_balance: number | string;
+  /** Missing on rows read before migration 017 — updated_at stands in. */
+  balance_as_of?: string | null;
   safety_buffer: number | string;
   next_income_date: string | null;
   next_income_amount: number | string | null;
@@ -156,6 +159,7 @@ export async function loadFinanceSnapshot(
     dueDay: row.due_day,
     category: row.category,
     isActive: row.is_active,
+    lastPaidDueDate: row.last_paid_due_date ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
@@ -165,6 +169,7 @@ export async function loadFinanceSnapshot(
         id: settingsResult.id,
         userId: settingsResult.user_id,
         currentBalance: Number(settingsResult.current_balance),
+        balanceAsOf: settingsResult.balance_as_of ?? settingsResult.updated_at,
         safetyBuffer: Number(settingsResult.safety_buffer),
         nextIncomeDate: settingsResult.next_income_date,
         nextIncomeAmount:
@@ -206,10 +211,13 @@ export async function loadFinanceSnapshot(
     safeToSpend: financialSettings
       ? calculateSafeToSpend({
           currentBalance: financialSettings.currentBalance,
+          balanceAsOf: financialSettings.balanceAsOf,
           safetyBuffer: financialSettings.safetyBuffer,
           nextIncomeDate: financialSettings.nextIncomeDate,
           nextIncomeAmount: financialSettings.nextIncomeAmount,
           bills,
+          expenses,
+          incomes,
           now,
         })
       : null,

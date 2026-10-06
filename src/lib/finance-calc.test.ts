@@ -183,6 +183,16 @@ describe("bill due dates", () => {
     );
   });
 
+  it("nextDueDateISO skips occurrences already marked paid", () => {
+    const now = new Date(2026, 8, 10);
+    expect(nextDueDateISO(bill({ dueDay: 20, lastPaidDueDate: "2026-09-20" }), now)).toBe(
+      "2026-10-20"
+    );
+    expect(nextDueDateISO(bill({ dueDay: 20, lastPaidDueDate: "2026-08-20" }), now)).toBe(
+      "2026-09-20"
+    );
+  });
+
   it("nextDueDateISO clamps day 31 to shorter months (Feb → 28/29)", () => {
     // "On/after today": during February, day 31 lands on month-end.
     expect(nextDueDateISO(bill({ dueDay: 31 }), new Date(2027, 1, 10))).toBe(

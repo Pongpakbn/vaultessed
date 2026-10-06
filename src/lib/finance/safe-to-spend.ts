@@ -1,43 +1,50 @@
 // Safe-to-spend — a PURE function, no I/O, no React, no AI: given the
-// user's manual settings, their recurring bills, and "now", it returns
-// a fully explainable breakdown. Deterministic → unit-testable.
+// user's settings, recurring bills, recorded transactions and "now", it
+// returns a fully explainable breakdown. Deterministic → unit-testable.
 //
-// Formula (spec):
-//   safeToSpend = currentBalance + expectedIncome − upcomingBills − safetyBuffer
+// Formula:
+//   liveBalance = currentBalance − spentSinceBalance + receivedSinceBalance
+//   safeToSpend = liveBalance + expectedIncome − upcomingBills − safetyBuffer
 //
 // The value is NOT clamped: a negative result is shown as-is so the
 // shortfall explains itself; status is then "at_risk".
 //
-// Window rules (chosen to be precise and testable):
-//   • expectedIncome counts nextIncomeAmount only when its date is
-//     still ahead (>= today); a passed date contributes 0.
-//   • upcomingBills sums ACTIVE bills whose NEXT due date falls in
-//     [today, windowEnd], where windowEnd = next income date (when
-//     known and ahead) or the last day of the current month otherwise.
-//     Next-due-date computation clamps due_day 29–31 to short months.
+// Rules (chosen to be precise and testable):
+//   • currentBalance is what the user stated at balanceAsOf. A
+//     transaction adjusts it when it is dated after that Bangkok day,
+//     or dated that same day and recorded after the statement. An
+//     older-dated entry recorded later was already in the stated
+//     balance. Expenses count only when confirmed.
+//   • expectedIncome counts nextIncomeAmount while its date is still
+//     ahead (>= today) and no income dated on/after it is recorded yet;
+//     once recorded it lives in receivedSinceBalance instead.
+//   • upcomingBills sums EVERY unpaid due date of each active bill in
+//     [today, windowEnd], where windowEnd = the next income date (when
+//     it counts) or the last day of the current month otherwise.
 
 import {
   bangkokEndOfMonthISO,
-  nextDueDateISO,
+  billDueDatesISO,
   toBangkokISODate,
 } from "@/lib/finance-calc";
-import type { SafeToSpendResult } from "@/types/finance";
-
-/** The bill fields the calculation needs (keeps tests lightweight). */
-export type SafeToSpendBill = {
-  amount: number;
-  /** Day of month, 1–31 */
-  dueDay: number;
-  isActive: boolean;
-};
+import type {
+  Expense,
+  Income,
+  RecurringBill,
+  SafeToSpendResult,
+} from "@/types/finance";
 
 export type SafeToSpendInput = {
   currentBalance: number;
+  /** ISO datetime the balance was stated. */
+  balanceAsOf: string;
   safetyBuffer: number;
   /** ISO date (YYYY-MM-DD) or null when not set. */
   nextIncomeDate: string | null;
   nextIncomeAmount: number | null;
-  bills: SafeToSpendBill[];
+  bills: Pick<RecurringBill, "amount" | "dueDay" | "isActive" | "lastPaidDueDate">[];
+  expenses: Pick<Expense, "amount" | "status" | "expenseDate" | "createdAt">[];
+  incomes: Pick<Income, "amount" | "incomeDate" | "createdAt">[];
   /** Injected clock — pass explicitly for deterministic tests. */
   now: Date;
 };
@@ -47,20 +54,48 @@ export type SafeToSpendInput = {
  * outputs, no side effects.
  */
 export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult {
-  const { currentBalance, safetyBuffer, nextIncomeDate, nextIncomeAmount, bills, now } =
-    input;
+  const {
+    currentBalance,
+    balanceAsOf,
+    safetyBuffer,
+    nextIncomeDate,
+    nextIncomeAmount,
+    bills,
+    expenses,
+    incomes,
+    now,
+  } = input;
 
   const today = toBangkokISODate(now);
+  const statedAt = Date.parse(balanceAsOf);
+  const statedDay = toBangkokISODate(new Date(statedAt));
+  const afterStatement = (date: string, createdAt: string) =>
+    date > statedDay || (date === statedDay && Date.parse(createdAt) > statedAt);
 
-  // Income that has not arrived yet counts; a passed date does not.
+  let spentSinceBalance = 0;
+  for (const expense of expenses) {
+    if (
+      expense.status === "confirmed" &&
+      afterStatement(expense.expenseDate, expense.createdAt)
+    ) {
+      spentSinceBalance += expense.amount;
+    }
+  }
+  let receivedSinceBalance = 0;
+  for (const income of incomes) {
+    if (afterStatement(income.incomeDate, income.createdAt)) {
+      receivedSinceBalance += income.amount;
+    }
+  }
+  const liveBalance = currentBalance - spentSinceBalance + receivedSinceBalance;
+
   const incomeAhead =
     nextIncomeDate != null &&
     nextIncomeAmount != null &&
-    nextIncomeDate >= today;
+    nextIncomeDate >= today &&
+    !incomes.some((income) => income.incomeDate >= nextIncomeDate);
   const expectedIncome = incomeAhead ? nextIncomeAmount : 0;
 
-  // Window: until the next income date if it lies ahead, otherwise the
-  // rest of the current month.
   const windowEnd =
     incomeAhead && nextIncomeDate != null
       ? nextIncomeDate
@@ -69,25 +104,10 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
   let upcomingBills = 0;
   for (const bill of bills) {
     if (!bill.isActive) continue;
-    const dueDate = nextDueDateISO(
-      {
-        id: "b",
-        userId: "u",
-        name: "",
-        amount: bill.amount,
-        dueDay: bill.dueDay,
-        category: "",
-        isActive: bill.isActive,
-      },
-      now
-    );
-    if (dueDate >= today && dueDate <= windowEnd) {
-      upcomingBills += bill.amount;
-    }
+    upcomingBills += billDueDatesISO(bill, today, windowEnd).length * bill.amount;
   }
 
-  const safeToSpend =
-    currentBalance + expectedIncome - upcomingBills - safetyBuffer;
+  const safeToSpend = liveBalance + expectedIncome - upcomingBills - safetyBuffer;
 
   const status: SafeToSpendResult["status"] =
     safeToSpend < 0
@@ -98,6 +118,10 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
 
   return {
     currentBalance,
+    balanceAsOf,
+    spentSinceBalance,
+    receivedSinceBalance,
+    liveBalance,
     expectedIncome,
     upcomingBills,
     safetyBuffer,

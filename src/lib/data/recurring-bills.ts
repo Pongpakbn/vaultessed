@@ -19,9 +19,9 @@ import {
   describeError,
   SUPABASE_NOT_CONFIGURED_MESSAGE,
 } from "@/lib/supabase/env";
-import { upcomingBills, type UpcomingBill } from "@/lib/finance-calc";
 import { MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
-import type { BillInput, RecurringBill } from "@/types/finance";
+import { mapRow as mapExpenseRow, type ExpenseRow } from "@/lib/data/expenses-core";
+import type { BillInput, Expense, RecurringBill } from "@/types/finance";
 
 // ---------- Errors ----------
 
@@ -60,6 +60,7 @@ type RecurringBillRow = {
   due_day: number;
   category: string;
   is_active: boolean;
+  last_paid_due_date: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -83,6 +84,7 @@ function mapRow(row: RecurringBillRow): RecurringBill {
     dueDay: row.due_day,
     category: row.category,
     isActive: row.is_active,
+    lastPaidDueDate: row.last_paid_due_date,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -289,20 +291,35 @@ export async function deleteRecurringBill(id: string): Promise<void> {
   }
 }
 
-// ---------- Aggregates ----------
+// ---------- Payments ----------
 
 /**
- * Active bills sorted by how soon they are due (limit items), computed
- * with the shared finance-calc rules:
- *   • due day still ahead this month → this month
- *   • due day already passed → next month's occurrence
- *   • months without day 29/30/31 → clamped to the month's last day
- * Pass `now` explicitly for deterministic results.
+ * Pays one occurrence of a bill: records it as a confirmed expense and
+ * marks that due date (and every earlier one) paid, in one database
+ * transaction (pay_recurring_bill, migration 017). Paying the same
+ * occurrence twice fails with "already_paid" instead of a second
+ * expense.
  */
-export async function getUpcomingBills(
-  now: Date = new Date(),
-  limit = 4
-): Promise<UpcomingBill[]> {
-  const bills = await getRecurringBills();
-  return upcomingBills(bills, now, limit);
+export async function payRecurringBill(
+  id: string,
+  dueDate: string
+): Promise<Expense> {
+  const { supabase } = await requireAuthContext();
+  const { data, error } = await supabase.rpc("pay_recurring_bill", {
+    p_bill_id: id,
+    p_due_date: dueDate,
+  });
+  if (error) {
+    if (error.message.includes("already_paid")) {
+      throw new RecurringBillsError("invalid_input", "บิลงวดนี้บันทึกว่าจ่ายแล้ว");
+    }
+    if (error.message.includes("bill_not_found")) {
+      throw new RecurringBillsError(
+        "not_found",
+        "Recurring bill not found (or not owned by the current user)"
+      );
+    }
+    throw toRecurringBillsError(error);
+  }
+  return mapExpenseRow(data as ExpenseRow);
 }

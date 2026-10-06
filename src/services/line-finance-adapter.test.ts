@@ -686,7 +686,8 @@ describe("getMonthlySummaryForLine", () => {
     expect(snap?.monthlyIncome).toBe(45000);
     expect(snap?.monthlyExpense).toBe(120); // confirmed only
     expect(snap?.pendingExpenses).toHaveLength(1);
-    expect(snap?.safeToSpend?.safeToSpend).toBe(52200);
+    // 10000 stated 1 Jan − 120 + 45000 since, + 45000 ahead − 800 − 2000
+    expect(snap?.safeToSpend?.safeToSpend).toBe(97080);
   });
 
   it("returns null (not an error) when not linked", async () => {

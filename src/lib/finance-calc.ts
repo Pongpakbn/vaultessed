@@ -126,18 +126,43 @@ export function bangkokEndOfMonthISO(now: Date): string {
   return `${year}-${pad2(monthIndex + 1)}-${pad2(daysInMonth(year, monthIndex))}`;
 }
 
-/** Next occurrence of a bill on/after today (Bangkok calendar); dueDay is clamped to the month length. */
-export function nextDueDateISO(bill: RecurringBill, now: Date): string {
-  const { year, monthIndex, day } = bkkParts(now);
-  if (bill.dueDay < day) {
-    const nextMonth = new Date(Date.UTC(year, monthIndex + 1, 1));
-    const ny = nextMonth.getUTCFullYear();
-    const nm = nextMonth.getUTCMonth();
-    const due = Math.min(bill.dueDay, daysInMonth(ny, nm));
-    return `${ny}-${pad2(nm + 1)}-${pad2(due)}`;
+type BillSchedule = Pick<RecurringBill, "dueDay" | "lastPaidDueDate">;
+
+/** The bill's due date in a month; dueDay is clamped to the month length. */
+function dueDateInMonth(year: number, monthIndex: number, dueDay: number): string {
+  const month = new Date(Date.UTC(year, monthIndex, 1));
+  const y = month.getUTCFullYear();
+  const m = month.getUTCMonth();
+  return `${y}-${pad2(m + 1)}-${pad2(Math.min(dueDay, daysInMonth(y, m)))}`;
+}
+
+function isPaid(bill: BillSchedule, dueISO: string): boolean {
+  return bill.lastPaidDueDate != null && dueISO <= bill.lastPaidDueDate;
+}
+
+/** Every unpaid due date of the bill within [fromISO, toISO]. */
+export function billDueDatesISO(
+  bill: BillSchedule,
+  fromISO: string,
+  toISO: string
+): string[] {
+  const [year, month] = fromISO.split("-").map(Number);
+  const dates: string[] = [];
+  for (let offset = 0; ; offset++) {
+    const due = dueDateInMonth(year, month - 1 + offset, bill.dueDay);
+    if (due > toISO) return dates;
+    if (due >= fromISO && !isPaid(bill, due)) dates.push(due);
   }
-  const due = Math.min(bill.dueDay, daysInMonth(year, monthIndex));
-  return `${year}-${pad2(monthIndex + 1)}-${pad2(due)}`;
+}
+
+/** Next unpaid occurrence of a bill on/after today (Bangkok calendar). */
+export function nextDueDateISO(bill: BillSchedule, now: Date): string {
+  const { year, monthIndex } = bkkParts(now);
+  const today = toBangkokISODate(now);
+  for (let offset = 0; ; offset++) {
+    const due = dueDateInMonth(year, monthIndex + offset, bill.dueDay);
+    if (due >= today && !isPaid(bill, due)) return due;
+  }
 }
 
 function daysBetween(fromISO: string, toISO: string): number {

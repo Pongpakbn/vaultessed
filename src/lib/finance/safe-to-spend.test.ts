@@ -10,10 +10,13 @@ const NOW = new Date(2026, 8, 29); // 2026-09-29 (September has 30 days)
 function input(overrides: Partial<Parameters<typeof calculateSafeToSpend>[0]> = {}) {
   return {
     currentBalance: 0,
+    balanceAsOf: NOW.toISOString(),
     safetyBuffer: 0,
     nextIncomeDate: null,
     nextIncomeAmount: null,
     bills: [],
+    expenses: [],
+    incomes: [],
     now: NOW,
     ...overrides,
   };
@@ -109,6 +112,10 @@ describe("calculateSafeToSpend", () => {
     const result = calculateSafeToSpend(input());
     expect(result).toEqual({
       currentBalance: 0,
+      balanceAsOf: NOW.toISOString(),
+      spentSinceBalance: 0,
+      receivedSinceBalance: 0,
+      liveBalance: 0,
       expectedIncome: 0,
       upcomingBills: 0,
       safetyBuffer: 0,
@@ -208,5 +215,104 @@ describe("calculateSafeToSpend", () => {
       })
     );
     expect(result.upcomingBills).toBe(300);
+  });
+});
+
+describe("calculateSafeToSpend — live balance and bill payments", () => {
+  // Balance of 30,000 stated on 1 Oct 2026 at 10:00 Bangkok.
+  const STATED = "2026-10-01T03:00:00.000Z";
+  const at = (bangkok: string) => new Date(`${bangkok}+07:00`).toISOString();
+  const spent = (amount: number, expenseDate: string, createdAt: string, status: "confirmed" | "pending" | "cancelled" = "confirmed") =>
+    ({ amount, status, expenseDate, createdAt });
+
+  it("adjusts the stated balance by transactions recorded after it, not before", () => {
+    const result = calculateSafeToSpend(
+      input({
+        currentBalance: 30000,
+        balanceAsOf: STATED,
+        now: new Date(at("2026-10-05T12:00:00")),
+        expenses: [
+          spent(100, "2026-09-30", at("2026-10-01T11:00:00")), // older date, already in the balance
+          spent(200, "2026-10-01", at("2026-10-01T09:00:00")), // same day, recorded before the statement
+          spent(300, "2026-10-01", at("2026-10-01T12:00:00")), // same day, recorded after → counts
+          spent(400, "2026-10-03", at("2026-10-03T08:00:00")), // later day → counts
+          spent(500, "2026-10-03", at("2026-10-03T08:00:00"), "pending"),
+          spent(600, "2026-10-03", at("2026-10-03T08:00:00"), "cancelled"),
+        ],
+        incomes: [{ amount: 1000, incomeDate: "2026-10-02", createdAt: at("2026-10-02T09:00:00") }],
+      })
+    );
+    expect(result.spentSinceBalance).toBe(700);
+    expect(result.receivedSinceBalance).toBe(1000);
+    expect(result.liveBalance).toBe(30300);
+    expect(result.safeToSpend).toBe(30300);
+  });
+
+  it("stops counting the expected income once an income dated on/after it is recorded", () => {
+    const base = {
+      currentBalance: 1000,
+      balanceAsOf: STATED,
+      nextIncomeDate: "2026-10-15",
+      nextIncomeAmount: 10000,
+      now: new Date(at("2026-10-15T12:00:00")),
+    };
+    expect(calculateSafeToSpend(input(base)).safeToSpend).toBe(11000);
+    const salaryRecorded = calculateSafeToSpend(
+      input({
+        ...base,
+        incomes: [{ amount: 10000, incomeDate: "2026-10-15", createdAt: at("2026-10-15T09:00:00") }],
+      })
+    );
+    expect(salaryRecorded.expectedIncome).toBe(0);
+    expect(salaryRecorded.receivedSinceBalance).toBe(10000);
+    expect(salaryRecorded.safeToSpend).toBe(11000);
+  });
+
+  it("counts every occurrence of a bill before the next income", () => {
+    const result = calculateSafeToSpend(
+      input({
+        currentBalance: 50000,
+        balanceAsOf: STATED,
+        nextIncomeDate: "2026-11-19",
+        nextIncomeAmount: 10000,
+        bills: [{ amount: 8000, dueDay: 10, isActive: true }], // 10 Oct and 10 Nov
+        now: new Date(at("2026-10-05T12:00:00")),
+      })
+    );
+    expect(result.upcomingBills).toBe(16000);
+  });
+
+  it("skips occurrences up to the last paid due date", () => {
+    const result = calculateSafeToSpend(
+      input({
+        currentBalance: 50000,
+        balanceAsOf: STATED,
+        nextIncomeDate: "2026-11-19",
+        nextIncomeAmount: 10000,
+        bills: [{ amount: 8000, dueDay: 10, isActive: true, lastPaidDueDate: "2026-10-10" }],
+        now: new Date(at("2026-10-05T12:00:00")),
+      })
+    );
+    expect(result.upcomingBills).toBe(8000);
+  });
+
+  it("audit case: 30,000 stated, 4,250 spent since, 10,000 due on the 15th", () => {
+    const result = calculateSafeToSpend(
+      input({
+        currentBalance: 30000,
+        balanceAsOf: STATED,
+        safetyBuffer: 3000,
+        nextIncomeDate: "2026-10-15",
+        nextIncomeAmount: 10000,
+        bills: [
+          { amount: 8000, dueDay: 10, isActive: true },
+          { amount: 3000, dueDay: 12, isActive: true },
+        ],
+        expenses: [spent(4250, "2026-10-03", at("2026-10-03T08:00:00"))],
+        now: new Date(at("2026-10-05T12:00:00")),
+      })
+    );
+    // 30,000 − 4,250 + 10,000 − 11,000 − 3,000
+    expect(result.safeToSpend).toBe(21750);
   });
 });

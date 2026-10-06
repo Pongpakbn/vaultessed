@@ -53,6 +53,9 @@ export type RecurringBill = {
   dueDay: number;
   category: string;
   isActive: boolean;
+  /** Due date (YYYY-MM-DD) of the newest occurrence marked paid; that
+   *  occurrence and every earlier one no longer count as upcoming. */
+  lastPaidDueDate?: string | null;
   /** ISO datetime — set by the DB (DB rows only; mock rows omit it). */
   createdAt?: string;
   /** ISO datetime — set by the DB trigger on every update (DB rows only). */
@@ -96,7 +99,10 @@ export type Profile = {
 export type FinancialSettings = {
   id: string;
   userId: string;
+  /** The balance the user stated at balanceAsOf (may be negative). */
   currentBalance: number;
+  /** ISO datetime the balance was stated; later transactions adjust it. */
+  balanceAsOf: string;
   safetyBuffer: number;
   /** ISO date (YYYY-MM-DD) or null when not set. */
   nextIncomeDate: string | null;
@@ -107,7 +113,14 @@ export type FinancialSettings = {
 
 /** Breakdown of the safe-to-spend computation (all in THB). */
 export type SafeToSpendResult = {
+  /** The stated balance and when it was stated. */
   currentBalance: number;
+  balanceAsOf: string;
+  /** Confirmed expenses / incomes recorded after balanceAsOf. */
+  spentSinceBalance: number;
+  receivedSinceBalance: number;
+  /** currentBalance − spentSinceBalance + receivedSinceBalance. */
+  liveBalance: number;
   expectedIncome: number;
   upcomingBills: number;
   safetyBuffer: number;
