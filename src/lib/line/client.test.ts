@@ -9,6 +9,7 @@ import {
   isLineApiError,
   MAX_IMAGE_BYTES,
   replyMessage,
+  startLoadingAnimation,
 } from "./client";
 
 const ENV = {
@@ -191,5 +192,31 @@ describe("downloadMessageContent", () => {
     ).rejects.toSatisfy((error: unknown) =>
       isLineApiError(error) && error.kind === "http_error"
     );
+  });
+});
+
+describe("startLoadingAnimation", () => {
+  it("asks LINE to show the typing animation in the user's chat", async () => {
+    const captured: CapturedRequest[] = [];
+    await startLoadingAnimation("U123", 50, {
+      fetch: fakeFetch(captured, () => jsonResponse({}, 202)),
+      env: ENV,
+    });
+    expect(captured).toHaveLength(1);
+    expect(captured[0].url).toBe("https://api.line.me/v2/bot/chat/loading/start");
+    expect(captured[0].init.method).toBe("POST");
+    expect(JSON.parse(String(captured[0].init.body))).toEqual({
+      chatId: "U123",
+      loadingSeconds: 50,
+    });
+  });
+
+  it("throws a typed http_error when LINE refuses", async () => {
+    await expect(
+      startLoadingAnimation("U123", 50, {
+        fetch: fakeFetch([], () => jsonResponse({}, 400)),
+        env: ENV,
+      })
+    ).rejects.toSatisfy((error) => isLineApiError(error) && error.kind === "http_error");
   });
 });

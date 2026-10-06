@@ -284,6 +284,8 @@ const EXTRACTION: ReceiptExtraction = {
 
 type DepsLog = {
   replies: { replyToken: string; messages: LineMessage[] }[];
+  /** LINE user ids the loading animation was shown to. */
+  loading: string[];
   downloads: string[];
   extractions: { byteLength: number; contentType: string }[];
 };
@@ -295,6 +297,7 @@ type DepsOverrides = {
   extractImage?: LineWebhookDeps["extractImage"];
   downloadContent?: LineWebhookDeps["downloadContent"];
   reply?: LineWebhookDeps["reply"];
+  showLoading?: LineWebhookDeps["showLoading"];
 };
 
 function makeDeps(overrides: DepsOverrides = {}): {
@@ -302,13 +305,17 @@ function makeDeps(overrides: DepsOverrides = {}): {
   log: DepsLog;
   supabaseCalls: SupabaseCalls;
 } {
-  const log: DepsLog = { replies: [], downloads: [], extractions: [] };
+  const log: DepsLog = { replies: [], loading: [], downloads: [], extractions: [] };
   const supabaseCalls =
     overrides.supabaseCalls ?? { inserts: [], updates: [], prefsUpserts: [] };
   const deps: LineWebhookDeps = {
     reply: async (replyToken, messages) => {
       log.replies.push({ replyToken, messages });
       await overrides.reply?.(replyToken, messages);
+    },
+    showLoading: async (lineUserId) => {
+      log.loading.push(lineUserId);
+      await overrides.showLoading?.(lineUserId);
     },
     downloadContent:
       overrides.downloadContent ??
@@ -1252,5 +1259,52 @@ describe("processLineEvents — image time budget", () => {
     const { delay } = await replyDelayMs(29_000);
     expect(delay).toBeGreaterThanOrEqual(0);
     expect(delay).toBeLessThanOrEqual(50_000);
+  });
+});
+
+// ---------- Loading animation while a receipt is read ----------
+// OCR takes seconds with nothing on screen; users then resend the same
+// slip and get a duplicate pending expense.
+
+describe("processLineEvents — loading animation", () => {
+  it("shows it to a linked user before downloading the image", async () => {
+    const order: string[] = [];
+    const { deps, log } = makeDeps({
+      supabaseConfig: { profile: LINKED_PROFILE },
+      showLoading: async () => {
+        order.push("loading");
+      },
+      downloadContent: async () => {
+        order.push("download");
+        return { bytes: new Uint8Array([1]), contentType: "image/jpeg" };
+      },
+    });
+
+    await processLineEvents([imageEvent("U123")], deps);
+
+    expect(log.loading).toEqual(["U123"]);
+    expect(order).toEqual(["loading", "download"]);
+  });
+
+  it("does not show it to an unlinked user", async () => {
+    const { deps, log } = makeDeps({ supabaseConfig: { profile: null } });
+
+    await processLineEvents([imageEvent()], deps);
+
+    expect(log.loading).toEqual([]);
+  });
+
+  it("still reads the receipt when the animation request fails", async () => {
+    const { deps, log, supabaseCalls } = makeDeps({
+      supabaseConfig: { profile: LINKED_PROFILE },
+      showLoading: async () => {
+        throw new LineApiError("http_error", "LINE loading failed (HTTP 500)");
+      },
+    });
+
+    await processLineEvents([imageEvent()], deps);
+
+    expect(supabaseCalls.inserts).toHaveLength(1);
+    expect(log.replies).toHaveLength(1);
   });
 });
