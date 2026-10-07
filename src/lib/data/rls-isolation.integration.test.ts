@@ -142,6 +142,30 @@ describe.skipIf(!enabled)("RLS isolation (live database)", () => {
     }
   );
 
+  it("signed-in users cannot call the service-only bill payment", async () => {
+    const { error } = await b.client.rpc("pay_recurring_bill_for_user", {
+      p_user_id: a.id,
+      p_bill_id: rowOfA.recurring_bills,
+      p_due_date: "2026-10-05",
+      p_source: "web",
+    });
+    expect(error?.code).toBe("42501");
+  });
+
+  it("B cannot pay A's bill through the web RPC; A can", async () => {
+    const asB = await b.client.rpc("pay_recurring_bill", {
+      p_bill_id: rowOfA.recurring_bills,
+      p_due_date: "2026-10-05",
+    });
+    expect(asB.error?.message).toContain("bill_not_found");
+    const asA = await a.client.rpc("pay_recurring_bill", {
+      p_bill_id: rowOfA.recurring_bills,
+      p_due_date: "2026-10-05",
+    });
+    expect(asA.error).toBeNull();
+    expect(asA.data).toMatchObject({ user_id: a.id, source: "web", status: "confirmed" });
+  });
+
   it("B cannot read A's notification log", async () => {
     const { data: log, error } = await admin
       .from("notification_logs")
