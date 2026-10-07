@@ -89,9 +89,6 @@ export type BudgetSummary = {
 export type Profile = {
   id: string;
   displayName: string;
-  currency: string;
-  /** Opening balance the user set — all balance math starts here. */
-  startingBalance: number;
 };
 
 /** Manual safe-to-spend inputs, one row per user (no bank connection). */

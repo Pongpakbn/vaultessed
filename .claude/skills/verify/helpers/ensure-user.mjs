@@ -90,7 +90,7 @@ async function seed(userId) {
   await fetch(`${BASE}/rest/v1/profiles?id=eq.${userId}`, {
     method: "PATCH",
     headers: adminHeaders,
-    body: JSON.stringify({ display_name: NAME, starting_balance: 12000 }),
+    body: JSON.stringify({ display_name: NAME }),
   });
 
   const existing = await j(

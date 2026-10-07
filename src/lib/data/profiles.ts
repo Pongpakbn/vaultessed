@@ -36,8 +36,6 @@ export class ProfileError extends Error {
 type ProfileRow = {
   id: string;
   display_name: string;
-  currency: string;
-  starting_balance: number | string | null;
   discord_user_id: string | null;
   created_at: string;
   updated_at: string;
@@ -47,9 +45,6 @@ function mapRow(row: ProfileRow): Profile {
   return {
     id: row.id,
     displayName: row.display_name,
-    currency: row.currency,
-    startingBalance:
-      row.starting_balance != null ? Number(row.starting_balance) : 30_000,
   };
 }
 
@@ -133,27 +128,13 @@ export async function ensureProfile(): Promise<Profile> {
  * authenticated user's id — never a client-supplied one).
  */
 export async function updateProfileRow(
-  changes: Partial<Pick<Profile, "displayName" | "currency" | "startingBalance">>
+  changes: Pick<Profile, "displayName">
 ): Promise<Profile> {
   const { supabase, user } = await requireAuthContext();
 
-  const payload: {
-    display_name?: string;
-    currency?: string;
-    starting_balance?: number;
-  } = {};
-  if ("displayName" in changes) payload.display_name = changes.displayName;
-  if ("currency" in changes) payload.currency = changes.currency;
-  if ("startingBalance" in changes) {
-    payload.starting_balance = changes.startingBalance;
-  }
-  if (Object.keys(payload).length === 0) {
-    throw new ProfileError("database", "updateProfileRow: nothing to update");
-  }
-
   const { data, error } = await supabase
     .from("profiles")
-    .update(payload)
+    .update({ display_name: changes.displayName })
     .eq("id", user.id) // own row only — ownership filter, never unfiltered
     .select("*")
     .single();

@@ -22,7 +22,7 @@ import type { Profile } from "@/types/finance";
 type FinanceContextValue = {
   profile: Profile;
   /** Writes to the real profile when signed in, the local mock otherwise. */
-  updateProfile: (changes: Partial<Profile>) => Promise<void>;
+  updateProfile: (changes: Pick<Profile, "displayName">) => Promise<void>;
 };
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);

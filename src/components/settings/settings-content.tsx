@@ -1,8 +1,8 @@
 "use client";
 
-// Settings page: account (signed-in user + logout), editable profile
-// (display name / starting balance / currency — stored per user when
-// signed in, local mock in demo mode), theme placeholder, system info.
+// Settings page: account (signed-in user + logout), editable display
+// name (stored per user when signed in, local mock in demo mode), theme
+// placeholder, system info.
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -23,20 +23,7 @@ import {
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-
-const CURRENCY_OPTIONS = [
-  { value: "THB", label: "THB — บาท (ไทย)" },
-  { value: "USD", label: "USD — ดอลลาร์สหรัฐ" },
-  { value: "EUR", label: "EUR — ยูโร" },
-];
 
 const THEME_OPTIONS = [
   { key: "light", label: "สว่าง", icon: Sun, enabled: true },
@@ -60,10 +47,6 @@ function ProfileSettingsForm() {
 
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [nameError, setNameError] = useState<string | null>(null);
-  const [startingBalance, setStartingBalance] = useState(
-    String(profile.startingBalance)
-  );
-  const [balanceError, setBalanceError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -80,34 +63,16 @@ function ProfileSettingsForm() {
     event.preventDefault();
     if (saving) return;
 
-    const balance = Number(startingBalance);
-    let valid = true;
-
     if (!displayName.trim()) {
       setNameError("กรุณาระบุชื่อที่ต้องการแสดง");
-      valid = false;
-    } else {
-      setNameError(null);
+      return;
     }
-    if (
-      !startingBalance.trim() ||
-      Number.isNaN(balance) ||
-      balance < 0
-    ) {
-      setBalanceError("กรุณาระบุยอดเงินต้นเป็นตัวเลขตั้งแต่ 0 ขึ้นไป");
-      valid = false;
-    } else {
-      setBalanceError(null);
-    }
-    if (!valid) return;
+    setNameError(null);
 
     setSaving(true);
     setSaveError(null);
     try {
-      await updateProfile({
-        displayName: displayName.trim(),
-        startingBalance: balance,
-      });
+      await updateProfile({ displayName: displayName.trim() });
       setSavedAt(Date.now());
       setSavedTick((tick) => tick + 1);
     } catch (error) {
@@ -168,7 +133,7 @@ function ProfileSettingsForm() {
           <CardHeader>
             <CardTitle>โปรไฟล์</CardTitle>
             <CardDescription>
-              ชื่อและยอดเงินต้นใช้คำนวณยอดคงเหลือของทั้งระบบ
+              ชื่อที่แสดงบนแดชบอร์ดและในข้อความ LINE · ยอดเงินตั้งได้ที่ข้อมูลการเงินด้านล่าง
               {user ? "" : " (โหมดทดลอง)"}
             </CardDescription>
           </CardHeader>
@@ -190,25 +155,6 @@ function ProfileSettingsForm() {
                 />
                 {nameError ? (
                   <p className="text-xs text-destructive">{nameError}</p>
-                ) : null}
-              </div>
-              <div className="w-full space-y-1.5 sm:w-44">
-                <Label htmlFor="starting-balance">
-                  ยอดเงินต้น <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id="starting-balance"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  inputMode="decimal"
-                  placeholder="0.00"
-                  value={startingBalance}
-                  onChange={(event) => setStartingBalance(event.target.value)}
-                  aria-invalid={!!balanceError}
-                />
-                {balanceError ? (
-                  <p className="text-xs text-destructive">{balanceError}</p>
                 ) : null}
               </div>
               <Button type="submit" disabled={saving}>
@@ -280,43 +226,6 @@ function ProfileSettingsForm() {
             >
               จัดการการเชื่อมต่อ →
             </Link>
-          </CardContent>
-        </Card>
-
-        {/* Currency */}
-        <Card>
-          <CardHeader>
-            <CardTitle>สกุลเงิน</CardTitle>
-            <CardDescription>
-              หน้าเว็บยังแสดงจำนวนเงินเป็นบาท (฿) ในขั้นตอนนี้
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="max-w-xs space-y-1.5">
-              <Label htmlFor="currency">สกุลเงินที่ตั้งไว้</Label>
-              <Select
-                value={profile.currency}
-                onValueChange={(value) => {
-                  // Fire-and-forget with an error log — the saved state
-                  // indicator below reflects the stored row.
-                  updateProfile({ currency: String(value) }).catch((error) =>
-                    console.error("[settings] เปลี่ยนสกุลเงินไม่สำเร็จ:", error)
-                  );
-                }}
-                items={CURRENCY_OPTIONS}
-              >
-                <SelectTrigger id="currency" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {CURRENCY_OPTIONS.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
           </CardContent>
         </Card>
 
