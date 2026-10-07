@@ -48,6 +48,7 @@ type FinancialSettingsRow = {
   balance_as_of: string;
   safety_buffer: number | string;
   planned_savings: number | string;
+  income_day: number | null;
   next_income_date: string | null;
   next_income_amount: number | string | null;
   created_at: string;
@@ -62,6 +63,7 @@ function mapRow(row: FinancialSettingsRow): FinancialSettings {
     balanceAsOf: row.balance_as_of,
     safetyBuffer: Number(row.safety_buffer),
     plannedSavings: Number(row.planned_savings ?? 0),
+    incomeDay: row.income_day ?? null,
     nextIncomeDate: row.next_income_date,
     nextIncomeAmount:
       row.next_income_amount == null ? null : Number(row.next_income_amount),
@@ -76,6 +78,8 @@ export type FinancialSettingsInput = {
   currentBalance: number;
   safetyBuffer: number;
   plannedSavings: number;
+  /** Monthly payday (1–31); when set, nextIncomeDate is not stored. */
+  incomeDay?: number | null;
   nextIncomeDate?: string | null;
   nextIncomeAmount?: number | null;
 };
@@ -130,6 +134,15 @@ function assertValid(input: FinancialSettingsInput): void {
     throw new FinancialSettingsError(
       "invalid_input",
       "เงินออมตามแผนต้องน้อยกว่า 1,000,000,000 บาท"
+    );
+  }
+  if (
+    input.incomeDay != null &&
+    (!Number.isInteger(input.incomeDay) || input.incomeDay < 1 || input.incomeDay > 31)
+  ) {
+    throw new FinancialSettingsError(
+      "invalid_input",
+      "วันที่รับเงินทุกเดือนต้องอยู่ระหว่าง 1–31"
     );
   }
   const { nextIncomeDate, nextIncomeAmount } = input;
@@ -217,7 +230,8 @@ export async function upsertFinancialSettings(
         balance_as_of: new Date().toISOString(),
         safety_buffer: input.safetyBuffer,
         planned_savings: input.plannedSavings,
-        next_income_date: input.nextIncomeDate ?? null,
+        income_day: input.incomeDay ?? null,
+        next_income_date: input.incomeDay != null ? null : (input.nextIncomeDate ?? null),
         next_income_amount: input.nextIncomeAmount ?? null,
       },
       { onConflict: "user_id" }

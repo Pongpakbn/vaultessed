@@ -174,6 +174,27 @@ export function billDueDatesISO(
   }
 }
 
+/**
+ * Next payday of a monthly income on `day` (clamped to the month length
+ * like bill due days), on/after today. A payday that already has an
+ * income recorded on/after it is skipped, so a salary is never expected
+ * twice.
+ */
+export function nextPaydayISO(
+  day: number,
+  incomes: Pick<Income, "incomeDate">[],
+  now: Date
+): string {
+  const { year, monthIndex } = bkkParts(now);
+  const today = toBangkokISODate(now);
+  for (let offset = 0; ; offset++) {
+    const payday = dueDateInMonth(year, monthIndex + offset, day);
+    if (payday >= today && !incomes.some((i) => i.incomeDate >= payday)) {
+      return payday;
+    }
+  }
+}
+
 /** Next unpaid occurrence of a bill on/after today (Bangkok calendar). */
 export function nextDueDateISO(bill: BillSchedule, now: Date): string {
   const { year, monthIndex } = bkkParts(now);

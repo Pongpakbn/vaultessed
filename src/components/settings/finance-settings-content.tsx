@@ -45,6 +45,7 @@ type FormErrors = {
   currentBalance?: string;
   safetyBuffer?: string;
   plannedSavings?: string;
+  incomeDay?: string;
   nextIncomeDate?: string;
   nextIncomeAmount?: string;
 };
@@ -55,6 +56,9 @@ type Loaded = Pick<
 >;
 
 const roundBaht = (amount: number) => Math.round(amount * 100) / 100;
+
+/** Monthly payday (moves on by itself) or a one-off date. */
+type IncomeMode = "monthly" | "once";
 
 function settingsErrorMessage(error: unknown): string {
   if (isFinancialSettingsError(error)) {
@@ -77,6 +81,8 @@ export function FinanceSettingsContent() {
   const [currentBalance, setCurrentBalance] = useState("");
   const [safetyBuffer, setSafetyBuffer] = useState("");
   const [plannedSavings, setPlannedSavings] = useState("");
+  const [incomeMode, setIncomeMode] = useState<IncomeMode>("monthly");
+  const [incomeDay, setIncomeDay] = useState("");
   const [nextIncomeDate, setNextIncomeDate] = useState("");
   const [nextIncomeAmount, setNextIncomeAmount] = useState("");
 
@@ -99,6 +105,10 @@ export function FinanceSettingsContent() {
           );
           setSafetyBuffer(String(settings.safetyBuffer));
           setPlannedSavings(settings.plannedSavings ? String(settings.plannedSavings) : "");
+          setIncomeMode(
+            settings.incomeDay == null && settings.nextIncomeDate ? "once" : "monthly"
+          );
+          setIncomeDay(settings.incomeDay != null ? String(settings.incomeDay) : "");
           setNextIncomeDate(settings.nextIncomeDate ?? "");
           setNextIncomeAmount(
             settings.nextIncomeAmount != null
@@ -130,6 +140,9 @@ export function FinanceSettingsContent() {
     const buffer = Number(safetyBuffer);
     const savings = Number(plannedSavings);
     const incomeAmount = nextIncomeAmount.trim() ? Number(nextIncomeAmount) : null;
+    const day = Number(incomeDay);
+    const validDay =
+      incomeMode === "monthly" && Number.isInteger(day) && day >= 1 && day <= 31;
     if (Number.isNaN(balance) || Number.isNaN(buffer)) return null;
     const now = new Date();
     return calculateSafeToSpend({
@@ -137,7 +150,8 @@ export function FinanceSettingsContent() {
       balanceAsOf: now.toISOString(),
       safetyBuffer: Number.isNaN(buffer) ? 0 : buffer,
       plannedSavings: Number.isNaN(savings) ? 0 : savings,
-      nextIncomeDate: nextIncomeDate || null,
+      incomeDay: validDay ? day : null,
+      nextIncomeDate: incomeMode === "once" ? nextIncomeDate || null : null,
       nextIncomeAmount:
         incomeAmount != null && !Number.isNaN(incomeAmount) ? incomeAmount : null,
       bills: loaded.bills,
@@ -145,7 +159,7 @@ export function FinanceSettingsContent() {
       incomes: loaded.incomes,
       now,
     });
-  }, [loaded, currentBalance, safetyBuffer, plannedSavings, nextIncomeDate, nextIncomeAmount]);
+  }, [loaded, currentBalance, safetyBuffer, plannedSavings, incomeMode, incomeDay, nextIncomeDate, nextIncomeAmount]);
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -158,6 +172,7 @@ export function FinanceSettingsContent() {
     const incomeAmount = nextIncomeAmount.trim()
       ? Number(nextIncomeAmount)
       : null;
+    const day = incomeDay.trim() ? Number(incomeDay) : null;
 
     const nextErrors: FormErrors = {};
     if (!currentBalance.trim() || Number.isNaN(balance)) {
@@ -169,7 +184,18 @@ export function FinanceSettingsContent() {
     if (Number.isNaN(savings) || savings < 0) {
       nextErrors.plannedSavings = "เงินออมตามแผนต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป (หรือเว้นว่าง)";
     }
-    if (nextIncomeDate && !/^\d{4}-\d{2}-\d{2}$/.test(nextIncomeDate)) {
+    if (
+      incomeMode === "monthly" &&
+      day != null &&
+      (!Number.isInteger(day) || day < 1 || day > 31)
+    ) {
+      nextErrors.incomeDay = "วันที่ต้องเป็นตัวเลข 1–31";
+    }
+    if (
+      incomeMode === "once" &&
+      nextIncomeDate &&
+      !/^\d{4}-\d{2}-\d{2}$/.test(nextIncomeDate)
+    ) {
       nextErrors.nextIncomeDate = "รูปแบบวันที่ไม่ถูกต้อง";
     }
     if (
@@ -178,7 +204,10 @@ export function FinanceSettingsContent() {
     ) {
       nextErrors.nextIncomeAmount = "รายรับครั้งถัดไปต้องมากกว่า 0 (หรือเว้นว่าง)";
     }
-    if (incomeAmount != null && !nextIncomeDate) {
+    if (incomeAmount != null && incomeMode === "monthly" && day == null) {
+      nextErrors.incomeDay = "กรุณาระบุวันที่ได้รับเงินทุกเดือนด้วย";
+    }
+    if (incomeAmount != null && incomeMode === "once" && !nextIncomeDate) {
       nextErrors.nextIncomeDate = "กรุณาระบุวันที่รายรับครั้งถัดไปด้วย";
     }
     setErrors(nextErrors);
@@ -190,7 +219,8 @@ export function FinanceSettingsContent() {
         currentBalance: balance,
         safetyBuffer: buffer,
         plannedSavings: savings,
-        nextIncomeDate: nextIncomeDate || null,
+        incomeDay: incomeMode === "monthly" ? day : null,
+        nextIncomeDate: incomeMode === "once" ? nextIncomeDate || null : null,
         nextIncomeAmount: incomeAmount,
       });
       setLoaded((prev) => (prev ? { ...prev, financialSettings: settings } : prev));
@@ -338,21 +368,67 @@ export function FinanceSettingsContent() {
                     </div>
 
                     <div className="space-y-1.5">
-                      <Label htmlFor="next-income-date">
-                        วันที่รายรับครั้งถัดไป
-                      </Label>
-                      <Input
-                        id="next-income-date"
-                        type="date"
-                        value={nextIncomeDate}
-                        onChange={(event) => setNextIncomeDate(event.target.value)}
-                        aria-invalid={!!errors.nextIncomeDate}
-                      />
-                      {errors.nextIncomeDate ? (
-                        <p className="text-xs text-destructive">
-                          {errors.nextIncomeDate}
-                        </p>
-                      ) : null}
+                      <div className="flex items-center justify-between gap-2">
+                        <Label htmlFor={incomeMode === "monthly" ? "income-day" : "next-income-date"}>
+                          {incomeMode === "monthly"
+                            ? "รับเงินทุกเดือน วันที่"
+                            : "วันที่รายรับครั้งถัดไป"}
+                        </Label>
+                        <div role="group" aria-label="รอบรับเงิน" className="flex gap-1">
+                          {(["monthly", "once"] as const).map((mode) => (
+                            <Button
+                              key={mode}
+                              type="button"
+                              size="xs"
+                              variant={incomeMode === mode ? "secondary" : "ghost"}
+                              aria-pressed={incomeMode === mode}
+                              onClick={() => setIncomeMode(mode)}
+                            >
+                              {mode === "monthly" ? "ทุกเดือน" : "ระบุวันที่"}
+                            </Button>
+                          ))}
+                        </div>
+                      </div>
+                      {incomeMode === "monthly" ? (
+                        <>
+                          <Input
+                            id="income-day"
+                            type="number"
+                            min="1"
+                            max="31"
+                            step="1"
+                            inputMode="numeric"
+                            placeholder="เช่น 25"
+                            value={incomeDay}
+                            onChange={(event) => setIncomeDay(event.target.value)}
+                            aria-invalid={!!errors.incomeDay}
+                            aria-describedby="income-day-hint"
+                          />
+                          {errors.incomeDay ? (
+                            <p className="text-xs text-destructive">{errors.incomeDay}</p>
+                          ) : null}
+                          <p id="income-day-hint" className="text-xs text-muted-foreground">
+                            {preview?.nextIncomeDate
+                              ? `ครั้งถัดไป ${formatDate(preview.nextIncomeDate)} · เลื่อนไปเดือนถัดไปเองเมื่อผ่านวันนั้นหรือบันทึกรายรับแล้ว`
+                              : "เลื่อนไปเดือนถัดไปเองทุกเดือน ไม่ต้องแก้มือ"}
+                          </p>
+                        </>
+                      ) : (
+                        <>
+                          <Input
+                            id="next-income-date"
+                            type="date"
+                            value={nextIncomeDate}
+                            onChange={(event) => setNextIncomeDate(event.target.value)}
+                            aria-invalid={!!errors.nextIncomeDate}
+                          />
+                          {errors.nextIncomeDate ? (
+                            <p className="text-xs text-destructive">
+                              {errors.nextIncomeDate}
+                            </p>
+                          ) : null}
+                        </>
+                      )}
                     </div>
 
                     <div className="space-y-1.5">

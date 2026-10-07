@@ -16,6 +16,9 @@
 //     or dated that same day and recorded after the statement. An
 //     older-dated entry recorded later was already in the stated
 //     balance. Expenses count only when confirmed.
+//   • The next income date is the monthly payday when incomeDay is set
+//     (it moves on by itself, see nextPaydayISO), else the one-off
+//     nextIncomeDate.
 //   • expectedIncome counts nextIncomeAmount while its date is still
 //     ahead (>= today) and no income dated on/after it is recorded yet;
 //     once recorded it lives in receivedSinceBalance instead.
@@ -29,6 +32,7 @@
 import {
   bangkokEndOfMonthISO,
   billDueDatesISO,
+  nextPaydayISO,
   toBangkokISODate,
 } from "@/lib/finance-calc";
 import type {
@@ -44,6 +48,8 @@ export type SafeToSpendInput = {
   balanceAsOf: string;
   safetyBuffer: number;
   plannedSavings: number;
+  /** Day of month (1–31) of a monthly income; wins over nextIncomeDate. */
+  incomeDay: number | null;
   /** ISO date (YYYY-MM-DD) or null when not set. */
   nextIncomeDate: string | null;
   nextIncomeAmount: number | null;
@@ -64,7 +70,7 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     balanceAsOf,
     safetyBuffer,
     plannedSavings,
-    nextIncomeDate,
+    incomeDay,
     nextIncomeAmount,
     bills,
     expenses,
@@ -94,6 +100,9 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     }
   }
   const liveBalance = currentBalance - spentSinceBalance + receivedSinceBalance;
+
+  const nextIncomeDate =
+    incomeDay != null ? nextPaydayISO(incomeDay, incomes, now) : input.nextIncomeDate;
 
   const incomeAhead =
     nextIncomeDate != null &&
@@ -133,6 +142,7 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     upcomingBills,
     safetyBuffer,
     plannedSavings,
+    nextIncomeDate,
     safeToSpend,
     status,
   };

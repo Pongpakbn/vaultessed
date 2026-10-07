@@ -102,6 +102,9 @@ export type FinancialSettings = {
   safetyBuffer: number;
   /** Amount the user means to set aside before the next income. */
   plannedSavings: number;
+  /** Day of month (1–31) of a monthly income, or null. When set the
+   *  next income date follows it and nextIncomeDate is ignored. */
+  incomeDay: number | null;
   /** ISO date (YYYY-MM-DD) or null when not set. */
   nextIncomeDate: string | null;
   nextIncomeAmount: number | null;
@@ -123,6 +126,8 @@ export type SafeToSpendResult = {
   upcomingBills: number;
   safetyBuffer: number;
   plannedSavings: number;
+  /** The next income date used (the monthly payday when set), or null. */
+  nextIncomeDate: string | null;
   /** May be negative — the shortfall explains itself (status at_risk). */
   safeToSpend: number;
   status: "safe" | "caution" | "at_risk";

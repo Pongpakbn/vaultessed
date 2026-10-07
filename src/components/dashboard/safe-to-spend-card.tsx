@@ -83,6 +83,9 @@ export function SafeToSpendCard({
           <div className="min-w-0">
             <p className="text-sm text-muted-foreground">
               ใช้ได้อย่างปลอดภัยก่อนรายรับครั้งถัดไป
+              {r?.nextIncomeDate && r.nextIncomeDate >= toBangkokISODate(new Date())
+                ? ` (${formatDate(r.nextIncomeDate)})`
+                : ""}
             </p>
             {isSetup ? (
               <p className="mt-1 text-lg font-semibold">

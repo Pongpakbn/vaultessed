@@ -13,6 +13,7 @@ function input(overrides: Partial<Parameters<typeof calculateSafeToSpend>[0]> = 
     balanceAsOf: NOW.toISOString(),
     safetyBuffer: 0,
     plannedSavings: 0,
+    incomeDay: null,
     nextIncomeDate: null,
     nextIncomeAmount: null,
     bills: [],
@@ -121,6 +122,7 @@ describe("calculateSafeToSpend", () => {
       upcomingBills: 0,
       safetyBuffer: 0,
       plannedSavings: 0,
+      nextIncomeDate: null,
       safeToSpend: 0,
       status: "caution", // 0 อยู่ในช่วง [0, buffer=0]
     });
@@ -173,6 +175,58 @@ describe("calculateSafeToSpend", () => {
     expect(result.upcomingBills).toBe(500);
     expect(result.safeToSpend).toBe(15500);
     expect(result.status).toBe("safe");
+  });
+
+  describe("รอบรับเงินรายเดือน (incomeDay)", () => {
+    // NOW = 29 ก.ย. 2026
+    it("ใช้วันรับเงินถัดไปของรอบ แม้ไม่ได้กรอกวันที่", () => {
+      const result = calculateSafeToSpend(
+        input({
+          currentBalance: 1000,
+          incomeDay: 5,
+          nextIncomeAmount: 15000,
+          bills: [
+            { amount: 500, dueDay: 30, isActive: true }, // 30 ก.ย. → นับ
+            { amount: 6500, dueDay: 10, isActive: true }, // 10 ต.ค. หลังวันรับเงิน → ไม่นับ
+          ],
+        })
+      );
+      expect(result.nextIncomeDate).toBe("2026-10-05");
+      expect(result.expectedIncome).toBe(15000);
+      expect(result.upcomingBills).toBe(500);
+    });
+
+    it("วันรับเงินผ่านไปแล้ว เลื่อนไปเดือนหน้าเอง", () => {
+      const result = calculateSafeToSpend(
+        input({ currentBalance: 1000, incomeDay: 25, nextIncomeAmount: 15000 })
+      );
+      expect(result.nextIncomeDate).toBe("2026-10-25");
+      expect(result.expectedIncome).toBe(15000);
+    });
+
+    it("วันที่ 31 ในเดือนที่มี 30 วัน ใช้วันสุดท้ายของเดือน", () => {
+      const result = calculateSafeToSpend(input({ incomeDay: 31, nextIncomeAmount: 100 }));
+      expect(result.nextIncomeDate).toBe("2026-09-30");
+    });
+
+    it("บันทึกรายรับของงวดนี้แล้ว ไม่นับซ้ำ และเลื่อนไปงวดหน้าทันที", () => {
+      const result = calculateSafeToSpend(
+        input({
+          incomeDay: 29,
+          nextIncomeAmount: 15000,
+          incomes: [{ amount: 15000, incomeDate: "2026-09-29", createdAt: NOW.toISOString() }],
+        })
+      );
+      expect(result.nextIncomeDate).toBe("2026-10-29");
+      expect(result.expectedIncome).toBe(15000);
+    });
+
+    it("รอบรายเดือนชนะวันที่ที่กรอกไว้แบบครั้งเดียว", () => {
+      const result = calculateSafeToSpend(
+        input({ incomeDay: 5, nextIncomeDate: "2026-09-01", nextIncomeAmount: 100 })
+      );
+      expect(result.nextIncomeDate).toBe("2026-10-05");
+    });
   });
 
   it("วันรายรับถัดไปผ่านมาแล้ว — ไม่นับรายรับ และหน้าต่างกลับเป็นสิ้นเดือน", () => {
