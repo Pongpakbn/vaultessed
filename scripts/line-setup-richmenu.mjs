@@ -7,15 +7,16 @@
 //
 // Layout (2500×1686 — 6 equal tap zones, 3×2):
 //   ┌────────────┬────────────┬────────────┐
-//   │ เพิ่มรายจ่าย │ เพิ่มรายรับ  │ สรุปเดือนนี้  │
+//   │ เพิ่มรายรับ  │ เพิ่มรายจ่าย │ บิลใกล้จะถึง │
 //   ├────────────┼────────────┼────────────┤
-//   │ บิลใกล้จะถึง │ สลิปรอตรวจ  │ ตั้งค่า      │
+//   │ สลิปรอตรวจ  │ สรุปเดือนนี้  │ ตั้งค่า      │
 //   └────────────┴────────────┴────────────┘
 // Postback data is short and carries nothing sensitive (menu:<action>);
 // สรุปเดือนนี้ and ตั้งค่า are plain URIs into the web app.
 //
-// Each tile is one of the mascot illustrations in scripts/assets/richmenu/
-// (label baked into the art), placed on a soft mint canvas.
+// The six mascot cards come from one transparent sheet,
+// scripts/assets/richmenu/menu.webp (labels baked into the art); each is
+// cut out by its pixel box and placed on a soft mint canvas.
 
 import { createCanvas, loadImage } from "@napi-rs/canvas";
 import { writeFileSync } from "node:fs";
@@ -44,37 +45,40 @@ const C = {
   bgBottom: "#e3efe8",
 };
 
+const SHEET = new URL("./assets/richmenu/menu.webp", import.meta.url);
+
 // `label` is only used as the postback displayText — the visible text
-// is part of each illustration.
+// is part of each illustration. `box` = [x, y, width, height] of the card
+// in the sheet (found from its alpha channel; cards never touch).
 const TILES = [
   {
-    label: "เพิ่มรายจ่าย",
-    image: "add-expense.png",
-    action: { type: "postback", data: "menu:add_expense" },
-  },
-  {
     label: "เพิ่มรายรับ",
-    image: "add-income.png",
+    box: [9, 96, 409, 527],
     action: { type: "postback", data: "menu:add_income" },
   },
   {
-    label: "สรุปเดือนนี้",
-    image: "summary.png",
-    action: { type: "uri", uri: APP_URL },
+    label: "เพิ่มรายจ่าย",
+    box: [429, 96, 395, 527],
+    action: { type: "postback", data: "menu:add_expense" },
   },
   {
     label: "บิลใกล้จะถึง",
-    image: "bills.png",
+    box: [835, 96, 408, 527],
     action: { type: "postback", data: "menu:upcoming_bills" },
   },
   {
     label: "สลิปรอตรวจ",
-    image: "slips.png",
+    box: [23, 639, 395, 497],
     action: { type: "postback", data: "menu:pending" },
   },
   {
+    label: "สรุปเดือนนี้",
+    box: [429, 639, 395, 497],
+    action: { type: "uri", uri: APP_URL },
+  },
+  {
     label: "ตั้งค่า",
-    image: "settings.png",
+    box: [835, 639, 404, 497],
     action: { type: "uri", uri: `${APP_URL}/settings` },
   },
 ];
@@ -82,11 +86,7 @@ const TILES = [
 async function drawMenuImage() {
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
-  const art = await Promise.all(
-    TILES.map((tile) =>
-      loadImage(new URL(`./assets/richmenu/${tile.image}`, import.meta.url))
-    )
-  );
+  const sheet = await loadImage(SHEET);
 
   // Mint canvas with a soft vertical gradient + a barely-there dot grid.
   const bg = ctx.createLinearGradient(0, 0, 0, H);
@@ -112,16 +112,13 @@ async function drawMenuImage() {
     const x = col * tileW;
     const y = row * tileH;
 
-    // Square art, contained in the tile and centered; the transparent
-    // margin around each sticker doubles as the gutter between tiles.
-    const side = Math.min(tileW, tileH) - 12;
-    ctx.drawImage(
-      art[index],
-      x + (tileW - side) / 2,
-      y + (tileH - side) / 2,
-      side,
-      side
-    );
+    // One scale for every card so they stay the same size relative to
+    // each other: the tallest card fills its tile minus a gutter.
+    const [sx, sy, sw, sh] = TILES[index].box;
+    const scale = (tileH - 48) / Math.max(...TILES.map((t) => t.box[3]));
+    const dw = sw * scale;
+    const dh = sh * scale;
+    ctx.drawImage(sheet, sx, sy, sw, sh, x + (tileW - dw) / 2, y + (tileH - dh) / 2, dw, dh);
   });
 
   return canvas.encode("jpeg", 88);
