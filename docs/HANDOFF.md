@@ -1,13 +1,13 @@
 # Handoff — finance-dashboard (Vaultless)
 
-อัปเดตล่าสุด: 2026-10-07 (รอบ 2) · push แล้วถึง `f693ec2` · **commit รอบ 2 ยังไม่ push** (ดูหัวข้อ "รอบ 2") · บันทึกสิ่งที่ทำไปแล้ว: [devlog/2026-10-07.md](devlog/2026-10-07.md) · audit ฉบับเต็ม: [audit-2026-10-06.md](audit-2026-10-06.md)
+อัปเดตล่าสุด: 2026-10-07 (รอบ 2) · push แล้วถึง `8b89b0e` (ดูหัวข้อ "รอบ 2") · บันทึกสิ่งที่ทำไปแล้ว: [devlog/2026-10-07.md](devlog/2026-10-07.md) · audit ฉบับเต็ม: [audit-2026-10-06.md](audit-2026-10-06.md)
 
 ## สถานะตอนนี้
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
-- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration 001–017 แล้ว · **018 และ 019 ยังไม่ได้รัน ต้องรันก่อน push โค้ดรอบ 2** (dry-run ยืนยันว่าเหลือแค่สองไฟล์นี้)
+- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration 001–019 ครบแล้ว (local = remote)
 - **LINE webhook:** `https://vaultessed.vercel.app/api/line/webhook`
-- **Tests:** web 335 ผ่าน (+36 ของ RLS ที่รันเมื่อ `RLS_TEST=1`) · discord-bot 145 ผ่าน · typecheck/lint/build สะอาด
+- **Tests:** web 335 ผ่าน + RLS 36/36 ผ่านบนฐานข้อมูลจริง (`RLS_TEST=1`) · discord-bot 145 ผ่าน · typecheck/lint/build สะอาด
 - **Supabase token ใน `.env.local`:** หมดอายุประมาณ **2026-10-14** (อายุ 7 วัน)
 
 ## วิธีทำงานกับ repo นี้
@@ -40,7 +40,7 @@
 | 5 | Supabase token ใหม่เมื่อหมดอายุ | สิทธิ์ชุดเดิม: Project Settings / API Keys / API Key Secrets = Read, Migrations = Read-write, Database pooling config = Read · เลือกโปรเจกต์ vaultessed |
 | 6 | ตัดสินใจเรื่อง `verify-drive-extra.mjs` / `verify-reg-probe.mjs` / `img/` (13 MB) ที่ commit ไปใน `2b5bd81` | สองไฟล์ verify มีรหัสผ่านบัญชีทดสอบ และ `img/` เพิ่มขนาด repo |
 
-## รอบ 2 (2026-10-07) — ทำแล้ว ยังไม่ push
+## รอบ 2 (2026-10-07) — ทำแล้ว รัน 018/019 และ push แล้ว
 
 **ลำดับ deploy:** `npm run db -- db push --dry-run` → `npm run db -- db push --yes` (018, 019) → แล้วค่อย `git push firstcommit master` · ถ้า push โค้ดก่อน: `/link` ตอบ error ทุกครั้ง และรับสลิปใน LINE ไม่ได้ (คอลัมน์ `receipt_hash` ยังไม่มี)
 
@@ -56,7 +56,7 @@
 | 4 | job ตอนเช้าโหลด snapshot ครั้งเดียวต่อ user ต่อรอบ (cache ต่อ run) | `566e8b0` |
 | 6 | Recent expenses = 5 รายการล่าสุดของเดือนที่เลือก ไม่รวมยกเลิก และอัปเดตทันทีหลังกดยืนยัน (ทดสอบในเบราว์เซอร์แล้ว) | `81c1f58` |
 | 3 | snapshot อ่านย้อนหลังแค่ 12 เดือน (หรือถึงวัน `balance_as_of` ถ้าเก่ากว่า) + pending ทุกวันที่ · กราฟ cash flow จึงแสดงสูงสุด 12 เดือน | `706d45a` |
-| 2 | RLS isolation test ต่อฐานข้อมูลจริง (opt-in) ผ่าน 35/36 ข้อที่เหลือคือ `line_link_attempts` ซึ่งจะผ่านหลังรัน 018 · **ยังไม่ได้ใส่ใน CI** (ต้องเพิ่ม secret 3 ตัวใน GitHub ถ้าต้องการ) | `3bdcbd6` |
+| 2 | RLS isolation test ต่อฐานข้อมูลจริง (opt-in) ผ่าน 36/36 · **ยังไม่ได้ใส่ใน CI** (ต้องเพิ่ม secret 3 ตัวใน GitHub ถ้าต้องการ) | `3bdcbd6` |
 | verify skill | ปิด Edge ที่ค้างจริง, รอ hydration, `drive-expenses-month.mjs` | `e2b07db` |
 
 ## งานที่เหลือ (เรียงตามความสำคัญที่แนะนำ)
