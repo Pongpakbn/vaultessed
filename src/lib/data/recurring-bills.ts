@@ -21,7 +21,7 @@ import {
 } from "@/lib/supabase/env";
 import { MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import { mapRow as mapExpenseRow, type ExpenseRow } from "@/lib/data/expenses-core";
-import type { BillInput, Expense, RecurringBill } from "@/types/finance";
+import type { BillFrequency, BillInput, Expense, RecurringBill } from "@/types/finance";
 
 // ---------- Errors ----------
 
@@ -57,7 +57,10 @@ type RecurringBillRow = {
   user_id: string;
   name: string;
   amount: number | string;
+  /** Missing on rows read before migration 024 — monthly. */
+  frequency?: BillFrequency | null;
   due_day: number;
+  due_month?: number | null;
   category: string;
   is_active: boolean;
   last_paid_due_date: string | null;
@@ -70,7 +73,9 @@ type RecurringBillPayload = {
   user_id?: string;
   name?: string;
   amount?: number;
+  frequency?: BillFrequency;
   due_day?: number;
+  due_month?: number | null;
   category?: string;
   is_active?: boolean;
 };
@@ -81,7 +86,9 @@ function mapRow(row: RecurringBillRow): RecurringBill {
     userId: row.user_id,
     name: row.name,
     amount: Number(row.amount),
+    frequency: row.frequency ?? "monthly",
     dueDay: row.due_day,
+    dueMonth: row.due_month ?? null,
     category: row.category,
     isActive: row.is_active,
     lastPaidDueDate: row.last_paid_due_date,
@@ -95,7 +102,9 @@ function toUpdatePayload(changes: Partial<BillInput>): RecurringBillPayload {
   const payload: RecurringBillPayload = {};
   if ("name" in changes) payload.name = changes.name;
   if ("amount" in changes) payload.amount = changes.amount;
+  if ("frequency" in changes) payload.frequency = changes.frequency;
   if ("dueDay" in changes) payload.due_day = changes.dueDay;
+  if ("dueMonth" in changes) payload.due_month = changes.dueMonth;
   if ("category" in changes) payload.category = changes.category;
   if ("isActive" in changes) payload.is_active = changes.isActive;
   return payload;
@@ -141,17 +150,28 @@ function assertValid(fields: Partial<BillInput>): void {
       "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
     );
   }
-  if (
-    "dueDay" in fields &&
-    (typeof fields.dueDay !== "number" ||
+  if ("dueDay" in fields) {
+    const frequency = fields.frequency ?? "monthly";
+    const maxDay = frequency === "weekly" ? 7 : 31;
+    if (
+      typeof fields.dueDay !== "number" ||
       !Number.isInteger(fields.dueDay) ||
       fields.dueDay < 1 ||
-      fields.dueDay > 31)
-  ) {
-    throw new RecurringBillsError(
-      "invalid_input",
-      "dueDay must be an integer between 1 and 31"
-    );
+      fields.dueDay > maxDay
+    ) {
+      throw new RecurringBillsError(
+        "invalid_input",
+        frequency === "weekly"
+          ? "วันในสัปดาห์ต้องอยู่ระหว่าง 1 (จันทร์) ถึง 7 (อาทิตย์)"
+          : "วันที่ครบกำหนดต้องอยู่ระหว่าง 1–31"
+      );
+    }
+  }
+  if (fields.frequency === "yearly") {
+    const month = fields.dueMonth;
+    if (typeof month !== "number" || !Number.isInteger(month) || month < 1 || month > 12) {
+      throw new RecurringBillsError("invalid_input", "บิลรายปีต้องระบุเดือน 1–12");
+    }
   }
   if ("category" in fields && !fields.category?.trim()) {
     throw new RecurringBillsError("invalid_input", "category is required");
@@ -220,7 +240,9 @@ export async function createRecurringBill(
       user_id: userId, // must equal auth.uid() — enforced again by RLS
       name: input.name,
       amount: input.amount,
+      frequency: input.frequency,
       due_day: input.dueDay,
+      due_month: input.frequency === "yearly" ? input.dueMonth : null,
       category: input.category,
       is_active: input.isActive,
     })

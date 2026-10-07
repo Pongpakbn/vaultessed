@@ -43,6 +43,7 @@ import {
   updateRecurringBill,
 } from "@/lib/data/recurring-bills";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { billMonthlyEquivalent } from "@/lib/finance-calc";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { BillInput, RecurringBill } from "@/types/finance";
@@ -71,7 +72,10 @@ export function BillsContent() {
 
   const now = useMemo(() => new Date(), []);
   const activeBills = bills.filter((bill) => bill.isActive);
-  const monthlyTotal = activeBills.reduce((sum, bill) => sum + bill.amount, 0);
+  const monthlyTotal = activeBills.reduce(
+    (sum, bill) => sum + billMonthlyEquivalent(bill),
+    0
+  );
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
 

@@ -145,7 +145,12 @@ export function bangkokEndOfMonthISO(now: Date): string {
   return `${year}-${pad2(monthIndex + 1)}-${pad2(daysInMonth(year, monthIndex))}`;
 }
 
-type BillSchedule = Pick<RecurringBill, "dueDay" | "lastPaidDueDate">;
+/** What the date math needs from a bill. frequency defaults to monthly. */
+type BillSchedule = Pick<RecurringBill, "dueDay"> &
+  Partial<Pick<RecurringBill, "frequency" | "dueMonth" | "lastPaidDueDate" | "createdAt">>;
+
+/** Unpaid occurrences up to this many days back count as overdue. */
+export const OVERDUE_LOOKBACK_DAYS = 30;
 
 /** The bill's due date in a month; dueDay is clamped to the month length. */
 function dueDateInMonth(year: number, monthIndex: number, dueDay: number): string {
@@ -159,18 +164,69 @@ function isPaid(bill: BillSchedule, dueISO: string): boolean {
   return bill.lastPaidDueDate != null && dueISO <= bill.lastPaidDueDate;
 }
 
+export function addDaysISO(iso: string, days: number): string {
+  return new Date(Date.parse(`${iso}T00:00:00Z`) + days * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+/** 1 (Monday) … 7 (Sunday) for a YYYY-MM-DD date. */
+function isoWeekday(iso: string): number {
+  return new Date(`${iso}T00:00:00Z`).getUTCDay() || 7;
+}
+
+/**
+ * Every occurrence of the bill on/after fromISO, ascending, paid or not.
+ * The one place that knows what dueDay / dueMonth mean per frequency.
+ */
+function* occurrencesFrom(bill: BillSchedule, fromISO: string): Generator<string> {
+  const [year, month] = fromISO.split("-").map(Number);
+  switch (bill.frequency ?? "monthly") {
+    case "weekly": {
+      let due = addDaysISO(fromISO, (bill.dueDay - isoWeekday(fromISO) + 7) % 7);
+      for (;;) {
+        yield due;
+        due = addDaysISO(due, 7);
+      }
+    }
+    case "yearly":
+      for (let offset = 0; ; offset++) {
+        const due = dueDateInMonth(year + offset, (bill.dueMonth ?? 1) - 1, bill.dueDay);
+        if (due >= fromISO) yield due;
+      }
+    case "monthly":
+      for (let offset = 0; ; offset++) {
+        const due = dueDateInMonth(year, month - 1 + offset, bill.dueDay);
+        if (due >= fromISO) yield due;
+      }
+  }
+}
+
 /** Every unpaid due date of the bill within [fromISO, toISO]. */
 export function billDueDatesISO(
   bill: BillSchedule,
   fromISO: string,
   toISO: string
 ): string[] {
-  const [year, month] = fromISO.split("-").map(Number);
   const dates: string[] = [];
-  for (let offset = 0; ; offset++) {
-    const due = dueDateInMonth(year, month - 1 + offset, bill.dueDay);
+  for (const due of occurrencesFrom(bill, fromISO)) {
     if (due > toISO) return dates;
-    if (due >= fromISO && !isPaid(bill, due)) dates.push(due);
+    if (!isPaid(bill, due)) dates.push(due);
+  }
+  return dates;
+}
+
+/** What the bill costs per month on average (weekly × 52/12, yearly / 12). */
+export function billMonthlyEquivalent(
+  bill: Pick<RecurringBill, "amount"> & Partial<Pick<RecurringBill, "frequency">>
+): number {
+  switch (bill.frequency ?? "monthly") {
+    case "weekly":
+      return Math.round(((bill.amount * 52) / 12) * 100) / 100;
+    case "yearly":
+      return Math.round((bill.amount / 12) * 100) / 100;
+    case "monthly":
+      return bill.amount;
   }
 }
 
@@ -195,17 +251,24 @@ export function nextPaydayISO(
   }
 }
 
-/** Next unpaid occurrence of a bill on/after today (Bangkok calendar). */
+/**
+ * The bill's oldest unpaid occurrence (Bangkok calendar): an overdue one
+ * when an occurrence since the bill was created is still unpaid, looking
+ * back at most OVERDUE_LOOKBACK_DAYS; otherwise the next one on/after
+ * today. Bills without a creation time (demo rows) are never overdue.
+ */
 export function nextDueDateISO(bill: BillSchedule, now: Date): string {
-  const { year, monthIndex } = bkkParts(now);
   const today = toBangkokISODate(now);
-  for (let offset = 0; ; offset++) {
-    const due = dueDateInMonth(year, monthIndex + offset, bill.dueDay);
-    if (due >= today && !isPaid(bill, due)) return due;
+  const created = bill.createdAt ? toBangkokISODate(new Date(bill.createdAt)) : today;
+  const lookback = addDaysISO(today, -OVERDUE_LOOKBACK_DAYS);
+  const from = created > lookback ? created : lookback;
+  for (const due of occurrencesFrom(bill, from)) {
+    if (!isPaid(bill, due)) return due;
   }
+  throw new Error("unreachable: occurrences never end");
 }
 
-function daysBetween(fromISO: string, toISO: string): number {
+export function daysBetweenISO(fromISO: string, toISO: string): number {
   const from = Date.parse(`${fromISO}T00:00:00Z`);
   const to = Date.parse(`${toISO}T00:00:00Z`);
   return Math.round((to - from) / 86_400_000);
@@ -222,7 +285,7 @@ export function upcomingBills(
     .filter((b) => b.isActive)
     .map((b) => {
       const nextDueDate = nextDueDateISO(b, now);
-      return { ...b, nextDueDate, daysUntil: daysBetween(today, nextDueDate) };
+      return { ...b, nextDueDate, daysUntil: daysBetweenISO(today, nextDueDate) };
     })
     .sort((a, b) => a.daysUntil - b.daysUntil)
     .slice(0, limit);

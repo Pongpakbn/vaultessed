@@ -44,13 +44,20 @@ export type Income = {
   updatedAt?: string;
 };
 
+/** How often a recurring bill falls due. */
+export type BillFrequency = "monthly" | "weekly" | "yearly";
+
 export type RecurringBill = {
   id: string;
   userId: string;
   name: string;
   amount: number;
-  /** Day of month, 1-31 */
+  frequency: BillFrequency;
+  /** monthly / yearly: day of month 1–31 (clamped to short months);
+   *  weekly: weekday 1 (Monday) … 7 (Sunday). */
   dueDay: number;
+  /** yearly only: month 1–12; null otherwise. */
+  dueMonth: number | null;
   category: string;
   isActive: boolean;
   /** Due date (YYYY-MM-DD) of the newest occurrence marked paid; that

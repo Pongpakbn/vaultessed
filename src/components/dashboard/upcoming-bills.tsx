@@ -6,16 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
 import type { UpcomingBill } from "@/lib/finance-calc";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatDueIn } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Due label: "ครบกำหนดวันนี้", "พรุ่งนี้", or "อีก X วัน". */
-function dueLabel(daysUntil: number): string {
-  if (daysUntil <= 0) return "ครบกำหนดวันนี้";
-  if (daysUntil === 1) return "พรุ่งนี้";
-  return `อีก ${daysUntil} วัน`;
-}
-
 /** Active bills sorted by their next unpaid due date. */
 export function UpcomingBills({
   bills,
@@ -48,6 +42,7 @@ export function UpcomingBills({
           <ul className="divide-y">
             {bills.map((bill) => {
               const urgent = bill.daysUntil <= 3;
+              const overdue = bill.daysUntil < 0;
               return (
                 <li
                   key={bill.id}
@@ -67,10 +62,12 @@ export function UpcomingBills({
                       <Badge
                         variant="outline"
                         className={cn(
-                          urgent && "border-warning/40 bg-warning-soft text-warning-strong"
+                          overdue
+                            ? "border-destructive/40 bg-destructive/10 text-destructive"
+                            : urgent && "border-warning/40 bg-warning-soft text-warning-strong"
                         )}
                       >
-                        {dueLabel(bill.daysUntil)}
+                        {formatDueIn(bill.daysUntil)}
                       </Badge>
                       {onPay ? (
                         <Button

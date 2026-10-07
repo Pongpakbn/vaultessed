@@ -721,7 +721,8 @@ describe("getUpcomingBillsForLine", () => {
     const bills = await getUpcomingBillsForLine(supabase, LINE_USER_ID, UX_NOW);
 
     expect(bills?.map((b) => b.name)).toEqual(["ค่าไฟ"]);
-    expect(bills?.[0].nextDueDate).toBe("2026-10-28");
+    // Created 1 Jan, never marked paid: 28 Sep is still overdue.
+    expect(bills?.[0].nextDueDate).toBe("2026-09-28");
   });
 });
 

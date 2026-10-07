@@ -42,7 +42,10 @@ type RecurringBillRow = {
   user_id: string;
   name: string;
   amount: number | string;
+  /** Missing on rows read before migration 024 — monthly. */
+  frequency?: RecurringBill["frequency"] | null;
   due_day: number;
+  due_month?: number | null;
   category: string;
   is_active: boolean;
   last_paid_due_date?: string | null;
@@ -199,7 +202,9 @@ export async function loadFinanceSnapshot(
     userId: row.user_id,
     name: row.name,
     amount: Number(row.amount),
+    frequency: row.frequency ?? "monthly",
     dueDay: row.due_day,
+    dueMonth: row.due_month ?? null,
     category: row.category,
     isActive: row.is_active,
     lastPaidDueDate: row.last_paid_due_date ?? null,

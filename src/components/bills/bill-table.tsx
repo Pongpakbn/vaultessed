@@ -11,14 +11,28 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { nextDueDateISO } from "@/lib/finance-calc";
-import { formatCategory, formatCurrency, formatDate } from "@/lib/format";
+import { nextDueDateISO, toBangkokISODate } from "@/lib/finance-calc";
+import {
+  formatBillSchedule,
+  formatCategory,
+  formatCurrency,
+  formatDate,
+  formatDueIn,
+} from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { RecurringBill } from "@/types/finance";
 
-/** dueDay rendered as a friendly recurring label. */
-function dueDayLabel(dueDay: number): string {
-  return `วันที่ ${dueDay} ของทุกเดือน`;
+/** "ถัดไป <date>", or "เลยกำหนด N วัน (<date>)" in red when overdue. */
+function NextDue({ bill, now }: { bill: RecurringBill; now: Date }) {
+  const due = nextDueDateISO(bill, now);
+  const today = toBangkokISODate(now);
+  if (due >= today) return <>ถัดไป {formatDate(due)}</>;
+  const days = Math.round((Date.parse(today) - Date.parse(due)) / 86_400_000);
+  return (
+    <span className="font-medium text-destructive">
+      {formatDueIn(-days)} ({formatDate(due)})
+    </span>
+  );
 }
 
 /**
@@ -83,9 +97,9 @@ export function BillTable({
                   {formatCurrency(bill.amount)}
                 </TableCell>
                 <TableCell className="whitespace-nowrap">
-                  {dueDayLabel(bill.dueDay)}
+                  {formatBillSchedule(bill)}
                   <span className="block text-xs text-muted-foreground">
-                    ถัดไป {formatDate(nextDueDateISO(bill, now))}
+                    <NextDue bill={bill} now={now} />
                   </span>
                 </TableCell>
                 <TableCell>{formatCategory(bill.category)}</TableCell>
@@ -128,10 +142,10 @@ export function BillTable({
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{bill.name}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  {dueDayLabel(bill.dueDay)} · {formatCategory(bill.category)}
+                  {formatBillSchedule(bill)} · {formatCategory(bill.category)}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
-                  ถัดไป {formatDate(nextDueDateISO(bill, now))}
+                  <NextDue bill={bill} now={now} />
                 </p>
               </div>
               <span className="shrink-0 text-sm font-semibold tabular-nums">

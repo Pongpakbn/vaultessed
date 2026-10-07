@@ -8,7 +8,7 @@
 // own helper) run over the full bill list, not the snapshot's
 // top-4 slice.
 
-import { upcomingBills } from "@/lib/finance-calc";
+import { addDaysISO, billDueDatesISO, daysBetweenISO } from "@/lib/finance-calc";
 import { billReminderMessage } from "@/lib/line/messages";
 import { todayInBangkok } from "@/lib/dates";
 
@@ -32,10 +32,19 @@ export async function runBillReminder(
 
     const snapshot = await loadSnapshot(deps, account.userId, `${today.slice(0, 7)}-01`);
 
-    // No slice — every active bill must be checked, not just the
-    // nearest four the dashboard shows.
-    const due = upcomingBills(snapshot.bills, now, snapshot.bills.length)
-      .filter((bill) => bill.daysUntil >= 0 && bill.daysUntil <= BILL_LEAD_DAYS);
+    // Every unpaid occurrence in the next BILL_LEAD_DAYS, per active
+    // bill — not the bill's oldest unpaid one, which may be overdue and
+    // would hide the upcoming occurrence.
+    const until = addDaysISO(today, BILL_LEAD_DAYS);
+    const due = snapshot.bills
+      .filter((bill) => bill.isActive)
+      .flatMap((bill) =>
+        billDueDatesISO(bill, today, until).map((nextDueDate) => ({
+          ...bill,
+          nextDueDate,
+          daysUntil: daysBetweenISO(today, nextDueDate),
+        }))
+      );
 
     for (const bill of due) {
       await sendNotification(

@@ -1,7 +1,7 @@
 // Formatting helpers for currency, dates (Thai Buddhist calendar), categories,
 // and expense status. Pure functions only — safe on both server and client.
 
-import type { ExpenseSource, ExpenseStatus } from "@/types/finance";
+import type { ExpenseSource, ExpenseStatus, RecurringBill } from "@/types/finance";
 
 const THAI_MONTHS_SHORT = [
   "ม.ค.",
@@ -117,5 +117,53 @@ export function formatSource(source: ExpenseSource): string {
       return "LINE (ข้อความ)";
     case "line_receipt":
       return "LINE (สลิป)";
+  }
+}
+
+/** Weekday names for bill schedules: index 0 = 1 (Monday) … 6 = 7 (Sunday). */
+export const THAI_WEEKDAYS = [
+  "จันทร์",
+  "อังคาร",
+  "พุธ",
+  "พฤหัสบดี",
+  "ศุกร์",
+  "เสาร์",
+  "อาทิตย์",
+] as const;
+
+export const THAI_MONTHS = [
+  "มกราคม",
+  "กุมภาพันธ์",
+  "มีนาคม",
+  "เมษายน",
+  "พฤษภาคม",
+  "มิถุนายน",
+  "กรกฎาคม",
+  "สิงหาคม",
+  "กันยายน",
+  "ตุลาคม",
+  "พฤศจิกายน",
+  "ธันวาคม",
+] as const;
+
+/** How far off a bill occurrence is; negative days = overdue. */
+export function formatDueIn(daysUntil: number): string {
+  if (daysUntil < 0) return `เลยกำหนด ${-daysUntil} วัน`;
+  if (daysUntil === 0) return "ครบกำหนดวันนี้";
+  if (daysUntil === 1) return "พรุ่งนี้";
+  return `อีก ${daysUntil} วัน`;
+}
+
+/** "วันที่ 5 ของทุกเดือน" / "ทุกวันจันทร์" / "ทุกปี วันที่ 1 มกราคม". */
+export function formatBillSchedule(
+  bill: Pick<RecurringBill, "frequency" | "dueDay" | "dueMonth">
+): string {
+  switch (bill.frequency) {
+    case "weekly":
+      return `ทุกวัน${THAI_WEEKDAYS[bill.dueDay - 1] ?? ""}`;
+    case "yearly":
+      return `ทุกปี วันที่ ${bill.dueDay} ${THAI_MONTHS[(bill.dueMonth ?? 1) - 1] ?? ""}`;
+    case "monthly":
+      return `วันที่ ${bill.dueDay} ของทุกเดือน`;
   }
 }

@@ -232,7 +232,9 @@ describe("loadFinanceSnapshot", () => {
     );
 
     expect(snap.upcomingBills.map((b) => b.name)).toEqual(["ค่าไฟ"]);
-    expect(snap.upcomingBills[0].nextDueDate).toBe("2026-10-28");
+    // Created 1 Jan, never marked paid: 28 Sep (5 days back) is overdue.
+    expect(snap.upcomingBills[0].nextDueDate).toBe("2026-09-28");
+    expect(snap.upcomingBills[0].daysUntil).toBe(-5);
     expect(snap.safeToSpend).not.toBeNull();
     // No balance_as_of in the fixture → updated_at (1 Jan) stands in, so
     // every later transaction adjusts the stated 10000:

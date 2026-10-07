@@ -1,7 +1,8 @@
 "use client";
 
-// Add/edit recurring bill dialog with basic validation:
-// name and dueDay (1-31) are required, amount must be > 0.
+// Add/edit recurring bill dialog with basic validation: name and the
+// schedule are required, amount must be > 0. The schedule is monthly
+// (day 1–31), weekly (a weekday) or yearly (a month + day).
 
 import { useState, type FormEvent } from "react";
 
@@ -25,7 +26,22 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { CATEGORIES, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
-import type { BillInput, RecurringBill } from "@/types/finance";
+import { THAI_MONTHS, THAI_WEEKDAYS } from "@/lib/format";
+import type { BillFrequency, BillInput, RecurringBill } from "@/types/finance";
+
+const FREQUENCY_OPTIONS: { value: BillFrequency; label: string }[] = [
+  { value: "monthly", label: "รายเดือน" },
+  { value: "weekly", label: "รายสัปดาห์" },
+  { value: "yearly", label: "รายปี" },
+];
+const WEEKDAY_OPTIONS = THAI_WEEKDAYS.map((name, index) => ({
+  value: String(index + 1),
+  label: `วัน${name}`,
+}));
+const MONTH_OPTIONS = THAI_MONTHS.map((name, index) => ({
+  value: String(index + 1),
+  label: name,
+}));
 
 type FormErrors = {
   name?: string;
@@ -48,7 +64,9 @@ export function BillForm({
 }) {
   const [name, setName] = useState(bill?.name ?? "");
   const [amount, setAmount] = useState(bill ? String(bill.amount) : "");
+  const [frequency, setFrequency] = useState<BillFrequency>(bill?.frequency ?? "monthly");
   const [dueDay, setDueDay] = useState(bill ? String(bill.dueDay) : "1");
+  const [dueMonth, setDueMonth] = useState(String(bill?.dueMonth ?? 1));
   const [category, setCategory] = useState(bill?.category ?? "บิล");
   const [isActive, setIsActive] = useState(bill?.isActive ?? true);
   const [errors, setErrors] = useState<FormErrors>({});
@@ -71,14 +89,18 @@ export function BillForm({
     } else if (Math.round(amountNumber * 100) / 100 !== amountNumber) {
       nextErrors.amount = "ระบุได้ไม่เกิน 2 ตำแหน่งทศนิยม";
     }
+    const maxDay = frequency === "weekly" ? 7 : 31;
     if (
       !dueDay.trim() ||
       Number.isNaN(dueDayNumber) ||
       !Number.isInteger(dueDayNumber) ||
       dueDayNumber < 1 ||
-      dueDayNumber > 31
+      dueDayNumber > maxDay
     ) {
-      nextErrors.dueDay = "กรุณาระบุวันที่ครบกำหนดเป็นจำนวนเต็ม 1–31";
+      nextErrors.dueDay =
+        frequency === "weekly"
+          ? "กรุณาเลือกวันในสัปดาห์"
+          : "กรุณาระบุวันที่ครบกำหนดเป็นจำนวนเต็ม 1–31";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -88,7 +110,9 @@ export function BillForm({
       await onSubmit({
         name: name.trim(),
         amount: amountNumber,
+        frequency,
         dueDay: dueDayNumber,
+        dueMonth: frequency === "yearly" ? Number(dueMonth) : null,
         category,
         isActive,
       });
@@ -109,7 +133,7 @@ export function BillForm({
           <DialogDescription>
             {bill
               ? "แก้ไขข้อมูลบิลแล้วกดบันทึก"
-              : "กรอกข้อมูลบิลที่เกิดขึ้นซ้ำทุกเดือน"}
+              : "กรอกข้อมูลบิลที่เกิดขึ้นซ้ำ รายเดือน รายสัปดาห์ หรือรายปี"}
           </DialogDescription>
         </DialogHeader>
 
@@ -152,24 +176,103 @@ export function BillForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="bill-due-day">
-                วันที่ครบกำหนด (1–31) <span className="text-destructive">*</span>
+              <Label htmlFor="bill-frequency">
+                ความถี่ <span className="text-destructive">*</span>
               </Label>
-              <Input
-                id="bill-due-day"
-                type="number"
-                min="1"
-                max="31"
-                step="1"
-                inputMode="numeric"
-                value={dueDay}
-                onChange={(event) => setDueDay(event.target.value)}
-                aria-invalid={!!errors.dueDay}
-              />
-              {errors.dueDay ? (
-                <p className="text-xs text-destructive">{errors.dueDay}</p>
-              ) : null}
+              <Select
+                value={frequency}
+                onValueChange={(value) => {
+                  const next = value as BillFrequency;
+                  setFrequency(next);
+                  // A day 8–31 is not a weekday; start weekly bills on Monday.
+                  if (next === "weekly" && Number(dueDay) > 7) setDueDay("1");
+                }}
+                items={FREQUENCY_OPTIONS}
+              >
+                <SelectTrigger id="bill-frequency" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {FREQUENCY_OPTIONS.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
+
+            {frequency === "weekly" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="bill-due-day">
+                  ครบกำหนดทุกวัน <span className="text-destructive">*</span>
+                </Label>
+                <Select
+                  value={dueDay}
+                  onValueChange={(value) => setDueDay(String(value))}
+                  items={WEEKDAY_OPTIONS}
+                >
+                  <SelectTrigger id="bill-due-day" className="w-full" aria-invalid={!!errors.dueDay}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {WEEKDAY_OPTIONS.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {errors.dueDay ? (
+                  <p className="text-xs text-destructive">{errors.dueDay}</p>
+                ) : null}
+              </div>
+            ) : (
+              <div className={frequency === "yearly" ? "grid grid-cols-2 gap-2 sm:col-span-2" : "space-y-1.5"}>
+                {frequency === "yearly" ? (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="bill-due-month">
+                      เดือน <span className="text-destructive">*</span>
+                    </Label>
+                    <Select
+                      value={dueMonth}
+                      onValueChange={(value) => setDueMonth(String(value))}
+                      items={MONTH_OPTIONS}
+                    >
+                      <SelectTrigger id="bill-due-month" className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {MONTH_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>
+                            {option.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                ) : null}
+                <div className="space-y-1.5">
+                  <Label htmlFor="bill-due-day">
+                    วันที่ครบกำหนด (1–31) <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="bill-due-day"
+                    type="number"
+                    min="1"
+                    max="31"
+                    step="1"
+                    inputMode="numeric"
+                    value={dueDay}
+                    onChange={(event) => setDueDay(event.target.value)}
+                    aria-invalid={!!errors.dueDay}
+                  />
+                  {errors.dueDay ? (
+                    <p className="text-xs text-destructive">{errors.dueDay}</p>
+                  ) : null}
+                </div>
+              </div>
+            )}
 
             <div className="space-y-1.5">
               <Label htmlFor="bill-category">

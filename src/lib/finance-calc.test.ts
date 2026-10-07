@@ -6,6 +6,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  billDueDatesISO,
+  billMonthlyEquivalent,
   categoryTotals,
   countableExpensesInMonth,
   expenseInScope,
@@ -67,7 +69,9 @@ function bill(overrides: Partial<RecurringBill>): RecurringBill {
     userId: USER,
     name: "ค่าเช่า",
     amount: 5000,
+    frequency: "monthly",
     dueDay: 1,
+    dueMonth: null,
     category: "ที่อยู่อาศัย",
     isActive: true,
     ...overrides,
@@ -213,6 +217,63 @@ describe("totals", () => {
       { category: "เดินทาง", total: 500 },
       { category: "อาหาร", total: 400 },
     ]);
+  });
+});
+
+describe("bill frequencies", () => {
+  it("weekly bills fall on their weekday (1 = Monday … 7 = Sunday)", () => {
+    // 2026-10-07 is a Wednesday
+    const weekly = bill({ frequency: "weekly", dueDay: 1 });
+    expect(billDueDatesISO(weekly, "2026-10-07", "2026-10-31")).toEqual([
+      "2026-10-12", "2026-10-19", "2026-10-26",
+    ]);
+    expect(billDueDatesISO(bill({ frequency: "weekly", dueDay: 7 }), "2026-10-07", "2026-10-11")).toEqual([
+      "2026-10-11",
+    ]);
+  });
+
+  it("yearly bills fall once a year, Feb 29 clamped in common years", () => {
+    const yearly = bill({ frequency: "yearly", dueMonth: 2, dueDay: 29 });
+    expect(billDueDatesISO(yearly, "2026-10-07", "2028-12-31")).toEqual([
+      "2027-02-28", "2028-02-29",
+    ]);
+    expect(nextDueDateISO(yearly, new Date("2026-10-07T10:00:00+07:00"))).toBe("2027-02-28");
+  });
+
+  it("monthly equivalent spreads weekly and yearly amounts", () => {
+    expect(billMonthlyEquivalent(bill({ amount: 1200 }))).toBe(1200);
+    expect(billMonthlyEquivalent(bill({ frequency: "weekly", amount: 120 }))).toBe(520);
+    expect(billMonthlyEquivalent(bill({ frequency: "yearly", dueMonth: 1, amount: 1200 }))).toBe(100);
+  });
+});
+
+describe("overdue bills", () => {
+  const now = new Date("2026-10-07T10:00:00+07:00");
+
+  it("an unpaid occurrence since the bill was created is overdue", () => {
+    const b = bill({ dueDay: 5, createdAt: "2026-09-01T00:00:00Z" });
+    expect(nextDueDateISO(b, now)).toBe("2026-10-05");
+    expect(upcomingBills([b], now)[0].daysUntil).toBe(-2);
+  });
+
+  it("paying it moves on to the next occurrence", () => {
+    const b = bill({ dueDay: 5, createdAt: "2026-09-01T00:00:00Z", lastPaidDueDate: "2026-10-05" });
+    expect(nextDueDateISO(b, now)).toBe("2026-11-05");
+  });
+
+  it("occurrences before the bill existed are not overdue", () => {
+    const b = bill({ dueDay: 5, createdAt: "2026-10-06T00:00:00Z" });
+    expect(nextDueDateISO(b, now)).toBe("2026-11-05");
+  });
+
+  it("looks back at most 30 days", () => {
+    const b = bill({ dueDay: 1, createdAt: "2026-01-01T00:00:00Z" });
+    // Sep 1 is 36 days back; Oct 1 is the oldest unpaid within 30 days.
+    expect(nextDueDateISO(b, now)).toBe("2026-10-01");
+  });
+
+  it("a bill without a creation time (demo data) is never overdue", () => {
+    expect(nextDueDateISO(bill({ dueDay: 5 }), now)).toBe("2026-11-05");
   });
 });
 

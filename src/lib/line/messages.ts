@@ -6,7 +6,7 @@
 // text messages (optionally with quick replies) are used this round.
 
 import { formatThaiDate } from "@/lib/dates";
-import { formatMonthLabel } from "@/lib/format";
+import { formatDueIn, formatMonthLabel } from "@/lib/format";
 import type { Expense, Income } from "@/types/finance";
 import type { UpcomingBill } from "@/lib/finance-calc";
 import type { FinanceSnapshot } from "@/lib/data/dashboard-core";
@@ -898,7 +898,7 @@ export function billsMessage(bills: UpcomingBill[]): LineMessage {
     const when =
       bill.daysUntil === 0
         ? "ครบกำหนดวันนี้"
-        : `อีก ${bill.daysUntil} วัน (${formatThaiDate(bill.nextDueDate)})`;
+        : `${formatDueIn(bill.daysUntil)} (${formatThaiDate(bill.nextDueDate)})`;
     rows.push({
       type: "box",
       layout: "horizontal",
@@ -909,7 +909,7 @@ export function billsMessage(bills: UpcomingBill[]): LineMessage {
           flex: 1,
           contents: [
             { type: "text", text: bill.name, size: "md", weight: "bold", color: FLEX.ink, wrap: true },
-            { type: "text", text: when, size: "xs", color: bill.daysUntil === 0 ? FLEX.coral : FLEX.amber, margin: "3px" },
+            { type: "text", text: when, size: "xs", color: bill.daysUntil <= 0 ? FLEX.coral : FLEX.amber, margin: "3px" },
           ],
         },
         { type: "text", text: baht(bill.amount), size: "md", weight: "bold", color: FLEX.ink, align: "end", gravity: "center" },
