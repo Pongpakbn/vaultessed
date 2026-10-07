@@ -135,13 +135,10 @@ export async function resolveLinkedLineAccount(
     );
   }
   if (!data) {
-    // Surfaced so the operator can grab the LINE user id for the
-    // account-link SQL (the id itself is the only thing logged).
     console.info(
       JSON.stringify({
         scope: "line_finance",
         event: "line_user_not_linked",
-        lineUserId,
         timestamp: new Date().toISOString(),
       })
     );
