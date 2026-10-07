@@ -214,6 +214,24 @@ export function sortExpensesByDateDesc(expenses: Expense[]): Expense[] {
   );
 }
 
+/** The dashboard's "recent" list: the month's newest expenses (newest
+ *  recorded first on the same day), cancelled ones left out. */
+export function recentExpensesInMonth(
+  expenses: Expense[],
+  monthStart: string,
+  limit = 5
+): Expense[] {
+  const month = monthStart.slice(0, 7);
+  return expenses
+    .filter((e) => e.status !== "cancelled" && e.expenseDate.slice(0, 7) === month)
+    .sort(
+      (a, b) =>
+        b.expenseDate.localeCompare(a.expenseDate) ||
+        b.createdAt.localeCompare(a.createdAt)
+    )
+    .slice(0, limit);
+}
+
 /** Latest incomes first. */
 export function sortIncomesByDateDesc(incomes: Income[]): Income[] {
   return [...incomes].sort((a, b) =>

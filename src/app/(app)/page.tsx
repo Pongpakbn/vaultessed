@@ -47,6 +47,7 @@ import {
   type UpcomingBill,
   dailyExpenseSeries,
   monthlySeries,
+  recentExpensesInMonth,
   recentMonthOptions,
   totalExpenses,
 } from "@/lib/finance-calc";
@@ -149,6 +150,11 @@ export default function DashboardPage() {
   // Demo fallback for one source can only happen in development; the
   // tag marks whichever number then comes from mock data.
   const mockTag = isDemoMode && CAN_FALLBACK_TO_DASHBOARD_MOCK;
+
+  const recentExpenses = useMemo(
+    () => recentExpensesInMonth(data?.expenses ?? [], monthStart),
+    [data?.expenses, monthStart]
+  );
 
   // Current-month chart series (independent of the month selector —
   // they describe "this month" by nature).
@@ -389,7 +395,7 @@ export default function DashboardPage() {
             <WidgetSkeleton className="lg:col-span-6" />
           ) : (
             <RecentExpenses
-              expenses={data?.recentExpenses ?? []}
+              expenses={recentExpenses}
               className="lg:col-span-6"
             />
           )}

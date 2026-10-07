@@ -16,6 +16,7 @@ import {
   monthKeyOf,
   nextDueDateISO,
   nextMonthStart,
+  recentExpensesInMonth,
   recentMonthOptions,
   sortExpensesByDateDesc,
   toBangkokISODate,
@@ -109,6 +110,22 @@ describe("month helpers", () => {
     expect(expenseInScope(oct, "2026-10-01")).toBe(true);
     expect(expenseInScope(sep, "pending")).toBe(true);
     expect(expenseInScope(oct, "pending")).toBe(false);
+  });
+
+  it("recentExpensesInMonth: the month's newest five, cancelled left out", () => {
+    const rows = [
+      expense({ id: "old-month", expenseDate: "2026-09-30" }),
+      expense({ id: "cancelled", expenseDate: "2026-10-09", status: "cancelled" }),
+      expense({ id: "a", expenseDate: "2026-10-01" }),
+      expense({ id: "b", expenseDate: "2026-10-02", status: "pending" }),
+      expense({ id: "c", expenseDate: "2026-10-03" }),
+      expense({ id: "d", expenseDate: "2026-10-04" }),
+      expense({ id: "e1", expenseDate: "2026-10-05", createdAt: "2026-10-05T01:00:00.000Z" }),
+      expense({ id: "e2", expenseDate: "2026-10-05", createdAt: "2026-10-05T02:00:00.000Z" }),
+    ];
+    expect(recentExpensesInMonth(rows, "2026-10-01").map((e) => e.id)).toEqual([
+      "e2", "e1", "d", "c", "b",
+    ]);
   });
 
   it("isSameMonth compares the YYYY-MM keys", () => {

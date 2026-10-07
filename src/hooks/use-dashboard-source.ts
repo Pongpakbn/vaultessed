@@ -103,7 +103,6 @@ function mockDashboardData(monthStart: string): DashboardData {
     categoryExpense: [...totals.entries()]
       .map(([category, total]) => ({ category, total }))
       .sort((a, b) => b.total - a.total),
-    recentExpenses: newest.slice(0, 5),
     pendingExpenses: newest.filter((e) => e.status === "pending"),
     upcomingBills: upcomingBills(mockRecurringBills, now, 4),
     budgetSummary: mockBudgetSummaries(monthStart, mockBudgets),

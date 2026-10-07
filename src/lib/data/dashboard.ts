@@ -47,8 +47,6 @@ export type DashboardData = {
   monthlyBalance: number;
   /** Metric 4 — confirmed expenses grouped by category, desc. */
   categoryExpense: CoreCategoryExpenseSummary[];
-  /** Metric 5 — newest expenses first, capped. */
-  recentExpenses: Expense[];
   /** Metric 6 — pending expenses awaiting review. */
   pendingExpenses: Expense[];
   /** Metric 7 — active bills by next due date (due_day 28–31 safe). */
@@ -73,14 +71,6 @@ function normalizeMonthStart(monthStart: string): string {
     throw new Error("monthStart must look like YYYY-MM-01");
   }
   return `${monthKey}-01`;
-}
-
-function sortByNewest(expenses: Expense[]): Expense[] {
-  return [...expenses].sort(
-    (a, b) =>
-      b.expenseDate.localeCompare(a.expenseDate) ||
-      b.createdAt.localeCompare(a.createdAt)
-  );
 }
 
 // ---------- One-shot loader ----------
@@ -117,7 +107,6 @@ export async function getDashboardData(
     monthlyExpense: snapshot.monthlyExpense,
     monthlyBalance: snapshot.monthlyBalance,
     categoryExpense: snapshot.categoryExpense,
-    recentExpenses: sortByNewest(snapshot.expenses).slice(0, 5),
     pendingExpenses: snapshot.pendingExpenses,
     upcomingBills: snapshot.upcomingBills,
     budgetSummary: computeBudgetSummaries(budgets, snapshot.expenses, month),
