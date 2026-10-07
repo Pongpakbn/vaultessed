@@ -25,23 +25,17 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { CATEGORIES, PAYMENT_METHODS, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
+import {
+  CATEGORIES,
+  MAX_MERCHANT_LENGTH,
+  MAX_NOTE_LENGTH,
+  MAX_TRANSACTION_AMOUNT,
+  PAYMENT_METHODS,
+} from "@/lib/constants";
 import { toBangkokISODate } from "@/lib/finance-calc";
-import { formatSource, getStatusLabel } from "@/lib/format";
-import type {
-  Expense,
-  ExpenseInput,
-  ExpenseSource,
-  ExpenseStatus,
-} from "@/types/finance";
+import { getStatusLabel } from "@/lib/format";
+import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
 
-const SOURCE_OPTIONS: ExpenseSource[] = [
-  "web",
-  "discord_text",
-  "discord_receipt",
-  "line_text",
-  "line_receipt",
-];
 const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
 
 type FormErrors = {
@@ -71,7 +65,6 @@ export function ExpenseForm({
   const [paymentMethod, setPaymentMethod] = useState(
     expense?.paymentMethod ?? "none"
   );
-  const [source, setSource] = useState<ExpenseSource>(expense?.source ?? "web");
   const [status, setStatus] = useState<ExpenseStatus>(
     expense?.status ?? "confirmed"
   );
@@ -106,7 +99,9 @@ export function ExpenseForm({
         expenseDate,
         category,
         paymentMethod: paymentMethod === "none" ? null : paymentMethod,
-        source,
+        // The recording channel is a fact, not a choice: new rows from
+        // the web are "web", edits keep where the row came from.
+        source: expense?.source ?? "web",
         status,
         note: note.trim() || null,
       });
@@ -147,9 +142,10 @@ export function ExpenseForm({
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
                 aria-invalid={!!errors.amount}
+                aria-describedby={errors.amount ? "expense-amount-error" : undefined}
               />
               {errors.amount ? (
-                <p className="text-xs text-destructive">{errors.amount}</p>
+                <p id="expense-amount-error" className="text-xs text-destructive">{errors.amount}</p>
               ) : null}
             </div>
 
@@ -163,9 +159,10 @@ export function ExpenseForm({
                 value={expenseDate}
                 onChange={(event) => setExpenseDate(event.target.value)}
                 aria-invalid={!!errors.expenseDate}
+                aria-describedby={errors.expenseDate ? "expense-date-error" : undefined}
               />
               {errors.expenseDate ? (
-                <p className="text-xs text-destructive">{errors.expenseDate}</p>
+                <p id="expense-date-error" className="text-xs text-destructive">{errors.expenseDate}</p>
               ) : null}
             </div>
 
@@ -175,6 +172,7 @@ export function ExpenseForm({
                 id="expense-merchant"
                 value={merchantName}
                 onChange={(event) => setMerchantName(event.target.value)}
+                maxLength={MAX_MERCHANT_LENGTH}
                 placeholder="เช่น เซเว่นอีเลฟเว่น"
               />
             </div>
@@ -226,31 +224,6 @@ export function ExpenseForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="expense-source">แหล่งที่มา</Label>
-              <Select
-                value={source}
-                onValueChange={(value) =>
-                  setSource(value as ExpenseSource)
-                }
-                items={SOURCE_OPTIONS.map((s) => ({
-                  value: s,
-                  label: formatSource(s),
-                }))}
-              >
-                <SelectTrigger id="expense-source" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {SOURCE_OPTIONS.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {formatSource(s)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-1.5">
               <Label htmlFor="expense-status">สถานะ</Label>
               <Select
                 value={status}
@@ -280,6 +253,7 @@ export function ExpenseForm({
                 rows={2}
                 value={note}
                 onChange={(event) => setNote(event.target.value)}
+                maxLength={MAX_NOTE_LENGTH}
                 placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)"
               />
             </div>

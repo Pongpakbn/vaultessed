@@ -19,7 +19,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { describeError } from "../supabase/env";
-import { MAX_TRANSACTION_AMOUNT } from "../constants";
+import {
+  MAX_MERCHANT_LENGTH,
+  MAX_NOTE_LENGTH,
+  MAX_TRANSACTION_AMOUNT,
+} from "../constants";
 import type {
   Expense,
   ExpenseInput,
@@ -156,6 +160,18 @@ export function assertValidExpenseInput(
     throw new ExpensesError(
       "invalid_input",
       "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
+    );
+  }
+  if ((fields.merchantName?.length ?? 0) > MAX_MERCHANT_LENGTH) {
+    throw new ExpensesError(
+      "invalid_input",
+      `ชื่อร้านค้ายาวเกินไป (สูงสุด ${MAX_MERCHANT_LENGTH} ตัวอักษร)`
+    );
+  }
+  if ((fields.note?.length ?? 0) > MAX_NOTE_LENGTH) {
+    throw new ExpensesError(
+      "invalid_input",
+      `โน้ตยาวเกินไป (สูงสุด ${MAX_NOTE_LENGTH} ตัวอักษร)`
     );
   }
   if ("expenseDate" in fields && !fields.expenseDate) {

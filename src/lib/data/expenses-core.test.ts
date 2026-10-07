@@ -209,4 +209,16 @@ describe("assertValidExpenseInput", () => {
       assertValidExpenseInput({ ...VALID, amount: 10.99 })
     ).not.toThrow();
   });
+
+  it("caps merchant at 100 and note at 200 characters, like the chat side", () => {
+    expect(() =>
+      assertValidExpenseInput({ ...VALID, merchantName: "ก".repeat(100), note: "ข".repeat(200) })
+    ).not.toThrow();
+    expect(() =>
+      assertValidExpenseInput({ ...VALID, merchantName: "ก".repeat(101) })
+    ).toThrowError(/ชื่อร้านค้ายาวเกินไป/);
+    expect(() =>
+      assertValidExpenseInput({ ...VALID, note: "ข".repeat(201) })
+    ).toThrowError(/โน้ตยาวเกินไป/);
+  });
 });

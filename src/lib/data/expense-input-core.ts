@@ -10,7 +10,7 @@
 // Portability rules (the Discord bot compiles this directly): NO
 // Next.js imports, NO "@/..." aliases — relative imports only.
 
-import { CATEGORIES } from "../constants";
+import { CATEGORIES, MAX_MERCHANT_LENGTH, MAX_NOTE_LENGTH } from "../constants";
 import { isRealIsoDate, todayInBangkok } from "../dates";
 import { ExpensesError } from "./expenses-core";
 import type { ExpenseInput, ExpenseSource } from "../../types/finance";
@@ -24,11 +24,6 @@ export type RawExpenseInput = {
   /** YYYY-MM-DD; defaults to today in Asia/Bangkok. */
   date?: string | null;
 };
-
-/** Mirrors the command option limits — re-checked here so the rule
- *  holds no matter where the input came from. */
-const MAX_MERCHANT_LENGTH = 100;
-const MAX_NOTE_LENGTH = 200;
 
 /** Sanity ceiling for a single chat-typed expense (10M baht). */
 export const MAX_AMOUNT = 10_000_000;

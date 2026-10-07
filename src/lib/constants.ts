@@ -35,6 +35,10 @@ export const INCOME_TYPES = [
 /** ขีดจำกัดยอดเงินต่อรายการ — เดียวกับฝั่งแชท (expense-input-core). */
 export const MAX_TRANSACTION_AMOUNT = 10_000_000;
 
+/** ความยาวสูงสุดของชื่อร้านค้าและหมายเหตุ ใช้ทั้งเว็บและแชท */
+export const MAX_MERCHANT_LENGTH = 100;
+export const MAX_NOTE_LENGTH = 200;
+
 /**
  * ยอดการตั้งค่าการเงิน (ยอดปัจจุบัน/เงินสำรอง) อนุญาตสูงกว่ารายการ
  * ปกติ แต่ต้องอยู่ใต้ขีด numeric(12,2) ของคอลัมน์ ไม่เช่นนั้น Postgres
