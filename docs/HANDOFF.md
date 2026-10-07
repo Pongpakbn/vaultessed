@@ -105,7 +105,7 @@
 - ✅ **Dead code:** `getExpenseSummary`, `getMonthlyIncomeTotal`, `isProfileError`, `requireSupabaseBrowserClient`, `isServiceRoleConfigured`, `DISCORD_OAUTH_NOT_CONFIGURED_MESSAGE`, `listLinkedLineAccounts` (เหลือแค่ใน test), `buildMenuPostbackData` (ใช้แค่ใน test) · และ Discord callback `if (!service)` ที่ไม่มีวันเป็นจริง
 - ✅ **ฟอร์มรายจ่ายบนเว็บ:** ให้เลือก `source` เองได้ (ควรตั้งเป็น `web` เสมอ) · ไม่จำกัดความยาว merchant/note แต่ฝั่งแชทจำกัด
 - **Security:** ✅ `sanitizeNextPath` ปล่อย `/\evil.com` ผ่าน (`src/lib/auth.ts:37`) · ไม่มี CSP
-- **Accessibility:** ปุ่มไอคอน 32px (ควร ≥44px) · error ในฟอร์มไม่ผูก `aria-describedby` · ไม่มี skip link · muted text บน `bg-muted` contrast 4.34
+- ✅ **Accessibility:** skip link · ปุ่มบนจอสัมผัส ≥44px (switch 56×46) · error ทุกฟอร์มผูก `aria-describedby` · muted text 4.75:1 · ลิงก์มี focus outline 2px · ตรวจด้วย `helpers/drive-a11y.mjs` (`5d0e941`) · ยังไม่ได้ทำ: ทำให้ screen reader อ่านสัญลักษณ์ "−฿" ได้ชัด
 - **Import/Export CSV:** ยังไม่มีเลย มี MVP ที่แนะนำไว้ใน audit Area 10
 - ✅ **`docs/known-issues.md` ล้าสมัย:** แถว #1 (cloudflared, deploy แล้ว), #9 (ผูก LINE ด้วย pairing code แล้ว), #8/#11 ควรอัปเดต
 
