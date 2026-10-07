@@ -44,3 +44,12 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:4000/api/line/
   แต่ยังประมวลผลได้ปกติ
 - webhook จริงบน production = https://vaultessed.vercel.app/api/line/webhook
   (ตั้งผ่าน LINE API แล้ว ไม่ใช้ cloudflared อีก)
+
+## ปุ่มบันทึกจ่ายบิล (postback)
+
+`node .claude/skills/verify/helpers/drive-line-bill-pay.mjs` ผูก LINE id ปลอมให้บัญชี verify ชั่วคราว
+ยิง postback `bill:pay:<billId>:<due>` ที่เซ็นแล้วเข้า dev server สองครั้ง
+แล้วตรวจในฐานข้อมูล: ครั้งแรกได้รายจ่าย `line_text` หนึ่งรายการ ครั้งที่สองไม่บันทึกซ้ำ
+(การตอบกลับไป LINE ล้มเพราะ reply token ปลอม เป็นเรื่องปกติ) คืนค่าทุกอย่างตอนจบ
+ฝั่งเว็บ `/bills`: `node .claude/skills/verify/helpers/drive-bill-pay.mjs`
+· เทียบด้วย id ของรายจ่าย ไม่ใช่เวลา เพราะนาฬิกาเครื่องนี้กับฐานข้อมูลไม่ตรงกัน
