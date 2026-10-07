@@ -63,12 +63,15 @@ type StubConfig = {
   /** Insert fails with a unique violation, as when a concurrent
    *  request stored the same slip first. */
   insertConflict?: boolean;
+  /** Answer of the pay_recurring_bill_for_user RPC. */
+  billPayResult?: { data: Record<string, unknown> | null; error: { message: string } | null };
 };
 
 type SupabaseCalls = {
   inserts: Record<string, unknown>[];
   updates: { payload: Record<string, unknown>; filters: { column: string; value: unknown }[] }[];
   prefsUpserts?: Record<string, unknown>[];
+  rpcs?: { name: string; args: Record<string, unknown> }[];
 };
 
 function makeSupabaseStub(
@@ -76,6 +79,10 @@ function makeSupabaseStub(
   calls: SupabaseCalls = { inserts: [], updates: [] }
 ): SupabaseClient {
   const stub = {
+    async rpc(name: string, args: Record<string, unknown>) {
+      (calls.rpcs ??= []).push({ name, args });
+      return config.billPayResult ?? { data: null, error: { message: "unexpected rpc" } };
+    },
     from(table: string) {
       if (table === "profiles") {
         return {
@@ -729,6 +736,60 @@ describe("processLineEvents — duplicate slips", () => {
     });
     await processLineEvents([imageEvent()], deps);
     expect(firstReplyText(log)).toContain("สลิปนี้ส่งมาแล้ว");
+  });
+});
+
+describe("processLineEvents — bill payment button", () => {
+  const BILL_ID = "33333333-3333-3333-3333-333333333333";
+  const data = `bill:pay:${BILL_ID}:2026-10-12`;
+
+  it("pays the occurrence for the linked user and confirms it", async () => {
+    const { deps, log, supabaseCalls } = makeDeps({
+      supabaseConfig: {
+        profile: LINKED_PROFILE,
+        billPayResult: {
+          data: pendingRow({
+            amount: "450.00", merchant_name: "ค่ามือถือ", category: "บิล",
+            source: "line_text", status: "confirmed", note: "จ่ายบิลประจำ งวด 2026-10-12",
+          }),
+          error: null,
+        },
+      },
+    });
+    await processLineEvents([postbackEvent(data)], deps);
+    expect(supabaseCalls.rpcs).toEqual([
+      {
+        name: "pay_recurring_bill_for_user",
+        args: {
+          p_user_id: LINKED_PROFILE.id,
+          p_bill_id: BILL_ID,
+          p_due_date: "2026-10-12",
+          p_source: "line_text",
+        },
+      },
+    ]);
+    const text = firstReplyText(log);
+    expect(text).toContain("บันทึกจ่ายบิลแล้ว");
+    expect(text).toContain("ค่ามือถือ");
+    expect(text).toContain("450");
+  });
+
+  it("says so when that occurrence was already paid", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: {
+        profile: LINKED_PROFILE,
+        billPayResult: { data: null, error: { message: "already_paid" } },
+      },
+    });
+    await processLineEvents([postbackEvent(data)], deps);
+    expect(firstReplyText(log)).toContain("จ่ายแล้ว");
+  });
+
+  it("never pays for an unlinked LINE user", async () => {
+    const { deps, log, supabaseCalls } = makeDeps({ supabaseConfig: { profile: null } });
+    await processLineEvents([postbackEvent(data)], deps);
+    expect(supabaseCalls.rpcs ?? []).toEqual([]);
+    expect(firstReplyText(log)).toContain("ยังไม่ได้เชื่อมบัญชี");
   });
 });
 

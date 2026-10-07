@@ -37,11 +37,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import {
   createRecurringBill,
   deleteRecurringBill,
+  isRecurringBillsError,
+  payRecurringBill,
   toggleRecurringBill,
   updateRecurringBill,
 } from "@/lib/data/recurring-bills";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { BillInput, RecurringBill } from "@/types/finance";
 
@@ -64,6 +66,8 @@ export function BillsContent() {
   const [deleting, setDeleting] = useState<RecurringBill | null>(null);
   /** Bill whose active toggle is being written (row switch disabled). */
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  /** Bill occurrence awaiting the "paid" confirmation dialog. */
+  const [paying, setPaying] = useState<{ bill: RecurringBill; dueDate: string } | null>(null);
 
   const now = useMemo(() => new Date(), []);
   const activeBills = bills.filter((bill) => bill.isActive);
@@ -233,6 +237,7 @@ export function BillsContent() {
             onEdit={openEditForm}
             onDelete={setDeleting}
             onToggleActive={handleToggleActive}
+            onPay={(bill, dueDate) => setPaying({ bill, dueDate })}
           />
         </>
       ) : (
@@ -246,6 +251,46 @@ export function BillsContent() {
           </CardContent>
         </Card>
       )}
+
+      <ConfirmDeleteDialog
+        open={paying !== null}
+        onOpenChange={(next) => {
+          if (!next) setPaying(null);
+        }}
+        title="บันทึกว่าจ่ายบิลแล้ว"
+        description={
+          paying
+            ? `บันทึกการจ่าย "${paying.bill.name}" งวดวันที่ ${formatDate(
+                paying.dueDate
+              )} จำนวน ${formatCurrency(paying.bill.amount)} เป็นรายจ่ายของวันนี้`
+            : ""
+        }
+        confirmLabel="บันทึกว่าจ่ายแล้ว"
+        busyLabel="กำลังบันทึก…"
+        onConfirm={async () => {
+          if (!paying) return;
+          const { bill, dueDate } = paying;
+          setActionError(null);
+          if (mode === "real") {
+            try {
+              await payRecurringBill(bill.id, dueDate);
+            } catch (error) {
+              setActionError(
+                isRecurringBillsError(error) ? error.message : billsErrorMessage(error)
+              );
+              throw error; // keep the dialog open
+            }
+          }
+          setBills((prev) =>
+            prev.map((b) => (b.id === bill.id ? { ...b, lastPaidDueDate: dueDate } : b))
+          );
+          setSuccessMessage(
+            mode === "real"
+              ? `บันทึกจ่าย "${bill.name}" แล้ว`
+              : `บันทึกจ่าย "${bill.name}" แล้ว (โหมดตัวอย่าง)`
+          );
+        }}
+      />
 
       <BillForm
         key={editing?.id ?? "new"}

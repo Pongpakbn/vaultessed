@@ -3,9 +3,38 @@
 
 import { describe, expect, it } from "vitest";
 
-import { buildPostbackData, parsePostbackData } from "./postback";
+import {
+  buildBillPayPostbackData,
+  buildPostbackData,
+  parseBillPayPostbackData,
+  parsePostbackData,
+} from "./postback";
 
 const EXPENSE_ID = "22222222-2222-2222-2222-222222222222";
+
+describe("parseBillPayPostbackData", () => {
+  const BILL_ID = "33333333-3333-3333-3333-333333333333";
+
+  it("round-trips a bill and its due date", () => {
+    const data = buildBillPayPostbackData(BILL_ID, "2026-10-12");
+    expect(data.length).toBeLessThanOrEqual(300); // LINE postback limit
+    expect(parseBillPayPostbackData(data)).toEqual({
+      billId: BILL_ID,
+      dueDate: "2026-10-12",
+    });
+  });
+
+  it.each([
+    "bill:pay:not-a-uuid:2026-10-12",
+    `bill:pay:${BILL_ID}:2026-13-40`,
+    `bill:pay:${BILL_ID}`,
+    `bill:skip:${BILL_ID}:2026-10-12`,
+    `expense:confirm:${BILL_ID}`,
+    "",
+  ])("rejects %j", (data) => {
+    expect(parseBillPayPostbackData(data)).toBeNull();
+  });
+});
 
 describe("parsePostbackData", () => {
   it("round-trips every action", () => {

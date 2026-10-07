@@ -24,6 +24,8 @@ import { describeError } from "@/lib/supabase/env";
 import {
   insertExpenseRow,
   isExpensesError,
+  mapRow as mapExpenseRow,
+  type ExpenseRow,
 } from "@/lib/data/expenses-core";
 import { toValidatedExpenseInput } from "@/lib/data/expense-input-core";
 import {
@@ -333,6 +335,43 @@ export async function getUpcomingBillsForLine(
     now
   );
   return snapshot.upcomingBills;
+}
+
+// ---------- Bill payments ----------
+
+export type LineBillPaymentResult =
+  | { kind: "paid"; expense: Expense }
+  | { kind: "already_paid" }
+  | { kind: "not_found" };
+
+/**
+ * Pays one occurrence of a bill for the linked user (LINE "บันทึกจ่าย"
+ * button): the same transaction as the web, through
+ * pay_recurring_bill_for_user (migration 022) with source "line_text".
+ * The bill id from the button is checked against the resolved user.
+ */
+export async function payBillForLineUser(
+  supabase: SupabaseClient,
+  lineUserId: string,
+  billId: string,
+  dueDate: string
+): Promise<LineBillPaymentResult> {
+  const userId = await requireUserIdFromLine(supabase, lineUserId);
+  const { data, error } = await supabase.rpc("pay_recurring_bill_for_user", {
+    p_user_id: userId,
+    p_bill_id: billId,
+    p_due_date: dueDate,
+    p_source: "line_text",
+  });
+  if (error) {
+    if (error.message.includes("already_paid")) return { kind: "already_paid" };
+    if (error.message.includes("bill_not_found")) return { kind: "not_found" };
+    throw new LineExpenseError(
+      "database",
+      `bill payment failed: ${describeError(error)}`
+    );
+  }
+  return { kind: "paid", expense: mapExpenseRow(data as ExpenseRow) };
 }
 
 // ---------- Notification preferences ----------

@@ -1,6 +1,7 @@
 "use client";
 
 import { RowActions } from "@/components/shared/row-actions";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -31,6 +32,7 @@ export function BillTable({
   onEdit,
   onDelete,
   onToggleActive,
+  onPay,
 }: {
   bills: RecurringBill[];
   now: Date;
@@ -40,7 +42,21 @@ export function BillTable({
   onEdit: (bill: RecurringBill) => void;
   onDelete: (bill: RecurringBill) => void;
   onToggleActive: (bill: RecurringBill, isActive: boolean) => void;
+  /** Records the bill's next unpaid occurrence as paid. */
+  onPay: (bill: RecurringBill, dueDate: string) => void;
 }) {
+  const payButton = (bill: RecurringBill) =>
+    bill.isActive ? (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => onPay(bill, nextDueDateISO(bill, now))}
+        aria-label={`บันทึกจ่ายบิล ${bill.name} งวด ${formatDate(nextDueDateISO(bill, now))}`}
+      >
+        บันทึกจ่าย
+      </Button>
+    ) : null;
+
   return (
     <>
       {/* Desktop table */}
@@ -53,7 +69,7 @@ export function BillTable({
               <TableHead>วันที่ครบกำหนด</TableHead>
               <TableHead>หมวดหมู่</TableHead>
               <TableHead>เปิดใช้งาน</TableHead>
-              <TableHead className="w-24 text-right">จัดการ</TableHead>
+              <TableHead className="w-48 text-right">จัดการ</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -84,13 +100,16 @@ export function BillTable({
                   />
                 </TableCell>
                 <TableCell className="text-right">
-                  <RowActions
-                    onEdit={() => onEdit(bill)}
-                    onDelete={() => onDelete(bill)}
-                    editLabel={`แก้ไขบิล ${bill.name}`}
-                    deleteLabel={`ลบบิล ${bill.name}`}
-                    className="justify-end"
-                  />
+                  <div className="flex items-center justify-end gap-2">
+                    {payButton(bill)}
+                    <RowActions
+                      onEdit={() => onEdit(bill)}
+                      onDelete={() => onDelete(bill)}
+                      editLabel={`แก้ไขบิล ${bill.name}`}
+                      deleteLabel={`ลบบิล ${bill.name}`}
+                      className="justify-end"
+                    />
+                  </div>
                 </TableCell>
               </TableRow>
             ))}
@@ -134,12 +153,15 @@ export function BillTable({
                   {bill.isActive ? "เปิดใช้งาน" : "ปิดใช้งาน"}
                 </span>
               </div>
-              <RowActions
-                onEdit={() => onEdit(bill)}
-                onDelete={() => onDelete(bill)}
-                editLabel={`แก้ไขบิล ${bill.name}`}
-                deleteLabel={`ลบบิล ${bill.name}`}
-              />
+              <div className="flex items-center gap-2">
+                {payButton(bill)}
+                <RowActions
+                  onEdit={() => onEdit(bill)}
+                  onDelete={() => onDelete(bill)}
+                  editLabel={`แก้ไขบิล ${bill.name}`}
+                  deleteLabel={`ลบบิล ${bill.name}`}
+                />
+              </div>
             </div>
           </li>
         ))}

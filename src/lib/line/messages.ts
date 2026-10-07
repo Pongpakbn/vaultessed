@@ -12,7 +12,7 @@ import type { UpcomingBill } from "@/lib/finance-calc";
 import type { FinanceSnapshot } from "@/lib/data/dashboard-core";
 import type { LineNotificationPrefs } from "@/services/line-finance-adapter";
 
-import { buildPostbackData } from "./postback";
+import { buildBillPayPostbackData, buildPostbackData } from "./postback";
 
 // ---------- LINE message schema (subset) ----------
 
@@ -875,6 +875,16 @@ export function summaryMessage(snap: FinanceSnapshot, appUrl?: string): LineMess
 }
 
 /** Upcoming bills list — empty state included. */
+/** "บันทึกจ่าย" for one bill occurrence (handled by the bill-pay postback). */
+function billPayAction(bill: UpcomingBill): FlexAction {
+  return {
+    type: "postback",
+    label: "✓ บันทึกจ่าย",
+    data: buildBillPayPostbackData(bill.id, bill.nextDueDate),
+    displayText: `จ่าย${bill.name}แล้ว`,
+  };
+}
+
 export function billsMessage(bills: UpcomingBill[]): LineMessage {
   if (bills.length === 0) {
     return {
@@ -905,6 +915,7 @@ export function billsMessage(bills: UpcomingBill[]): LineMessage {
         { type: "text", text: baht(bill.amount), size: "md", weight: "bold", color: FLEX.ink, align: "end", gravity: "center" },
       ],
     });
+    rows.push({ type: "button", action: billPayAction(bill), style: "secondary", height: "sm" });
   });
   return {
     type: "flex",
@@ -1149,9 +1160,46 @@ export function billReminderMessage(
           flexAmount(baht(bill.amount), FLEX.ink),
         ],
       },
-      ...(appUrl.trim() ? { footer: flexButtons([{ type: "uri", uri: dashboardLink(appUrl, "/bills"), label: "ดูบิลทั้งหมด" }]) } : {}),
+      footer: flexButtons([
+        billPayAction(bill),
+        ...(appUrl.trim()
+          ? [{ type: "uri" as const, uri: dashboardLink(appUrl, "/bills"), label: "ดูบิลทั้งหมด" }]
+          : []),
+      ]),
     },
   };
+}
+
+/** A bill occurrence was recorded as paid from the LINE button. */
+export function billPaidMessage(expense: Expense, dueDate: string): LineMessage {
+  return {
+    type: "flex",
+    altText: `บันทึกจ่ายบิลแล้ว: ${expense.merchantName ?? expense.category} ${baht(expense.amount)}`,
+    contents: {
+      type: "bubble",
+      header: flexHeader(FLEX.emerald, "✅ บันทึกจ่ายบิลแล้ว", `งวด ${formatThaiDate(dueDate)}`),
+      body: {
+        type: "box",
+        layout: "vertical",
+        spacing: "10px",
+        contents: [
+          { type: "text", text: expense.merchantName ?? expense.category, size: "md", weight: "bold", color: FLEX.ink, wrap: true },
+          flexAmount(`−${baht(expense.amount)}`, FLEX.coral),
+          flexDivider(),
+          flexRow("หมวดหมู่", expense.category),
+          flexRow("บันทึกเป็นรายจ่ายวันที่", formatThaiDate(expense.expenseDate)),
+        ],
+      },
+    },
+  };
+}
+
+export function billAlreadyPaidMessage(): LineTextMessage {
+  return { type: "text", text: "บิลงวดนี้บันทึกว่าจ่ายแล้ว ระบบไม่ได้บันทึกซ้ำ" };
+}
+
+export function billNotFoundMessage(): LineTextMessage {
+  return { type: "text", text: "ไม่พบบิลนี้ อาจถูกลบไปแล้ว ดูบิลล่าสุดได้ด้วย /bills" };
 }
 
 /** Budget at ≥80% used, or over budget — with a proportional bar. */

@@ -120,6 +120,7 @@ describe("message builders", () => {
 
 import {
   billReminderMessage,
+  billsMessage,
   budgetWarningMessage,
   dailySummaryMessage,
   monthlySummaryMessage,
@@ -206,6 +207,16 @@ describe("notification push builders", () => {
     expect(text).toContain("06/10/2026");
     expect(text).toContain("เหลืออีก 3 วัน");
     expect(text).toContain("/bills");
+  });
+
+  it("bill reminder and /bills both carry a pay button for that occurrence", () => {
+    const payData = (message: LineMessage) =>
+      JSON.stringify(message).match(/bill:pay:[^"]+/g) ?? [];
+    expect(payData(billReminderMessage(BILL, ""))).toEqual([`bill:pay:${BILL.id}:2026-10-06`]);
+    expect(payData(billsMessage([BILL, { ...BILL, id: "b-2", nextDueDate: "2026-10-09" }]))).toEqual([
+      `bill:pay:${BILL.id}:2026-10-06`,
+      "bill:pay:b-2:2026-10-09",
+    ]);
   });
 
   it("bill reminder due today says so", () => {

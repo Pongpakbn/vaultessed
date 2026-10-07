@@ -32,6 +32,9 @@ import {
   addExpensePromptMessage,
   addIncomePromptMessage,
   amountUnreadableMessage,
+  billAlreadyPaidMessage,
+  billNotFoundMessage,
+  billPaidMessage,
   billsMessage,
   editPromptMessage,
   expenseAlreadyActionedMessage,
@@ -74,7 +77,7 @@ import {
   parseNotifyCommand,
   type MenuPostbackAction,
 } from "./parse-commands";
-import { parsePostbackData } from "./postback";
+import { parseBillPayPostbackData, parsePostbackData } from "./postback";
 import { LINE_SIGNATURE_HEADER, verifyLineSignature } from "./signature";
 import {
   getSourceType,
@@ -108,6 +111,7 @@ import {
   getMonthlySummaryForLine,
   getPendingExpenseForLineUser,
   getUpcomingBillsForLine,
+  payBillForLineUser,
   listPendingExpensesForLineUser,
   isLineExpenseError,
   resolveLinkedLineAccount,
@@ -860,6 +864,12 @@ async function handlePostbackEvent(
     return;
   }
 
+  const billPay = parseBillPayPostbackData(getPostbackData(event));
+  if (billPay) {
+    await handleBillPayment(billPay, deps, replyToken, userId);
+    return;
+  }
+
   const parsed = parsePostbackData(getPostbackData(event));
   if (!parsed) {
     logEvent("postback_ignored");
@@ -905,6 +915,48 @@ async function handlePostbackEvent(
         deps,
         replyToken,
         replyForPendingError(deps, error.kind)
+      );
+      return;
+    }
+    throw error;
+  }
+}
+
+/** "บันทึกจ่าย" on a bill card — the user is resolved from the LINE link. */
+async function handleBillPayment(
+  billPay: { billId: string; dueDate: string },
+  deps: LineWebhookDeps,
+  replyToken: string,
+  userId: string
+): Promise<void> {
+  if (!deps.supabase) {
+    logEvent("supabase_not_configured");
+    await safeReply(deps, replyToken, genericErrorMessage());
+    return;
+  }
+  try {
+    const result = await payBillForLineUser(
+      deps.supabase,
+      userId,
+      billPay.billId,
+      billPay.dueDate
+    );
+    logEvent("bill_payment", { result: result.kind });
+    await safeReply(
+      deps,
+      replyToken,
+      result.kind === "paid"
+        ? billPaidMessage(result.expense, billPay.dueDate)
+        : result.kind === "already_paid"
+          ? billAlreadyPaidMessage()
+          : billNotFoundMessage()
+    );
+  } catch (error) {
+    if (isLineExpenseError(error)) {
+      await safeReply(
+        deps,
+        replyToken,
+        error.kind === "account_not_linked" ? notLinked(deps) : genericErrorMessage()
       );
       return;
     }
