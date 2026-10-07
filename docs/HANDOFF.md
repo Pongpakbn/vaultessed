@@ -34,7 +34,7 @@
 | # | งาน | ทำไม |
 |---|---|---|
 | 1 | Rotate `CRON_SECRET` บน Vercel | ค่า secret เคยหลุดอยู่ใน git history (`fe1ecae`, `docs/testing-checklist.md`) |
-| 2 | อัปโหลด Rich Menu ชุดใหม่: `NEXT_PUBLIC_APP_URL="https://vaultessed.vercel.app" node scripts/line-setup-richmenu.mjs` | มีผลกับผู้ติดตาม OA ทุกคน ไม่รู้ว่าผู้ใช้รันไปแล้วหรือยัง |
+| ~~2~~ | ✅ (2026-10-08 ภาพชุดน้องชูการ์ไกลเดอร์ `richmenu-7b76ed82985f5a0cf05313da397ebf1e` เป็นเมนูเดียวใน channel ลบเมนูเก่าแล้ว) อัปโหลด Rich Menu ชุดใหม่: `NEXT_PUBLIC_APP_URL="https://vaultessed.vercel.app" node scripts/line-setup-richmenu.mjs` | มีผลกับผู้ติดตาม OA ทุกคน ไม่รู้ว่าผู้ใช้รันไปแล้วหรือยัง |
 | 3 | ตั้งค่าการเงินในบัญชีจริงที่ `/settings/finance` | ตอนนี้มีแค่บัญชี verify ที่ตั้งไว้ การ์ด Safe to Spend จึงยังไม่ขึ้นในบัญชีจริง |
 | 4 | ทดสอบบน production: ส่งสลิปจริงเข้า LINE (เปิดแชทค้างไว้) | ควรเห็นจุด "กำลังพิมพ์" แล้วได้การ์ดรอตรวจสอบ ยังไม่เคยทดสอบหลัง deploy |
 | 5 | Supabase token ใหม่เมื่อหมดอายุ | สิทธิ์ชุดเดิม: Project Settings / API Keys / API Key Secrets = Read, Migrations = Read-write, Database pooling config = Read · เลือกโปรเจกต์ vaultessed |
