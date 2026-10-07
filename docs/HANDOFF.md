@@ -58,6 +58,7 @@
 | 3 | snapshot อ่านย้อนหลังแค่ 12 เดือน (หรือถึงวัน `balance_as_of` ถ้าเก่ากว่า) + pending ทุกวันที่ · กราฟ cash flow จึงแสดงสูงสุด 12 เดือน | `706d45a` |
 | 2 | RLS isolation test ต่อฐานข้อมูลจริง (opt-in) ผ่าน 36/36 · **ยังไม่ได้ใส่ใน CI** (ต้องเพิ่ม secret 3 ตัวใน GitHub ถ้าต้องการ) | `3bdcbd6` |
 | verify skill | ปิด Edge ที่ค้างจริง, รอ hydration, `drive-expenses-month.mjs` | `e2b07db` |
+| 7 | ยกเลิกผูก LINE บน /settings/integrations · ลืมรหัสผ่าน (`/forgot-password` → อีเมล → `/auth/callback` → `/reset-password`) · ลบบัญชีบน /settings (พิมพ์อีเมลยืนยัน, ลบข้อมูลทั้งหมดผ่าน cascade) · ทดสอบในเบราว์เซอร์ด้วยผู้ใช้ทิ้ง (`helpers/drive-account.mjs`) ยกเว้นการส่งอีเมลจริง · **ต้องเพิ่ม `https://vaultessed.vercel.app/auth/callback` ใน Supabase → Authentication → URL Configuration → Redirect URLs** และ SMTP ค่าเริ่มต้นของ Supabase ส่งได้เฉพาะอีเมลสมาชิกทีมโปรเจกต์ ~2 ฉบับ/ชม. | `a16e4c2`, `bf34c63`, `39f762d` |
 | 5 | ตัด `starting_balance` และ `currency` ออกจากโค้ดและหน้า settings · กราฟ cash flow จบที่ยอดเงินโดยประมาณจริง (ทดสอบแล้ว: ฿9,769 ตรงกับ Safe to Spend) ถ้ายังไม่ตั้งค่าการเงินจะเป็น "กระแสเงินสดสะสมเดือนนี้" เริ่มจาก 0 · migration 020 drop 2 คอลัมน์แล้ว (หลัง deploy) | `1e28c59`, `2e7f37a` |
 
 ## งานที่เหลือ (เรียงตามความสำคัญที่แนะนำ)
@@ -74,7 +75,7 @@
 | ~~4~~ | ✅ **Job ตอนเช้า:** 4 job โหลด snapshot แยกกันต่อ user แบบ sequential ใต้ `maxDuration` 60s | `src/jobs/run-scheduled.ts:68` | โหลด snapshot ครั้งเดียวต่อ user แล้วส่งต่อให้ทุก job |
 | ~~5~~ | ✅ **ยอดเงิน 3 แบบ / dead-end:** `profiles.starting_balance` ไม่มีใครอ่าน, `profiles.currency` ไม่มีผล, กราฟ cash flow เริ่มจาก 0 | `src/lib/data/profiles.ts:57`, `src/app/(app)/page.tsx:153`, `settings-content.tsx` | ตัด field ทิ้ง หรือให้ cash flow เริ่มจาก live balance |
 | ~~6~~ | ✅ **Recent expenses บน Dashboard:** รวมทุกเดือนทุกสถานะ และ badge ค้างหลังกดยืนยัน | `src/lib/data/dashboard.ts:120`, `page.tsx` `applyLocalUpdate` | patch `recentExpenses` ด้วย หรือ reload |
-| 7 | **Auth ที่ขาด:** reset password, ลบบัญชี, ยกเลิกผูก LINE | `src/components/auth/*`, `integrations-content.tsx` | ใช้ Supabase `resetPasswordForEmail` · unlink ผ่าน service role แบบ Discord |
+| ~~7~~ | ✅ (ต้องเช็ค Redirect URLs) **Auth ที่ขาด:** reset password, ลบบัญชี, ยกเลิกผูก LINE | `src/components/auth/*`, `integrations-content.tsx` | ใช้ Supabase `resetPasswordForEmail` · unlink ผ่าน service role แบบ Discord |
 | 8 | **Dependency:** `sharp` 0.35.4 (high) มากับ `next` · dev: vitest/tinypool (critical) | `package.json` | อัปเกรด `next` และ `vitest` แล้วรัน test + build |
 
 ### Safe to Spend (ต่อจากรอบนี้)
