@@ -5,7 +5,7 @@
 ## สถานะตอนนี้
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
-- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration 001–019 ครบแล้ว (local = remote)
+- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration 001–020 ครบแล้ว (local = remote)
 - **LINE webhook:** `https://vaultessed.vercel.app/api/line/webhook`
 - **Tests:** web 335 ผ่าน + RLS 36/36 ผ่านบนฐานข้อมูลจริง (`RLS_TEST=1`) · discord-bot 145 ผ่าน · typecheck/lint/build สะอาด
 - **Supabase token ใน `.env.local`:** หมดอายุประมาณ **2026-10-14** (อายุ 7 วัน)
@@ -20,7 +20,7 @@
 | Deploy | `git push firstcommit master` (Claude Code บล็อก push ไว้ ผู้ใช้ push เอง) |
 | ทดสอบบนแอปจริง | skill `verify` (`.claude/skills/verify/`) · dev server พอร์ต 4000 ใช้ฐานข้อมูล production |
 | บัญชีทดสอบ | `verify.bot@e2etest.local` สร้าง/ซ่อมด้วย `node .claude/skills/verify/helpers/ensure-user.mjs` |
-| ชื่อ migration ถัดไป | `021_…` (020 เขียนแล้ว รอรันหลัง deploy) |
+| ชื่อ migration ถัดไป | `021_…` |
 | RLS isolation test | `RLS_TEST=1 npx vitest run src/lib/data/rls-isolation` (สร้างผู้ใช้ทิ้ง 2 คนแล้วลบเอง) |
 
 **ข้อควรรู้**
@@ -58,7 +58,7 @@
 | 3 | snapshot อ่านย้อนหลังแค่ 12 เดือน (หรือถึงวัน `balance_as_of` ถ้าเก่ากว่า) + pending ทุกวันที่ · กราฟ cash flow จึงแสดงสูงสุด 12 เดือน | `706d45a` |
 | 2 | RLS isolation test ต่อฐานข้อมูลจริง (opt-in) ผ่าน 36/36 · **ยังไม่ได้ใส่ใน CI** (ต้องเพิ่ม secret 3 ตัวใน GitHub ถ้าต้องการ) | `3bdcbd6` |
 | verify skill | ปิด Edge ที่ค้างจริง, รอ hydration, `drive-expenses-month.mjs` | `e2b07db` |
-| 5 | ตัด `starting_balance` และ `currency` ออกจากโค้ดและหน้า settings · กราฟ cash flow จบที่ยอดเงินโดยประมาณจริง (ทดสอบแล้ว: ฿9,769 ตรงกับ Safe to Spend) ถ้ายังไม่ตั้งค่าการเงินจะเป็น "กระแสเงินสดสะสมเดือนนี้" เริ่มจาก 0 · **migration 020 (drop 2 คอลัมน์) ต้องรันหลัง deploy โค้ดนี้เท่านั้น** | `1e28c59`, `2e7f37a` |
+| 5 | ตัด `starting_balance` และ `currency` ออกจากโค้ดและหน้า settings · กราฟ cash flow จบที่ยอดเงินโดยประมาณจริง (ทดสอบแล้ว: ฿9,769 ตรงกับ Safe to Spend) ถ้ายังไม่ตั้งค่าการเงินจะเป็น "กระแสเงินสดสะสมเดือนนี้" เริ่มจาก 0 · migration 020 drop 2 คอลัมน์แล้ว (หลัง deploy) | `1e28c59`, `2e7f37a` |
 
 ## งานที่เหลือ (เรียงตามความสำคัญที่แนะนำ)
 
@@ -72,7 +72,7 @@
 | ~~2~~ | ✅ (เหลือเรื่อง CI) **RLS isolation test:** ยังไม่มีอะไรพิสูจน์ว่าผู้ใช้ A แตะข้อมูลผู้ใช้ B ไม่ได้ (ข้อ 012 หลุดเพราะเหตุนี้) | ใหม่ | integration test ใช้บัญชี A/B จริง (`e2e.a.0928` / `e2e.b.0928`) ลอง select/update/delete ข้ามกัน + ตรวจสิทธิ์คอลัมน์ identity · ต้องตัดสินว่าจะรันใน CI ด้วย secret หรือไม่ |
 | ~~3~~ | ✅ **Dashboard โหลดทั้งตาราง:** `loadFinanceSnapshot` select * ทุกแถวทุกครั้ง (ใช้กับ dashboard, LINE `/summary`, ทุก job) | `src/lib/data/dashboard-core.ts:107` | จำกัดช่วงเวลา ระวังว่า live balance ต้องใช้รายการหลัง `balance_as_of` และ `monthlySeries` ใช้หลายเดือน |
 | ~~4~~ | ✅ **Job ตอนเช้า:** 4 job โหลด snapshot แยกกันต่อ user แบบ sequential ใต้ `maxDuration` 60s | `src/jobs/run-scheduled.ts:68` | โหลด snapshot ครั้งเดียวต่อ user แล้วส่งต่อให้ทุก job |
-| ~~5~~ | ✅ (020 รอรันหลัง deploy) **ยอดเงิน 3 แบบ / dead-end:** `profiles.starting_balance` ไม่มีใครอ่าน, `profiles.currency` ไม่มีผล, กราฟ cash flow เริ่มจาก 0 | `src/lib/data/profiles.ts:57`, `src/app/(app)/page.tsx:153`, `settings-content.tsx` | ตัด field ทิ้ง หรือให้ cash flow เริ่มจาก live balance |
+| ~~5~~ | ✅ **ยอดเงิน 3 แบบ / dead-end:** `profiles.starting_balance` ไม่มีใครอ่าน, `profiles.currency` ไม่มีผล, กราฟ cash flow เริ่มจาก 0 | `src/lib/data/profiles.ts:57`, `src/app/(app)/page.tsx:153`, `settings-content.tsx` | ตัด field ทิ้ง หรือให้ cash flow เริ่มจาก live balance |
 | ~~6~~ | ✅ **Recent expenses บน Dashboard:** รวมทุกเดือนทุกสถานะ และ badge ค้างหลังกดยืนยัน | `src/lib/data/dashboard.ts:120`, `page.tsx` `applyLocalUpdate` | patch `recentExpenses` ด้วย หรือ reload |
 | 7 | **Auth ที่ขาด:** reset password, ลบบัญชี, ยกเลิกผูก LINE | `src/components/auth/*`, `integrations-content.tsx` | ใช้ Supabase `resetPasswordForEmail` · unlink ผ่าน service role แบบ Discord |
 | 8 | **Dependency:** `sharp` 0.35.4 (high) มากับ `next` · dev: vitest/tinypool (critical) | `package.json` | อัปเกรด `next` และ `vitest` แล้วรัน test + build |
