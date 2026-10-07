@@ -122,9 +122,10 @@ export function IncomeForm({
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
                 aria-invalid={!!errors.amount}
+                aria-describedby={errors.amount ? "income-amount-error" : undefined}
               />
               {errors.amount ? (
-                <p className="text-xs text-destructive">{errors.amount}</p>
+                <p id="income-amount-error" className="text-xs text-destructive">{errors.amount}</p>
               ) : null}
             </div>
 
@@ -138,9 +139,10 @@ export function IncomeForm({
                 value={incomeDate}
                 onChange={(event) => setIncomeDate(event.target.value)}
                 aria-invalid={!!errors.incomeDate}
+                aria-describedby={errors.incomeDate ? "income-date-error" : undefined}
               />
               {errors.incomeDate ? (
-                <p className="text-xs text-destructive">{errors.incomeDate}</p>
+                <p id="income-date-error" className="text-xs text-destructive">{errors.incomeDate}</p>
               ) : null}
             </div>
 

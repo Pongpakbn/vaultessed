@@ -89,7 +89,7 @@ function NavItem({
       href={item.href}
       aria-current={active ? "page" : undefined}
       className={cn(
-        "flex flex-col items-center gap-1 py-2 text-[10px] whitespace-nowrap transition-colors",
+        "flex flex-col items-center gap-1 py-2 text-xs whitespace-nowrap transition-colors",
         active ? "text-primary" : "text-muted-foreground"
       )}
     >

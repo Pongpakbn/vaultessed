@@ -155,9 +155,10 @@ export function RegisterForm() {
             value={displayName}
             onChange={(event) => setDisplayName(event.target.value)}
             aria-invalid={!!errors.displayName}
+            aria-describedby={errors.displayName ? "register-name-error" : undefined}
           />
           {errors.displayName ? (
-            <p className="text-xs text-destructive">{errors.displayName}</p>
+            <p id="register-name-error" className="text-xs text-destructive">{errors.displayName}</p>
           ) : null}
         </div>
 
@@ -173,9 +174,10 @@ export function RegisterForm() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             aria-invalid={!!errors.email}
+            aria-describedby={errors.email ? "register-email-error" : undefined}
           />
           {errors.email ? (
-            <p className="text-xs text-destructive">{errors.email}</p>
+            <p id="register-email-error" className="text-xs text-destructive">{errors.email}</p>
           ) : null}
         </div>
 
@@ -191,9 +193,10 @@ export function RegisterForm() {
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             aria-invalid={!!errors.password}
+            aria-describedby={errors.password ? "register-password-error" : undefined}
           />
           {errors.password ? (
-            <p className="text-xs text-destructive">{errors.password}</p>
+            <p id="register-password-error" className="text-xs text-destructive">{errors.password}</p>
           ) : null}
         </div>
 
@@ -209,9 +212,10 @@ export function RegisterForm() {
             value={confirmPassword}
             onChange={(event) => setConfirmPassword(event.target.value)}
             aria-invalid={!!errors.confirmPassword}
+            aria-describedby={errors.confirmPassword ? "register-confirm-error" : undefined}
           />
           {errors.confirmPassword ? (
-            <p className="text-xs text-destructive">{errors.confirmPassword}</p>
+            <p id="register-confirm-error" className="text-xs text-destructive">{errors.confirmPassword}</p>
           ) : null}
         </div>
 

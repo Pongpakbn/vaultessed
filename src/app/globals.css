@@ -111,6 +111,11 @@
   html {
     @apply font-sans;
   }
+  /* Links have no ring of their own (buttons and inputs do); the
+     browser default was a faint 1px outline at 50% opacity. */
+  a:focus-visible {
+    @apply outline-2 outline-offset-2 outline-ring;
+  }
 }
 
 /* Respect users who prefer fewer animations: flatten every

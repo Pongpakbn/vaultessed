@@ -304,10 +304,10 @@ export function FinanceSettingsContent() {
                         value={currentBalance}
                         onChange={(event) => setCurrentBalance(event.target.value)}
                         aria-invalid={!!errors.currentBalance}
-                        aria-describedby="current-balance-hint"
+                        aria-describedby={errors.currentBalance ? "current-balance-error current-balance-hint" : "current-balance-hint"}
                       />
                       {errors.currentBalance ? (
-                        <p className="text-xs text-destructive">
+                        <p id="current-balance-error" className="text-xs text-destructive">
                           {errors.currentBalance}
                         </p>
                       ) : null}
@@ -335,9 +335,10 @@ export function FinanceSettingsContent() {
                         value={safetyBuffer}
                         onChange={(event) => setSafetyBuffer(event.target.value)}
                         aria-invalid={!!errors.safetyBuffer}
+                        aria-describedby={errors.safetyBuffer ? "safety-buffer-error" : undefined}
                       />
                       {errors.safetyBuffer ? (
-                        <p className="text-xs text-destructive">
+                        <p id="safety-buffer-error" className="text-xs text-destructive">
                           {errors.safetyBuffer}
                         </p>
                       ) : null}
@@ -355,10 +356,10 @@ export function FinanceSettingsContent() {
                         value={plannedSavings}
                         onChange={(event) => setPlannedSavings(event.target.value)}
                         aria-invalid={!!errors.plannedSavings}
-                        aria-describedby="planned-savings-hint"
+                        aria-describedby={errors.plannedSavings ? "planned-savings-error planned-savings-hint" : "planned-savings-hint"}
                       />
                       {errors.plannedSavings ? (
-                        <p className="text-xs text-destructive">
+                        <p id="planned-savings-error" className="text-xs text-destructive">
                           {errors.plannedSavings}
                         </p>
                       ) : null}
@@ -402,10 +403,10 @@ export function FinanceSettingsContent() {
                             value={incomeDay}
                             onChange={(event) => setIncomeDay(event.target.value)}
                             aria-invalid={!!errors.incomeDay}
-                            aria-describedby="income-day-hint"
+                            aria-describedby={errors.incomeDay ? "income-day-error income-day-hint" : "income-day-hint"}
                           />
                           {errors.incomeDay ? (
-                            <p className="text-xs text-destructive">{errors.incomeDay}</p>
+                            <p id="income-day-error" className="text-xs text-destructive">{errors.incomeDay}</p>
                           ) : null}
                           <p id="income-day-hint" className="text-xs text-muted-foreground">
                             {preview?.nextIncomeDate
@@ -421,9 +422,10 @@ export function FinanceSettingsContent() {
                             value={nextIncomeDate}
                             onChange={(event) => setNextIncomeDate(event.target.value)}
                             aria-invalid={!!errors.nextIncomeDate}
+                            aria-describedby={errors.nextIncomeDate ? "next-income-date-error" : undefined}
                           />
                           {errors.nextIncomeDate ? (
-                            <p className="text-xs text-destructive">
+                            <p id="next-income-date-error" className="text-xs text-destructive">
                               {errors.nextIncomeDate}
                             </p>
                           ) : null}
@@ -447,9 +449,10 @@ export function FinanceSettingsContent() {
                           setNextIncomeAmount(event.target.value)
                         }
                         aria-invalid={!!errors.nextIncomeAmount}
+                        aria-describedby={errors.nextIncomeAmount ? "next-income-amount-error" : undefined}
                       />
                       {errors.nextIncomeAmount ? (
-                        <p className="text-xs text-destructive">
+                        <p id="next-income-amount-error" className="text-xs text-destructive">
                           {errors.nextIncomeAmount}
                         </p>
                       ) : null}

@@ -149,9 +149,10 @@ export function BillForm({
                 onChange={(event) => setName(event.target.value)}
                 placeholder="เช่น ค่าอินเทอร์เน็ต"
                 aria-invalid={!!errors.name}
+                aria-describedby={errors.name ? "bill-name-error" : undefined}
               />
               {errors.name ? (
-                <p className="text-xs text-destructive">{errors.name}</p>
+                <p id="bill-name-error" className="text-xs text-destructive">{errors.name}</p>
               ) : null}
             </div>
 
@@ -169,9 +170,10 @@ export function BillForm({
                 value={amount}
                 onChange={(event) => setAmount(event.target.value)}
                 aria-invalid={!!errors.amount}
+                aria-describedby={errors.amount ? "bill-amount-error" : undefined}
               />
               {errors.amount ? (
-                <p className="text-xs text-destructive">{errors.amount}</p>
+                <p id="bill-amount-error" className="text-xs text-destructive">{errors.amount}</p>
               ) : null}
             </div>
 
@@ -212,7 +214,7 @@ export function BillForm({
                   onValueChange={(value) => setDueDay(String(value))}
                   items={WEEKDAY_OPTIONS}
                 >
-                  <SelectTrigger id="bill-due-day" className="w-full" aria-invalid={!!errors.dueDay}>
+                  <SelectTrigger id="bill-due-day" className="w-full" aria-invalid={!!errors.dueDay} aria-describedby={errors.dueDay ? "bill-due-day-error" : undefined}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -224,7 +226,7 @@ export function BillForm({
                   </SelectContent>
                 </Select>
                 {errors.dueDay ? (
-                  <p className="text-xs text-destructive">{errors.dueDay}</p>
+                  <p id="bill-due-day-error" className="text-xs text-destructive">{errors.dueDay}</p>
                 ) : null}
               </div>
             ) : (
@@ -266,9 +268,10 @@ export function BillForm({
                     value={dueDay}
                     onChange={(event) => setDueDay(event.target.value)}
                     aria-invalid={!!errors.dueDay}
+                    aria-describedby={errors.dueDay ? "bill-due-day-error" : undefined}
                   />
                   {errors.dueDay ? (
-                    <p className="text-xs text-destructive">{errors.dueDay}</p>
+                    <p id="bill-due-day-error" className="text-xs text-destructive">{errors.dueDay}</p>
                   ) : null}
                 </div>
               </div>

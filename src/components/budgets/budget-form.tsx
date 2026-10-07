@@ -146,9 +146,10 @@ export function BudgetForm({
               value={amount}
               onChange={(event) => setAmount(event.target.value)}
               aria-invalid={!!errors.amount}
+              aria-describedby={errors.amount ? "budget-amount-error" : undefined}
             />
             {errors.amount ? (
-              <p className="text-xs text-destructive">{errors.amount}</p>
+              <p id="budget-amount-error" className="text-xs text-destructive">{errors.amount}</p>
             ) : null}
           </div>
 

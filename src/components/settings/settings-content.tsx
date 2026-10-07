@@ -153,9 +153,10 @@ function ProfileSettingsForm() {
                   value={displayName}
                   onChange={(event) => setDisplayName(event.target.value)}
                   aria-invalid={!!nameError}
+                  aria-describedby={nameError ? "display-name-error" : undefined}
                 />
                 {nameError ? (
-                  <p className="text-xs text-destructive">{nameError}</p>
+                  <p id="display-name-error" className="text-xs text-destructive">{nameError}</p>
                 ) : null}
               </div>
               <Button type="submit" disabled={saving}>

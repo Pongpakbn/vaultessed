@@ -21,7 +21,7 @@
   --neutral-surface: #ffffff; /* cards, popovers, sidebars */
   --neutral-text: #0f172a;
   --neutral-text-secondary: #334155;
-  --neutral-text-muted: #64748b;
+  --neutral-text-muted: #5e6e83; /* ≥4.5:1 on --neutral-muted (4.75) */
   --neutral-border: #e2e8f0;
   --neutral-muted: #f1f5f9; /* subtle fills: table headers, hovers */
 
