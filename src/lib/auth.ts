@@ -32,10 +32,12 @@ export function authErrorMessage(error: unknown): string {
 
 /**
  * Keeps only same-site app paths ("/expenses" ok, "//evil.com" and
- * "https://…" rejected). Returns null when the value is unusable.
+ * "https://…" rejected). Browsers read a backslash as "/" and drop tabs
+ * and newlines, so those would let "/\evil.com" leave the site too.
  */
 export function sanitizeNextPath(value: string | null): string | null {
-  if (!value) return null;
-  if (!value.startsWith("/") || value.startsWith("//")) return null;
+  if (!value || !value.startsWith("/")) return null;
+  if (/[\\\x00-\x1f\x7f]/.test(value)) return null;
+  if (/^\/(\/|%5c)/i.test(value)) return null;
   return value;
 }
