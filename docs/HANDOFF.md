@@ -5,7 +5,7 @@
 ## สถานะตอนนี้
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
-- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration 001–023 ครบแล้ว (local = remote)
+- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration 001–025 ครบแล้ว (local = remote)
 - **LINE webhook:** `https://vaultessed.vercel.app/api/line/webhook`
 - **Tests (vitest 5):** web 343 ผ่าน + RLS 38/38 ผ่านบนฐานข้อมูลจริง (`RLS_TEST=1`) · discord-bot 145 ผ่าน · typecheck/lint/build สะอาด
 - **Supabase token ใน `.env.local`:** หมดอายุประมาณ **2026-10-14** (อายุ 7 วัน)
@@ -20,7 +20,7 @@
 | Deploy | `git push firstcommit master` (Claude Code บล็อก push ไว้ ผู้ใช้ push เอง) |
 | ทดสอบบนแอปจริง | skill `verify` (`.claude/skills/verify/`) · dev server พอร์ต 4000 ใช้ฐานข้อมูล production |
 | บัญชีทดสอบ | `verify.bot@e2etest.local` สร้าง/ซ่อมด้วย `node .claude/skills/verify/helpers/ensure-user.mjs` |
-| ชื่อ migration ถัดไป | `024_…` |
+| ชื่อ migration ถัดไป | `026_…` |
 | RLS isolation test | `RLS_TEST=1 npx vitest run src/lib/data/rls-isolation` (สร้างผู้ใช้ทิ้ง 2 คนแล้วลบเอง) |
 
 **ข้อควรรู้**
@@ -58,6 +58,7 @@
 | 3 | snapshot อ่านย้อนหลังแค่ 12 เดือน (หรือถึงวัน `balance_as_of` ถ้าเก่ากว่า) + pending ทุกวันที่ · กราฟ cash flow จึงแสดงสูงสุด 12 เดือน | `706d45a` |
 | 2 | RLS isolation test ต่อฐานข้อมูลจริง (opt-in) ผ่าน 36/36 · **ยังไม่ได้ใส่ใน CI** (ต้องเพิ่ม secret 3 ตัวใน GitHub ถ้าต้องการ) | `3bdcbd6` |
 | verify skill | ปิด Edge ที่ค้างจริง, รอ hydration, `drive-expenses-month.mjs` | `e2b07db` |
+| 12 | บิลรายสัปดาห์/รายปี (migration 024) · งวดที่ยังไม่บันทึกจ่ายขึ้น "เลยกำหนด N วัน" (ย้อนดูไม่เกิน 30 วัน และหลังวันสร้างบิล) บน /bills, Dashboard, LINE · ไม่หักบิลเลยกำหนดจาก Safe to Spend (อาจจ่ายนอกแอปและบันทึกเป็นรายจ่ายไปแล้ว) · ประวัติการจ่ายต่อบิล (`expenses.recurring_bill_id`, migration 025) · ทดสอบในเบราว์เซอร์แล้ว (`helpers/drive-bill-schedules.mjs`) | `9b75a38`, `326f561` |
 | 11 | รอบรับเงิน "ทุกเดือน วันที่ X" (`financial_settings.income_day`, migration 023) เลื่อนงวดเอง ใช้วันสุดท้ายของเดือนแทนถ้าวันไม่มี และข้ามงวดที่บันทึกรายรับแล้ว · ยังเลือก "ระบุวันที่" ครั้งเดียวได้ · การ์ด Dashboard บอกวันที่ · ข้อจำกัด: เงินเดือนเข้าก่อนกำหนดและบันทึกก่อนวันจริงจะยังถูกนับซ้ำจนถึงวันนั้น · ทดสอบบันทึกจริงแล้ว (`helpers/drive-income-day.mjs --save`) | `877414b` |
 | 10 | ปุ่ม "บันทึกจ่าย" บน /bills ของเว็บ และในการ์ด LINE `/bills` + push เตือนบิล (postback `bill:pay:<id>:<งวด>`) · logic การจ่ายย้ายไป `pay_recurring_bill_for_user` (migration 022, service_role เท่านั้น) `pay_recurring_bill` เดิมเป็นตัวห่อ · ทดสอบแล้ว: เว็บจ่ายได้, LINE postback จริงที่เซ็นแล้วจ่ายได้และกดซ้ำไม่ซ้ำ, RLS 38/38 | `d7ccf61` |
 | 9 | ช่อง "เงินออมตามแผน" บน /settings/finance หักออกจาก Safe to Spend แบบเดียวกับเงินสำรอง · การ์ด Dashboard และ preview แสดงแถวนี้เมื่อ > 0 · ตัวอย่างใน audit ได้ ฿16,750 ตรงสเปก · migration 021 รันแล้ว · ทดสอบบันทึกจริงในเบราว์เซอร์แล้ว | `93a4714` |
@@ -89,7 +90,7 @@
 | ~~9~~ | ✅ ช่อง **เงินออมตามแผน** (planned savings) | สูตรใน audit มี แต่ยังไม่ได้ทำ · ต้องเพิ่มคอลัมน์ใน `financial_settings` + หักใน `calculateSafeToSpend` |
 | ~~10~~ | ✅ ปุ่ม **บันทึกจ่าย** ในหน้าบิลประจำ และใน LINE | RPC `pay_recurring_bill` / `payRecurringBill()` พร้อมใช้แล้ว |
 | ~~11~~ | ✅ วันรับเงินถัดไป **ไม่เลื่อนเอง** ผ่านแล้วต้องแก้มือ | ทางเลือก: รอบรับเงิน (รายเดือน + วันที่) แทนวันที่ตายตัว |
-| 12 | บิล: overdue, ความถี่อื่น (สัปดาห์/ปี), ประวัติการจ่าย | ประวัติดูได้บางส่วนจาก expense ที่ note ขึ้นต้น "จ่ายบิลประจำ งวด" |
+| ~~12~~ | ✅ บิล: overdue, ความถี่อื่น (สัปดาห์/ปี), ประวัติการจ่าย | ประวัติดูได้บางส่วนจาก expense ที่ note ขึ้นต้น "จ่ายบิลประจำ งวด" |
 
 ### LINE
 

@@ -194,7 +194,7 @@ export function BillsContent() {
     <>
       <PageHeader
         title="บิลประจำ"
-        description="บิลที่เกิดขึ้นซ้ำทุกเดือน เช่น ค่าเช่า ค่าไฟ ค่าอินเทอร์เน็ต"
+        description="บิลที่เกิดขึ้นซ้ำ รายเดือน รายสัปดาห์ หรือรายปี เช่น ค่าเช่า ค่าไฟ ค่าประกัน"
         action={
           <Button onClick={openAddForm}>
             <Plus className="size-4" />
