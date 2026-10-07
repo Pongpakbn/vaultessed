@@ -31,11 +31,6 @@ const MENU_ACTIONS: readonly MenuPostbackAction[] = [
   "help",
 ];
 
-/** Builds the postback data for a Rich Menu button. */
-export function buildMenuPostbackData(action: MenuPostbackAction): string {
-  return `${MENU_POSTBACK_PREFIX}:${action}`;
-}
-
 /** Parses a Rich Menu postback — null when foreign. */
 export function parseMenuPostbackData(
   data: string | null | undefined

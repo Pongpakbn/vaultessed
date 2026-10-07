@@ -8,7 +8,7 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { getSupabaseEnv, SUPABASE_NOT_CONFIGURED_MESSAGE } from "./env";
+import { getSupabaseEnv } from "./env";
 
 let client: SupabaseClient | null = null;
 
@@ -18,13 +18,6 @@ export function getSupabaseBrowserClient(): SupabaseClient | null {
   if (!env) return null;
   client ??= createBrowserClient(env.url, env.publishableKey);
   return client;
-}
-
-/** Like getSupabaseBrowserClient, but throws a clear error instead. */
-export function requireSupabaseBrowserClient(): SupabaseClient {
-  const supabase = getSupabaseBrowserClient();
-  if (!supabase) throw new Error(SUPABASE_NOT_CONFIGURED_MESSAGE);
-  return supabase;
 }
 
 export { isSupabaseConfigured, describeError } from "./env";

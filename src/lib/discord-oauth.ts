@@ -18,11 +18,6 @@ export type DiscordOAuthEnv = {
   redirectUri: string;
 };
 
-/** Shown when the OAuth routes run without complete credentials. */
-export const DISCORD_OAUTH_NOT_CONFIGURED_MESSAGE =
-  "Discord OAuth is not configured — set DISCORD_CLIENT_ID, " +
-  "DISCORD_CLIENT_SECRET and DISCORD_REDIRECT_URI in .env.local";
-
 /**
  * The server-side Discord credentials, or null when incomplete.
  * The redirect URI must EXACTLY match one registered in the Discord

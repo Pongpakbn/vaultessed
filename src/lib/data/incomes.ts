@@ -30,7 +30,6 @@ import {
 } from "@/lib/data/incomes-core";
 import { resolveAuthContext } from "@/lib/data/auth-context";
 import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
-import { incomesInMonth, totalIncomes } from "@/lib/finance-calc";
 import type { Income, IncomeInput } from "@/types/finance";
 
 // The error type is shared with the bot through incomes-core —
@@ -140,15 +139,4 @@ export async function deleteIncome(id: string): Promise<void> {
       "Income not found (or not owned by the current user)"
     );
   }
-}
-
-// ---------- Aggregates ----------
-
-/**
- * Total income of the signed-in user for the calendar month of `now`.
- * Pass `now` explicitly for deterministic results.
- */
-export async function getMonthlyIncomeTotal(now: Date = new Date()): Promise<number> {
-  const incomes = await getIncomes();
-  return totalIncomes(incomesInMonth(incomes, now));
 }

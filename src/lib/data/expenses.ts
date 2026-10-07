@@ -30,13 +30,6 @@ import {
 } from "@/lib/data/expenses-core";
 import { resolveAuthContext } from "@/lib/data/auth-context";
 import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
-import {
-  categoryTotals,
-  countableExpensesInMonth,
-  monthKeyOf,
-  sortExpensesByDateDesc,
-  totalExpenses,
-} from "@/lib/finance-calc";
 import type { Expense, ExpenseInput } from "@/types/finance";
 
 // ---------- Errors (single source in expenses-core, re-exported) ----------
@@ -162,42 +155,4 @@ export async function deleteExpense(id: string): Promise<void> {
       "Expense not found (or not owned by the current user)"
     );
   }
-}
-
-// ---------- Aggregates ----------
-
-/** Dashboard aggregates, computed with the same rules as finance-calc. */
-export type ExpenseSummary = {
-  /** "YYYY-MM" the totals belong to. */
-  month: string;
-  /** Confirmed expenses of that calendar month. */
-  monthTotal: number;
-  /** Confirmed expenses of that month per category, highest first. */
-  categoryTotals: { category: string; total: number }[];
-  /** Pending expenses (any date — still awaiting confirmation). */
-  pendingCount: number;
-  pendingAmount: number;
-  /** Newest expenses first, capped for the "recent" list. */
-  recent: Expense[];
-};
-
-/**
- * Summary of the signed-in user's expenses for the calendar month of
- * `now`. Pass `now` explicitly for deterministic results.
- */
-export async function getExpenseSummary(
-  now: Date = new Date()
-): Promise<ExpenseSummary> {
-  const expenses = await getExpenses();
-  const countable = countableExpensesInMonth(expenses, now);
-  const pending = expenses.filter((e) => e.status === "pending");
-
-  return {
-    month: monthKeyOf(now),
-    monthTotal: totalExpenses(countable),
-    categoryTotals: categoryTotals(countable),
-    pendingCount: pending.length,
-    pendingAmount: totalExpenses(pending),
-    recent: sortExpensesByDateDesc(expenses).slice(0, 5),
-  };
 }

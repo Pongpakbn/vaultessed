@@ -17,7 +17,6 @@ import {
   getUpcomingBillsForLine,
   isLineExpenseError,
   isPendingExpenseError,
-  listLinkedLineAccounts,
   setLineNotificationPrefs,
   toExpenseInputFromLine,
   updatePendingExpenseForLineUser,
@@ -767,20 +766,3 @@ describe("notification prefs", () => {
   });
 });
 
-describe("listLinkedLineAccounts", () => {
-  it("lists every linked account, ignoring unlinked profiles", async () => {
-    const supabase = makeDbStub({
-      profiles: [
-        { id: "u1", display_name: "a", line_user_id: "U1" },
-        { id: "u2", display_name: "b", line_user_id: null },
-        { id: "u3", display_name: "c", line_user_id: "U3" },
-      ],
-    });
-
-    const accounts = await listLinkedLineAccounts(supabase);
-    expect(accounts).toEqual([
-      { userId: "u1", lineUserId: "U1" },
-      { userId: "u3", lineUserId: "U3" },
-    ]);
-  });
-});

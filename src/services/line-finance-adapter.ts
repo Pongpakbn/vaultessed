@@ -425,28 +425,6 @@ export async function setLineNotificationPrefs(
   return prefsFromRow(data as SettingsToggleRow);
 }
 
-// ---------- Cron-side listing (service-role only) ----------
-
-/** Every linked account — the scheduled job's worklist. */
-export async function listLinkedLineAccounts(
-  supabase: SupabaseClient
-): Promise<{ userId: string; lineUserId: string }[]> {
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("id, line_user_id")
-    .not("line_user_id", "is", null);
-  if (error) {
-    throw new LineExpenseError(
-      "database",
-      `linked accounts lookup failed: ${describeError(error)}`
-    );
-  }
-  return (data as { id: string; line_user_id: string }[]).map((row) => ({
-    userId: row.id,
-    lineUserId: row.line_user_id,
-  }));
-}
-
 // ---------- Receipt path ----------
 
 /**

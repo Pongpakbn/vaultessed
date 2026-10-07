@@ -31,11 +31,6 @@ export class ProfileError extends Error {
   }
 }
 
-/** Narrows an unknown thrown value to ProfileError. */
-export function isProfileError(error: unknown): error is ProfileError {
-  return error instanceof ProfileError;
-}
-
 // ---------- Row mapping ----------
 
 type ProfileRow = {

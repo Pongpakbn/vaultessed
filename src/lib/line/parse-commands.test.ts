@@ -4,7 +4,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  buildMenuPostbackData,
   isPendingCommand,
   isBillsCommand,
   parseLinkCommand,
@@ -16,15 +15,16 @@ import {
 } from "./parse-commands";
 
 describe("parseMenuPostbackData", () => {
-  it("round-trips every menu action", () => {
+  it("parses every action the Rich Menu sends", () => {
     for (const action of [
       "add_expense",
       "monthly_summary",
       "add_income",
       "upcoming_bills",
+      "pending",
       "help",
     ] as const) {
-      expect(parseMenuPostbackData(buildMenuPostbackData(action))).toBe(action);
+      expect(parseMenuPostbackData(`menu:${action}`)).toBe(action);
     }
   });
 

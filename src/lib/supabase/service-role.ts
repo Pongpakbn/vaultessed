@@ -22,11 +22,6 @@ export const SERVICE_ROLE_NOT_CONFIGURED_MESSAGE =
   "Supabase service role is not configured — set SUPABASE_SERVICE_ROLE_KEY " +
   "in .env.local (server-side only, never NEXT_PUBLIC_)";
 
-/** True when the service-role key is present. */
-export function isServiceRoleConfigured(): boolean {
-  return Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
-}
-
 /** The shared service-role client. Throws a readable error when the
  *  key is missing — callers treat that as a 503-style failure. */
 export function getSupabaseServiceRoleClient(): SupabaseClient {
