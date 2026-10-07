@@ -56,6 +56,8 @@ type StubConfig = {
   pendingRows?: ExpenseRowLike[];
   /** Row behind /link <code> (line_link_codes). */
   linkCodeRow?: { user_id: string; code: string; expires_at: string } | null;
+  /** Failed /link tries for this LINE user (line_link_attempts). */
+  linkAttemptRow?: { failed_count: number; window_started_at: string } | null;
 };
 
 type SupabaseCalls = {
@@ -82,6 +84,22 @@ function makeSupabaseStub(
           }),
           update: (payload: Record<string, unknown>) => ({
             eq: async () => ({ data: null, error: null, payload }),
+          }),
+        };
+      }
+      if (table === "line_link_attempts") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => ({
+                data: config.linkAttemptRow ?? null,
+                error: null,
+              }),
+            }),
+          }),
+          upsert: async () => ({ error: null }),
+          delete: () => ({
+            eq: async () => ({ error: null }),
           }),
         };
       }
@@ -1028,6 +1046,18 @@ describe("processLineEvents — /link pairing", () => {
     });
     await processLineEvents([textEvent("/link 123456")], deps);
     expect(firstReplyText(log)).toContain("ถูกเชื่อมต่อกับบัญชีอื่นอยู่");
+  });
+
+  it("replies rate-limited after too many wrong codes", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: {
+        linkCodeRow: { user_id: "11111111-1111-1111-1111-111111111111", code: "123456", expires_at: FUTURE_ISO },
+        linkAttemptRow: { failed_count: 5, window_started_at: new Date().toISOString() },
+        profile: null,
+      },
+    });
+    await processLineEvents([textEvent("/link 123456")], deps);
+    expect(firstReplyText(log)).toContain("ใส่รหัสผิดหลายครั้งเกินไป");
   });
 
   it("replies usage for a malformed code", async () => {

@@ -49,6 +49,7 @@ import {
   linkAlreadyLinkedMessage,
   linkInvalidCodeMessage,
   linkLineTakenMessage,
+  linkRateLimitedMessage,
   linkSuccessMessage,
   linkUsageMessage,
   notifyStatusMessage,
@@ -555,6 +556,10 @@ async function handleTextMessage(
         return;
       case "line_taken":
         await safeReply(deps, replyToken, linkLineTakenMessage());
+        return;
+      case "rate_limited":
+        logEvent("line_link_rate_limited");
+        await safeReply(deps, replyToken, linkRateLimitedMessage());
         return;
       case "database":
         await safeReply(deps, replyToken, genericErrorMessage());

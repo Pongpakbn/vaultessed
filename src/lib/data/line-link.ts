@@ -16,6 +16,10 @@ import { describeError } from "@/lib/supabase/env";
 /** Codes live 10 minutes; the UI regenerates on demand. */
 const CODE_TTL_MS = 10 * 60 * 1000;
 const CODE_LENGTH = 6;
+/** A 6-digit code is guessable, so each LINE user gets this many wrong
+ *  tries per window before /link stops checking codes at all. */
+const MAX_FAILED_LINK_ATTEMPTS = 5;
+const LINK_ATTEMPT_WINDOW_MS = 15 * 60 * 1000;
 
 export type LineLinkStatus = {
   linked: boolean;
@@ -101,6 +105,7 @@ export type ConsumeLineLinkResult =
   | { kind: "invalid_code" }
   | { kind: "already_linked" }
   | { kind: "line_taken" }
+  | { kind: "rate_limited" }
   | { kind: "database" };
 
 /**
@@ -115,6 +120,36 @@ export async function consumeLineLinkCode(
   lineUserId: string,
   code: string
 ): Promise<ConsumeLineLinkResult> {
+  const { data: attempt, error: attemptError } = await supabase
+    .from("line_link_attempts")
+    .select("failed_count, window_started_at")
+    .eq("line_user_id", lineUserId)
+    .maybeSingle();
+  if (attemptError) return { kind: "database" };
+  const now = Date.now();
+  const window = attempt as
+    | { failed_count: number; window_started_at: string }
+    | null;
+  const windowOpen =
+    window !== null &&
+    now - new Date(window.window_started_at).getTime() < LINK_ATTEMPT_WINDOW_MS;
+  const failedSoFar = windowOpen ? window.failed_count : 0;
+  if (failedSoFar >= MAX_FAILED_LINK_ATTEMPTS) return { kind: "rate_limited" };
+
+  const rejectCode = async (): Promise<ConsumeLineLinkResult> => {
+    const { error } = await supabase.from("line_link_attempts").upsert(
+      {
+        line_user_id: lineUserId,
+        failed_count: failedSoFar + 1,
+        window_started_at: windowOpen
+          ? window.window_started_at
+          : new Date(now).toISOString(),
+      },
+      { onConflict: "line_user_id" }
+    );
+    return error ? { kind: "database" } : { kind: "invalid_code" };
+  };
+
   const { data: codeRow, error: codeError } = await supabase
     .from("line_link_codes")
     .select("user_id, code, expires_at")
@@ -122,13 +157,11 @@ export async function consumeLineLinkCode(
     .maybeSingle();
 
   if (codeError) return { kind: "database" };
-  if (!codeRow) return { kind: "invalid_code" };
+  if (!codeRow) return rejectCode();
   const expiresAt = new Date(
     (codeRow as { expires_at: string }).expires_at
   ).getTime();
-  if (Number.isNaN(expiresAt) || expiresAt < Date.now()) {
-    return { kind: "invalid_code" };
-  }
+  if (Number.isNaN(expiresAt) || expiresAt < now) return rejectCode();
   const targetUserId = (codeRow as { user_id: string }).user_id;
 
   // Who owns this LINE id today?
@@ -159,5 +192,6 @@ export async function consumeLineLinkCode(
 
   // Burn the code so it cannot link a second account.
   await supabase.from("line_link_codes").delete().eq("user_id", targetUserId);
+  await supabase.from("line_link_attempts").delete().eq("line_user_id", lineUserId);
   return { kind: "linked" };
 }

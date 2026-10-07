@@ -320,6 +320,16 @@ export function linkLineTakenMessage(): LineTextMessage {
   };
 }
 
+export function linkRateLimitedMessage(): LineTextMessage {
+  return {
+    type: "text",
+    text: [
+      "ใส่รหัสผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่",
+      "สร้างรหัสใหม่ได้ที่หน้าเว็บ: การตั้งค่า → การเชื่อมต่อ → เชื่อมต่อ LINE",
+    ].join("\n"),
+  };
+}
+
 export function linkUsageMessage(): LineTextMessage {
   return {
     type: "text",

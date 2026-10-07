@@ -16,9 +16,13 @@ type Row = Record<string, unknown>;
 function makeSupabase(config: {
   profilesByLineId?: Row | null;
   linkCodeRow?: Row | null;
+  attemptRow?: Row | null;
 }) {
   const calls = {
     upserts: [] as Row[],
+    attemptUpserts: [] as Row[],
+    attemptDeletes: 0,
+    codeLookups: 0,
     updates: [] as Row[],
     deletes: [] as Row[],
   };
@@ -42,14 +46,36 @@ function makeSupabase(config: {
           },
         };
       }
-      if (table === "line_link_codes") {
+      if (table === "line_link_attempts") {
         return {
           select: () => ({
             eq: () => ({
               maybeSingle: async () => ({
-                data: config.linkCodeRow ?? null,
+                data: config.attemptRow ?? null,
                 error: null,
               }),
+            }),
+          }),
+          upsert: async (payload: Row) => {
+            calls.attemptUpserts.push(payload);
+            return { error: null };
+          },
+          delete: () => ({
+            eq: async () => {
+              calls.attemptDeletes += 1;
+              return { error: null };
+            },
+          }),
+        };
+      }
+      if (table === "line_link_codes") {
+        return {
+          select: () => ({
+            eq: () => ({
+              maybeSingle: async () => {
+                calls.codeLookups += 1;
+                return { data: config.linkCodeRow ?? null, error: null };
+              },
             }),
           }),
           upsert: (payload: Row) => {
@@ -106,6 +132,7 @@ describe("consumeLineLinkCode", () => {
     expect(result).toEqual({ kind: "linked" });
     expect(calls.updates[0]).toEqual({ line_user_id: "U999" });
     expect(calls.deletes).toHaveLength(1);
+    expect(calls.attemptDeletes).toBe(1);
   });
 
   it("invalid when the code is unknown or expired", async () => {
@@ -138,6 +165,53 @@ describe("consumeLineLinkCode", () => {
     });
     expect(await consumeLineLinkCode(supabase, "U1", "123456")).toEqual({
       kind: "line_taken",
+    });
+  });
+
+  describe("failed-attempt limit", () => {
+    const recent = new Date(Date.now() - 60 * 1000).toISOString();
+    const stale = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
+    it("counts a wrong code against this LINE user", async () => {
+      const { supabase, calls } = makeSupabase({
+        linkCodeRow: null,
+        attemptRow: { failed_count: 2, window_started_at: recent },
+      });
+      expect(await consumeLineLinkCode(supabase, "U1", "000000")).toEqual({
+        kind: "invalid_code",
+      });
+      expect(calls.attemptUpserts[0]).toEqual({
+        line_user_id: "U1",
+        failed_count: 3,
+        window_started_at: recent,
+      });
+    });
+
+    it("refuses without checking the code after 5 failures in the window", async () => {
+      const { supabase, calls } = makeSupabase({
+        linkCodeRow: { user_id: USER, code: "123456", expires_at: future },
+        attemptRow: { failed_count: 5, window_started_at: recent },
+      });
+      expect(await consumeLineLinkCode(supabase, "U1", "123456")).toEqual({
+        kind: "rate_limited",
+      });
+      expect(calls.codeLookups).toBe(0);
+      expect(calls.updates).toHaveLength(0);
+    });
+
+    it("starts a fresh window once the old one has passed", async () => {
+      const { supabase, calls } = makeSupabase({
+        linkCodeRow: null,
+        attemptRow: { failed_count: 5, window_started_at: stale },
+      });
+      expect(await consumeLineLinkCode(supabase, "U1", "000000")).toEqual({
+        kind: "invalid_code",
+      });
+      expect(calls.attemptUpserts[0]).toMatchObject({
+        line_user_id: "U1",
+        failed_count: 1,
+      });
+      expect(calls.attemptUpserts[0].window_started_at).not.toBe(stale);
     });
   });
 });
