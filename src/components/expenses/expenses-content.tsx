@@ -40,10 +40,19 @@ import {
   updateExpense,
 } from "@/lib/data/expenses";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { expenseListTotal, sortExpensesByDateDesc } from "@/lib/finance-calc";
+import {
+  expenseInScope,
+  expenseListTotal,
+  recentMonthOptions,
+  sortExpensesByDateDesc,
+  type ExpenseScope,
+} from "@/lib/finance-calc";
 import { formatCurrency, getStatusLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
+
+/** Rows rendered per "show more" step; totals still use the whole month. */
+const PAGE_SIZE = 50;
 
 export function ExpensesContent({
   initialAddOpen = false,
@@ -51,6 +60,17 @@ export function ExpensesContent({
   /** Set by /expenses?add=1 (the mobile quick-add FAB). */
   initialAddOpen?: boolean;
 }) {
+  const months = useMemo(
+    () => recentMonthOptions(new Date(), { back: 11, ahead: 0 }),
+    []
+  );
+  const [month, setMonth] = useState(months[0]);
+  const [search, setSearch] = useState("");
+  const [category, setCategory] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<ExpenseStatus | "all">("all");
+  const scope: ExpenseScope =
+    statusFilter === "pending" ? "pending" : (month as ExpenseScope);
+
   const {
     mode,
     status,
@@ -60,19 +80,19 @@ export function ExpensesContent({
     retryLoad,
     switchToMock,
     switchToReal,
-  } = useExpensesSource();
+  } = useExpensesSource(scope);
   const [actionError, setActionError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useAutoHideMessage();
 
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<ExpenseStatus | "all">("all");
   const [formOpen, setFormOpen] = useState(initialAddOpen);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [deleting, setDeleting] = useState<Expense | null>(null);
 
   const hasActiveFilters =
-    search.trim() !== "" || category !== "all" || statusFilter !== "all";
+    search.trim() !== "" ||
+    category !== "all" ||
+    statusFilter !== "all" ||
+    month !== months[0];
 
   // ---------- Filtering (view only — same rules as before) ----------
 
@@ -81,20 +101,27 @@ export function ExpensesContent({
     return sortExpensesByDateDesc(
       expenses.filter(
         (expense) =>
+          expenseInScope(expense, scope) &&
           (category === "all" || expense.category === category) &&
           (statusFilter === "all" || expense.status === statusFilter) &&
           (!query ||
             (expense.merchantName ?? "").toLowerCase().includes(query))
       )
     );
-  }, [expenses, search, category, statusFilter]);
+  }, [expenses, scope, search, category, statusFilter]);
 
   const listTotal = expenseListTotal(filtered, statusFilter);
+
+  // Any filter change starts the list from the top again.
+  const filterKey = [scope, search, category, statusFilter].join("|");
+  const [page, setPage] = useState({ key: filterKey, count: PAGE_SIZE });
+  const visibleCount = page.key === filterKey ? page.count : PAGE_SIZE;
 
   function resetFilters() {
     setSearch("");
     setCategory("all");
     setStatusFilter("all");
+    setMonth(months[0]);
   }
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
@@ -218,6 +245,9 @@ export function ExpensesContent({
       <ExpenseFilters
         search={search}
         onSearchChange={setSearch}
+        month={month}
+        onMonthChange={setMonth}
+        monthOptions={months}
         category={category}
         onCategoryChange={setCategory}
         status={statusFilter}
@@ -245,10 +275,22 @@ export function ExpensesContent({
             </span>
           </p>
           <ExpenseTable
-            expenses={filtered}
+            expenses={filtered.slice(0, visibleCount)}
             onEdit={openEditForm}
             onDelete={setDeleting}
           />
+          {filtered.length > visibleCount ? (
+            <div className="mt-3 flex justify-center">
+              <Button
+                variant="outline"
+                onClick={() =>
+                  setPage({ key: filterKey, count: visibleCount + PAGE_SIZE })
+                }
+              >
+                แสดงเพิ่ม ({filtered.length - visibleCount} รายการ)
+              </Button>
+            </div>
+          ) : null}
         </>
       ) : (
         <Card>

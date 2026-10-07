@@ -8,12 +8,14 @@ import { describe, expect, it } from "vitest";
 import {
   categoryTotals,
   countableExpensesInMonth,
+  expenseInScope,
   expenseListTotal,
   getBudgetStatus,
   incomesInMonth,
   isSameMonth,
   monthKeyOf,
   nextDueDateISO,
+  nextMonthStart,
   recentMonthOptions,
   sortExpensesByDateDesc,
   toBangkokISODate,
@@ -86,6 +88,27 @@ describe("month helpers", () => {
     const options = recentMonthOptions(new Date(2026, 0, 20)); // Jan 2026
     expect(options[0]).toBe("2026-02-01");
     expect(options[6]).toBe("2025-08-01");
+  });
+
+  it("recentMonthOptions can look further back with nothing ahead", () => {
+    const options = recentMonthOptions(new Date(2026, 9, 10), { back: 11, ahead: 0 });
+    expect(options).toHaveLength(12);
+    expect(options[0]).toBe("2026-10-01");
+    expect(options[11]).toBe("2025-11-01");
+  });
+
+  it("nextMonthStart steps to the first of the next month, across years", () => {
+    expect(nextMonthStart("2026-10-01")).toBe("2026-11-01");
+    expect(nextMonthStart("2026-12-01")).toBe("2027-01-01");
+  });
+
+  it("expenseInScope keeps a month's rows, or every pending row", () => {
+    const sep = expense({ expenseDate: "2026-09-30", status: "pending" });
+    const oct = expense({ expenseDate: "2026-10-01", status: "confirmed" });
+    expect(expenseInScope(sep, "2026-10-01")).toBe(false);
+    expect(expenseInScope(oct, "2026-10-01")).toBe(true);
+    expect(expenseInScope(sep, "pending")).toBe(true);
+    expect(expenseInScope(oct, "pending")).toBe(false);
   });
 
   it("isSameMonth compares the YYYY-MM keys", () => {

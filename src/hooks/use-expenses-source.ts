@@ -14,6 +14,7 @@
 import { useEffect, useState } from "react";
 
 import { getExpenses, isExpensesError } from "@/lib/data/expenses";
+import type { ExpenseScope } from "@/lib/finance-calc";
 import { mockExpenses } from "@/lib/mock-data";
 import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
 import type { Expense } from "@/types/finance";
@@ -44,10 +45,12 @@ export function expensesErrorMessage(error: unknown): string {
 }
 
 /**
- * Expense list + its data-source state. Mutations should update the
- * list through `setExpenses` only AFTER the database confirms.
+ * Expense list for `scope` + its data-source state. Mutations should
+ * update the list through `setExpenses` only AFTER the database
+ * confirms. Mock mode holds the whole demo set; callers filter it with
+ * expenseInScope.
  */
-export function useExpensesSource() {
+export function useExpensesSource(scope: ExpenseScope) {
   // Real mode whenever credentials exist; mock only as the labelled
   // demo (no credentials) or via the dev-only fallback switch.
   const initialMode: ExpensesMode = isSupabaseConfigured ? "real" : "mock";
@@ -60,16 +63,18 @@ export function useExpensesSource() {
   );
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [loadedScope, setLoadedScope] = useState<ExpenseScope | null>(null);
 
   // Every setState below happens after the await, never synchronously
   // inside the effect body (react-hooks/set-state-in-effect).
   useEffect(() => {
     if (mode !== "real") return;
     let cancelled = false;
-    getExpenses()
+    getExpenses(scope)
       .then((rows) => {
         if (cancelled) return;
         setExpenses(rows);
+        setLoadedScope(scope);
         setStatus("ready");
         setLoadError(null);
       })
@@ -82,7 +87,7 @@ export function useExpensesSource() {
     return () => {
       cancelled = true; // a mode switch must not be overwritten late
     };
-  }, [mode, reloadKey]);
+  }, [mode, reloadKey, scope]);
 
   function retryLoad() {
     setStatus("loading");
@@ -105,7 +110,11 @@ export function useExpensesSource() {
 
   return {
     mode,
-    status,
+    // Rows of the previous scope stay in state until the new ones land.
+    status:
+      mode === "real" && status === "ready" && loadedScope !== scope
+        ? ("loading" as const)
+        : status,
     expenses,
     setExpenses,
     loadError,

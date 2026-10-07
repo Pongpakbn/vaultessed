@@ -34,20 +34,39 @@ export function monthKeyOf(date: Date): string {
 }
 
 /**
- * Month picker window shared by the dashboard and budgets screens:
- * 5 months back, the current month, 1 ahead — as "YYYY-MM-01" values,
- * newest first.
+ * Month picker window as "YYYY-MM-01" values, newest first. The
+ * dashboard and budgets use the default 5 months back and 1 ahead.
  */
-export function recentMonthOptions(now: Date = new Date()): string[] {
+export function recentMonthOptions(
+  now: Date = new Date(),
+  { back = 5, ahead = 1 }: { back?: number; ahead?: number } = {}
+): string[] {
   const { year, monthIndex } = bkkParts(now);
   const options: string[] = [];
-  for (let offset = -5; offset <= 1; offset++) {
+  for (let offset = -back; offset <= ahead; offset++) {
     const month = new Date(Date.UTC(year, monthIndex + offset, 1));
     options.push(
       `${month.getUTCFullYear()}-${pad2(month.getUTCMonth() + 1)}-01`
     );
   }
   return options.reverse();
+}
+
+/** First day of the month after a "YYYY-MM-01" (Dec → Jan). */
+export function nextMonthStart(monthStart: string): string {
+  const [year, month] = monthStart.split("-").map(Number);
+  // month is 1-based here, so its value IS next month's 0-based index.
+  return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+}
+
+/** Which expenses the /expenses list loads: one month ("YYYY-MM-01"),
+ *  or every pending row whatever its date. */
+export type ExpenseScope = "pending" | `${number}-${number}-01`;
+
+export function expenseInScope(expense: Expense, scope: ExpenseScope): boolean {
+  return scope === "pending"
+    ? expense.status === "pending"
+    : expense.expenseDate.slice(0, 7) === scope.slice(0, 7);
 }
 
 /** True when an ISO date string (YYYY-MM-DD…) is in the same calendar month as `now`. */

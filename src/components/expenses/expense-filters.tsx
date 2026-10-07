@@ -12,15 +12,20 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CATEGORIES } from "@/lib/constants";
-import { getStatusLabel } from "@/lib/format";
+import { formatMonthLabel, getStatusLabel } from "@/lib/format";
 import type { ExpenseStatus } from "@/types/finance";
 
 const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
 
-/** Search by merchant name + filter by category and status. */
+/** Search by merchant name + filter by month, category and status.
+ *  Pending rows are listed from every month, so the month picker is
+ *  disabled while the status filter is "pending". */
 export function ExpenseFilters({
   search,
   onSearchChange,
+  month,
+  onMonthChange,
+  monthOptions,
   category,
   onCategoryChange,
   status,
@@ -30,6 +35,10 @@ export function ExpenseFilters({
 }: {
   search: string;
   onSearchChange: (value: string) => void;
+  /** "YYYY-MM-01" */
+  month: string;
+  onMonthChange: (value: string) => void;
+  monthOptions: string[];
   category: string;
   onCategoryChange: (value: string) => void;
   status: ExpenseStatus | "all";
@@ -37,6 +46,7 @@ export function ExpenseFilters({
   hasActiveFilters: boolean;
   onReset: () => void;
 }) {
+  const allMonths = status === "pending";
   return (
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
       <div className="relative flex-1">
@@ -51,6 +61,27 @@ export function ExpenseFilters({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        <Select
+          value={allMonths ? "all" : month}
+          onValueChange={(value) => onMonthChange(String(value))}
+          disabled={allMonths}
+          items={[
+            { value: "all", label: "ทุกเดือน" },
+            ...monthOptions.map((m) => ({ value: m, label: formatMonthLabel(m.slice(0, 7)) })),
+          ]}
+        >
+          <SelectTrigger className="w-full sm:w-36" aria-label="เลือกเดือน">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {monthOptions.map((m) => (
+              <SelectItem key={m} value={m}>
+                {formatMonthLabel(m.slice(0, 7))}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
         <Select
           value={category}
           onValueChange={(value) => onCategoryChange(String(value))}

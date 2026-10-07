@@ -30,6 +30,7 @@ import {
 } from "@/lib/data/expenses-core";
 import { resolveAuthContext } from "@/lib/data/auth-context";
 import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
+import { nextMonthStart, type ExpenseScope } from "@/lib/finance-calc";
 import type { Expense, ExpenseInput } from "@/types/finance";
 
 // ---------- Errors (single source in expenses-core, re-exported) ----------
@@ -88,12 +89,16 @@ async function requireAuthContext(): Promise<{
 
 // ---------- Public API ----------
 
-/** All own expenses, newest first. Requires a signed-in user. */
-export async function getExpenses(): Promise<Expense[]> {
+/** Own expenses in `scope` (one month, or every pending row), newest
+ *  first. Requires a signed-in user. */
+export async function getExpenses(scope: ExpenseScope): Promise<Expense[]> {
   const { supabase } = await requireAuthContext();
-  const { data, error } = await supabase
-    .from("expenses")
-    .select("*")
+  const base = supabase.from("expenses").select("*");
+  const scoped =
+    scope === "pending"
+      ? base.eq("status", "pending")
+      : base.gte("expense_date", scope).lt("expense_date", nextMonthStart(scope));
+  const { data, error } = await scoped
     .order("expense_date", { ascending: false })
     .order("created_at", { ascending: false });
   if (error) throw toExpensesError(error);

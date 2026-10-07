@@ -17,6 +17,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { resolveAuthContext } from "@/lib/data/auth-context";
 import { MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
+import { nextMonthStart } from "@/lib/finance-calc";
 import {
   describeError,
   SUPABASE_NOT_CONFIGURED_MESSAGE,
@@ -350,13 +351,6 @@ export function computeBudgetSummaries(
       percentageUsed,
     };
   });
-}
-
-/** First day of the month AFTER the given "YYYY-MM-01" (Dec → Jan). */
-function nextMonthStart(monthStart: string): string {
-  const [year, month] = monthStart.split("-").map(Number);
-  // month is 1-based here, so its value IS next month's 0-based index.
-  return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
 }
 
 /**
