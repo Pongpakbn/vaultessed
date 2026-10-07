@@ -12,6 +12,7 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
+import { DeleteAccountCard } from "@/components/settings/delete-account-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -228,6 +229,8 @@ function ProfileSettingsForm() {
             </Link>
           </CardContent>
         </Card>
+
+        {user?.email ? <DeleteAccountCard email={user.email} /> : null}
 
         {/* Theme (placeholder) */}
         <Card>
