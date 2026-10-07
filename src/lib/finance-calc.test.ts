@@ -13,7 +13,9 @@ import {
   getBudgetStatus,
   incomesInMonth,
   isSameMonth,
+  cashFlowSeries,
   monthKeyOf,
+  monthOpeningBalance,
   nextDueDateISO,
   nextMonthStart,
   recentExpensesInMonth,
@@ -126,6 +128,36 @@ describe("month helpers", () => {
     expect(recentExpensesInMonth(rows, "2026-10-01").map((e) => e.id)).toEqual([
       "e2", "e1", "d", "c", "b",
     ]);
+  });
+
+  it("cashFlowSeries walks the month from its opening balance only", () => {
+    const now = new Date("2026-10-10T03:00:00.000Z");
+    const incomes = [
+      income({ id: "old", incomeDate: "2026-09-01", amount: 99_999 }),
+      income({ id: "oct", incomeDate: "2026-10-01", amount: 1_000 }),
+    ];
+    const expenses = [
+      expense({ id: "x", expenseDate: "2026-10-02", amount: 300 }),
+      expense({ id: "p", expenseDate: "2026-10-02", amount: 50, status: "pending" }),
+    ];
+    const series = cashFlowSeries(5_000, incomes, expenses, now);
+    expect(series.map((p) => [p.date, p.startBalance, p.endBalance])).toEqual([
+      ["2026-10-01", 5_000, 6_000],
+      ["2026-10-02", 6_000, 5_700],
+    ]);
+  });
+
+  it("monthOpeningBalance backs the month's flow out of the live balance", () => {
+    const now = new Date("2026-10-10T03:00:00.000Z");
+    const incomes = [income({ incomeDate: "2026-10-01", amount: 1_000 })];
+    const expenses = [
+      expense({ expenseDate: "2026-10-02", amount: 300 }),
+      expense({ expenseDate: "2026-10-03", amount: 50, status: "pending" }),
+      expense({ expenseDate: "2026-09-30", amount: 70 }),
+    ];
+    const opening = monthOpeningBalance(5_700, incomes, expenses, now);
+    expect(opening).toBe(5_000);
+    expect(cashFlowSeries(opening, incomes, expenses, now).at(-1)?.endBalance).toBe(5_700);
   });
 
   it("isSameMonth compares the YYYY-MM keys", () => {

@@ -332,28 +332,45 @@ export type CashFlowPoint = {
   endBalance: number;
 };
 
+/** This month's recorded net flow: incomes minus confirmed expenses. */
+function monthNetFlow(incomes: Income[], expenses: Expense[], monthKey: string): number {
+  return (
+    totalIncomes(incomes.filter((i) => i.incomeDate.slice(0, 7) === monthKey)) -
+    totalExpenses(
+      expenses.filter(
+        (e) => e.status === "confirmed" && e.expenseDate.slice(0, 7) === monthKey
+      )
+    )
+  );
+}
+
+/**
+ * Balance at the start of `now`'s month: the live balance (safe-to-spend)
+ * with this month's recorded flow backed out, so the cash flow walk
+ * ends on the live balance.
+ */
+export function monthOpeningBalance(
+  liveBalance: number,
+  incomes: Income[],
+  expenses: Expense[],
+  now: Date
+): number {
+  return liveBalance - monthNetFlow(incomes, expenses, monthKeyOf(now));
+}
+
 /**
  * End-of-day balance walk over the current month's activity, starting
- * from `startingBalance` adjusted by everything that happened before
- * this month. Only days with income or confirmed expenses appear.
+ * from `openingBalance` on the 1st. Only days with income or confirmed
+ * expenses appear.
  */
 export function cashFlowSeries(
-  startingBalance: number,
+  openingBalance: number,
   incomes: Income[],
   expenses: Expense[],
   now: Date
 ): CashFlowPoint[] {
   const monthKey = monthKeyOf(now);
-
-  const beforeIncome = totalIncomes(
-    incomes.filter((i) => i.incomeDate.slice(0, 7) < monthKey)
-  );
-  const beforeExpense = totalExpenses(
-    expenses.filter(
-      (e) => e.status === "confirmed" && e.expenseDate.slice(0, 7) < monthKey
-    )
-  );
-  let balance = startingBalance + beforeIncome - beforeExpense;
+  let balance = openingBalance;
 
   const events = new Map<
     string,

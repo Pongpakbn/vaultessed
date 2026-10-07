@@ -47,6 +47,7 @@ import {
   type UpcomingBill,
   dailyExpenseSeries,
   monthlySeries,
+  monthOpeningBalance,
   recentExpensesInMonth,
   recentMonthOptions,
   totalExpenses,
@@ -162,10 +163,18 @@ export default function DashboardPage() {
     () => dailyExpenseSeries(data?.expenses ?? [], now),
     [data?.expenses, now]
   );
-  const cashFlowData = useMemo(
-    () => cashFlowSeries(0, data?.incomes ?? [], data?.expenses ?? [], now),
-    [data?.incomes, data?.expenses, now]
-  );
+  // Anchored to the live balance when Safe to Spend is set up, so the
+  // last point is the real balance; otherwise the month starts at 0.
+  const liveBalance = data?.safeToSpend?.liveBalance ?? null;
+  const cashFlowData = useMemo(() => {
+    const incomes = data?.incomes ?? [];
+    const expenses = data?.expenses ?? [];
+    const opening =
+      liveBalance === null
+        ? 0
+        : monthOpeningBalance(liveBalance, incomes, expenses, now);
+    return cashFlowSeries(opening, incomes, expenses, now);
+  }, [data?.incomes, data?.expenses, liveBalance, now]);
   const monthlyData = useMemo(
     () => monthlySeries(data?.incomes ?? [], data?.expenses ?? []),
     [data?.incomes, data?.expenses]
@@ -420,6 +429,7 @@ export default function DashboardPage() {
           ) : (
             <CashFlowChart
               data={cashFlowData}
+              anchored={liveBalance !== null}
               className="md:col-span-2 lg:col-span-8"
             />
           )}

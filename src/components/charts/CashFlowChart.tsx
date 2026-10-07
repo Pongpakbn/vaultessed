@@ -39,9 +39,13 @@ import { cn } from "@/lib/utils";
  */
 export function CashFlowChart({
   data,
+  anchored,
   className,
 }: {
   data: CashFlowPoint[];
+  /** True when the walk starts from the real (live) balance; false =
+   *  it starts from 0 on the 1st and shows only this month's net flow. */
+  anchored: boolean;
   className?: string;
 }) {
   const hasData = data.length > 0;
@@ -50,9 +54,13 @@ export function CashFlowChart({
   return (
     <Card className={cn("h-full", className)}>
       <CardHeader>
-        <CardTitle>กระแสเงินสด (ยอดคงเหลือปลายวัน)</CardTitle>
+        <CardTitle>
+          {anchored ? "กระแสเงินสด (ยอดคงเหลือปลายวัน)" : "กระแสเงินสดสะสมเดือนนี้"}
+        </CardTitle>
         <CardDescription>
-          วางเมาส์เพื่อดูยอดต้นวัน รายรับ รายจ่าย และยอดคงเหลือของแต่ละวัน
+          {anchored
+            ? "วางเมาส์เพื่อดูยอดต้นวัน รายรับ รายจ่าย และยอดคงเหลือของแต่ละวัน"
+            : "เริ่มจาก 0 ณ วันที่ 1 · ตั้งยอดเงินที่ ตั้งค่า → การเงิน เพื่อดูยอดคงเหลือจริง"}
           {latest ? ` · ล่าสุด ${formatCurrency(latest.endBalance)}` : ""}
         </CardDescription>
       </CardHeader>
