@@ -115,7 +115,15 @@ export function LoginForm() {
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="login-password">รหัสผ่าน</Label>
+          <div className="flex items-center justify-between">
+            <Label htmlFor="login-password">รหัสผ่าน</Label>
+            <Link
+              href="/forgot-password"
+              className="text-xs font-medium text-primary hover:underline"
+            >
+              ลืมรหัสผ่าน?
+            </Link>
+          </div>
           <Input
             id="login-password"
             type="password"

@@ -15,6 +15,9 @@ export function authErrorMessage(error: unknown): string {
   if (/already (registered|been registered)/i.test(message)) {
     return "อีเมลนี้ถูกใช้สมัครสมาชิกแล้ว ลองเข้าสู่ระบบแทน";
   }
+  if (/should be different from the old password/i.test(message)) {
+    return "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม";
+  }
   if (/password should be at least/i.test(message)) {
     return "รหัสผ่านสั้นเกินไป (ต้องมีอย่างน้อย 8 ตัวอักษร)";
   }
@@ -28,6 +31,15 @@ export function authErrorMessage(error: unknown): string {
     return "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่";
   }
   return `เกิดข้อผิดพลาด: ${message}`;
+}
+
+/** Deleting an account needs the user to type their own email. */
+export function deleteConfirmationMatches(
+  typed: string,
+  accountEmail: string | undefined
+): boolean {
+  if (!accountEmail) return false;
+  return typed.trim().toLowerCase() === accountEmail.trim().toLowerCase();
 }
 
 /**

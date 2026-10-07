@@ -28,7 +28,7 @@ const PROTECTED_PREFIXES = [
 ];
 
 /** Pages meant only for signed-out users. */
-const AUTH_PAGES = ["/login", "/register"];
+const AUTH_PAGES = ["/login", "/register", "/forgot-password"];
 
 function matches(pathname: string, exact: string[], prefixes: string[]): boolean {
   return (
