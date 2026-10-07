@@ -14,6 +14,7 @@ import { useMemo, useState } from "react";
 import { CalendarClock, Plus } from "lucide-react";
 
 import { BillForm } from "@/components/bills/bill-form";
+import { BillHistoryDialog } from "@/components/bills/bill-history-dialog";
 import { BillTable } from "@/components/bills/bill-table";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -69,6 +70,7 @@ export function BillsContent() {
   const [togglingId, setTogglingId] = useState<string | null>(null);
   /** Bill occurrence awaiting the "paid" confirmation dialog. */
   const [paying, setPaying] = useState<{ bill: RecurringBill; dueDate: string } | null>(null);
+  const [historyFor, setHistoryFor] = useState<RecurringBill | null>(null);
 
   const now = useMemo(() => new Date(), []);
   const activeBills = bills.filter((bill) => bill.isActive);
@@ -242,6 +244,7 @@ export function BillsContent() {
             onDelete={setDeleting}
             onToggleActive={handleToggleActive}
             onPay={(bill, dueDate) => setPaying({ bill, dueDate })}
+            onHistory={setHistoryFor}
           />
         </>
       ) : (
@@ -295,6 +298,17 @@ export function BillsContent() {
           );
         }}
       />
+
+      {historyFor ? (
+        <BillHistoryDialog
+          key={historyFor.id}
+          bill={historyFor}
+          demo={mode === "mock"}
+          onOpenChange={(next) => {
+            if (!next) setHistoryFor(null);
+          }}
+        />
+      ) : null}
 
       <BillForm
         key={editing?.id ?? "new"}

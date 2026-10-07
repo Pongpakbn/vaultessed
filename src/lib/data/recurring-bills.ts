@@ -345,3 +345,48 @@ export async function payRecurringBill(
   }
   return mapExpenseRow(data as ExpenseRow);
 }
+
+// ---------- Payment history ----------
+
+/** One recorded payment of a bill (an expense linked by migration 025). */
+export type BillPayment = {
+  expenseId: string;
+  /** Date the payment was recorded as an expense. */
+  paidOn: string;
+  /** The occurrence it paid, read from the note; null if edited away. */
+  dueDate: string | null;
+  amount: number;
+  source: Expense["source"];
+  status: Expense["status"];
+};
+
+/** The occurrence date in a note written by pay_recurring_bill. */
+export function billPaymentDueDate(note: string | null): string | null {
+  return note?.match(/^จ่ายบิลประจำ งวด (\d{4}-\d{2}-\d{2})$/)?.[1] ?? null;
+}
+
+/** The bill's recorded payments, newest first (at most `limit`). */
+export async function getBillPayments(
+  billId: string,
+  limit = 24
+): Promise<BillPayment[]> {
+  const { supabase } = await requireAuthContext();
+  const { data, error } = await supabase
+    .from("expenses")
+    .select("id, expense_date, note, amount, source, status")
+    .eq("recurring_bill_id", billId)
+    .order("expense_date", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw toRecurringBillsError(error);
+  return (
+    data as Pick<ExpenseRow, "id" | "expense_date" | "note" | "amount" | "source" | "status">[]
+  ).map((row) => ({
+    expenseId: row.id,
+    paidOn: row.expense_date,
+    dueDate: billPaymentDueDate(row.note),
+    amount: Number(row.amount),
+    source: row.source,
+    status: row.status,
+  }));
+}
