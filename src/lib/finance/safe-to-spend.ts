@@ -4,7 +4,8 @@
 //
 // Formula:
 //   liveBalance = currentBalance − spentSinceBalance + receivedSinceBalance
-//   safeToSpend = liveBalance + expectedIncome − upcomingBills − safetyBuffer
+//   safeToSpend = liveBalance + expectedIncome − upcomingBills
+//                 − safetyBuffer − plannedSavings
 //
 // The value is NOT clamped: a negative result is shown as-is so the
 // shortfall explains itself; status is then "at_risk".
@@ -21,6 +22,9 @@
 //   • upcomingBills sums EVERY unpaid due date of each active bill in
 //     [today, windowEnd], where windowEnd = the next income date (when
 //     it counts) or the last day of the current month otherwise.
+//   • plannedSavings is money the user means to set aside before the
+//     next income, so it is not spendable either. The caution zone
+//     stays [0, safetyBuffer].
 
 import {
   bangkokEndOfMonthISO,
@@ -39,6 +43,7 @@ export type SafeToSpendInput = {
   /** ISO datetime the balance was stated. */
   balanceAsOf: string;
   safetyBuffer: number;
+  plannedSavings: number;
   /** ISO date (YYYY-MM-DD) or null when not set. */
   nextIncomeDate: string | null;
   nextIncomeAmount: number | null;
@@ -58,6 +63,7 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     currentBalance,
     balanceAsOf,
     safetyBuffer,
+    plannedSavings,
     nextIncomeDate,
     nextIncomeAmount,
     bills,
@@ -107,7 +113,8 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     upcomingBills += billDueDatesISO(bill, today, windowEnd).length * bill.amount;
   }
 
-  const safeToSpend = liveBalance + expectedIncome - upcomingBills - safetyBuffer;
+  const safeToSpend =
+    liveBalance + expectedIncome - upcomingBills - safetyBuffer - plannedSavings;
 
   const status: SafeToSpendResult["status"] =
     safeToSpend < 0
@@ -125,6 +132,7 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     expectedIncome,
     upcomingBills,
     safetyBuffer,
+    plannedSavings,
     safeToSpend,
     status,
   };

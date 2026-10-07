@@ -100,6 +100,8 @@ export type FinancialSettings = {
   /** ISO datetime the balance was stated; later transactions adjust it. */
   balanceAsOf: string;
   safetyBuffer: number;
+  /** Amount the user means to set aside before the next income. */
+  plannedSavings: number;
   /** ISO date (YYYY-MM-DD) or null when not set. */
   nextIncomeDate: string | null;
   nextIncomeAmount: number | null;
@@ -120,6 +122,7 @@ export type SafeToSpendResult = {
   expectedIncome: number;
   upcomingBills: number;
   safetyBuffer: number;
+  plannedSavings: number;
   /** May be negative — the shortfall explains itself (status at_risk). */
   safeToSpend: number;
   status: "safe" | "caution" | "at_risk";

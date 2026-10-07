@@ -57,6 +57,8 @@ type FinancialSettingsRow = {
   /** Missing on rows read before migration 017 — updated_at stands in. */
   balance_as_of?: string | null;
   safety_buffer: number | string;
+  /** Missing on rows read before migration 021 — counts as 0. */
+  planned_savings?: number | string | null;
   next_income_date: string | null;
   next_income_amount: number | string | null;
   created_at: string;
@@ -210,6 +212,7 @@ export async function loadFinanceSnapshot(
         currentBalance: Number(settingsResult.current_balance),
         balanceAsOf: settingsResult.balance_as_of ?? settingsResult.updated_at,
         safetyBuffer: Number(settingsResult.safety_buffer),
+        plannedSavings: Number(settingsResult.planned_savings ?? 0),
         nextIncomeDate: settingsResult.next_income_date,
         nextIncomeAmount:
           settingsResult.next_income_amount == null
@@ -252,6 +255,7 @@ export async function loadFinanceSnapshot(
           currentBalance: financialSettings.currentBalance,
           balanceAsOf: financialSettings.balanceAsOf,
           safetyBuffer: financialSettings.safetyBuffer,
+          plannedSavings: financialSettings.plannedSavings,
           nextIncomeDate: financialSettings.nextIncomeDate,
           nextIncomeAmount: financialSettings.nextIncomeAmount,
           bills,

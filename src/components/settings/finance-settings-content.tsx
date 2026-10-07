@@ -44,6 +44,7 @@ import {
 type FormErrors = {
   currentBalance?: string;
   safetyBuffer?: string;
+  plannedSavings?: string;
   nextIncomeDate?: string;
   nextIncomeAmount?: string;
 };
@@ -75,6 +76,7 @@ export function FinanceSettingsContent() {
 
   const [currentBalance, setCurrentBalance] = useState("");
   const [safetyBuffer, setSafetyBuffer] = useState("");
+  const [plannedSavings, setPlannedSavings] = useState("");
   const [nextIncomeDate, setNextIncomeDate] = useState("");
   const [nextIncomeAmount, setNextIncomeAmount] = useState("");
 
@@ -96,6 +98,7 @@ export function FinanceSettingsContent() {
             String(roundBaht(snapshot.safeToSpend?.liveBalance ?? settings.currentBalance))
           );
           setSafetyBuffer(String(settings.safetyBuffer));
+          setPlannedSavings(settings.plannedSavings ? String(settings.plannedSavings) : "");
           setNextIncomeDate(settings.nextIncomeDate ?? "");
           setNextIncomeAmount(
             settings.nextIncomeAmount != null
@@ -125,6 +128,7 @@ export function FinanceSettingsContent() {
     if (!loaded) return null;
     const balance = Number(currentBalance);
     const buffer = Number(safetyBuffer);
+    const savings = Number(plannedSavings);
     const incomeAmount = nextIncomeAmount.trim() ? Number(nextIncomeAmount) : null;
     if (Number.isNaN(balance) || Number.isNaN(buffer)) return null;
     const now = new Date();
@@ -132,6 +136,7 @@ export function FinanceSettingsContent() {
       currentBalance: balance,
       balanceAsOf: now.toISOString(),
       safetyBuffer: Number.isNaN(buffer) ? 0 : buffer,
+      plannedSavings: Number.isNaN(savings) ? 0 : savings,
       nextIncomeDate: nextIncomeDate || null,
       nextIncomeAmount:
         incomeAmount != null && !Number.isNaN(incomeAmount) ? incomeAmount : null,
@@ -140,7 +145,7 @@ export function FinanceSettingsContent() {
       incomes: loaded.incomes,
       now,
     });
-  }, [loaded, currentBalance, safetyBuffer, nextIncomeDate, nextIncomeAmount]);
+  }, [loaded, currentBalance, safetyBuffer, plannedSavings, nextIncomeDate, nextIncomeAmount]);
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -149,6 +154,7 @@ export function FinanceSettingsContent() {
 
     const balance = Number(currentBalance);
     const buffer = Number(safetyBuffer);
+    const savings = plannedSavings.trim() ? Number(plannedSavings) : 0;
     const incomeAmount = nextIncomeAmount.trim()
       ? Number(nextIncomeAmount)
       : null;
@@ -159,6 +165,9 @@ export function FinanceSettingsContent() {
     }
     if (!safetyBuffer.trim() || Number.isNaN(buffer) || buffer < 0) {
       nextErrors.safetyBuffer = "กรุณาระบุเงินสำรองขั้นต่ำเป็นตัวเลขตั้งแต่ 0 ขึ้นไป";
+    }
+    if (Number.isNaN(savings) || savings < 0) {
+      nextErrors.plannedSavings = "เงินออมตามแผนต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป (หรือเว้นว่าง)";
     }
     if (nextIncomeDate && !/^\d{4}-\d{2}-\d{2}$/.test(nextIncomeDate)) {
       nextErrors.nextIncomeDate = "รูปแบบวันที่ไม่ถูกต้อง";
@@ -180,6 +189,7 @@ export function FinanceSettingsContent() {
       const settings = await upsertFinancialSettings({
         currentBalance: balance,
         safetyBuffer: buffer,
+        plannedSavings: savings,
         nextIncomeDate: nextIncomeDate || null,
         nextIncomeAmount: incomeAmount,
       });
@@ -303,6 +313,30 @@ export function FinanceSettingsContent() {
                       ) : null}
                     </div>
 
+                    <div className="space-y-1.5 sm:col-span-2">
+                      <Label htmlFor="planned-savings">เงินออมตามแผน</Label>
+                      <Input
+                        id="planned-savings"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        inputMode="decimal"
+                        placeholder="0.00 (ไม่บังคับ)"
+                        value={plannedSavings}
+                        onChange={(event) => setPlannedSavings(event.target.value)}
+                        aria-invalid={!!errors.plannedSavings}
+                        aria-describedby="planned-savings-hint"
+                      />
+                      {errors.plannedSavings ? (
+                        <p className="text-xs text-destructive">
+                          {errors.plannedSavings}
+                        </p>
+                      ) : null}
+                      <p id="planned-savings-hint" className="text-xs text-muted-foreground">
+                        เงินที่ตั้งใจเก็บไว้ก่อนรับเงินครั้งถัดไป หักออกจากยอดที่ใช้ได้
+                      </p>
+                    </div>
+
                     <div className="space-y-1.5">
                       <Label htmlFor="next-income-date">
                         วันที่รายรับครั้งถัดไป
@@ -361,7 +395,7 @@ export function FinanceSettingsContent() {
                 <CardTitle>ผลการคำนวณ</CardTitle>
                 <CardDescription>
                   สูตร: เงินปัจจุบัน + รายรับที่คาดว่าจะเข้า − บิลที่กำลังจะถึง
-                  − เงินสำรอง · เป็นค่าประมาณ ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
+                  − เงินสำรอง − เงินออมตามแผน · เป็นค่าประมาณ ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -386,6 +420,14 @@ export function FinanceSettingsContent() {
                       sign="−"
                       tone="text-danger"
                     />
+                    {preview.plannedSavings > 0 ? (
+                      <Row
+                        label="เงินออมตามแผน"
+                        amount={preview.plannedSavings}
+                        sign="−"
+                        tone="text-danger"
+                      />
+                    ) : null}
                     <div className="mt-2 flex items-center justify-between border-t pt-2">
                       <span className="font-medium">ยอดใช้ได้อย่างปลอดภัย</span>
                       <span
@@ -398,7 +440,7 @@ export function FinanceSettingsContent() {
                     </div>
                     {preview.safeToSpend < 0 ? (
                       <p className="text-sm text-danger">
-                        ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรองมากกว่าเงินที่มี
+                        ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรองและเงินออมมากกว่าเงินที่มี
                         และรายรับที่คาดว่าจะเข้า —{" "}
                         <Link
                           href="/expenses"

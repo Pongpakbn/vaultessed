@@ -12,6 +12,7 @@ function input(overrides: Partial<Parameters<typeof calculateSafeToSpend>[0]> = 
     currentBalance: 0,
     balanceAsOf: NOW.toISOString(),
     safetyBuffer: 0,
+    plannedSavings: 0,
     nextIncomeDate: null,
     nextIncomeAmount: null,
     bills: [],
@@ -119,6 +120,7 @@ describe("calculateSafeToSpend", () => {
       expectedIncome: 0,
       upcomingBills: 0,
       safetyBuffer: 0,
+      plannedSavings: 0,
       safeToSpend: 0,
       status: "caution", // 0 อยู่ในช่วง [0, buffer=0]
     });
@@ -314,5 +316,35 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
     );
     // 30,000 − 4,250 + 10,000 − 11,000 − 3,000
     expect(result.safeToSpend).toBe(21750);
+  });
+
+  it("audit case with 5,000 planned savings lands on the spec's 16,750", () => {
+    const result = calculateSafeToSpend(
+      input({
+        currentBalance: 30000,
+        balanceAsOf: STATED,
+        safetyBuffer: 3000,
+        plannedSavings: 5000,
+        nextIncomeDate: "2026-10-15",
+        nextIncomeAmount: 10000,
+        bills: [
+          { amount: 8000, dueDay: 10, isActive: true },
+          { amount: 3000, dueDay: 12, isActive: true },
+        ],
+        expenses: [spent(4250, "2026-10-03", at("2026-10-03T08:00:00"))],
+        now: new Date(at("2026-10-05T12:00:00")),
+      })
+    );
+    expect(result.plannedSavings).toBe(5000);
+    expect(result.safeToSpend).toBe(16750);
+    expect(result.status).toBe("safe");
+  });
+
+  it("planned savings can push the result into at_risk", () => {
+    const result = calculateSafeToSpend(
+      input({ currentBalance: 1000, plannedSavings: 1500 })
+    );
+    expect(result.safeToSpend).toBe(-500);
+    expect(result.status).toBe("at_risk");
   });
 });

@@ -47,6 +47,7 @@ type FinancialSettingsRow = {
   current_balance: number | string;
   balance_as_of: string;
   safety_buffer: number | string;
+  planned_savings: number | string;
   next_income_date: string | null;
   next_income_amount: number | string | null;
   created_at: string;
@@ -60,6 +61,7 @@ function mapRow(row: FinancialSettingsRow): FinancialSettings {
     currentBalance: Number(row.current_balance),
     balanceAsOf: row.balance_as_of,
     safetyBuffer: Number(row.safety_buffer),
+    plannedSavings: Number(row.planned_savings ?? 0),
     nextIncomeDate: row.next_income_date,
     nextIncomeAmount:
       row.next_income_amount == null ? null : Number(row.next_income_amount),
@@ -73,6 +75,7 @@ function mapRow(row: FinancialSettingsRow): FinancialSettings {
 export type FinancialSettingsInput = {
   currentBalance: number;
   safetyBuffer: number;
+  plannedSavings: number;
   nextIncomeDate?: string | null;
   nextIncomeAmount?: number | null;
 };
@@ -111,6 +114,22 @@ function assertValid(input: FinancialSettingsInput): void {
     throw new FinancialSettingsError(
       "invalid_input",
       "เงินสำรองขั้นต่ำต้องน้อยกว่า 1,000,000,000 บาท"
+    );
+  }
+  if (
+    typeof input.plannedSavings !== "number" ||
+    !Number.isFinite(input.plannedSavings) ||
+    input.plannedSavings < 0
+  ) {
+    throw new FinancialSettingsError(
+      "invalid_input",
+      "เงินออมตามแผนต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป"
+    );
+  }
+  if (input.plannedSavings > MAX_SETTINGS_AMOUNT) {
+    throw new FinancialSettingsError(
+      "invalid_input",
+      "เงินออมตามแผนต้องน้อยกว่า 1,000,000,000 บาท"
     );
   }
   const { nextIncomeDate, nextIncomeAmount } = input;
@@ -197,6 +216,7 @@ export async function upsertFinancialSettings(
         current_balance: input.currentBalance,
         balance_as_of: new Date().toISOString(),
         safety_buffer: input.safetyBuffer,
+        planned_savings: input.plannedSavings,
         next_income_date: input.nextIncomeDate ?? null,
         next_income_amount: input.nextIncomeAmount ?? null,
       },

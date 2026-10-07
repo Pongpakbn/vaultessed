@@ -148,7 +148,11 @@ export function SafeToSpendCard({
           </p>
         ) : r ? (
           <>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-lg border bg-muted/40 p-3 text-sm sm:grid-cols-4">
+            <div
+              className={`grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-lg border bg-muted/40 p-3 text-sm ${
+                r.plannedSavings > 0 ? "sm:grid-cols-5" : "sm:grid-cols-4"
+              }`}
+            >
               <BreakdownItem label="ยอดเงินโดยประมาณ" amount={r.liveBalance} />
               <BreakdownItem
                 label="รายรับที่คาดว่าจะเข้า"
@@ -165,6 +169,13 @@ export function SafeToSpendCard({
                 amount={r.safetyBuffer}
                 negative
               />
+              {r.plannedSavings > 0 ? (
+                <BreakdownItem
+                  label="เงินออมตามแผน"
+                  amount={r.plannedSavings}
+                  negative
+                />
+              ) : null}
             </div>
             <p className="text-xs text-muted-foreground">
               ยอดเงินโดยประมาณ = ยอดที่บันทึกไว้ {formatCurrency(r.currentBalance)} เมื่อ{" "}
@@ -182,14 +193,18 @@ export function SafeToSpendCard({
             </p>
             <p className="text-xs text-muted-foreground">
               {r.safeToSpend < 0
-                ? `ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรอง (${formatCurrency(
-                    r.upcomingBills + r.safetyBuffer
+                ? `ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรอง${
+                    r.plannedSavings > 0 ? "และเงินออม" : ""
+                  } (${formatCurrency(
+                    r.upcomingBills + r.safetyBuffer + r.plannedSavings
                   )}) มากกว่าเงินที่มีและรายรับที่คาดว่าจะเข้า (${formatCurrency(
                     r.liveBalance + r.expectedIncome
                   )}) — ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))}`
                 : `คำนวณเมื่อ ${formatDate(
                     toBangkokISODate(calculatedAt)
-                  )} · สูตร: ยอดเงินโดยประมาณ + รายรับที่คาดว่าจะเข้า − บิลที่กำลังจะถึง − เงินสำรอง`}
+                  )} · สูตร: ยอดเงินโดยประมาณ + รายรับที่คาดว่าจะเข้า − บิลที่กำลังจะถึง − เงินสำรอง${
+                    r.plannedSavings > 0 ? " − เงินออมตามแผน" : ""
+                  }`}
             </p>
           </>
         ) : null}
