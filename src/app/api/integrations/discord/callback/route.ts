@@ -14,7 +14,7 @@
 
 import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
-import type { User } from "@supabase/supabase-js";
+import type { SupabaseClient, User } from "@supabase/supabase-js";
 
 import { isDiscordConnectionError, linkDiscordAccount } from "@/lib/data/discord-connection";
 import {
@@ -77,8 +77,10 @@ export async function GET(request: Request) {
   // Identity columns are server-managed (012 revokes them from the
   // authenticated role), so the link write runs on the service-role
   // client — checked up front, before the single-use code is spent.
-  const service = getSupabaseServiceRoleClient();
-  if (!service) {
+  let service: SupabaseClient;
+  try {
+    service = getSupabaseServiceRoleClient();
+  } catch {
     return backWith("not_configured");
   }
 

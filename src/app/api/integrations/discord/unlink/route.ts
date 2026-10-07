@@ -6,6 +6,7 @@
 // The id filter still comes from the server session, never the request.
 
 import { NextResponse } from "next/server";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
   isDiscordConnectionError,
@@ -35,8 +36,10 @@ export async function POST() {
     );
   }
 
-  const service = getSupabaseServiceRoleClient();
-  if (!service) {
+  let service: SupabaseClient;
+  try {
+    service = getSupabaseServiceRoleClient();
+  } catch {
     return NextResponse.json(
       { error: "not_configured", message: "ระบบยังไม่ได้เชื่อมต่อฐานข้อมูล" },
       { status: 503 }
