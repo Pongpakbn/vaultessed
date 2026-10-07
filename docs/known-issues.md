@@ -9,17 +9,17 @@
 
 | # | ปัญหา | ความรุนแรง | สถานะ | วิธีแก้ชั่วคราว | วิธีแก้ถาวร |
 |---|---|---|---|---|---|
-| 1 | cloudflared tunnel URL เปลี่ยนทุก ~2 ชม. → webhook LINE ขาดช่วง รับข้อความไม่ได้จนกว่าจะตั้ง URL ใหม่ใน developers.line.biz | สูง | เปิด | เช้า/เย็นตรวจ tunnel + ตั้ง webhook URL ใหม่ (กิจวัตรใน checklist) | deploy จริงตาม DEPLOY.md (แนะนำ Vercel) + โดเมนถาวร → webhook ไม่เปลี่ยนอีก |
+| 1 | cloudflared tunnel URL เปลี่ยนทุก ~2 ชม. → webhook LINE ขาดช่วง รับข้อความไม่ได้จนกว่าจะตั้ง URL ใหม่ใน developers.line.biz | สูง | แก้แล้ว (deploy Vercel, webhook ถาวร `https://vaultessed.vercel.app/api/line/webhook`) | เช้า/เย็นตรวจ tunnel + ตั้ง webhook URL ใหม่ (กิจวัตรใน checklist) | deploy จริงตาม DEPLOY.md (แนะนำ Vercel) + โดเมนถาวร → webhook ไม่เปลี่ยนอีก |
 | 2 | cron การแจ้งเตือนไม่ยิงเองบน localhost (Vercel cron ทำงานเฉพาะ production) | กลาง | ยอมรับ | ยิง curl force วันละ 1 ครั้งตามใน checklist | deploy แล้ว vercel.json สั่งเอง (02:05 / 13:05 UTC) |
 | 3 | dev server / tunnel ที่เปิดค้างเป็น background ถูก kill ทุก ~2 ชม. | กลาง | ยอมรับ | เปิดใหม่เมื่อหาย · ทดสอบช่วงสั้น ๆ ต่อรอบ | deploy จริงแล้วไม่ต้องรันเครื่องตัวเอง |
 | 4 | push การแจ้งเตือนนับโควตาข้อความรายเดือนของ OA (แพ็กฟรี ~200 ข้อความ) — reply ไม่นับ | ต่ำ | ยอมรับ | เปิดเฉพาะ toggle ที่ใช้จริง (ค่าเริ่มต้นปิดทั้งหมด) | อัปเกรดแพ็ก LINE / ลดความถี่เมื่อผู้ใช้เยอะ |
 | 5 | OCR พึ่ง provider เดียว (Gemini) — เคยล่ม 503 ช่วง high demand มาแล้ว (แก้ด้วยการ pin model `gemini-3.5-flash` แล้ว แต่ provider ล่มได้อยู่ดี) | กลาง | ติดตาม | ข้อความแจ้งเตือนผู้ใช้ให้พิมพ์เอง + ลองส่งใหม่ | เพิ่ม provider สำรอง / retry policy ที่ดีขึ้น (รอบหน้า) |
 | 6 | ฟรี tier ของ OCR อาจใช้เนื้อหาที่ส่งไปปรับปรุงบริการ (ระบุไว้ใน README แล้ว) | ต่ำ | ยอมรับ | — (ผู้ใช้รับทราบ) | อัปเกรดเป็น paid tier ของ provider เมื่อใช้จริงจัง |
 | 7 | `/edit` แก้รายการ pending ได้เฉพาะ ยอด/หมวด/ร้าน — แก้ date/วิธีชำระ/โน้ตไม่ได้ ต้องยกเลิกแล้วสร้างใหม่ | ต่ำ | ยอมรับ | ยกเลิกแล้วบันทึกใหม่ | ขยายฟิลด์ /edit (บันทึกไว้เป็นข้อเสนอ) |
-| 8 | env `APP_TIMEZONE` ประกาศไว้แต่โค้ดยังไม่อ่าน — ระบบรองรับ Asia/Bangkok เท่านั้น | ต่ำ | ยอมรับ | ใช้เวลาไทยเท่านั้น | ถ้าต้องรองรับ timezone อื่นค่อย implement (ยังไม่มีความจำเป็น) |
-| 9 | การลิงก์บัญชี LINE ทำด้วย SQL/script มือ (ยังไม่มี LINE Login OAuth บนหน้าเว็บ) | กลาง | เปิด | ใช้ script ใน repo / SQL ตรง ๆ (ถาม Claude ได้) | ทำ LINE Login บน /settings/integrations (งานรอบหน้า) |
+| 8 | env `APP_TIMEZONE` ประกาศไว้แต่โค้ดยังไม่อ่าน — ระบบรองรับ Asia/Bangkok เท่านั้น (finance-calc ใช้ปฏิทินกรุงเทพทุกที่แล้ว ไม่ขึ้นกับ timezone ของเครื่อง) | ต่ำ | ยอมรับ | ใช้เวลาไทยเท่านั้น | ถ้าต้องรองรับ timezone อื่นค่อย implement (ยังไม่มีความจำเป็น) |
+| 9 | การลิงก์บัญชี LINE ทำด้วย SQL/script มือ (ยังไม่มี LINE Login OAuth บนหน้าเว็บ) | กลาง | แก้แล้ว (ผูกเองด้วยรหัส 6 หลักจาก /settings/integrations + `/link` ใน LINE · ใส่รหัสผิดได้ 5 ครั้ง/15 นาที) | ใช้ script ใน repo / SQL ตรง ๆ (ถาม Claude ได้) | ทำ LINE Login บน /settings/integrations (งานรอบหน้า) |
 | 10 | ยังไม่มี app-level rate limiting (อาศัย dedup + validation + RLS) | ต่ำ | ยอมรับ | — | เพิ่มเมื่อเปิดสาธารณะ |
-| 11 | Dark mode และสกุลเงินอื่นบนหน้า settings เป็น placeholder (แสดงบาทเสมอ) | ต่ำ | ยอมรับ | — | ทำต่อเมื่อมีความจำเป็นจริง |
+| 11 | Dark mode และสกุลเงินอื่นบนหน้า settings เป็น placeholder (แสดงบาทเสมอ · `profiles.currency` ไม่มีผลกับอะไร — รอตัดสินใน HANDOFF ข้อ 5) | ต่ำ | ยอมรับ | — | ทำต่อเมื่อมีความจำเป็นจริง |
 | 12 | Supabase Auth: ปิด confirm email ไว้เพื่อ dev + rate limit อีเมล ~2 ครั้ง/ชม. | ต่ำ | ยอมรับ | รอสักครู่แล้วสมัครใหม่ / ใช้บัญชีเดิม | เปิด confirm email เมื่อ deploy จริง |
 | 13 | monthly summary ทดสอบด้วย `force=1` จะจำ period เดือนก่อนถาวร (เช่น force ต.ค. = lock "2026-09" ไปเลย) | ต่ำ | ยอมรับ | ทดสอบรอบเดียวพอ · รอบจริง 1 พ.ย. จะส่งสรุป ต.ค. ปกติ | — (พฤติกรรมถูกต้องตามการออกแบบ idempotency) |
 | 14 | | | | | |

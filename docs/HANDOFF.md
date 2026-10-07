@@ -1,13 +1,13 @@
 # Handoff — finance-dashboard (Vaultless)
 
-อัปเดตล่าสุด: 2026-10-07 · commit ล่าสุด `f693ec2` (push ขึ้น GitHub แล้ว) · บันทึกสิ่งที่ทำไปแล้ว: [devlog/2026-10-07.md](devlog/2026-10-07.md) · audit ฉบับเต็ม: [audit-2026-10-06.md](audit-2026-10-06.md)
+อัปเดตล่าสุด: 2026-10-07 (รอบ 2) · push แล้วถึง `f693ec2` · **commit รอบ 2 ยังไม่ push** (ดูหัวข้อ "รอบ 2") · บันทึกสิ่งที่ทำไปแล้ว: [devlog/2026-10-07.md](devlog/2026-10-07.md) · audit ฉบับเต็ม: [audit-2026-10-06.md](audit-2026-10-06.md)
 
 ## สถานะตอนนี้
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
-- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration 001–017 ครบแล้ว และ Supabase CLI ติดตามประวัติอยู่ (local = remote)
+- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration 001–017 แล้ว · **018 และ 019 ยังไม่ได้รัน ต้องรันก่อน push โค้ดรอบ 2** (dry-run ยืนยันว่าเหลือแค่สองไฟล์นี้)
 - **LINE webhook:** `https://vaultessed.vercel.app/api/line/webhook`
-- **Tests:** web 304 ผ่าน · discord-bot 145 ผ่าน · typecheck/lint สะอาด
+- **Tests:** web 335 ผ่าน (+36 ของ RLS ที่รันเมื่อ `RLS_TEST=1`) · discord-bot 145 ผ่าน · typecheck/lint/build สะอาด
 - **Supabase token ใน `.env.local`:** หมดอายุประมาณ **2026-10-14** (อายุ 7 วัน)
 
 ## วิธีทำงานกับ repo นี้
@@ -20,11 +20,13 @@
 | Deploy | `git push firstcommit master` (Claude Code บล็อก push ไว้ ผู้ใช้ push เอง) |
 | ทดสอบบนแอปจริง | skill `verify` (`.claude/skills/verify/`) · dev server พอร์ต 4000 ใช้ฐานข้อมูล production |
 | บัญชีทดสอบ | `verify.bot@e2etest.local` สร้าง/ซ่อมด้วย `node .claude/skills/verify/helpers/ensure-user.mjs` |
-| ชื่อ migration ถัดไป | `018_…` |
+| ชื่อ migration ถัดไป | `020_…` |
+| RLS isolation test | `RLS_TEST=1 npx vitest run src/lib/data/rls-isolation` (สร้างผู้ใช้ทิ้ง 2 คนแล้วลบเอง) |
 
 **ข้อควรรู้**
 - **`playwright-core` หลุด** หลัง `npm i` ทุกครั้ง เพราะติดตั้งแบบ `--no-save` → รัน `npm i --no-save playwright-core` ใหม่ก่อนใช้ skill verify
-- **script drive ที่เขียนในรอบนี้** (`drive-safe-to-spend.mjs`, `drive-expense-total.mjs`, `drive-budget-threshold.mjs`, `drive-identity-fix.mjs`) อยู่ใน `.claude/skills/verify/evidence/` ซึ่ง gitignore ไว้ จึงมีแค่ในเครื่องนี้ ถ้าจะเก็บถาวรให้ย้ายไป `helpers/`
+- **script drive ที่เขียนในรอบนี้** (`drive-safe-to-spend.mjs`, `drive-expense-total.mjs`, `drive-budget-threshold.mjs`, `drive-identity-fix.mjs`) อยู่ใน `.claude/skills/verify/evidence/` ซึ่ง gitignore ไว้ จึงมีแค่ในเครื่องนี้ ถ้าจะเก็บถาวรให้ย้ายไป `helpers/` · รอบ 2 ย้าย `drive-expenses-month.mjs` ไป `helpers/` แล้ว
+- **Edge headless บน Windows แยกตัวจาก process ที่ spawn** ต้อง kill PID ที่ listen พอร์ต CDP (`drive.mjs` ทำให้แล้ว) และต้องรอ `networkidle` ก่อนกรอกฟอร์ม login ไม่งั้น hydration ล้างช่องอีเมล
 - **ไฟล์ CRLF:** ไฟล์บางตัวใน `src/components` เป็น CRLF ถ้าแก้ด้วย script ต้อง normalize บรรทัดก่อนค้นหาข้อความ
 
 ## รอผู้ใช้ทำเอง (Claude ทำแทนไม่ได้)
@@ -38,18 +40,39 @@
 | 5 | Supabase token ใหม่เมื่อหมดอายุ | สิทธิ์ชุดเดิม: Project Settings / API Keys / API Key Secrets = Read, Migrations = Read-write, Database pooling config = Read · เลือกโปรเจกต์ vaultessed |
 | 6 | ตัดสินใจเรื่อง `verify-drive-extra.mjs` / `verify-reg-probe.mjs` / `img/` (13 MB) ที่ commit ไปใน `2b5bd81` | สองไฟล์ verify มีรหัสผ่านบัญชีทดสอบ และ `img/` เพิ่มขนาด repo |
 
+## รอบ 2 (2026-10-07) — ทำแล้ว ยังไม่ push
+
+**ลำดับ deploy:** `npm run db -- db push --dry-run` → `npm run db -- db push --yes` (018, 019) → แล้วค่อย `git push firstcommit master` · ถ้า push โค้ดก่อน: `/link` ตอบ error ทุกครั้ง และรับสลิปใน LINE ไม่ได้ (คอลัมน์ `receipt_hash` ยังไม่มี)
+
+| ข้อเดิม | ทำอะไร | commit |
+|---|---|---|
+| Security | `sanitizeNextPath` ปฏิเสธ backslash / tab / newline / `%5C` (ทดสอบในเบราว์เซอร์แล้ว: next ที่ขึ้นต้นด้วย `/\` ลงที่ `/`) | `01d11a8` |
+| 15 | log `line_user_not_linked` ไม่มี LINE user id แล้ว | `a823835` |
+| 14 | `/link` ผิดได้ 5 ครั้ง/15 นาทีต่อ LINE user (ตาราง `line_link_attempts`, migration 018) | `05759e5` |
+| 13 | สลิปซ้ำ: เก็บ sha256 ของรูป (migration 019) · ส่งซ้ำตอน pending = ได้การ์ดเดิม "สลิปนี้ส่งมาแล้ว" · ยืนยันไปแล้ว = "บันทึกไปแล้ว" · ไม่เรียก OCR ซ้ำ · unique index กันสองรูปพร้อมกัน · ยกเลิกแล้วส่งใหม่ได้ | `f31fc43`, `da0f282` |
+| P2 dead code | ลบทั้ง 8 ตัวตามรายการ · Discord callback/unlink ตอบ `not_configured` จริงเมื่อไม่มี service key (เดิมเป็น 500) | `693200a`, `5347a44` |
+| P2 ฟอร์ม | ตัดช่อง "แหล่งที่มา" (ใหม่ = เว็บ, แก้ไข = คงเดิม) · ร้าน ≤100 หมายเหตุ ≤200 ทั้งฟอร์มและ validator กลาง · `aria-describedby` ให้ error | `bf5b918` |
+| 1 | หน้ารายจ่ายโหลดทีละเดือน (ย้อน 11 เดือน) · กรอง "รอตรวจสอบ" = ทุกเดือน · แสดงทีละ 50 แถว + "แสดงเพิ่ม" (ยอดรวมยังครบทั้งเดือน) | `b013e9e` |
+| 4 | job ตอนเช้าโหลด snapshot ครั้งเดียวต่อ user ต่อรอบ (cache ต่อ run) | `566e8b0` |
+| 6 | Recent expenses = 5 รายการล่าสุดของเดือนที่เลือก ไม่รวมยกเลิก และอัปเดตทันทีหลังกดยืนยัน (ทดสอบในเบราว์เซอร์แล้ว) | `81c1f58` |
+| 3 | snapshot อ่านย้อนหลังแค่ 12 เดือน (หรือถึงวัน `balance_as_of` ถ้าเก่ากว่า) + pending ทุกวันที่ · กราฟ cash flow จึงแสดงสูงสุด 12 เดือน | `706d45a` |
+| 2 | RLS isolation test ต่อฐานข้อมูลจริง (opt-in) ผ่าน 35/36 ข้อที่เหลือคือ `line_link_attempts` ซึ่งจะผ่านหลังรัน 018 · **ยังไม่ได้ใส่ใน CI** (ต้องเพิ่ม secret 3 ตัวใน GitHub ถ้าต้องการ) | `3bdcbd6` |
+| verify skill | ปิด Edge ที่ค้างจริง, รอ hydration, `drive-expenses-month.mjs` | `e2b07db` |
+
 ## งานที่เหลือ (เรียงตามความสำคัญที่แนะนำ)
+
+ข้อที่ทำในรอบ 2 แล้วขีดฆ่าไว้ด้านล่าง
 
 ### P0 / P1
 
 | # | งาน | ที่อยู่ในโค้ด | แนวทางที่แนะนำ |
 |---|---|---|---|
-| 1 | **หน้ารายจ่าย:** ไม่มี pagination, กรองตามเดือนไม่ได้, โหลดทุกรายการที่เคยบันทึก | `src/lib/data/expenses.ts:99`, `src/components/expenses/expenses-content.tsx`, `expense-filters.tsx` | เพิ่ม month filter แบบหน้ารายรับ (`income-filters.tsx`) + query ช่วงเดือนด้วย `.gte/.lt` + `range()` |
-| 2 | **RLS isolation test:** ยังไม่มีอะไรพิสูจน์ว่าผู้ใช้ A แตะข้อมูลผู้ใช้ B ไม่ได้ (ข้อ 012 หลุดเพราะเหตุนี้) | ใหม่ | integration test ใช้บัญชี A/B จริง (`e2e.a.0928` / `e2e.b.0928`) ลอง select/update/delete ข้ามกัน + ตรวจสิทธิ์คอลัมน์ identity · ต้องตัดสินว่าจะรันใน CI ด้วย secret หรือไม่ |
-| 3 | **Dashboard โหลดทั้งตาราง:** `loadFinanceSnapshot` select * ทุกแถวทุกครั้ง (ใช้กับ dashboard, LINE `/summary`, ทุก job) | `src/lib/data/dashboard-core.ts:107` | จำกัดช่วงเวลา ระวังว่า live balance ต้องใช้รายการหลัง `balance_as_of` และ `monthlySeries` ใช้หลายเดือน |
-| 4 | **Job ตอนเช้า:** 4 job โหลด snapshot แยกกันต่อ user แบบ sequential ใต้ `maxDuration` 60s | `src/jobs/run-scheduled.ts:68` | โหลด snapshot ครั้งเดียวต่อ user แล้วส่งต่อให้ทุก job |
+| ~~1~~ | ✅ **หน้ารายจ่าย:** ไม่มี pagination, กรองตามเดือนไม่ได้, โหลดทุกรายการที่เคยบันทึก | `src/lib/data/expenses.ts:99`, `src/components/expenses/expenses-content.tsx`, `expense-filters.tsx` | เพิ่ม month filter แบบหน้ารายรับ (`income-filters.tsx`) + query ช่วงเดือนด้วย `.gte/.lt` + `range()` |
+| ~~2~~ | ✅ (เหลือเรื่อง CI) **RLS isolation test:** ยังไม่มีอะไรพิสูจน์ว่าผู้ใช้ A แตะข้อมูลผู้ใช้ B ไม่ได้ (ข้อ 012 หลุดเพราะเหตุนี้) | ใหม่ | integration test ใช้บัญชี A/B จริง (`e2e.a.0928` / `e2e.b.0928`) ลอง select/update/delete ข้ามกัน + ตรวจสิทธิ์คอลัมน์ identity · ต้องตัดสินว่าจะรันใน CI ด้วย secret หรือไม่ |
+| ~~3~~ | ✅ **Dashboard โหลดทั้งตาราง:** `loadFinanceSnapshot` select * ทุกแถวทุกครั้ง (ใช้กับ dashboard, LINE `/summary`, ทุก job) | `src/lib/data/dashboard-core.ts:107` | จำกัดช่วงเวลา ระวังว่า live balance ต้องใช้รายการหลัง `balance_as_of` และ `monthlySeries` ใช้หลายเดือน |
+| ~~4~~ | ✅ **Job ตอนเช้า:** 4 job โหลด snapshot แยกกันต่อ user แบบ sequential ใต้ `maxDuration` 60s | `src/jobs/run-scheduled.ts:68` | โหลด snapshot ครั้งเดียวต่อ user แล้วส่งต่อให้ทุก job |
 | 5 | **ยอดเงิน 3 แบบ / dead-end:** `profiles.starting_balance` ไม่มีใครอ่าน, `profiles.currency` ไม่มีผล, กราฟ cash flow เริ่มจาก 0 | `src/lib/data/profiles.ts:57`, `src/app/(app)/page.tsx:153`, `settings-content.tsx` | ตัด field ทิ้ง หรือให้ cash flow เริ่มจาก live balance |
-| 6 | **Recent expenses บน Dashboard:** รวมทุกเดือนทุกสถานะ และ badge ค้างหลังกดยืนยัน | `src/lib/data/dashboard.ts:120`, `page.tsx` `applyLocalUpdate` | patch `recentExpenses` ด้วย หรือ reload |
+| ~~6~~ | ✅ **Recent expenses บน Dashboard:** รวมทุกเดือนทุกสถานะ และ badge ค้างหลังกดยืนยัน | `src/lib/data/dashboard.ts:120`, `page.tsx` `applyLocalUpdate` | patch `recentExpenses` ด้วย หรือ reload |
 | 7 | **Auth ที่ขาด:** reset password, ลบบัญชี, ยกเลิกผูก LINE | `src/components/auth/*`, `integrations-content.tsx` | ใช้ Supabase `resetPasswordForEmail` · unlink ผ่าน service role แบบ Discord |
 | 8 | **Dependency:** `sharp` 0.35.4 (high) มากับ `next` · dev: vitest/tinypool (critical) | `package.json` | อัปเกรด `next` และ `vitest` แล้วรัน test + build |
 
@@ -66,18 +89,18 @@
 
 | # | งาน | หมายเหตุ |
 |---|---|---|
-| 13 | **กันสลิปซ้ำ:** ผู้ใช้ส่งรูปเดิมซ้ำแล้วได้ pending 2 รายการ | เก็บ hash ของ bytes (ไม่เก็บรูป) แล้วเทียบกับ pending ล่าสุดของ user |
-| 14 | `/link` ไม่จำกัดจำนวนครั้งที่ลอง | นับครั้งต่อ LINE user ใน DB |
-| 15 | log `line_user_not_linked` มี LINE user id | `src/services/line-finance-adapter.ts:140` · hash หรือตัดทิ้ง |
+| ~~13~~ | ✅ **กันสลิปซ้ำ:** ผู้ใช้ส่งรูปเดิมซ้ำแล้วได้ pending 2 รายการ | เก็บ hash ของ bytes (ไม่เก็บรูป) แล้วเทียบกับ pending ล่าสุดของ user |
+| ~~14~~ | ✅ `/link` ไม่จำกัดจำนวนครั้งที่ลอง | นับครั้งต่อ LINE user ใน DB |
+| ~~15~~ | ✅ log `line_user_not_linked` มี LINE user id | `src/services/line-finance-adapter.ts:140` · hash หรือตัดทิ้ง |
 
 ### P2 / ความสะอาดของโค้ด
 
-- **Dead code:** `getExpenseSummary`, `getMonthlyIncomeTotal`, `isProfileError`, `requireSupabaseBrowserClient`, `isServiceRoleConfigured`, `DISCORD_OAUTH_NOT_CONFIGURED_MESSAGE`, `listLinkedLineAccounts` (เหลือแค่ใน test), `buildMenuPostbackData` (ใช้แค่ใน test) · และ Discord callback `if (!service)` ที่ไม่มีวันเป็นจริง
-- **ฟอร์มรายจ่ายบนเว็บ:** ให้เลือก `source` เองได้ (ควรตั้งเป็น `web` เสมอ) · ไม่จำกัดความยาว merchant/note แต่ฝั่งแชทจำกัด
-- **Security:** `sanitizeNextPath` ปล่อย `/\evil.com` ผ่าน (`src/lib/auth.ts:37`) · ไม่มี CSP
+- ✅ **Dead code:** `getExpenseSummary`, `getMonthlyIncomeTotal`, `isProfileError`, `requireSupabaseBrowserClient`, `isServiceRoleConfigured`, `DISCORD_OAUTH_NOT_CONFIGURED_MESSAGE`, `listLinkedLineAccounts` (เหลือแค่ใน test), `buildMenuPostbackData` (ใช้แค่ใน test) · และ Discord callback `if (!service)` ที่ไม่มีวันเป็นจริง
+- ✅ **ฟอร์มรายจ่ายบนเว็บ:** ให้เลือก `source` เองได้ (ควรตั้งเป็น `web` เสมอ) · ไม่จำกัดความยาว merchant/note แต่ฝั่งแชทจำกัด
+- **Security:** ✅ `sanitizeNextPath` ปล่อย `/\evil.com` ผ่าน (`src/lib/auth.ts:37`) · ไม่มี CSP
 - **Accessibility:** ปุ่มไอคอน 32px (ควร ≥44px) · error ในฟอร์มไม่ผูก `aria-describedby` · ไม่มี skip link · muted text บน `bg-muted` contrast 4.34
 - **Import/Export CSV:** ยังไม่มีเลย มี MVP ที่แนะนำไว้ใน audit Area 10
-- **`docs/known-issues.md` ล้าสมัย:** แถว #1 (cloudflared, deploy แล้ว), #9 (ผูก LINE ด้วย pairing code แล้ว), #8/#11 ควรอัปเดต
+- ✅ **`docs/known-issues.md` ล้าสมัย:** แถว #1 (cloudflared, deploy แล้ว), #9 (ผูก LINE ด้วย pairing code แล้ว), #8/#11 ควรอัปเดต
 
 ## Gotchas ที่เจอในรอบนี้
 
