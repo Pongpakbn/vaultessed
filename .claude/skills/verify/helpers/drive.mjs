@@ -2,7 +2,7 @@
 // own headless Edge over CDP (never an existing browser), asserts
 // every step, screenshots to evidence/, and cleans up after itself —
 // including on failure. Exit 0 only when every assertion held.
-import { spawn } from "node:child_process";
+import { execSync, spawn } from "node:child_process";
 import { accessSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -80,7 +80,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
 
   // 1. Login lands on the dashboard.
-  await page.goto(`${BASE}/login`, { waitUntil: "domcontentloaded" });
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
   await page.fill("#login-email", EMAIL);
   await page.fill("#login-password", PASSWORD);
   await page.click("button[type=submit]");
@@ -133,9 +133,27 @@ try {
   }
   console.error("FAILED:", error.message);
 } finally {
-  edge.kill();
+  killEdge();
   await new Promise((r) => setTimeout(r, 500));
-  rmSync(profileDir, { recursive: true, force: true });
+  try {
+    rmSync(profileDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 });
+  } catch (error) {
+    console.warn(`cleanup: profile dir left behind (${error.code})`);
+  }
+}
+
+// On Windows the headless browser detaches from the launcher, so
+// killing `edge` leaves it running on the port; kill whoever listens.
+function killEdge() {
+  edge.kill();
+  if (process.platform !== "win32") return;
+  const lines = execSync("netstat -ano -p tcp").toString().split("\n");
+  for (const line of lines) {
+    if (line.includes(`127.0.0.1:${EDGE_PORT} `) && line.includes("LISTENING")) {
+      const pid = line.trim().split(/\s+/).pop();
+      try { execSync(`taskkill /PID ${pid} /T /F`, { stdio: "ignore" }); } catch {}
+    }
+  }
 }
 
 process.exit(failed ? 1 : 0);
