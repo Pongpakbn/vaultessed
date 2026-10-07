@@ -157,7 +157,9 @@ function makeSupabaseStub(
         return {
           select: () => ({
             eq: () => ({
-              order: async () => ({ data: [], error: null }),
+              gte: () => ({
+                order: async () => ({ data: [], error: null }),
+              }),
             }),
           }),
           insert: (payload: Record<string, unknown>) => {
@@ -243,10 +245,12 @@ function makeSupabaseStub(
                   }),
                 }),
               }),
-              // dashboard-core selectAll chain
-              order: async () => ({
-                data: config.expenseRows ?? [],
-                error: null,
+              // dashboard-core selectAll chain (date window via .or)
+              or: () => ({
+                order: async () => ({
+                  data: config.expenseRows ?? [],
+                  error: null,
+                }),
               }),
             }),
           }),

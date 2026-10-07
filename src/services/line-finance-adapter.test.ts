@@ -490,6 +490,9 @@ function makeDbStub(
         filtered = filtered.filter((r) => r[column] !== value);
         return query;
       },
+      // The snapshot's date window — fixtures are all inside it.
+      gte: () => query,
+      or: () => query,
       order: async () => ({ data: filtered, error: null }),
       maybeSingle: async () => ({ data: filtered[0] ?? null, error: null }),
       // Real PostgREST builders are thenable — awaiting a chain that

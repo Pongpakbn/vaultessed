@@ -19,6 +19,8 @@ import { mapRow as mapExpenseRow, type ExpenseRow } from "./expenses-core";
 import { mapRow as mapIncomeRow, type IncomeRow } from "./incomes-core";
 import {
   categoryTotals,
+  recentMonthOptions,
+  toBangkokISODate,
   totalExpenses,
   totalIncomes,
   upcomingBills,
@@ -105,15 +107,46 @@ function isSameMonth(isoDate: string, monthStart: string): boolean {
   return isoDate.slice(0, 7) === monthStart.slice(0, 7);
 }
 
+/** Months of transactions the snapshot reads (current month included). */
+export const SNAPSHOT_HISTORY_MONTHS = 12;
+
+/**
+ * First date the snapshot must read: the history window, the selected
+ * month, or the day the balance was stated, whichever is earliest.
+ * Live balance adds up everything recorded after that statement.
+ */
+function historyStart(
+  month: string,
+  now: Date,
+  settings: FinancialSettingsRow | null
+): string {
+  const windowStart = recentMonthOptions(now, {
+    back: SNAPSHOT_HISTORY_MONTHS - 1,
+    ahead: 0,
+  }).at(-1)!;
+  const balanceAsOf = settings
+    ? settings.balance_as_of ?? settings.updated_at
+    : null;
+  const statedDay = balanceAsOf
+    ? toBangkokISODate(new Date(Date.parse(balanceAsOf)))
+    : windowStart;
+  return [windowStart, month, statedDay].sort()[0];
+}
+
+type TableQuery = ReturnType<ReturnType<SupabaseClient["from"]>["select"]>;
+
 /** Shared table fetch: userId null → RLS-scoped (browser client);
- *  userId set → explicit ownership filter (service-role client). */
+ *  userId set → explicit ownership filter (service-role client).
+ *  `narrow` adds the date window. */
 async function selectAll<T>(
   supabase: SupabaseClient,
   table: string,
-  userId: string | null
+  userId: string | null,
+  narrow: (query: TableQuery) => TableQuery = (query) => query
 ): Promise<T[]> {
   let query = supabase.from(table).select("*");
   if (userId) query = query.eq("user_id", userId);
+  query = narrow(query);
   const { data, error } = await query.order("created_at", {
     ascending: true,
   });
@@ -133,21 +166,27 @@ export async function loadFinanceSnapshot(
 ): Promise<FinanceSnapshot> {
   const month = normalizeMonthStart(monthStart);
 
-  const [expenseRows, incomeRows, billRows, settingsResult] =
-    await Promise.all([
-      selectAll<ExpenseRow>(supabase, "expenses", userId),
-      selectAll<IncomeRow>(supabase, "incomes", userId),
-      selectAll<RecurringBillRow>(supabase, "recurring_bills", userId),
-      (async () => {
-        let query = supabase.from("financial_settings").select("*");
-        if (userId) query = query.eq("user_id", userId);
-        const { data, error } = await query.maybeSingle();
-        if (error) {
-          throw new Error(`financial_settings lookup failed: ${error.message}`);
-        }
-        return data as FinancialSettingsRow | null;
-      })(),
-    ]);
+  // Settings first: the stated-balance day decides how far back to read.
+  let settingsQuery = supabase.from("financial_settings").select("*");
+  if (userId) settingsQuery = settingsQuery.eq("user_id", userId);
+  const { data: settingsData, error: settingsError } =
+    await settingsQuery.maybeSingle();
+  if (settingsError) {
+    throw new Error(`financial_settings lookup failed: ${settingsError.message}`);
+  }
+  const settingsResult = settingsData as FinancialSettingsRow | null;
+  const from = historyStart(month, now, settingsResult);
+
+  const [expenseRows, incomeRows, billRows] = await Promise.all([
+    // Pending rows stay visible whatever their date until reviewed.
+    selectAll<ExpenseRow>(supabase, "expenses", userId, (q) =>
+      q.or(`expense_date.gte.${from},status.eq.pending`)
+    ),
+    selectAll<IncomeRow>(supabase, "incomes", userId, (q) =>
+      q.gte("income_date", from)
+    ),
+    selectAll<RecurringBillRow>(supabase, "recurring_bills", userId),
+  ]);
 
   const expenses = expenseRows.map(mapExpenseRow);
   const incomes = incomeRows.map(mapIncomeRow);

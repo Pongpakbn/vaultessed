@@ -11,11 +11,15 @@ import { loadFinanceSnapshot } from "./dashboard-core";
 
 type TableData = Record<string, Record<string, unknown>[]>;
 
-type Calls = { filters: { table: string; column: string; value: unknown }[] };
+type Calls = {
+  filters: { table: string; column: string; value: unknown }[];
+  /** Date-window filters: "gte <column> <value>" or "or <expression>". */
+  windows: { table: string; filter: string }[];
+};
 
 function makeSupabaseStub(
   tables: TableData,
-  calls: Calls = { filters: [] }
+  calls: Calls = { filters: [], windows: [] }
 ): SupabaseClient {
   const stub = {
     from(table: string) {
@@ -24,14 +28,33 @@ function makeSupabaseStub(
       const result = async () => ({ data: filtered, error: null });
       // One builder shape serves every chain: lists end in .order(),
       // the single-row settings fetch ends in .maybeSingle().
+      // Supports the two shapes the snapshot sends: "col.gte.value" and
+      // "col.eq.value", comma-joined for .or().
+      const matches = (row: Record<string, unknown>, term: string) => {
+        const [column, op, value] = term.split(".");
+        return op === "gte" ? String(row[column]) >= value : String(row[column]) === value;
+      };
       const query: {
         eq: (column: string, value: unknown) => typeof query;
+        gte: (column: string, value: string) => typeof query;
+        or: (expression: string) => typeof query;
         order: () => Promise<{ data: unknown; error: unknown }>;
         maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
       } = {
         eq: (column, value) => {
           calls.filters.push({ table, column, value });
-          filtered = rows.filter((r) => r[column] === value);
+          filtered = filtered.filter((r) => r[column] === value);
+          return query;
+        },
+        gte: (column, value) => {
+          calls.windows.push({ table, filter: `gte ${column} ${value}` });
+          filtered = filtered.filter((r) => matches(r, `${column}.gte.${value}`));
+          return query;
+        },
+        or: (expression) => {
+          calls.windows.push({ table, filter: `or ${expression}` });
+          const terms = expression.split(",");
+          filtered = filtered.filter((r) => terms.some((t) => matches(r, t)));
           return query;
         },
         order: result,
@@ -135,7 +158,7 @@ describe("loadFinanceSnapshot", () => {
   });
 
   it("filters every table by user_id when a service-side caller passes one", async () => {
-    const calls: Calls = { filters: [] };
+    const calls: Calls = { filters: [], windows: [] };
     const supabase = makeSupabaseStub(tables(), calls);
 
     await loadFinanceSnapshot(supabase, USER_ID, "2026-10-01", NOW);
@@ -155,12 +178,50 @@ describe("loadFinanceSnapshot", () => {
   });
 
   it("never sends a user_id filter for the RLS-scoped browser path", async () => {
-    const calls: Calls = { filters: [] };
+    const calls: Calls = { filters: [], windows: [] };
     const supabase = makeSupabaseStub(tables(), calls);
 
     await loadFinanceSnapshot(supabase, null, "2026-10-01", NOW);
 
     expect(calls.filters).toHaveLength(0);
+  });
+
+  it("reads 12 months of history plus pending rows of any date", async () => {
+    const data = tables();
+    data.expenses.push(
+      { ...data.expenses[0], id: "old-confirmed", expense_date: "2025-10-31" },
+      { ...data.expenses[1], id: "old-pending", expense_date: "2024-05-01" }
+    );
+    data.incomes.push({ ...data.incomes[0], id: "old-income", income_date: "2025-10-31" });
+    const calls: Calls = { filters: [], windows: [] };
+    const supabase = makeSupabaseStub(data, calls);
+
+    const snap = await loadFinanceSnapshot(supabase, USER_ID, "2026-10-01", NOW);
+
+    expect(calls.windows).toEqual([
+      { table: "expenses", filter: "or expense_date.gte.2025-11-01,status.eq.pending" },
+      { table: "incomes", filter: "gte income_date 2025-11-01" },
+    ]);
+    expect(snap.expenses.map((e) => e.id)).not.toContain("old-confirmed");
+    expect(snap.incomes.map((i) => i.id)).not.toContain("old-income");
+    expect(snap.pendingExpenses.map((e) => e.id)).toContain("old-pending");
+  });
+
+  it("reaches back to the stated balance day so live balance stays exact", async () => {
+    const data = tables();
+    data.financial_settings[0].balance_as_of = "2025-03-10T05:00:00.000Z";
+    data.expenses.push({
+      ...data.expenses[0], id: "after-statement", expense_date: "2025-04-01",
+      amount: "300.00", created_at: "2025-04-01T10:00:00.000Z",
+    });
+    const calls: Calls = { filters: [], windows: [] };
+    const supabase = makeSupabaseStub(data, calls);
+
+    const snap = await loadFinanceSnapshot(supabase, USER_ID, "2026-10-01", NOW);
+
+    expect(calls.windows[0].filter).toBe("or expense_date.gte.2025-03-10,status.eq.pending");
+    // 10000 − 120 − 80 − 300 + 45000 + 3000
+    expect(snap.safeToSpend?.liveBalance).toBe(57500);
   });
 
   it("computes upcoming bills (active only) and safe-to-spend", async () => {

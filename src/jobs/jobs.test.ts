@@ -194,28 +194,24 @@ function makeDeps(
           }),
         };
       }
+      // Snapshot reads add a date window (.or / .gte); every fixture is
+      // inside it, so the stub ignores it.
       if (table === "expenses") {
+        const order = async () => ({
+          data: config.expenses.map(expenseRow),
+          error: null,
+        });
         return {
-          select: () => ({
-            eq: () => ({
-              order: async () => ({
-                data: config.expenses.map(expenseRow),
-                error: null,
-              }),
-            }),
-          }),
+          select: () => ({ eq: () => ({ or: () => ({ order }) }) }),
         };
       }
       if (table === "incomes") {
+        const order = async () => ({
+          data: config.incomes.map(incomeRow),
+          error: null,
+        });
         return {
-          select: () => ({
-            eq: () => ({
-              order: async () => ({
-                data: config.incomes.map(incomeRow),
-                error: null,
-              }),
-            }),
-          }),
+          select: () => ({ eq: () => ({ gte: () => ({ order }) }) }),
         };
       }
       if (table === "recurring_bills") {
