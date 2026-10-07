@@ -11,6 +11,9 @@ import {
   replyMessage,
   startLoadingAnimation,
 } from "./client";
+import { genericErrorMessage } from "./messages";
+
+const MESSAGE = genericErrorMessage();
 
 const ENV = {
   channelSecret: "secret",
@@ -56,7 +59,7 @@ describe("replyMessage", () => {
     const captured: CapturedRequest[] = [];
     await replyMessage(
       "rt-1",
-      [{ type: "text", text: "บันทึกรายจ่ายแล้ว" }],
+      [MESSAGE],
       { fetch: fakeFetch(captured, () => jsonResponse({})), env: ENV }
     );
 
@@ -68,13 +71,13 @@ describe("replyMessage", () => {
     );
     expect(JSON.parse(String(captured[0].init.body))).toEqual({
       replyToken: "rt-1",
-      messages: [{ type: "text", text: "บันทึกรายจ่ายแล้ว" }],
+      messages: [MESSAGE],
     });
   });
 
   it("throws a typed http_error on a non-2xx reply (status only)", async () => {
     await expect(
-      replyMessage("rt-1", [{ type: "text", text: "x" }], {
+      replyMessage("rt-1", [MESSAGE], {
         fetch: fakeFetch([], () => jsonResponse({}, 400)),
         env: ENV,
       })
@@ -89,7 +92,7 @@ describe("replyMessage", () => {
   it("throws not_configured without any request when env is missing", async () => {
     const captured: CapturedRequest[] = [];
     await expect(
-      replyMessage("rt-1", [{ type: "text", text: "x" }], {
+      replyMessage("rt-1", [MESSAGE], {
         fetch: fakeFetch(captured, () => jsonResponse({})),
       })
     ).rejects.toSatisfy((error: unknown) =>
@@ -105,7 +108,7 @@ describe("replyMessage", () => {
       throw error;
     }) as unknown as typeof fetch;
     await expect(
-      replyMessage("rt-1", [{ type: "text", text: "x" }], {
+      replyMessage("rt-1", [MESSAGE], {
         fetch: aborting,
         env: ENV,
         timeoutMs: 5,

@@ -11,6 +11,7 @@ import {
   type NotificationJobDeps,
 } from "./shared";
 import { LineApiError } from "@/lib/line/client";
+import { genericErrorMessage } from "@/lib/line/messages";
 /** Flattens a push message (text or flex card) to one string. */
 function flattenPush(message: { type: string; text?: string; altText?: string; contents?: unknown }): string {
   if (message.type === "text") return message.text ?? "";
@@ -159,7 +160,7 @@ function freshState(): StubState {
   return { pushes: [], log: [], logUpdates: [], eligibleFilter: null };
 }
 
-const MESSAGE = { type: "text" as const, text: "hello" };
+const MESSAGE = genericErrorMessage();
 
 // ---------- listEligibleAccounts ----------
 

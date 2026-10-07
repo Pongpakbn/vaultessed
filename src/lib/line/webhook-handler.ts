@@ -47,6 +47,7 @@ import {
   helpMessage,
   incomeSavedMessage,
   incomeUsageMessage,
+  invalidInputMessage,
   invalidEditUsageMessage,
   invalidImageTypeMessage,
   linkAlreadyLinkedMessage,
@@ -549,7 +550,7 @@ async function handleTextMessage(
   if (trimmed.toLowerCase().startsWith("/link")) {
     const code = parseLinkCommand(trimmed);
     if (!code) {
-      await safeReply(deps, replyToken, linkUsageMessage());
+      await safeReply(deps, replyToken, linkUsageMessage(deps.appUrl));
       return;
     }
     const result = await consumeLineLinkCode(deps.supabase, userId, code);
@@ -559,7 +560,7 @@ async function handleTextMessage(
         await safeReply(deps, replyToken, linkSuccessMessage());
         return;
       case "invalid_code":
-        await safeReply(deps, replyToken, linkInvalidCodeMessage());
+        await safeReply(deps, replyToken, linkInvalidCodeMessage(deps.appUrl));
         return;
       case "already_linked":
         await safeReply(deps, replyToken, linkAlreadyLinkedMessage());
@@ -569,7 +570,7 @@ async function handleTextMessage(
         return;
       case "rate_limited":
         logEvent("line_link_rate_limited");
-        await safeReply(deps, replyToken, linkRateLimitedMessage());
+        await safeReply(deps, replyToken, linkRateLimitedMessage(deps.appUrl));
         return;
       case "database":
         await safeReply(deps, replyToken, genericErrorMessage());
@@ -610,10 +611,7 @@ async function handleTextMessage(
     } catch (error) {
       if (isPendingExpenseError(error)) {
         if (error.kind === "invalid_input") {
-          await safeReply(deps, replyToken, {
-            type: "text",
-            text: error.message, // Thai, user-safe validation message
-          });
+          await safeReply(deps, replyToken, invalidInputMessage(error.message));
         } else {
           await safeReply(deps, replyToken, replyForPendingError(deps, error.kind));
         }
@@ -660,7 +658,7 @@ async function handleTextMessage(
       if (isLineExpenseError(error)) {
         const message =
           error.kind === "invalid_input"
-            ? { type: "text" as const, text: error.message }
+            ? invalidInputMessage(error.message)
             : error.kind === "account_not_linked"
               ? notLinked(deps)
               : genericErrorMessage();
@@ -692,7 +690,7 @@ async function handleTextMessage(
     if (isLineExpenseError(error)) {
       const message =
         error.kind === "invalid_input"
-          ? { type: "text" as const, text: error.message }
+          ? invalidInputMessage(error.message)
           : error.kind === "account_not_linked"
             ? notLinked(deps)
             : genericErrorMessage();

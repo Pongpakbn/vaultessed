@@ -14,8 +14,10 @@ import {
   expenseSavedMessage,
   invalidEditUsageMessage,
   invalidImageTypeMessage,
+  linkInvalidCodeMessage,
   ocrFailedMessage,
   pendingReviewMessage,
+  resentReceiptMessage,
   usageMessage,
 } from "./messages";
 import { parsePostbackData } from "./postback";
@@ -36,10 +38,9 @@ const EXPENSE: Expense = {
   createdAt: "2026-10-02T10:00:00.000Z",
 };
 
-/** Every string a message would show: text bodies, or every flex
- *  text component flattened (headers, rows, buttons). */
+/** Every string a message would show: every flex text component
+ *  flattened (headers, rows, buttons). */
 function textsOf(message: LineMessage): string[] {
-  if (message.type === "text") return [message.text];
   const texts: string[] = [message.altText];
   const walk = (node: unknown) => {
     if (Array.isArray(node)) return node.forEach(walk);
@@ -104,15 +105,33 @@ describe("message builders", () => {
   });
 
   it("covers the remaining required responses", () => {
-    expect(ocrFailedMessage().text).toContain("อ่านสลิปไม่สำเร็จ");
-    expect(invalidImageTypeMessage().text).toContain("JPG, PNG หรือ WEBP");
+    expect(flat(ocrFailedMessage())).toContain("อ่านสลิปไม่สำเร็จ");
+    expect(flat(invalidImageTypeMessage())).toContain("JPG, PNG หรือ WEBP");
     expect(flat(accountNotLinkedMessage("http://x"))).toContain("ยังไม่ได้เชื่อมบัญชี");
     expect(flat(expenseConfirmedMessage(EXPENSE))).toContain("ยืนยันแล้ว");
     expect(flat(expenseCancelledMessage(EXPENSE))).toContain("ยกเลิกรายการแล้ว");
     expect(flat(expenseEditedMessage(EXPENSE))).toContain("ยังรอตรวจสอบ");
-    expect(expenseNotFoundMessage().text).toContain("ไม่พบรายการนี้");
-    expect(invalidEditUsageMessage().text).toContain("/edit");
+    expect(flat(expenseNotFoundMessage())).toContain("ไม่พบรายการนี้");
+    expect(flat(invalidEditUsageMessage())).toContain("/edit");
     expect(flat(usageMessage())).toContain("/expense 120 อาหาร ร้านกาแฟ");
+  });
+
+  it("link errors link to the pairing-code page, or drop the button without an app URL", () => {
+    expect(flat(linkInvalidCodeMessage("https://app.test/"))).toContain(
+      "https://app.test/settings/integrations"
+    );
+    const bare = linkInvalidCodeMessage("");
+    if (bare.contents.type !== "bubble") throw new Error("expected a flex bubble");
+    expect(bare.contents.footer).toBeUndefined();
+    expect(flat(bare)).toContain("หมดอายุ");
+  });
+
+  it("a recorded resent slip shows the original record and says nothing was duplicated", () => {
+    const text = flat(resentReceiptMessage({ ...EXPENSE, status: "confirmed" }));
+    expect(text).toContain("สลิปนี้บันทึกไปแล้ว");
+    expect(text).toContain("฿185.00");
+    expect(text).toContain("ร้านกาแฟ");
+    expect(text).toContain("ไม่ได้บันทึกซ้ำ");
   });
 });
 

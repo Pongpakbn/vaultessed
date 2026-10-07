@@ -35,6 +35,13 @@ curl -s -o /dev/null -w "%{http_code}\n" -X POST http://localhost:4000/api/line/
 # signature ผิด: ลบ header หรือแก้ SIG 1 ตัว → คาดหวัง 401
 ```
 
+## การ์ดตอบกลับ (Flex) ผ่าน schema ของ LINE จริงไหม
+
+ทุกข้อความตอบกลับเป็น Flex card (ไม่มี plain text แล้ว — `LineMessage` ไม่มี type `text`)
+แก้การ์ดแล้วรัน `LINE_VALIDATE=1 npx vitest run src/lib/line/flex-validate`
+ส่งทุก builder ไปที่ `POST /v2/bot/message/validate/reply` ของ LINE: ไม่ส่งถึงใคร ไม่กินโควตา
+schema ผิด (เช่นสีไม่ใช่ hex) ได้ 400 พร้อม path ของ property ที่ผิด
+
 ## Gotchas
 
 - **curl บน Windows git-bash แปลงไทยใน -d เป็น ???** — ต้องส่ง payload

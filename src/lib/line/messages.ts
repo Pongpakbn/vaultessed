@@ -2,8 +2,8 @@
 // facing string the webhook can send lives here (Thai, mirroring the
 // Discord bot's wording) so wording stays reviewable in one place.
 //
-// Structural types match the LINE Messaging API message schema; only
-// text messages (optionally with quick replies) are used this round.
+// Structural types match the LINE Messaging API message schema. Every
+// reply is a Flex card; there is deliberately no plain-text type.
 
 import { formatThaiDate } from "@/lib/dates";
 import { formatDueIn, formatMonthLabel } from "@/lib/format";
@@ -22,16 +22,6 @@ export type LinePostbackAction = {
   data: string;
   /** Text shown in the chat as the user's "sent" message. */
   displayText?: string;
-};
-
-export type LineQuickReply = {
-  items: { type: "action"; action: LinePostbackAction }[];
-};
-
-export type LineTextMessage = {
-  type: "text";
-  text: string;
-  quickReply?: LineQuickReply;
 };
 
 // ---------- Flex (styled cards) ----------
@@ -126,13 +116,14 @@ export type LineFlexMessage = {
   contents: FlexBubble | FlexCarousel;
 };
 
-export type LineMessage = LineTextMessage | LineFlexMessage;
+export type LineMessage = LineFlexMessage;
 
 const FLEX = {
   emerald: "#0E9F6E",
   emeraldInk: "#0A7A54",
   coral: "#E0472F",
   coralSoft: "#FDE7E2",
+  coralInk: "#B8361F",
   amber: "#D97706",
   ink: "#14261D",
   slate: "#5F7D6C",
@@ -174,18 +165,34 @@ function flexDivider(): FlexComponent {
   return { type: "separator", color: FLEX.hairline, margin: "md" };
 }
 
-/** Pill footer button row (max 3 — LINE's per-row limit). */
-function flexButtons(actions: FlexAction[]): NonNullable<FlexBubble["footer"]> {
+/** A footer action that discards something (cancel) — drawn as red text
+ *  so it never competes with the filled main button. */
+type DangerAction = { danger: FlexAction };
+
+function danger(action: FlexAction): DangerAction {
+  return { danger: action };
+}
+
+// Colors are the ink shades: white-on-emeraldInk and coralInk-on-white
+// both clear WCAG AA (4.5:1); the brighter emerald/coral do not.
+function primaryButton(action: FlexAction): FlexComponent {
+  return { type: "button", action, height: "sm", style: "primary", color: FLEX.emeraldInk };
+}
+
+/** Footer buttons (max 3 — LINE's per-row limit). The first is the
+ *  filled main action, the rest are mint pills, danger ones red text. */
+function flexButtons(actions: (FlexAction | DangerAction)[]): NonNullable<FlexBubble["footer"]> {
   return {
     type: "box",
     layout: "vertical",
     spacing: "8px",
-    contents: actions.map((action) => ({
-      type: "button" as const,
-      action,
-      height: "sm" as const,
-      style: "secondary" as const,
-    })),
+    contents: actions.map((item, index): FlexComponent => {
+      if ("danger" in item) {
+        return { type: "button", action: item.danger, height: "sm", style: "link", color: FLEX.coralInk };
+      }
+      if (index === 0) return primaryButton(item);
+      return { type: "button", action: item, height: "sm", style: "secondary", color: FLEX.pill };
+    }),
   };
 }
 
@@ -213,6 +220,50 @@ function flexGauge(percent: number, fillColor: string): FlexComponent {
 /** A small fixed-height text line (used inside gauge labels etc.). */
 function flexNote(text: string): FlexComponent {
   return { type: "text", text, size: "xs", color: FLEX.slate, wrap: true };
+}
+
+/** Body sentence of a notice card. */
+function flexLine(text: string): FlexComponent {
+  return { type: "text", text, size: "sm", color: FLEX.ink, wrap: true };
+}
+
+type NoticeTone = "success" | "info" | "warning" | "error";
+
+const NOTICE_COLOR: Record<NoticeTone, string> = {
+  success: FLEX.emerald,
+  info: FLEX.slate,
+  warning: FLEX.amber,
+  error: FLEX.coral,
+};
+
+/** Small status card for replies that carry no record of their own
+ *  (link results, errors, empty states). The header tone tells the
+ *  user at a glance whether it worked. */
+function noticeMessage(input: {
+  tone: NoticeTone;
+  icon: string;
+  title: string;
+  body: FlexComponent[];
+  buttons?: FlexAction[];
+}): LineMessage {
+  return {
+    type: "flex",
+    altText: input.title,
+    contents: {
+      type: "bubble",
+      header: flexHeader(NOTICE_COLOR[input.tone], `${input.icon} ${input.title}`),
+      body: { type: "box", layout: "vertical", spacing: "8px", contents: input.body },
+      ...(input.buttons?.length ? { footer: flexButtons(input.buttons) } : {}),
+    },
+  };
+}
+
+const PENDING_BUTTON: FlexAction = { type: "message", label: "ดูรายการรอตรวจสอบ", text: "/pending" };
+
+/** Web page that issues pairing codes; omitted when the app URL is unset. */
+function linkCodeButtons(appUrl: string): FlexAction[] {
+  const base = appUrl.trim().replace(/\/+$/, "");
+  return base ? [{ type: "uri", uri: `${base}/settings/integrations`, label: "รับรหัสใหม่" }] : [];
 }
 
 /** ฿ with thousands separators — e.g. ฿45,000.00 */
@@ -285,67 +336,95 @@ export function accountNotLinkedMessage(appUrl: string): LineMessage {
 }
 
 /** /link <code> — pairing-code link results (the web issues the code). */
-export function linkSuccessMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: [
-      "เชื่อมต่อ LINE กับบัญชีสำเร็จแล้ว 🎉",
-      "",
-      'ลองบันทึกรายการแรกเลย: ส่ง "อาหาร 120" หรือรูปใบเสร็จมาได้เลย',
-    ].join("\n"),
-  };
+export function linkSuccessMessage(): LineMessage {
+  return noticeMessage({
+    tone: "success",
+    icon: "🎉",
+    title: "เชื่อมต่อ LINE กับบัญชีสำเร็จแล้ว",
+    body: [flexLine("ลองบันทึกรายการแรกเลย ส่งข้อความหรือรูปใบเสร็จมาได้เลย")],
+    buttons: [
+      { type: "message", label: "ลองเลย: อาหาร 120", text: "อาหาร 120" },
+      { type: "message", label: "ดูวิธีใช้งาน", text: "/help" },
+    ],
+  });
 }
 
-export function linkInvalidCodeMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: [
-      "รหัสเชื่อมต่อไม่ถูกต้องหรือหมดอายุ (อายุ 10 นาที)",
-      "สร้างรหัสใหม่ได้ที่หน้าเว็บ: การตั้งค่า → การเชื่อมต่อ → เชื่อมต่อ LINE",
-    ].join("\n"),
-  };
+export function linkInvalidCodeMessage(appUrl: string): LineMessage {
+  return noticeMessage({
+    tone: "warning",
+    icon: "🔑",
+    title: "รหัสเชื่อมต่อไม่ถูกต้องหรือหมดอายุ",
+    body: [
+      flexLine("รหัสมีอายุ 10 นาที"),
+      flexNote("สร้างรหัสใหม่ได้ที่หน้าเว็บ: การตั้งค่า → การเชื่อมต่อ → เชื่อมต่อ LINE"),
+    ],
+    buttons: linkCodeButtons(appUrl),
+  });
 }
 
-export function linkAlreadyLinkedMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: "LINE นี้เชื่อมต่อกับบัญชีของคุณอยู่แล้ว — ใช้งานได้เลย",
-  };
+export function linkAlreadyLinkedMessage(): LineMessage {
+  return noticeMessage({
+    tone: "success",
+    icon: "✅",
+    title: "LINE นี้เชื่อมต่อกับบัญชีของคุณอยู่แล้ว",
+    body: [flexLine("ใช้งานได้เลย")],
+    buttons: [{ type: "message", label: "ดูวิธีใช้งาน", text: "/help" }],
+  });
 }
 
-export function linkLineTakenMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: "LINE นี้ถูกเชื่อมต่อกับบัญชีอื่นอยู่ — ยกเลิกการเชื่อมต่อจากบัญชีเดิมก่อน แล้วลองอีกครั้ง",
-  };
+export function linkLineTakenMessage(): LineMessage {
+  return noticeMessage({
+    tone: "error",
+    icon: "⛔",
+    title: "LINE นี้ถูกเชื่อมต่อกับบัญชีอื่นอยู่",
+    body: [flexLine("ยกเลิกการเชื่อมต่อจากบัญชีเดิมก่อน แล้วลองอีกครั้ง")],
+  });
 }
 
-export function linkRateLimitedMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: [
-      "ใส่รหัสผิดหลายครั้งเกินไป กรุณารอ 15 นาทีแล้วลองใหม่",
-      "สร้างรหัสใหม่ได้ที่หน้าเว็บ: การตั้งค่า → การเชื่อมต่อ → เชื่อมต่อ LINE",
-    ].join("\n"),
-  };
+export function linkRateLimitedMessage(appUrl: string): LineMessage {
+  return noticeMessage({
+    tone: "error",
+    icon: "⏳",
+    title: "ใส่รหัสผิดหลายครั้งเกินไป",
+    body: [
+      flexLine("กรุณารอ 15 นาทีแล้วลองใหม่"),
+      flexNote("สร้างรหัสใหม่ได้ที่หน้าเว็บ: การตั้งค่า → การเชื่อมต่อ → เชื่อมต่อ LINE"),
+    ],
+    buttons: linkCodeButtons(appUrl),
+  });
 }
 
-export function linkUsageMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: [
-      "รูปแบบไม่ถูกต้อง — ใช้ /link <รหัส 6 หลัก> เช่น /link 123456",
-      "สร้างรหัสได้ที่หน้าเว็บ: การตั้งค่า → การเชื่อมต่อ → เชื่อมต่อ LINE",
-    ].join("\n"),
-  };
+export function linkUsageMessage(appUrl: string): LineMessage {
+  return noticeMessage({
+    tone: "info",
+    icon: "💬",
+    title: "รูปแบบ /link ไม่ถูกต้อง",
+    body: [
+      flexLine("ใช้ /link <รหัส 6 หลัก> เช่น /link 123456"),
+      flexNote("สร้างรหัสได้ที่หน้าเว็บ: การตั้งค่า → การเชื่อมต่อ → เชื่อมต่อ LINE"),
+    ],
+    buttons: linkCodeButtons(appUrl),
+  });
 }
 
 /** Something failed on our side — safe to retry. */
-export function genericErrorMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: "ขออภัย เกิดข้อผิดพลาดชั่วคราว กรุณาลองใหม่อีกครั้ง",
-  };
+export function genericErrorMessage(): LineMessage {
+  return noticeMessage({
+    tone: "error",
+    icon: "⚠️",
+    title: "เกิดข้อผิดพลาดชั่วคราว",
+    body: [flexLine("ขออภัย กรุณาลองใหม่อีกครั้ง")],
+  });
+}
+
+/** A validation message from the data layer (Thai, user-safe). */
+export function invalidInputMessage(reason: string): LineMessage {
+  return noticeMessage({
+    tone: "info",
+    icon: "💬",
+    title: "ข้อมูลไม่ถูกต้อง",
+    body: [flexLine(reason)],
+  });
 }
 
 // ---------- Text expense ----------
@@ -428,7 +507,7 @@ export function pendingReviewMessage(
       footer: flexButtons([
         { type: "postback", label: "✓ ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
         { type: "postback", label: "✎ แก้ไข", data: buildPostbackData("edit", expense.id), displayText: "แก้ไขรายการ" },
-        { type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" },
+        danger({ type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" }),
       ]),
     },
   };
@@ -440,13 +519,18 @@ export function resentReceiptMessage(expense: Expense): LineMessage {
   if (expense.status === "pending") {
     return pendingReviewMessage(expense, { resent: true });
   }
-  return {
-    type: "text",
-    text: [
-      "สลิปนี้บันทึกไปแล้ว ระบบไม่ได้บันทึกซ้ำ",
-      `${baht(expense.amount)} · ${expense.merchantName ?? expense.category} · ${formatThaiDate(expense.expenseDate)}`,
-    ].join("\n"),
-  };
+  return noticeMessage({
+    tone: "info",
+    icon: "📄",
+    title: "สลิปนี้บันทึกไปแล้ว",
+    body: [
+      flexAmount(baht(expense.amount), FLEX.ink),
+      flexDivider(),
+      flexRow("ร้านค้า", expense.merchantName ?? expense.category),
+      flexRow("วันที่", formatThaiDate(expense.expenseDate)),
+      flexNote("ระบบไม่ได้บันทึกซ้ำ"),
+    ],
+  });
 }
 
 /** OCR ran but the amount was unreadable — nothing was created. */
@@ -475,19 +559,27 @@ export function amountUnreadableMessage(): LineMessage {
 }
 
 /** OCR provider failed entirely — nothing was created. */
-export function ocrFailedMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: "อ่านสลิปไม่สำเร็จในขณะนี้ กรุณาลองส่งรูปใหม่อีกครั้ง หรือพิมพ์รายการด้วยตัวเอง",
-  };
+export function ocrFailedMessage(): LineMessage {
+  return noticeMessage({
+    tone: "error",
+    icon: "🧾",
+    title: "อ่านสลิปไม่สำเร็จในขณะนี้",
+    body: [flexLine("กรุณาลองส่งรูปใหม่อีกครั้ง หรือพิมพ์รายการด้วยตัวเอง")],
+    buttons: [{ type: "message", label: "พิมพ์เองเลย: อาหาร 120", text: "อาหาร 120" }],
+  });
 }
 
 /** The image content was not a supported type. */
-export function invalidImageTypeMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: "รองรับเฉพาะรูป JPG, PNG หรือ WEBP เท่านั้น กรุณาส่งรูปใบเสร็จใหม่อีกครั้ง",
-  };
+export function invalidImageTypeMessage(): LineMessage {
+  return noticeMessage({
+    tone: "warning",
+    icon: "🖼",
+    title: "ไฟล์รูปนี้ไม่รองรับ",
+    body: [
+      flexLine("รองรับเฉพาะรูป JPG, PNG หรือ WEBP เท่านั้น"),
+      flexNote("กรุณาส่งรูปใบเสร็จใหม่อีกครั้ง"),
+    ],
+  });
 }
 
 // ---------- Review actions ----------
@@ -563,7 +655,7 @@ export function expenseEditedMessage(expense: Expense): LineMessage {
       },
       footer: flexButtons([
         { type: "postback", label: "✓ ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
-        { type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" },
+        danger({ type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" }),
       ]),
     },
   };
@@ -612,7 +704,7 @@ export function pendingListMessage(expenses: Expense[]): LineMessage {
     footer: flexButtons([
       { type: "postback", label: "✓ ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
       { type: "postback", label: "✎ แก้ไข", data: buildPostbackData("edit", expense.id), displayText: "แก้ไขรายการ" },
-      { type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" },
+      danger({ type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" }),
     ]),
   }));
 
@@ -653,27 +745,39 @@ export function editPromptMessage(expense: Expense): LineMessage {
 }
 
 /** Malformed /edit message. */
-export function invalidEditUsageMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: 'รูปแบบแก้ไขไม่ถูกต้อง — ใช้ /edit <id> <ยอด> <หมวด> [ร้าน] เช่น /edit 22222222-2222-2222-2222-222222222222 200 อาหาร ร้านใหม่',
-  };
+export function invalidEditUsageMessage(): LineMessage {
+  return noticeMessage({
+    tone: "info",
+    icon: "💬",
+    title: "รูปแบบแก้ไขไม่ถูกต้อง",
+    body: [
+      flexLine("ใช้ /edit <id> <ยอด> <หมวด> [ร้าน]"),
+      flexNote("ง่ายกว่า: กดปุ่ม ✎ แก้ไข บนการ์ดรายการ ระบบจะเตรียมคำสั่งพร้อม id ให้"),
+    ],
+    buttons: [PENDING_BUTTON],
+  });
 }
 
 /** Wrong id OR not the owner — indistinguishable by design. */
-export function expenseNotFoundMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: "ไม่พบรายการนี้ (หรือไม่ใช่รายการของคุณ)",
-  };
+export function expenseNotFoundMessage(): LineMessage {
+  return noticeMessage({
+    tone: "warning",
+    icon: "🔍",
+    title: "ไม่พบรายการนี้",
+    body: [flexNote("หรือไม่ใช่รายการของคุณ")],
+    buttons: [PENDING_BUTTON],
+  });
 }
 
 /** Someone (or an earlier tap) already transitioned the expense. */
-export function expenseAlreadyActionedMessage(): LineTextMessage {
-  return {
-    type: "text",
-    text: "รายการนี้ถูกดำเนินการไปแล้ว",
-  };
+export function expenseAlreadyActionedMessage(): LineMessage {
+  return noticeMessage({
+    tone: "info",
+    icon: "ℹ️",
+    title: "รายการนี้ถูกดำเนินการไปแล้ว",
+    body: [flexNote("ยืนยันหรือยกเลิกไปก่อนหน้านี้แล้ว ไม่มีอะไรเปลี่ยน")],
+    buttons: [PENDING_BUTTON],
+  });
 }
 
 // ---------- UX round: menu / help / summary / bills / income / notify ----------
@@ -887,10 +991,12 @@ function billPayAction(bill: UpcomingBill): FlexAction {
 
 export function billsMessage(bills: UpcomingBill[]): LineMessage {
   if (bills.length === 0) {
-    return {
-      type: "text",
-      text: "ไม่มีบิลที่กำลังจะถึงกำหนด (เพิ่มบิลรายเดือนได้บนหน้าเว็บ → บิลรายเดือน)",
-    };
+    return noticeMessage({
+      tone: "success",
+      icon: "🔔",
+      title: "ไม่มีบิลที่กำลังจะถึงกำหนด",
+      body: [flexNote("เพิ่มบิลรายเดือนได้บนหน้าเว็บ → บิลรายเดือน")],
+    });
   }
   const rows: FlexComponent[] = [];
   bills.forEach((bill, index) => {
@@ -915,7 +1021,7 @@ export function billsMessage(bills: UpcomingBill[]): LineMessage {
         { type: "text", text: baht(bill.amount), size: "md", weight: "bold", color: FLEX.ink, align: "end", gravity: "center" },
       ],
     });
-    rows.push({ type: "button", action: billPayAction(bill), style: "secondary", height: "sm" });
+    rows.push(primaryButton(billPayAction(bill)));
   });
   return {
     type: "flex",
@@ -1194,12 +1300,23 @@ export function billPaidMessage(expense: Expense, dueDate: string): LineMessage 
   };
 }
 
-export function billAlreadyPaidMessage(): LineTextMessage {
-  return { type: "text", text: "บิลงวดนี้บันทึกว่าจ่ายแล้ว ระบบไม่ได้บันทึกซ้ำ" };
+export function billAlreadyPaidMessage(): LineMessage {
+  return noticeMessage({
+    tone: "success",
+    icon: "✅",
+    title: "บิลงวดนี้บันทึกว่าจ่ายแล้ว",
+    body: [flexNote("ระบบไม่ได้บันทึกซ้ำ")],
+  });
 }
 
-export function billNotFoundMessage(): LineTextMessage {
-  return { type: "text", text: "ไม่พบบิลนี้ อาจถูกลบไปแล้ว ดูบิลล่าสุดได้ด้วย /bills" };
+export function billNotFoundMessage(): LineMessage {
+  return noticeMessage({
+    tone: "warning",
+    icon: "🔍",
+    title: "ไม่พบบิลนี้",
+    body: [flexNote("อาจถูกลบไปแล้ว")],
+    buttons: [{ type: "message", label: "ดูบิลล่าสุด", text: "/bills" }],
+  });
 }
 
 /** Budget at ≥80% used, or over budget — with a proportional bar. */

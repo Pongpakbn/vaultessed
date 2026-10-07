@@ -425,9 +425,8 @@ function postbackEvent(data: string, userId = "U123"): LinePostbackEvent {
 }
 
 /** First reply message text of the (single) recorded reply. */
-/** Collects every text component inside a message (text or flex). */
+/** Collects every text component inside a flex message. */
 function messageTexts(message: LineMessage): string[] {
-  if (message.type === "text") return [message.text];
   const texts: string[] = [message.altText];
   const walk = (node: unknown) => {
     if (Array.isArray(node)) {
