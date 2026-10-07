@@ -7,8 +7,9 @@
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
 - **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–025** ครบ (local = remote) · ถัดไปคือ `026_…`
 - **LINE:** webhook `https://vaultessed.vercel.app/api/line/webhook` · Rich Menu เดียวใน channel `richmenu-7b76ed82985f5a0cf05313da397ebf1e`
-- **Tests (vitest 5):** web 373 ผ่าน · RLS 38/38 บนฐานข้อมูลจริง (`RLS_TEST=1`) · discord-bot 145 ผ่าน · typecheck/lint/build สะอาด
-- **ยังไม่ push:** มีแค่ commit เอกสาร — push ได้ตามสะดวก
+- **LINE reply:** ทุกข้อความเป็น Flex card (`2e9a085`) · `LineMessage` ไม่มี type `text` แล้ว ข้อความสั้น/error ใช้ `noticeMessage` ใน `src/lib/line/messages.ts`
+- **Tests (vitest 5):** web 375 ผ่าน · RLS 38/38 บนฐานข้อมูลจริง (`RLS_TEST=1`) · การ์ด LINE 44/44 ผ่าน validate ของ LINE (`LINE_VALIDATE=1`) · discord-bot 145 ผ่าน · typecheck/lint สะอาด
+- **ยังไม่ push:** `2e9a085` (การ์ด LINE, เป็นโค้ด — push แล้ว Vercel deploy) + commit เอกสาร
 
 ## งานที่เหลือ (Claude ทำต่อได้)
 
@@ -61,6 +62,7 @@
 | ทดสอบบนแอปจริง | skill `verify` · dev server พอร์ต 4000 (`preview_start` ชื่อ `finance-dashboard`) ใช้ **ฐานข้อมูล production** |
 | บัญชีทดสอบ | `verify.bot@e2etest.local` สร้าง/ซ่อมด้วย `node .claude/skills/verify/helpers/ensure-user.mjs` |
 | RLS test | `RLS_TEST=1 npx vitest run src/lib/data/rls-isolation` (สร้างผู้ใช้ทิ้ง 2 คนแล้วลบเอง) |
+| ตรวจการ์ด LINE | `LINE_VALIDATE=1 npx vitest run src/lib/line/flex-validate` ส่งทุก builder ให้ `validate/reply` ของ LINE (ไม่ส่งถึงใคร ไม่กินโควตา) · เพิ่ม builder ใหม่ต้องเพิ่มเคสในไฟล์นี้ · ดูบนมือถือจริงด้วย push ไปบัญชีที่ผูกไว้ (กินโควตา ถามผู้ใช้ก่อน) |
 | Drive helpers | `.claude/skills/verify/helpers/`: `drive.mjs` (เส้นทางหลัก), `drive-expenses-month`, `drive-account` (ลืมรหัส/ลบบัญชี/ยกเลิก LINE), `drive-bill-pay`, `drive-line-bill-pay` (postback เซ็นจริง), `drive-bill-schedules`, `drive-income-day --save`, `drive-a11y` · ทุกตัวคืนค่าข้อมูลที่แตะเอง |
 
 ## Gotchas
@@ -76,5 +78,7 @@
 - **UPDATE `financial_settings` เปลี่ยน `updated_at` เสมอ** → ใช้ `balance_as_of` เป็นเวลาที่ระบุยอด
 - **ฟอร์มตั้งค่าบนเว็บ render ด้วยข้อมูล mock ("แม็กซ์") ก่อน** แล้ว remount ด้วยข้อมูลจริง → script drive ต้องรอค่าจริงก่อนอ่าน
 - **ข้อความเดียวกันขึ้นหลายที่ในหน้า** (เช่น "ยอดใช้ได้อย่างปลอดภัย") → locator ใน playwright ต้องจับแบบตรงตัว `hasText: /^…$/`
+- **LINE validate endpoint ไม่จับทุกอย่าง:** box ที่ `contents` ว่างผ่านได้ · จับได้เฉพาะ property ผิด schema (เช่นสีที่ไม่ใช่ hex ได้ 400 พร้อม path) — ความถูกต้องของข้อความยังต้องพึ่ง unit test
+- **ไม่มี esbuild ใน repo:** `scripts/line-flex-preview.mjs` บอกให้ bundle ด้วย esbuild แต่ `npx` จะขอติดตั้ง · วิธีที่ใช้ได้คือเขียน test ชั่วคราวใน `src/` แล้วรันผ่าน vitest (resolve alias `@/` ให้) แล้วลบทิ้ง
 - **LINE loading animation:** `loadingSeconds` 5–60 (คูณ 5) ขึ้นเฉพาะตอนผู้ใช้เปิดแชท และ reply ลบเอง
 - **ผู้ใช้มักรัน migration เองก่อน Claude สั่ง** → `db push` ตอบ "up to date" ให้เช็ค `migration list` + query คอลัมน์ยืนยันแทน
