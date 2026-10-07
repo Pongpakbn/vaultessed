@@ -5,7 +5,7 @@
 ## สถานะตอนนี้
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
-- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration 001–020 ครบแล้ว (local = remote)
+- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration 001–021 ครบแล้ว (local = remote)
 - **LINE webhook:** `https://vaultessed.vercel.app/api/line/webhook`
 - **Tests (vitest 5):** web 343 ผ่าน + RLS 36/36 ผ่านบนฐานข้อมูลจริง (`RLS_TEST=1`) · discord-bot 145 ผ่าน · typecheck/lint/build สะอาด
 - **Supabase token ใน `.env.local`:** หมดอายุประมาณ **2026-10-14** (อายุ 7 วัน)
@@ -20,7 +20,7 @@
 | Deploy | `git push firstcommit master` (Claude Code บล็อก push ไว้ ผู้ใช้ push เอง) |
 | ทดสอบบนแอปจริง | skill `verify` (`.claude/skills/verify/`) · dev server พอร์ต 4000 ใช้ฐานข้อมูล production |
 | บัญชีทดสอบ | `verify.bot@e2etest.local` สร้าง/ซ่อมด้วย `node .claude/skills/verify/helpers/ensure-user.mjs` |
-| ชื่อ migration ถัดไป | `021_…` |
+| ชื่อ migration ถัดไป | `022_…` |
 | RLS isolation test | `RLS_TEST=1 npx vitest run src/lib/data/rls-isolation` (สร้างผู้ใช้ทิ้ง 2 คนแล้วลบเอง) |
 
 **ข้อควรรู้**
@@ -58,6 +58,7 @@
 | 3 | snapshot อ่านย้อนหลังแค่ 12 เดือน (หรือถึงวัน `balance_as_of` ถ้าเก่ากว่า) + pending ทุกวันที่ · กราฟ cash flow จึงแสดงสูงสุด 12 เดือน | `706d45a` |
 | 2 | RLS isolation test ต่อฐานข้อมูลจริง (opt-in) ผ่าน 36/36 · **ยังไม่ได้ใส่ใน CI** (ต้องเพิ่ม secret 3 ตัวใน GitHub ถ้าต้องการ) | `3bdcbd6` |
 | verify skill | ปิด Edge ที่ค้างจริง, รอ hydration, `drive-expenses-month.mjs` | `e2b07db` |
+| 9 | ช่อง "เงินออมตามแผน" บน /settings/finance หักออกจาก Safe to Spend แบบเดียวกับเงินสำรอง · การ์ด Dashboard และ preview แสดงแถวนี้เมื่อ > 0 · ตัวอย่างใน audit ได้ ฿16,750 ตรงสเปก · migration 021 รันแล้ว · ทดสอบบันทึกจริงในเบราว์เซอร์แล้ว | `93a4714` |
 | 8 | lockfile: sharp 0.35.5, source-map-js 1.2.2, MCP SDK 1.32.1 · vitest 3→5 + @types/node 22 (เว็บและบอท) · CI ใช้ Node 22 · บอท audit สะอาด · เว็บเหลือ high 9 รายการที่มาจาก advisory เดียวของ `braces` (ยังไม่มีเวอร์ชันแก้ มาทาง eslint-config-next/shadcn CLI ซึ่งเป็น dev tool) · next คงไว้ 16.3.6 | `6c19b75`, `0ca9033`, `cb9e1e7`, `f84a81e` |
 | 7 | ยกเลิกผูก LINE บน /settings/integrations · ลืมรหัสผ่าน (`/forgot-password` → อีเมล → `/auth/callback` → `/reset-password`) · ลบบัญชีบน /settings (พิมพ์อีเมลยืนยัน, ลบข้อมูลทั้งหมดผ่าน cascade) · ทดสอบในเบราว์เซอร์ด้วยผู้ใช้ทิ้ง (`helpers/drive-account.mjs`) ยกเว้นการส่งอีเมลจริง · **ต้องเพิ่ม `https://vaultessed.vercel.app/auth/callback` ใน Supabase → Authentication → URL Configuration → Redirect URLs** และ SMTP ค่าเริ่มต้นของ Supabase ส่งได้เฉพาะอีเมลสมาชิกทีมโปรเจกต์ ~2 ฉบับ/ชม. | `a16e4c2`, `bf34c63`, `39f762d` |
 | 5 | ตัด `starting_balance` และ `currency` ออกจากโค้ดและหน้า settings · กราฟ cash flow จบที่ยอดเงินโดยประมาณจริง (ทดสอบแล้ว: ฿9,769 ตรงกับ Safe to Spend) ถ้ายังไม่ตั้งค่าการเงินจะเป็น "กระแสเงินสดสะสมเดือนนี้" เริ่มจาก 0 · migration 020 drop 2 คอลัมน์แล้ว (หลัง deploy) | `1e28c59`, `2e7f37a` |
@@ -83,7 +84,7 @@
 
 | # | งาน | หมายเหตุ |
 |---|---|---|
-| 9 | ช่อง **เงินออมตามแผน** (planned savings) | สูตรใน audit มี แต่ยังไม่ได้ทำ · ต้องเพิ่มคอลัมน์ใน `financial_settings` + หักใน `calculateSafeToSpend` |
+| ~~9~~ | ✅ ช่อง **เงินออมตามแผน** (planned savings) | สูตรใน audit มี แต่ยังไม่ได้ทำ · ต้องเพิ่มคอลัมน์ใน `financial_settings` + หักใน `calculateSafeToSpend` |
 | 10 | ปุ่ม **บันทึกจ่าย** ในหน้าบิลประจำ และใน LINE | RPC `pay_recurring_bill` / `payRecurringBill()` พร้อมใช้แล้ว |
 | 11 | วันรับเงินถัดไป **ไม่เลื่อนเอง** ผ่านแล้วต้องแก้มือ | ทางเลือก: รอบรับเงิน (รายเดือน + วันที่) แทนวันที่ตายตัว |
 | 12 | บิล: overdue, ความถี่อื่น (สัปดาห์/ปี), ประวัติการจ่าย | ประวัติดูได้บางส่วนจาก expense ที่ note ขึ้นต้น "จ่ายบิลประจำ งวด" |
