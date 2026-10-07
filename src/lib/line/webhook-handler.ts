@@ -764,7 +764,7 @@ async function handleImageMessage(
   });
 
   // A resent slip gets its existing card back, without a second OCR call.
-  const hash = await receiptHash(content.bytes);
+  const hash = receiptHash(content.bytes);
   const earlier = await findExpenseByReceiptHash(
     deps.supabase,
     account.userId,

@@ -15,6 +15,8 @@
 // Portability rules (the Discord bot compiles this directly): NO
 // Next.js imports, NO "@/..." aliases — relative imports only.
 
+import { createHash } from "node:crypto";
+
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
@@ -70,11 +72,8 @@ export async function createPendingExpenseFromExtraction(
 
 /** Hex sha256 of a slip image. Only this fingerprint is stored, never
  *  the image, so a resent slip can be recognised. */
-export async function receiptHash(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
-  return Array.from(new Uint8Array(digest), (b) =>
-    b.toString(16).padStart(2, "0")
-  ).join("");
+export function receiptHash(bytes: Uint8Array): string {
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
 /**
