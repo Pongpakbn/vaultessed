@@ -9,6 +9,7 @@ import {
   consumeLineLinkCode,
   createLineLinkCode,
   getLineConnectionStatus,
+  unlinkLineAccount,
 } from "@/lib/data/line-link";
 
 type Row = Record<string, unknown>;
@@ -107,6 +108,17 @@ describe("getLineConnectionStatus", () => {
       linked: true,
       lineUserId: "U123",
     });
+  });
+});
+
+describe("unlinkLineAccount", () => {
+  it("clears the LINE id on the user's profile and reports unlinked", async () => {
+    const { supabase, calls } = makeSupabase({});
+    expect(await unlinkLineAccount(supabase, USER)).toEqual({
+      linked: false,
+      lineUserId: null,
+    });
+    expect(calls.updates).toEqual([{ line_user_id: null }]);
   });
 });
 

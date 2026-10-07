@@ -113,7 +113,8 @@ export function IntegrationsContent({
   const [localBanner, setLocalBanner] = useState<Banner | null>(
     initialError ? { kind: "error", text: initialError } : null
   );
-  const [lineStatus] = useState(initialLineStatus);
+  const [lineStatus, setLineStatus] = useState(initialLineStatus);
+  const [unlinkingLine, setUnlinkingLine] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [pairingCode, setPairingCode] = useState<string | null>(null);
 
@@ -155,6 +156,37 @@ export function IntegrationsContent({
       });
     } finally {
       setUnlinking(false);
+    }
+  }
+
+  async function unlinkLine() {
+    if (unlinkingLine) return;
+    setUnlinkingLine(true);
+    setLocalBanner(null);
+    try {
+      const response = await fetch("/api/integrations/line/unlink", {
+        method: "POST",
+      });
+      const data = (await response.json().catch(() => null)) as
+        | { ok?: boolean; status?: LineLinkStatus; message?: string }
+        | null;
+      if (response.ok && data?.ok && data.status) {
+        setLineStatus(data.status);
+        setPairingCode(null);
+        setLocalBanner({ kind: "success", text: "ยกเลิกการเชื่อมต่อ LINE แล้ว" });
+      } else {
+        setLocalBanner({
+          kind: "error",
+          text: data?.message ?? "ยกเลิกการเชื่อมต่อ LINE ไม่สำเร็จ โปรดลองอีกครั้ง",
+        });
+      }
+    } catch {
+      setLocalBanner({
+        kind: "error",
+        text: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
+      });
+    } finally {
+      setUnlinkingLine(false);
     }
   }
 
@@ -269,7 +301,22 @@ export function IntegrationsContent({
                       </Button>
                     </div>
                   )
-                ) : null}
+                ) : (
+                  <div className="space-y-3">
+                    <p className="text-sm text-muted-foreground">
+                      ยกเลิกแล้ว LINE นี้จะบันทึกรายการและรับการแจ้งเตือนไม่ได้
+                      จนกว่าจะเชื่อมใหม่ด้วยรหัส · ข้อมูลที่บันทึกไว้ยังอยู่ครบ
+                    </p>
+                    <Button
+                      variant="destructive"
+                      onClick={unlinkLine}
+                      disabled={unlinkingLine}
+                    >
+                      <Link2Off className="size-4" />
+                      {unlinkingLine ? "กำลังยกเลิก…" : "ยกเลิกการเชื่อมต่อ LINE"}
+                    </Button>
+                  </div>
+                )}
               </>
             )}
           </CardContent>

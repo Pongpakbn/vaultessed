@@ -98,6 +98,25 @@ export async function createLineLinkCode(
   return { code, expiresAt };
 }
 
+/**
+ * Removes the LINE link from a user's profile. `supabase` must be the
+ * service-role client (identity columns are server-managed, 012) and
+ * `userId` the session-verified user.
+ */
+export async function unlinkLineAccount(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<LineLinkStatus> {
+  const { error } = await supabase
+    .from("profiles")
+    .update({ line_user_id: null })
+    .eq("id", userId);
+  if (error) {
+    throw new LineLinkError("database", describeError(error));
+  }
+  return { linked: false, lineUserId: null };
+}
+
 // ---------- Webhook side (service-role client) ----------
 
 export type ConsumeLineLinkResult =
