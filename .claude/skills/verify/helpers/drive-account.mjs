@@ -1,0 +1,102 @@
+// Account flows on a throwaway user: unlink LINE, set a new password on
+// /reset-password, delete the account from /settings. Creates the user
+// with the service key; the delete step is the cleanup, with a fallback
+// admin delete if any step fails. Sends no email.
+import { execSync, spawn } from "node:child_process";
+import { randomBytes, randomUUID } from "node:crypto";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { chromium } from "playwright-core";
+import { createClient } from "@supabase/supabase-js";
+
+process.loadEnvFile(".env.local");
+const BASE = "http://localhost:4000";
+const PORT = 9338;
+const EVIDENCE = new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+const anon = () => createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
+
+const email = `account.drive.${randomUUID().slice(0, 8)}@e2etest.local`;
+const password = randomBytes(12).toString("base64url");
+const newPassword = randomBytes(12).toString("base64url");
+let userId = null;
+let failed = false;
+const errors = [];
+const assert = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) { failed = true; throw new Error(m); } };
+
+const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `va-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
+try {
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error) throw new Error(`createUser: ${error.message}`);
+  userId = data.user.id;
+  await admin.from("profiles").update({ line_user_id: `Udrive${randomUUID().replace(/-/g, "")}` }).eq("id", userId);
+  await admin.from("expenses").insert({ user_id: userId, amount: 1, expense_date: "2026-10-01", category: "อาหาร", source: "web", status: "confirmed" });
+
+  for (let i = 0; i < 40; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
+  const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
+  const page = await browser.contexts()[0].newPage();
+  page.on("response", (r) => { if (r.status() >= 400) console.log(`HTTP ${r.status()} ${r.request().method()} ${r.url().split("?")[0]} @ ${page.url()}`); });
+  page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) errors.push(m.text().slice(0, 160)); });
+  await page.setViewportSize({ width: 1280, height: 1400 });
+
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
+  assert((await page.locator("a[href='/forgot-password']").count()) === 1, "login links to forgot password");
+  await page.fill("#login-email", email);
+  await page.fill("#login-password", password);
+  await page.click("button[type=submit]");
+  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+
+  await page.goto(`${BASE}/settings/integrations`, { waitUntil: "networkidle" });
+  await page.click("text=ยกเลิกการเชื่อมต่อ LINE");
+  await page.waitForSelector("text=ยกเลิกการเชื่อมต่อ LINE แล้ว", { timeout: 15_000 });
+  const { data: afterUnlink } = await admin.from("profiles").select("line_user_id").eq("id", userId).single();
+  assert(afterUnlink.line_user_id === null, "LINE unlink clears line_user_id in the database");
+  assert((await page.locator("text=รับรหัสเชื่อมต่อ LINE").count()) === 1, "card switches back to the pairing button");
+  await page.screenshot({ path: `${EVIDENCE}/account-line-unlinked.png` });
+
+  await page.goto(`${BASE}/reset-password`, { waitUntil: "networkidle" });
+  await page.fill("#reset-password", newPassword);
+  await page.fill("#reset-password-confirm", newPassword + "x");
+  await page.click("button[type=submit]");
+  await page.waitForSelector("text=รหัสผ่านทั้งสองช่องไม่ตรงกัน");
+  await page.fill("#reset-password-confirm", newPassword);
+  await page.click("button[type=submit]");
+  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+  const oldLogin = await anon().auth.signInWithPassword({ email, password });
+  const newLogin = await anon().auth.signInWithPassword({ email, password: newPassword });
+  assert(oldLogin.error && !newLogin.error, "new password works and the old one no longer does");
+
+  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+  await page.click("text=ลบบัญชีนี้");
+  await page.fill("#delete-account-email", "someone.else@e2etest.local");
+  assert(await page.locator("button:has-text('ลบบัญชีถาวร')").isDisabled(), "delete stays disabled for another email");
+  await page.fill("#delete-account-email", email.toUpperCase());
+  await page.screenshot({ path: `${EVIDENCE}/account-delete-dialog.png` });
+  await page.click("button:has-text('ลบบัญชีถาวร')");
+  await page.waitForURL(`${BASE}/login`, { timeout: 30_000 });
+  const gone = await admin.auth.admin.getUserById(userId);
+  const { data: rows } = await admin.from("expenses").select("id").eq("user_id", userId);
+  assert(gone.error && rows.length === 0, "account and its expenses are deleted, user lands on /login");
+  userId = null;
+
+  const fresh = await browser.newContext();
+  const out = await fresh.newPage();
+  await out.goto(`${BASE}/reset-password`, { waitUntil: "networkidle" });
+  await out.waitForSelector("text=ลิงก์ใช้ไม่ได้แล้ว", { timeout: 15_000 });
+  assert(true, "reset page without a session points to a new link");
+  await out.goto(`${BASE}/forgot-password`, { waitUntil: "networkidle" });
+  await out.click("button[type=submit]");
+  await out.waitForSelector("text=กรุณากรอกอีเมล");
+  assert(true, "forgot password page renders and validates (no email sent)");
+  await fresh.close();
+
+  assert(errors.length === 0, `console: ${errors.length} errors ${errors[0] ?? ""}`);
+  browser.close();
+} catch (e) { console.error("FAILED:", e.message); failed = true; }
+finally {
+  if (userId) await admin.auth.admin.deleteUser(userId);
+  edge.kill();
+  for (const l of execSync("netstat -ano -p tcp").toString().split("\n")) if (l.includes(`127.0.0.1:${PORT} `) && l.includes("LISTENING")) try { execSync(`taskkill /PID ${l.trim().split(/\s+/).pop()} /T /F`, { stdio: "ignore" }); } catch {}
+}
+process.exit(failed ? 1 : 0);
