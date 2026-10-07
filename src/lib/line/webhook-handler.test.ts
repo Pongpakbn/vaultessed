@@ -58,6 +58,11 @@ type StubConfig = {
   linkCodeRow?: { user_id: string; code: string; expires_at: string } | null;
   /** Failed /link tries for this LINE user (line_link_attempts). */
   linkAttemptRow?: { failed_count: number; window_started_at: string } | null;
+  /** Successive answers to the receipt-hash lookup (null = no match). */
+  receiptMatches?: (ExpenseRowLike | null)[];
+  /** Insert fails with a unique violation, as when a concurrent
+   *  request stored the same slip first. */
+  insertConflict?: boolean;
 };
 
 type SupabaseCalls = {
@@ -200,16 +205,19 @@ function makeSupabaseStub(
             calls.inserts.push(payload);
             return {
               select: () => ({
-                single: async () => ({
-                  data: {
-                    id: "22222222-2222-2222-2222-222222222222",
-                    user_id: payload.user_id,
-                    ...payload,
-                    created_at: "2026-10-02T10:00:00.000Z",
-                    updated_at: "2026-10-02T10:00:00.000Z",
-                  },
-                  error: null,
-                }),
+                single: async () =>
+                  config.insertConflict
+                    ? { data: null, error: { code: "23505", message: "duplicate key" } }
+                    : {
+                        data: {
+                          id: "22222222-2222-2222-2222-222222222222",
+                          user_id: payload.user_id,
+                          ...payload,
+                          created_at: "2026-10-02T10:00:00.000Z",
+                          updated_at: "2026-10-02T10:00:00.000Z",
+                        },
+                        error: null,
+                      },
               }),
             };
           },
@@ -217,6 +225,13 @@ function makeSupabaseStub(
             eq: () => ({
               // pending-expense-core load chain + /pending list chain
               eq: () => ({
+                // receipt-hash lookup chain
+                neq: () => ({
+                  maybeSingle: async () => ({
+                    data: config.receiptMatches?.shift() ?? null,
+                    error: null,
+                  }),
+                }),
                 maybeSingle: async () => ({
                   data: config.expense ?? null,
                   error: null,
@@ -596,6 +611,7 @@ describe("processLineEvents — image messages", () => {
       "merchant_name",
       "note",
       "payment_method",
+      "receipt_hash",
       "source",
       "status",
       "user_id",
@@ -660,6 +676,57 @@ describe("processLineEvents — image messages", () => {
 });
 
 // ---------- Postback actions ----------
+
+describe("processLineEvents — duplicate slips", () => {
+  // sha256 of the fake download's bytes [1, 2, 3]
+  const HASH = "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81";
+
+  it("stores the slip's hash with the new pending expense", async () => {
+    const { deps, supabaseCalls } = makeDeps({
+      supabaseConfig: { profile: LINKED_PROFILE },
+    });
+    await processLineEvents([imageEvent()], deps);
+    expect(supabaseCalls.inserts[0]).toMatchObject({ receipt_hash: HASH });
+  });
+
+  it("re-sends the waiting card instead of reading the same slip again", async () => {
+    const { deps, log, supabaseCalls } = makeDeps({
+      supabaseConfig: { profile: LINKED_PROFILE, receiptMatches: [pendingRow()] },
+    });
+    await processLineEvents([imageEvent()], deps);
+    expect(log.extractions).toHaveLength(0);
+    expect(supabaseCalls.inserts).toHaveLength(0);
+    const text = firstReplyText(log);
+    expect(text).toContain("สลิปนี้ส่งมาแล้ว");
+    expect(text).toContain("ยืนยัน");
+  });
+
+  it("says the slip is already recorded when it was confirmed", async () => {
+    const { deps, log, supabaseCalls } = makeDeps({
+      supabaseConfig: {
+        profile: LINKED_PROFILE,
+        receiptMatches: [pendingRow({ status: "confirmed" })],
+      },
+    });
+    await processLineEvents([imageEvent()], deps);
+    expect(supabaseCalls.inserts).toHaveLength(0);
+    const text = firstReplyText(log);
+    expect(text).toContain("สลิปนี้บันทึกไปแล้ว");
+    expect(text).toContain("185");
+  });
+
+  it("answers with the stored card when a concurrent copy won the insert", async () => {
+    const { deps, log } = makeDeps({
+      supabaseConfig: {
+        profile: LINKED_PROFILE,
+        receiptMatches: [null, pendingRow()],
+        insertConflict: true,
+      },
+    });
+    await processLineEvents([imageEvent()], deps);
+    expect(firstReplyText(log)).toContain("สลิปนี้ส่งมาแล้ว");
+  });
+});
 
 describe("processLineEvents — postbacks", () => {
   it("confirms the owner's pending expense", async () => {

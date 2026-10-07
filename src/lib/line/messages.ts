@@ -395,14 +395,21 @@ export function expenseSavedMessage(expense: Expense, appUrl?: string): LineMess
 
 // ---------- Receipt (image) flow ----------
 
-/** The pending-review card with confirm/edit/cancel footer buttons. */
-export function pendingReviewMessage(expense: Expense): LineMessage {
+/** The pending-review card with confirm/edit/cancel footer buttons.
+ *  `resent` tells the user this is the card for a slip they already sent. */
+export function pendingReviewMessage(
+  expense: Expense,
+  options: { resent?: boolean } = {}
+): LineMessage {
+  const title = options.resent
+    ? "📄 สลิปนี้ส่งมาแล้ว — รอตรวจสอบ"
+    : "📄 รายการจากสลิป — รอตรวจสอบ";
   return {
     type: "flex",
-    altText: "รายการจากสลิป — รอตรวจสอบ",
+    altText: title.replace("📄 ", ""),
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.amber, "📄 รายการจากสลิป — รอตรวจสอบ", formatThaiDate(expense.expenseDate)),
+      header: flexHeader(FLEX.amber, title, formatThaiDate(expense.expenseDate)),
       body: {
         type: "box",
         layout: "vertical",
@@ -424,6 +431,21 @@ export function pendingReviewMessage(expense: Expense): LineMessage {
         { type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" },
       ]),
     },
+  };
+}
+
+/** The same slip arrived again: show its waiting card, or say it is
+ *  already recorded. Nothing new is created either way. */
+export function resentReceiptMessage(expense: Expense): LineMessage {
+  if (expense.status === "pending") {
+    return pendingReviewMessage(expense, { resent: true });
+  }
+  return {
+    type: "text",
+    text: [
+      "สลิปนี้บันทึกไปแล้ว ระบบไม่ได้บันทึกซ้ำ",
+      `${baht(expense.amount)} · ${expense.merchantName ?? expense.category} · ${formatThaiDate(expense.expenseDate)}`,
+    ].join("\n"),
   };
 }
 

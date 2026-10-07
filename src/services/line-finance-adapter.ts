@@ -460,7 +460,7 @@ export async function createPendingExpenseFromLine(
   supabase: SupabaseClient,
   lineUserId: string,
   extraction: ReceiptExtraction,
-  options: { now?: Date } = {}
+  options: { now?: Date; receiptHash?: string } = {}
 ): Promise<Expense | null> {
   const userId = await requireUserIdFromLine(supabase, lineUserId);
   return createPendingExpenseFromExtraction(

@@ -34,6 +34,7 @@ export type ExpensesErrorKind =
   | "not_authenticated"
   | "not_found"
   | "invalid_input"
+  | "duplicate_receipt"
   | "database";
 
 export class ExpensesError extends Error {
@@ -82,6 +83,7 @@ export type ExpensePayload = {
   status?: ExpenseStatus;
   note?: string | null;
   ai_confidence?: number | null;
+  receipt_hash?: string | null;
 };
 
 export function mapRow(row: ExpenseRow): Expense {
@@ -202,7 +204,8 @@ export function toExpensesError(error: unknown): ExpensesError {
 
 /**
  * Inserts one expense as `userId` through the injected client and
- * returns the stored row.
+ * returns the stored row. `options.receiptHash` fingerprints a slip
+ * image; storing the same slip twice throws "duplicate_receipt".
  *
  * This is the ONLY expense insert in the codebase. The web passes the
  * signed-in user's client (user_id must equal auth.uid() — enforced
@@ -213,7 +216,8 @@ export function toExpensesError(error: unknown): ExpensesError {
 export async function insertExpenseRow(
   supabase: SupabaseClient,
   userId: string,
-  input: ExpenseInput
+  input: ExpenseInput,
+  options: { receiptHash?: string } = {}
 ): Promise<Expense> {
   assertValidExpenseInput(input);
   const { data, error } = await supabase
@@ -229,9 +233,15 @@ export async function insertExpenseRow(
       status: input.status,
       note: input.note,
       ai_confidence: input.aiConfidence ?? null,
+      ...(options.receiptHash ? { receipt_hash: options.receiptHash } : {}),
     })
     .select("*")
     .single();
-  if (error) throw toExpensesError(error);
+  if (error) {
+    if (options.receiptHash && (error as { code?: string }).code === "23505") {
+      throw new ExpensesError("duplicate_receipt", "receipt already recorded");
+    }
+    throw toExpensesError(error);
+  }
   return mapRow(data as ExpenseRow);
 }

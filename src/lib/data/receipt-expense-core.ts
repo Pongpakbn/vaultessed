@@ -17,7 +17,12 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { insertExpenseRow } from "./expenses-core";
+import {
+  insertExpenseRow,
+  mapRow,
+  toExpensesError,
+  type ExpenseRow,
+} from "./expenses-core";
 import { todayInBangkok } from "../dates";
 import type { Expense, ExpenseSource } from "../../types/finance";
 import type { ReceiptExtraction } from "../ocr/receipt-ocr";
@@ -34,14 +39,16 @@ export const DEFAULT_RECEIPT_CATEGORY = "อื่น ๆ";
  * `source` is the calling channel's receipt source
  * ("discord_receipt" / "line_receipt"). Returns null when the amount
  * was unreadable — nothing is written in that case. `options.now` is
- * injectable for deterministic date fallbacks.
+ * injectable for deterministic date fallbacks; `options.receiptHash`
+ * (see receiptHash) makes a second copy of the same slip throw
+ * "duplicate_receipt".
  */
 export async function createPendingExpenseFromExtraction(
   supabase: SupabaseClient,
   userId: string,
   extraction: ReceiptExtraction,
   source: Extract<ExpenseSource, "discord_receipt" | "line_receipt">,
-  options: { now?: Date } = {}
+  options: { now?: Date; receiptHash?: string } = {}
 ): Promise<Expense | null> {
   if (extraction.amount == null) {
     return null; // amount is NOT NULL + CHECK (>0) in the DB — no insert
@@ -58,5 +65,35 @@ export async function createPendingExpenseFromExtraction(
     status: "pending",
     note: RECEIPT_NOTE,
     aiConfidence: extraction.confidence,
-  });
+  }, { receiptHash: options.receiptHash });
+}
+
+/** Hex sha256 of a slip image. Only this fingerprint is stored, never
+ *  the image, so a resent slip can be recognised. */
+export async function receiptHash(bytes: Uint8Array): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new Uint8Array(bytes));
+  return Array.from(new Uint8Array(digest), (b) =>
+    b.toString(16).padStart(2, "0")
+  ).join("");
+}
+
+/**
+ * The user's live (pending or confirmed) expense created from this
+ * slip, or null. Cancelled rows don't count, so a slip cancelled by
+ * mistake can be sent again.
+ */
+export async function findExpenseByReceiptHash(
+  supabase: SupabaseClient,
+  userId: string,
+  hash: string
+): Promise<Expense | null> {
+  const { data, error } = await supabase
+    .from("expenses")
+    .select("*")
+    .eq("user_id", userId)
+    .eq("receipt_hash", hash)
+    .neq("status", "cancelled")
+    .maybeSingle();
+  if (error) throw toExpensesError(error);
+  return data ? mapRow(data as ExpenseRow) : null;
 }

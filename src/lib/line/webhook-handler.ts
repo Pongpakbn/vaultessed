@@ -58,6 +58,7 @@ import {
   notifyUsageMessage,
   ocrFailedMessage,
   pendingReviewMessage,
+  resentReceiptMessage,
   summaryMessage,
   usageMessage,
 } from "./messages";
@@ -89,6 +90,11 @@ import {
 } from "./webhook-events";
 import { isPendingExpenseError, type PendingExpenseErrorKind } from "@/lib/data/pending-expense-core";
 import { consumeLineLinkCode } from "@/lib/data/line-link";
+import { isExpensesError } from "@/lib/data/expenses-core";
+import {
+  findExpenseByReceiptHash,
+  receiptHash,
+} from "@/lib/data/receipt-expense-core";
 import { isReceiptOcrError, type ReceiptExtraction } from "@/lib/ocr/receipt-ocr";
 import { todayInBangkok } from "@/lib/dates";
 import { captureException } from "@/lib/monitoring";
@@ -757,6 +763,19 @@ async function handleImageMessage(
     byteLength: content.bytes.byteLength,
   });
 
+  // A resent slip gets its existing card back, without a second OCR call.
+  const hash = await receiptHash(content.bytes);
+  const earlier = await findExpenseByReceiptHash(
+    deps.supabase,
+    account.userId,
+    hash
+  );
+  if (earlier) {
+    logEvent("image_duplicate", { status: earlier.status });
+    await safeReply(deps, replyToken, resentReceiptMessage(earlier));
+    return;
+  }
+
   // 3. OCR — anything unreadable becomes null; nothing is guessed.
   let extraction: ReceiptExtraction;
   const ocrStartedAt = Date.now();
@@ -789,7 +808,7 @@ async function handleImageMessage(
       deps.supabase,
       userId,
       extraction,
-      { now: deps.now() }
+      { now: deps.now(), receiptHash: hash }
     );
     if (!expense) {
       logEvent("ocr_amount_unreadable");
@@ -799,6 +818,21 @@ async function handleImageMessage(
     logEvent("expense_pending");
     await safeReply(deps, replyToken, pendingReviewMessage(expense));
   } catch (error) {
+    if (isExpensesError(error) && error.kind === "duplicate_receipt") {
+      // A concurrent copy of this slip was stored while we read it.
+      const stored = await findExpenseByReceiptHash(
+        deps.supabase,
+        account.userId,
+        hash
+      );
+      logEvent("image_duplicate", { status: stored?.status ?? "unknown" });
+      await safeReply(
+        deps,
+        replyToken,
+        stored ? resentReceiptMessage(stored) : genericErrorMessage()
+      );
+      return;
+    }
     if (isLineExpenseError(error)) {
       const message =
         error.kind === "account_not_linked"
