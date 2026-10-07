@@ -43,7 +43,11 @@ export async function runScheduledNotifications(
 ): Promise<ScheduledRunResult> {
   const force = options.force ?? false;
   const hour = hourInBangkok(deps.now());
-  const runDeps: NotificationJobDeps = force ? { ...deps, force: true } : deps;
+  const runDeps: NotificationJobDeps = {
+    ...deps,
+    ...(force ? { force: true } : {}),
+    snapshots: new Map(),
+  };
 
   const result: ScheduledRunResult = {
     window: force

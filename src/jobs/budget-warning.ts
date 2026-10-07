@@ -10,13 +10,13 @@
 // (categoryExpense — confirmed expenses only); budget rows come from
 // the budgets data layer. No math is re-implemented here.
 
-import { loadFinanceSnapshot } from "@/lib/data/dashboard-core";
 import { getBudgetsForUser } from "@/lib/data/budgets";
 import { budgetWarningMessage } from "@/lib/line/messages";
 import { getBudgetStatus } from "@/lib/finance-calc";
 import { todayInBangkok } from "@/lib/dates";
 
 import {
+  loadSnapshot,
   runForEligibleUsers,
   sendNotification,
   type JobRunResult,
@@ -32,7 +32,7 @@ export async function runBudgetWarning(
     const monthKey = today.slice(0, 7);
 
     const [snapshot, budgets] = await Promise.all([
-      loadFinanceSnapshot(deps.supabase, account.userId, `${monthKey}-01`, now),
+      loadSnapshot(deps, account.userId, `${monthKey}-01`),
       getBudgetsForUser(deps.supabase, account.userId, `${monthKey}-01`),
     ]);
 

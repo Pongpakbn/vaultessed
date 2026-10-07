@@ -22,6 +22,10 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 
+import {
+  loadFinanceSnapshot,
+  type FinanceSnapshot,
+} from "@/lib/data/dashboard-core";
 import type { LineMessage } from "@/lib/line/messages";
 import { isLineApiError } from "@/lib/line/client";
 import { captureException } from "@/lib/monitoring";
@@ -64,7 +68,30 @@ export type NotificationJobDeps = {
    * 1st) — manual testing only; scheduled runs never set it.
    */
   force?: boolean;
+  /**
+   * Snapshots keyed "<userId>:<monthStart>", shared by the jobs of one
+   * scheduled run so a user's data is read once, not once per job.
+   */
+  snapshots?: Map<string, Promise<FinanceSnapshot>>;
 };
+
+/** A user's finance snapshot for `monthStart`, through the run's cache
+ *  when there is one. A failed load is dropped so the next job retries. */
+export function loadSnapshot(
+  deps: NotificationJobDeps,
+  userId: string,
+  monthStart: string
+): Promise<FinanceSnapshot> {
+  const key = `${userId}:${monthStart}`;
+  const cached = deps.snapshots?.get(key);
+  if (cached) return cached;
+  const loading = loadFinanceSnapshot(deps.supabase, userId, monthStart, deps.now());
+  if (deps.snapshots) {
+    deps.snapshots.set(key, loading);
+    loading.catch(() => deps.snapshots?.delete(key));
+  }
+  return loading;
+}
 
 /** Counters shared by every job's result object. */
 export type JobRunResult = {

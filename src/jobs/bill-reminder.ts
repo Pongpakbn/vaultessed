@@ -8,12 +8,12 @@
 // own helper) run over the full bill list, not the snapshot's
 // top-4 slice.
 
-import { loadFinanceSnapshot } from "@/lib/data/dashboard-core";
 import { upcomingBills } from "@/lib/finance-calc";
 import { billReminderMessage } from "@/lib/line/messages";
 import { todayInBangkok } from "@/lib/dates";
 
 import {
+  loadSnapshot,
   runForEligibleUsers,
   sendNotification,
   type JobRunResult,
@@ -30,12 +30,7 @@ export async function runBillReminder(
     const now = deps.now();
     const today = todayInBangkok(now);
 
-    const snapshot = await loadFinanceSnapshot(
-      deps.supabase,
-      account.userId,
-      `${today.slice(0, 7)}-01`,
-      now
-    );
+    const snapshot = await loadSnapshot(deps, account.userId, `${today.slice(0, 7)}-01`);
 
     // No slice — every active bill must be checked, not just the
     // nearest four the dashboard shows.

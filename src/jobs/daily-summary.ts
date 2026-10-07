@@ -7,12 +7,12 @@
 // All money math comes from dashboard-core/finance-calc (the
 // dashboard's own implementation) — this file only orchestrates.
 
-import { loadFinanceSnapshot } from "@/lib/data/dashboard-core";
 import { totalExpenses } from "@/lib/finance-calc";
 import { dailySummaryMessage } from "@/lib/line/messages";
 import { hourInBangkok, todayInBangkok } from "@/lib/dates";
 
 import {
+  loadSnapshot,
   logEvent,
   runForEligibleUsers,
   sendNotification,
@@ -39,12 +39,7 @@ export async function runDailySummary(
       const now = deps.now();
       const today = todayInBangkok(now);
 
-      const snapshot = await loadFinanceSnapshot(
-        deps.supabase,
-        account.userId,
-        `${today.slice(0, 7)}-01`,
-        now
-      );
+      const snapshot = await loadSnapshot(deps, account.userId, `${today.slice(0, 7)}-01`);
       const todayExpenses = snapshot.expenses.filter(
         (expense) =>
           expense.status === "confirmed" && expense.expenseDate === today

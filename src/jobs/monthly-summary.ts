@@ -8,11 +8,11 @@
 // nothing pending) is reserved then marked 'skipped' — nothing to
 // recap is not a push.
 
-import { loadFinanceSnapshot } from "@/lib/data/dashboard-core";
 import { monthlySummaryMessage } from "@/lib/line/messages";
 import { hourInBangkok, todayInBangkok } from "@/lib/dates";
 
 import {
+  loadSnapshot,
   logEvent,
   markNotificationSkipped,
   reserveNotificationSlot,
@@ -60,13 +60,7 @@ export async function runMonthlySummary(
     deps,
     "monthly_summary",
     async (account, result) => {
-      const now = deps.now();
-      const snapshot = await loadFinanceSnapshot(
-        deps.supabase,
-        account.userId,
-        `${monthKey}-01`,
-        now
-      );
+      const snapshot = await loadSnapshot(deps, account.userId, `${monthKey}-01`);
 
       const logRowId = await reserveNotificationSlot(deps, {
         userId: account.userId,
