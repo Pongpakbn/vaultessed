@@ -13,7 +13,8 @@
 :root {
   /* ---- Brand ---- */
   --brand-primary: #635bff;
-  --brand-primary-dark: #4f46e5; /* hover / pressed primary */
+  --brand-primary-dark: #4f46e5; /* hover primary */
+  --brand-primary-press: #4338ca; /* active / pressed primary */
   --brand-primary-soft: #eef2ff; /* tinted fills, active states */
 
   /* ---- Neutral ---- */
@@ -50,7 +51,7 @@
   --radius-card: 16px; /* cards, dialogs */
 
   /* ---- Elevation (light shadows only) ---- */
-  --elevation-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 3px rgb(15 23 42 / 0.06);
+  --elevation-card: 0 1px 2px rgb(0 55 112 / 0.04), 0 1px 3px rgb(0 55 112 / 0.08);
   --elevation-emphasis: 0 6px 16px rgb(99 91 255 / 0.32); /* hero card */
 
   /* ---- Motion (fast, no bounce) ---- */

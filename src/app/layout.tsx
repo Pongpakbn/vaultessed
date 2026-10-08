@@ -1,19 +1,30 @@
 import type { Metadata } from "next";
-import { Anuphan, Inter } from "next/font/google";
+import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 
 import { APP_NAME } from "@/lib/navigation";
 
-// Latin text and digits render in Inter; Thai glyphs fall through to Anuphan.
+// Latin text and digits render in Inter; Thai glyphs fall through to DB Heavent.
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
 });
 
-const anuphan = Anuphan({
-  variable: "--font-anuphan",
-  subsets: ["thai"],
-  weight: ["400", "500", "600", "700"],
+// unicode-range keeps DB Heavent to the Thai block so digits and Latin stay in
+// Inter. The face runs small, so size-adjust brings it level with Inter.
+// 600 resolves to the Bold file (no SemiBold in the family).
+const dbHeavent = localFont({
+  variable: "--font-db-heavent",
+  src: [
+    { path: "../fonts/db-heavent/DBHeavent-Regular.ttf", weight: "400" },
+    { path: "../fonts/db-heavent/DBHeavent-Medium.ttf", weight: "500" },
+    { path: "../fonts/db-heavent/DBHeavent-Bold.ttf", weight: "700" },
+  ],
+  declarations: [
+    { prop: "unicode-range", value: "U+0E00-0E7F" },
+    { prop: "size-adjust", value: "115%" },
+  ],
 });
 
 export const metadata: Metadata = {
@@ -33,7 +44,7 @@ export default function RootLayout({
   return (
     <html
       lang="th"
-      className={`${inter.variable} ${anuphan.variable} h-full antialiased`}
+      className={`${inter.variable} ${dbHeavent.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>

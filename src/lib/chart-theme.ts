@@ -50,7 +50,7 @@ export const CHART_TOOLTIP_STYLE = {
   backgroundColor: CHART_SURFACE,
   border: `1px solid ${CHART_GRID}`,
   borderRadius: 12,
-  boxShadow: "0 4px 12px rgb(15 23 42 / 0.08)",
+  boxShadow: "0 4px 12px rgb(0 55 112 / 0.08)",
   fontSize: 12,
   padding: "8px 12px",
 } as const;
