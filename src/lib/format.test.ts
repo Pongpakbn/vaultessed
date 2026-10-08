@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { formatBillSchedule, formatDueIn, spokenAmount } from "./format";
+import { formatBillSchedule, formatDueIn, formatSourceLabel, spokenAmount } from "./format";
+
+describe("formatSourceLabel", () => {
+  it("labels known channels and shows an unknown one as stored", () => {
+    expect(formatSourceLabel("import_csv")).toBe("นำเข้า CSV");
+    expect(formatSourceLabel("line_text")).toBe("LINE (ข้อความ)");
+    expect(formatSourceLabel("toString")).toBe("toString");
+    expect(formatSourceLabel("bank_api")).toBe("bank_api");
+  });
+});
 
 describe("spokenAmount", () => {
   it("reads the sign as a word and the currency as บาท", () => {
