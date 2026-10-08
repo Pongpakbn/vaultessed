@@ -230,22 +230,46 @@ export function billMonthlyEquivalent(
   }
 }
 
+const EARLY_PAY_DAYS = 7;
+
+/**
+ * Whether the income expected on `payday` is already recorded: any
+ * income dated on/after it, or one of at least half the expected amount
+ * dated up to EARLY_PAY_DAYS before it (a salary paid before a weekend
+ * or holiday). A small early income, like a refund, does not stand in
+ * for the salary.
+ */
+export function paydayReceived(
+  payday: string,
+  expectedAmount: number | null,
+  incomes: Pick<Income, "incomeDate" | "amount">[]
+): boolean {
+  const earliest = addDaysISO(payday, -EARLY_PAY_DAYS);
+  return incomes.some(
+    (income) =>
+      income.incomeDate >= payday ||
+      (expectedAmount != null &&
+        income.incomeDate >= earliest &&
+        income.amount >= expectedAmount / 2)
+  );
+}
+
 /**
  * Next payday of a monthly income on `day` (clamped to the month length
- * like bill due days), on/after today. A payday that already has an
- * income recorded on/after it is skipped, so a salary is never expected
- * twice.
+ * like bill due days), on/after today. A payday already received (see
+ * paydayReceived) is skipped, so a salary is never expected twice.
  */
 export function nextPaydayISO(
   day: number,
-  incomes: Pick<Income, "incomeDate">[],
+  expectedAmount: number | null,
+  incomes: Pick<Income, "incomeDate" | "amount">[],
   now: Date
 ): string {
   const { year, monthIndex } = bkkParts(now);
   const today = toBangkokISODate(now);
   for (let offset = 0; ; offset++) {
     const payday = dueDateInMonth(year, monthIndex + offset, day);
-    if (payday >= today && !incomes.some((i) => i.incomeDate >= payday)) {
+    if (payday >= today && !paydayReceived(payday, expectedAmount, incomes)) {
       return payday;
     }
   }

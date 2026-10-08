@@ -20,8 +20,9 @@
 //     (it moves on by itself, see nextPaydayISO), else the one-off
 //     nextIncomeDate.
 //   • expectedIncome counts nextIncomeAmount while its date is still
-//     ahead (>= today) and no income dated on/after it is recorded yet;
-//     once recorded it lives in receivedSinceBalance instead.
+//     ahead (>= today) and it is not recorded yet (paydayReceived: an
+//     income on/after the date, or at least half the amount up to 7
+//     days early); once recorded it lives in receivedSinceBalance.
 //   • upcomingBills sums EVERY unpaid due date of each active bill in
 //     [today, windowEnd], where windowEnd = the next income date (when
 //     it counts) or the last day of the current month otherwise.
@@ -33,6 +34,7 @@ import {
   bangkokEndOfMonthISO,
   billDueDatesISO,
   nextPaydayISO,
+  paydayReceived,
   toBangkokISODate,
 } from "@/lib/finance-calc";
 import type {
@@ -102,13 +104,15 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
   const liveBalance = currentBalance - spentSinceBalance + receivedSinceBalance;
 
   const nextIncomeDate =
-    incomeDay != null ? nextPaydayISO(incomeDay, incomes, now) : input.nextIncomeDate;
+    incomeDay != null
+      ? nextPaydayISO(incomeDay, nextIncomeAmount, incomes, now)
+      : input.nextIncomeDate;
 
   const incomeAhead =
     nextIncomeDate != null &&
     nextIncomeAmount != null &&
     nextIncomeDate >= today &&
-    !incomes.some((income) => income.incomeDate >= nextIncomeDate);
+    !paydayReceived(nextIncomeDate, nextIncomeAmount, incomes);
   const expectedIncome = incomeAhead ? nextIncomeAmount : 0;
 
   const windowEnd =

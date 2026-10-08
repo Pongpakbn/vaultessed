@@ -324,6 +324,61 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
     expect(salaryRecorded.safeToSpend).toBe(11000);
   });
 
+  describe("salary paid before payday", () => {
+    const salary = (amount: number, incomeDate: string) => ({
+      amount,
+      incomeDate,
+      createdAt: at(`${incomeDate}T09:00:00`),
+    });
+    const monthly = (incomes: ReturnType<typeof salary>[]) =>
+      calculateSafeToSpend(
+        input({
+          currentBalance: 1000,
+          balanceAsOf: STATED,
+          incomeDay: 25,
+          nextIncomeAmount: 15000,
+          incomes,
+          now: new Date(at("2026-10-23T12:00:00")),
+        })
+      );
+
+    it("treats a salary recorded two days early as this payday's, not an extra one", () => {
+      const result = monthly([salary(15000, "2026-10-23")]);
+      expect(result.receivedSinceBalance).toBe(15000);
+      expect(result.nextIncomeDate).toBe("2026-11-25");
+      expect(result.liveBalance).toBe(16000);
+    });
+
+    it("keeps expecting the salary when only a small income arrived early", () => {
+      const result = monthly([salary(500, "2026-10-23")]);
+      expect(result.nextIncomeDate).toBe("2026-10-25");
+      expect(result.expectedIncome).toBe(15000);
+      expect(result.safeToSpend).toBe(16500);
+    });
+
+    it("counts half the expected amount as received, just under half as not", () => {
+      expect(monthly([salary(7500, "2026-10-23")]).nextIncomeDate).toBe("2026-11-25");
+      expect(monthly([salary(7499, "2026-10-23")]).nextIncomeDate).toBe("2026-10-25");
+    });
+
+    it("looks back 7 days and no further", () => {
+      const now = new Date(at("2026-10-23T12:00:00"));
+      const oneOff = (incomeDate: string) =>
+        calculateSafeToSpend(
+          input({
+            currentBalance: 1000,
+            balanceAsOf: STATED,
+            nextIncomeDate: "2026-10-25",
+            nextIncomeAmount: 15000,
+            incomes: [salary(15000, incomeDate)],
+            now,
+          })
+        ).expectedIncome;
+      expect(oneOff("2026-10-18")).toBe(0);
+      expect(oneOff("2026-10-17")).toBe(15000);
+    });
+  });
+
   it("counts every occurrence of a bill before the next income", () => {
     const result = calculateSafeToSpend(
       input({
