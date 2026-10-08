@@ -6,13 +6,16 @@ import {
   classifyRows,
   extractRows,
   guessCategory,
+  guessIncomeType,
   guessMapping,
   importHash,
   parseAmount,
   parseDate,
   summarize,
+  withChoice,
   type ColumnMapping,
-  type ExistingExpense,
+  type Direction,
+  type ExistingTransaction,
   type ExtractedRow,
 } from "./expense-import-core";
 
@@ -27,8 +30,13 @@ function candidates(rows: ExtractedRow[]) {
   return rows.filter((r) => r.kind === "candidate");
 }
 
-function existing(expenseDate: string, amount: number, id = expenseDate): ExistingExpense {
-  return { id, amount, expenseDate, merchantName: "LINE", source: "line_text" };
+function existing(
+  date: string,
+  amount: number,
+  id = date,
+  direction: Direction = "expense"
+): ExistingTransaction {
+  return { id, direction, amount, date, label: "LINE", source: "line_text" };
 }
 
 describe("guessMapping", () => {
@@ -101,15 +109,15 @@ describe("extractRows", () => {
     ]);
   });
 
-  it("treats negatives as expenses by default and flips with the sign toggle", () => {
+  it("treats negatives as expenses and positives as incomes by default, flipped by the sign toggle", () => {
     const table = { headers: [], rows: [["2026-10-01", "ข้าว", "-60"], ["2026-10-01", "เงินเดือน", "30000"]] };
-    expect(extractRows(table, SIGNED, "negative_is_expense", TODAY).map((r) => r.kind)).toEqual([
-      "candidate",
-      "skipped",
+    expect(extractRows(table, SIGNED, "negative_is_expense", TODAY)).toEqual([
+      expect.objectContaining({ kind: "candidate", direction: "expense", amount: 60, category: "อื่น ๆ" }),
+      expect.objectContaining({ kind: "candidate", direction: "income", amount: 30000, incomeType: "เงินเดือน" }),
     ]);
     const flipped = extractRows(table, SIGNED, "positive_is_expense", TODAY);
-    expect(flipped[0]).toMatchObject({ kind: "skipped", reason: "income", amount: 60 });
-    expect(flipped[1]).toMatchObject({ kind: "candidate", amount: 30000 });
+    expect(flipped[0]).toMatchObject({ kind: "candidate", direction: "income", amount: 60 });
+    expect(flipped[1]).toMatchObject({ kind: "candidate", direction: "expense", amount: 30000 });
   });
 
   it("splits debit (expense) from credit (income) and skips zero rows", () => {
@@ -118,14 +126,34 @@ describe("extractRows", () => {
       headers: [],
       rows: [
         ["01/10/2569", "Shopee", "1,200.00", ""],
-        ["02/10/2569", "โอนเข้า", "", "500.00"],
+        ["02/10/2569", "ดอกเบี้ยเงินฝาก", "", "12.50"],
         ["03/10/2569", "ค่าธรรมเนียม", "0.00", ""],
       ],
     };
     const rows = extractRows(table, mapping, "negative_is_expense", TODAY);
-    expect(rows[0]).toMatchObject({ kind: "candidate", expenseDate: "2026-10-01", amount: 1200 });
-    expect(rows[1]).toMatchObject({ kind: "skipped", reason: "income" });
+    expect(rows[0]).toMatchObject({
+      kind: "candidate",
+      direction: "expense",
+      date: "2026-10-01",
+      amount: 1200,
+      category: "ช้อปปิ้ง",
+    });
+    expect(rows[1]).toMatchObject({
+      kind: "candidate",
+      direction: "income",
+      date: "2026-10-02",
+      amount: 12.5,
+      incomeType: "ดอกเบี้ย/เงินปันผล",
+    });
     expect(rows[2]).toMatchObject({ kind: "skipped", reason: "zero" });
+  });
+
+  it("applies the amount checks to incomes too", () => {
+    const table = { headers: [], rows: [["2026-10-01", "a", "10000001"], ["2026-10-01", "a", "1.005"]] };
+    expect(extractRows(table, SIGNED, "negative_is_expense", TODAY).map((r) => r.kind)).toEqual([
+      "invalid",
+      "invalid",
+    ]);
   });
 
   it("marks unreadable, future and over-precise rows invalid", () => {
@@ -158,22 +186,44 @@ describe("extractRows", () => {
     expect(again.map((r) => r.hashKey)).toEqual(first.map((r) => r.hashKey));
   });
 
-  it("does not count skipped rows toward the occurrence index", () => {
+  // Files imported before incomes existed were hashed with this exact
+  // expense key; changing it would import them a second time.
+  it("keeps the expense hash key format and gives incomes a prefixed key with their own count", () => {
     const table = {
       headers: [],
-      rows: [["2026-10-01", "x", "55"], ["2026-10-01", "x", "-55"]],
+      rows: [
+        ["2026-10-01", "X", "55"],
+        ["2026-10-01", "X", "-55"],
+        ["2026-10-01", "X", "55"],
+        ["2026-10-01", "X", "-55.5"],
+      ],
     };
-    const [row] = candidates(extractRows(table, SIGNED, "negative_is_expense", TODAY));
-    expect(row.hashKey).toBe("2026-10-01|55.00|x|0");
+    expect(candidates(extractRows(table, SIGNED, "negative_is_expense", TODAY)).map((r) => r.hashKey)).toEqual([
+      "income|2026-10-01|55.00|x|0",
+      "2026-10-01|55.00|x|0",
+      "income|2026-10-01|55.00|x|1",
+      "2026-10-01|55.50|x|0",
+    ]);
+  });
+
+  it("trims an expense description to the merchant limit and an income one to the note limit", () => {
+    const long = "ก".repeat(250);
+    const rows = candidates(
+      extractRows({ headers: [], rows: [["2026-10-01", long, "-1"], ["2026-10-01", long, "1"]] }, SIGNED, "negative_is_expense", TODAY)
+    );
+    expect(rows.map((r) => r.description.length)).toEqual([100, 200]);
   });
 });
 
 describe("candidateDateRange", () => {
-  it("pads the candidate dates by one day on each side", () => {
-    const table = { headers: [], rows: [["2026-10-05", "a", "-1"], ["2026-09-30", "b", "-1"], ["2026-12-01", "c", "5"]] };
+  it("pads the expense and income dates by one day on each side, ignoring zero rows", () => {
+    const table = {
+      headers: [],
+      rows: [["2026-10-05", "a", "-1"], ["2026-09-30", "b", "-1"], ["2026-11-01", "c", "5"], ["2026-12-01", "d", "0"]],
+    };
     expect(candidateDateRange(extractRows(table, SIGNED, "negative_is_expense", "2026-12-31"))).toEqual({
       from: "2026-09-29",
-      to: "2026-10-06",
+      to: "2026-11-02",
     });
     expect(candidateDateRange([])).toBeNull();
   });
@@ -186,8 +236,32 @@ describe("classifyRows", () => {
   it("flags the same amount within ±1 day as a duplicate, excluded by default", () => {
     for (const day of ["2026-10-04", "2026-10-05", "2026-10-06"]) {
       const [row] = classifyRows(fileRows("2026-10-05", "-55"), [existing(day, 55)]);
-      expect(row).toMatchObject({ kind: "duplicate", include: false, match: { expenseDate: day } });
+      expect(row).toMatchObject({ kind: "duplicate", include: false, match: { date: day } });
     }
+  });
+
+  it("matches incomes against incomes and expenses against expenses only", () => {
+    const rows = extractRows(
+      { headers: [], rows: [["2026-10-05", "salary", "15000"], ["2026-10-05", "rent", "-15000"]] },
+      SIGNED,
+      "negative_is_expense",
+      TODAY
+    );
+    const income = existing("2026-10-05", 15000, "inc", "income");
+    expect(classifyRows(rows, [income]).map((r) => (r.kind === "duplicate" ? r.match.id : r.kind))).toEqual([
+      "inc",
+      "ready",
+    ]);
+    const expense = existing("2026-10-05", 15000, "exp", "expense");
+    expect(classifyRows(rows, [expense]).map((r) => (r.kind === "duplicate" ? r.match.id : r.kind))).toEqual([
+      "ready",
+      "exp",
+    ]);
+  });
+
+  it("includes a ready income by default", () => {
+    const [row] = classifyRows(fileRows("2026-10-05", "500"), []);
+    expect(row).toMatchObject({ kind: "ready", direction: "income", include: true, incomeType: "อื่น ๆ" });
   });
 
   it("keeps a row ready two days away or at a different amount", () => {
@@ -222,21 +296,49 @@ describe("classifyRows", () => {
     expect(result.map((r) => (r.kind === "duplicate" ? r.match.id : r.kind))).toEqual(["y", "x"]);
   });
 
-  it("summarizes what will be imported", () => {
+  it("summarizes what will be imported per direction", () => {
     const rows = extractRows(
       {
         headers: [],
-        rows: [["2026-10-05", "a", "-10"], ["2026-10-05", "b", "-20"], ["2026-10-05", "c", "30"], ["?", "d", "1"]],
+        rows: [
+          ["2026-10-05", "a", "-10"],
+          ["2026-10-05", "b", "-20"],
+          ["2026-10-05", "c", "30"],
+          ["2026-10-05", "e", "0"],
+          ["?", "d", "1"],
+        ],
       },
       SIGNED,
       "negative_is_expense",
       TODAY
     );
     expect(summarize(classifyRows(rows, [existing("2026-10-05", 20)]))).toEqual({
-      included: 1,
+      included: { expense: 1, income: 1 },
       duplicates: 1,
       skipped: 2,
     });
+  });
+});
+
+describe("withChoice", () => {
+  const [expense, income] = classifyRows(
+    extractRows({ headers: [], rows: [["2026-10-05", "a", "-10"], ["2026-10-05", "b", "10"]] }, SIGNED, "negative_is_expense", TODAY),
+    []
+  );
+
+  it("applies a choice made for the row's direction", () => {
+    expect(withChoice(expense, { include: false, direction: "expense", category: "บิล" })).toMatchObject({
+      include: false,
+      category: "บิล",
+    });
+    expect(withChoice(income, { include: true, direction: "income", incomeType: "โบนัส" })).toMatchObject({
+      include: true,
+      incomeType: "โบนัส",
+    });
+  });
+
+  it("ignores a choice made for the other direction", () => {
+    expect(withChoice(income, { include: false, direction: "expense", category: "บิล" })).toBe(income);
   });
 });
 
@@ -245,6 +347,17 @@ describe("guessCategory", () => {
     expect(guessCategory("GRABFOOD *ร้านข้าว")).toBe("อาหาร");
     expect(guessCategory("Grab ride")).toBe("เดินทาง");
     expect(guessCategory("โอนเงินให้ สมชาย")).toBe("อื่น ๆ");
+  });
+});
+
+describe("guessIncomeType", () => {
+  it("matches salary, bonus and interest keywords, else the other type", () => {
+    expect(guessIncomeType("เงินเดือน ต.ค.")).toBe("เงินเดือน");
+    expect(guessIncomeType("PAYROLL ACME CO")).toBe("เงินเดือน");
+    expect(guessIncomeType("Year-end Bonus")).toBe("โบนัส");
+    expect(guessIncomeType("ดอกเบี้ยเงินฝาก")).toBe("ดอกเบี้ย/เงินปันผล");
+    expect(guessIncomeType("DIVIDEND SET50")).toBe("ดอกเบี้ย/เงินปันผล");
+    expect(guessIncomeType("รับโอนจาก สมชาย")).toBe("อื่น ๆ");
   });
 });
 
