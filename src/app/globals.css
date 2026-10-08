@@ -25,6 +25,7 @@
   --color-primary-soft: var(--bg-brand-weak-default);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary-hover: var(--bg-neutral-weak-hover);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
@@ -65,7 +66,7 @@
   --popover-foreground: var(--text-neutral-strong-default);
   --primary: var(--bg-brand-strong-default);
   --primary-foreground: var(--text-neutral-inverse-default);
-  --secondary: var(--bg-neutral-medium-default);
+  --secondary: var(--bg-neutral-weak-default);
   --secondary-foreground: var(--text-neutral-medium-default);
   --muted: var(--bg-neutral-weak-default);
   --muted-foreground: var(--text-neutral-weak-default);
