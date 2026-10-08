@@ -18,6 +18,7 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-dark: var(--brand-primary-dark);
+  --color-primary-press: var(--brand-primary-press);
   --color-primary-soft: var(--brand-primary-soft);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
@@ -44,10 +45,10 @@
   --color-info-soft: var(--info-soft);
   --color-info-strong: var(--info-strong);
 
-  /* Typography: Latin+digits → Inter, Thai → Anuphan */
-  --font-sans: var(--font-inter), var(--font-anuphan), ui-sans-serif, system-ui,
+  /* Typography: Latin+digits → Inter, Thai → DB Heavent */
+  --font-sans: var(--font-inter), var(--font-db-heavent), ui-sans-serif, system-ui,
     sans-serif;
-  --font-heading: var(--font-inter), var(--font-anuphan), ui-sans-serif,
+  --font-heading: var(--font-inter), var(--font-db-heavent), ui-sans-serif,
     system-ui, sans-serif;
 
   /* Radius scale anchored on the token values (card 16px, button 12px) */
