@@ -1,146 +1,188 @@
 ---
-version: alpha
+version: beta
 name: vaultessed-design
-description: Design language for the vaultessed Thai personal-finance dashboard. Structure borrowed from the Stripe-inspired DESIGN-stripe.md analysis, adapted to this product - friendly indigo brand on cool slate neutrals, four semantic colors for money meaning, Inter for Latin and digits, DB Heavent for Thai, soft rounded rectangles (not pills), and a cool blue-tinted card shadow. Source of truth for values is src/styles/tokens.css; this file records intent and the reasoning behind each deviation from the Stripe reference.
+description: Design language for the vaultessed Thai personal-finance dashboard and its LINE bot. One jade brand color shared with the LINE Flex messages, green-tinted neutrals, coral for expense and danger, amber for warning, blue for info. Inter for Latin and digits, DB Heavent for Thai. Pill controls, 12-16px cards and inputs, soft ink-tinted shadows. Values live in src/styles/tokens/; this file records intent.
 
 colors:
-  primary: "#635bff"
-  primary-dark: "#4f46e5"   # hover
-  primary-press: "#4338ca"  # active / pressed
-  primary-soft: "#eef2ff"   # tinted fills, active states
-  on-primary: "#ffffff"
-  canvas: "#f8fafc"         # app background
-  surface: "#ffffff"        # cards, popovers, sidebar
-  muted: "#f1f5f9"          # table headers, hovers
-  hairline: "#e2e8f0"
-  ink: "#0f172a"
-  ink-secondary: "#334155"
-  ink-mute: "#5e6e83"       # >= 4.5:1 on muted
-  success: "#16a34a"
-  success-soft: "#dcfce7"
-  success-strong: "#166534"
-  warning: "#d97706"
-  warning-soft: "#fef3c7"
-  warning-strong: "#92400e"
-  danger: "#dc2626"
-  danger-soft: "#fee2e2"
-  danger-strong: "#991b1b"
-  info: "#0284c7"
-  info-soft: "#e0f2fe"
-  info-strong: "#075985"
+  jade-500: "#0e9f6e"        # brand, success base, income; = LINE emerald
+  jade-600: "#0a8259"        # filled CTA (white text 4.83:1), links
+  jade-700: "#0b6a4a"        # CTA hover, brand text on tints
+  jade-800: "#0b533a"        # CTA pressed
+  jade-50: "#eafcf2"         # selected and tinted fills
+  jade-100: "#d0f8e3"        # success soft
+  neutral-0: "#ffffff"       # surfaces: cards, popovers
+  neutral-50: "#eff5f1"      # app canvas; = LINE pill
+  neutral-100: "#e5eee8"     # muted fill, hairline, disabled fill; = LINE hairline
+  neutral-200: "#ceded3"     # input border, secondary hover
+  neutral-400: "#89a393"     # disabled text
+  neutral-500: "#5f7d6c"     # = LINE slate
+  neutral-600: "#4f6b5b"     # muted text (4.94:1 on neutral-100)
+  neutral-700: "#3b5246"     # secondary text
+  neutral-900: "#14261d"     # ink; = LINE ink
+  coral-100: "#fde7e2"       # danger soft; = LINE coralSoft
+  coral-500: "#e0472f"       # danger base, expense; = LINE coral
+  coral-700: "#b8361f"       # danger text, destructive; = LINE coralInk
+  amber-100: "#fff1cf"
+  amber-500: "#d97706"       # warning base; = LINE amber
+  amber-700: "#9a5016"
+  blue-100: "#ddedff"
+  blue-500: "#2279dc"        # info base
+  blue-700: "#22539c"
 
 typography:
   font-latin: "Inter (digits and Latin)"
   font-thai: "DB Heavent (U+0E00-0E7F only), size-adjust 115%"
   weights: "400 regular, 500 medium, 700 bold (600 resolves to bold)"
-  numeric-feature: "tabular-nums on every money / count cell"
+  display: "48-64px / 1.15 / 700"
+  h1-h6: "40 / 32 / 28 / 24 / 20 / 18px, 700"
+  body: "18 / 16 / 14 / 12px, 400"
+  label: "16 / 14 / 12 / 10px, 700"
+  overline: "12px / 700 / 0.08em tracking, uppercase, Latin only"
+  numeric-feature: "tabular-nums on every money and count cell"
 
 rounded:
-  button: 12px
+  tag: 4px
+  input: 12px
   card: 16px
+  control: pill   # buttons, badges, switches, progress
 
 spacing:
-  base: 4px   # Tailwind scale; Stripe reference scale is 2/4/8/12/16/24/32/64
+  base: 4px
 
 elevation:
-  card: "0 1px 2px rgb(0 55 112 / 0.04), 0 1px 3px rgb(0 55 112 / 0.08)"
-  emphasis: "0 6px 16px rgb(99 91 255 / 0.32)"
+  card: "--shadow-sm (two layers, neutral-900 at 4% and 6%)"
+  emphasis: "--shadow-brand (jade-600 at 30%), hero card only"
 
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    hover: "{colors.primary-dark}"
-    pressed: "{colors.primary-press}"
-    textColor: "{colors.on-primary}"
-    rounded: "{rounded.button}"
+    backgroundColor: "{colors.jade-600}"
+    hover: "{colors.jade-700}"
+    pressed: "{colors.jade-800}"
+    textColor: "{colors.neutral-0}"
+    rounded: "{rounded.control}"
+  button-disabled:
+    backgroundColor: "{colors.neutral-100}"
+    textColor: "{colors.neutral-400}"
+    cursor: not-allowed
   card:
-    backgroundColor: "{colors.surface}"
+    backgroundColor: "{colors.neutral-0}"
     rounded: "{rounded.card}"
     shadow: "{elevation.card}"
-    border: "1px {colors.hairline}"
+    border: "1px {colors.neutral-100} ring"
 ---
 
-## Overview
+## 1. Brand context
 
-A calm, trustworthy money dashboard. One indigo accent on cool slate neutrals; color carries financial meaning (income, near-budget, over-budget, info) through a fixed semantic palette. The visual structure follows the Stripe-style reference (single-accent CTAs, hairline borders, light cool shadows, tabular figures for money) but the shapes and typography are tuned for a Thai-language, mobile-first personal tool.
+vaultessed is a Thai-language personal-finance web app. People log income and expenses, track recurring bills and monthly budgets, and check a safe-to-spend figure before their next payday. A LINE bot is the second front door. It records expenses from chat messages and slip photos, sends Flex message receipts and reminders, and has a rich menu (`docs/richmenu-preview.jpg`) built around a sugar-glider mascot on a mint background.
 
-Everything resolves back to `src/styles/tokens.css`. Components consume tokens through the Tailwind theme mapped in `src/app/globals.css`; never hard-code hex values in components.
+The web app and the bot share one palette. The jade, coral, amber, and neutral ramps are pinned to the Flex colors in `src/lib/line/messages.ts`, and `src/styles/tokens.test.ts` fails if either side drifts.
 
-## Stripe reference: what we adopted, kept, and rejected
+The tone is calm and trustworthy. Color carries money meaning and nothing else, so a screen with no status to report is mostly white, ink, and one jade action.
 
-Reference: `DESIGN-stripe.md` (a third-party "inspired by Stripe" analysis, not official Stripe tokens).
+## 2. Content fundamentals
 
-### Adopted
-| Item | Change | Where |
+- Thai first. Every label, button, message, and empty state is Thai. Latin appears for brand names, product terms the user already reads in English (LINE, Dashboard), and the Latin overline.
+- Money is `฿` plus thousands separators and two decimals, rendered by `formatCurrency` in `src/lib/format.ts`. Amounts use `tabular-nums` so columns line up.
+- Signed amounts use `SignedAmount` (`src/components/shared/signed-amount.tsx`). It prints `+฿32,000.00` or `−฿120.00` (a true minus sign) on screen and reads "ลบ 120 บาท" to screen readers.
+- Income is jade (`text-success-strong`), expense is coral (`text-danger-strong`), neutral sums stay ink. Never rely on color alone; the sign, a label, or an icon carries the same meaning.
+- CTAs are short imperatives: เพิ่มรายจ่าย, เพิ่มรายรับ, บันทึก, ดูทั้งหมด, ตั้งค่า. One filled primary button per area.
+- No emoji in the web UI. The LINE bot uses emoji in Flex headers because chat is a different register; the web does not copy that.
+- Dates use `formatDate` in `src/lib/format.ts`: Thai short month and Buddhist-era year (15 ก.ย. 2569).
+
+## 3. Visual foundations
+
+### Color
+
+Three layers, each in one place:
+
+1. Primitive ramps in `src/styles/tokens/colors.css`: `--jade-*`, `--neutral-*`, `--coral-*`, `--amber-*`, `--blue-*`, steps 50 to 900, plus `--neutral-0`. Components never read these.
+2. Semantic aliases in the same file, named `--{role}-{tone}-{strength}-{state}`, for example `--bg-brand-strong-hover` or `--text-neutral-weak-default`. Roles are `bg`, `text`, `border`. Tones are `brand`, `neutral`, `success`, `warning`, `danger`, `info`. Strengths are `strong`, `medium`, `weak`, plus `canvas`, `surface`, and `inverse` for the neutral cases. States are `default`, `hover`, `press`, `disabled`. Only combinations something consumes are defined.
+3. `src/app/globals.css` maps the aliases onto shadcn slots (`--primary`, `--muted-foreground`, ...) and Tailwind utilities (`bg-primary`, `text-success-strong`, `bg-danger-soft`, `bg-disabled`, ...). Components use only these utility names.
+
+The ramps are OKLCH interpolations around the pinned values listed in the front matter. Decisions worth knowing:
+
+- Jade is the brand. `jade-500` is the LINE emerald, but white text on it is 3.39:1, so filled buttons start at `jade-600` (4.83:1). Hover is 700, press is 800.
+- Success is jade. Income, within budget, and confirmed all read as the brand green, as they already do in LINE. There is no second green.
+- Coral is danger and expense. `coral-500` is a mark color (bars, icons, borders; 4.11:1 on white). Text in a danger color uses `coral-700` (`text-danger-strong`, `text-destructive`).
+- Each status tone has three utilities. Base (`bg-success`) is for marks and must clear 3:1 on white. Soft (`bg-success-soft`) is a badge or tinted background. Strong (`text-success-strong`) is text and must clear 4.5:1 on white and on soft.
+- Neutrals carry a faint green tint so gray reads as part of the mint brand. The canvas is `neutral-50`, cards are white, muted fills and hairlines are `neutral-100`. Muted text is `neutral-600`, because `neutral-500` (the LINE slate) clears 4.5:1 on white but not on the muted fill.
+
+The contrast floors are not prose rules. `src/styles/tokens.test.ts` resolves every pair and fails below 4.5:1 for text and 3:1 for marks.
+
+### Typography
+
+- Inter covers Latin and digits. DB Heavent covers only the Thai block (`unicode-range: U+0E00-0E7F`), so digits and money always render in Inter. Both are wired in `src/app/layout.tsx`.
+- DB Heavent runs small; `size-adjust: 115%` brings it level with Inter. Re-check dense tables after changing it.
+- Weights are 400, 500, and 700. There is no semibold file; `font-semibold` renders bold.
+- The ramp lives in `src/styles/tokens/typography.css` as Tailwind theme utilities that set size, line height, and weight together: `text-display`, `text-h1` to `text-h6`, `text-body-lg/md/sm/xs`, `text-label-lg/md/sm/xs`, `text-overline`. Headings and labels are 700.
+- Page titles use `text-h4` on phones and `text-h3` from `sm`. `CardTitle` uses `text-h6`. The hero card figure uses `text-h3`; the safe-to-spend figure uses `text-h2`.
+- No negative letter-spacing on Thai and no tracking on Thai at all; it collides stacked vowels and tone marks. Only the Latin overline is tracked (0.08em, uppercase). Line heights stay at 1.25 or more for headings for the same reason.
+- `cn` (`src/lib/utils.ts`) registers the custom text and shadow names so class merging treats `text-h6` as a size. Add new names there; `src/lib/utils.test.ts` fails if you forget.
+
+### Spacing, radius, and layout
+
+- Spacing is Tailwind's 4px scale (`--spacing: 0.25rem`).
+- Radius: small tags 4px (`rounded-xs`), inputs, selects, and textareas 12px (`rounded-lg`), cards and dialogs 16px (`rounded-xl`). Buttons at every size, badges, chips, switches, and progress bars are pills (`rounded-full`).
+- Controls grow to 44px on coarse pointers (`pointer-coarse:h-11`).
+- The content container is fluid up to 1440px (`max-w-page`).
+
+### Elevation
+
+Shadows are soft, low-contrast, and tinted with the neutral ink (`neutral-900`), never black or blue. The scale is `--shadow-xs` to `--shadow-xl` in `src/styles/tokens/spacing.css`.
+
+| Utility | Token | Use |
 |---|---|---|
-| Cool blue-tinted card shadow | `--elevation-card` moves from slate `rgb(15 23 42 / ...)` to `rgb(0 55 112 / ...)` (the reference's shadow-blue), same two-layer structure | `tokens.css` |
-| Pressed state for primary | New `--brand-primary-press: #4338ca`, applied as `active:` on the default button. Buttons previously had hover only | `tokens.css`, `globals.css`, `ui/button.tsx` |
-| Tabular figures for money | Already in place (`tabular-nums`, 23 uses); keep it mandatory for every money / count cell | components |
+| `shadow-card` | `--shadow-sm` | cards (with a `neutral-100` hairline ring, no hard border) |
+| `shadow-lg` | `--shadow-lg` | the floating add button on mobile |
+| `shadow-emphasis` | `--shadow-brand` (jade glow) | the hero balance card only, one per screen |
 
-### Kept as-is (deliberate deviations)
-| Item | Stripe reference | Ours | Reason |
-|---|---|---|---|
-| Primary color | `#533afd` | `#635bff` | Contrast of white text and `primary-soft` was verified in the accessibility pass; moving the hue means re-checking both. Deferred, not rejected |
-| Buttons | pill (9999px) | 12px radius | Inputs and cards are 12-16px; pill buttons would be the only pill shape |
-| Card radius / padding | 12px / 32px | 16px / 16px | Denser, phone-first layout |
-| Semantic palette | none (ruby is decoration) | success / warning / danger / info x base / soft / strong | A finance app needs status colors |
-| Gradient mesh hero | signature | not used | Marketing device; the app uses a faint top grid instead (`--grid-*`) |
+### Backgrounds
 
-### Rejected
-| Item | Reason |
+The canvas is flat `neutral-50` with a faint 32px grid (`bg-grid-fade`) that fades out within 32rem of the top, so dense content stays clean. It echoes the dot grid behind the LINE rich menu. No gradients or mesh backgrounds in the app.
+
+### Imagery
+
+The sugar-glider mascot from the LINE rich menu is the only illustration style. Use it for empty states, onboarding, and LINE-facing moments, on a mint (`jade-50`) or white ground. The rich menu tiles use their own saturated colors per action; those belong to the illustrations and are not UI tokens.
+
+### Motion
+
+Fast and without bounce. Tailwind's default transition is 160ms with `cubic-bezier(0.2, 0, 0, 1)` (`--ease-standard`); dialogs use 100ms. `globals.css` flattens all animation and transition durations under `prefers-reduced-motion: reduce`.
+
+### Interaction states
+
+- Hover darkens one ramp step (`jade-600` to `jade-700`; muted fills to `neutral-200` for secondary).
+- Press darkens one more (`active:bg-primary-press`, `jade-800`).
+- Focus is a jade ring: `focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50`. Links get a 2px jade outline.
+- Selected is a brand tint or fill: the active sidebar item is `bg-primary-soft text-primary-dark`; a checked switch is `bg-primary`.
+- Disabled is `neutral-100` fill, `neutral-400` text, and a not-allowed cursor (`bg-disabled text-disabled-foreground`). Do not fade controls with opacity.
+
+## 4. Iconography
+
+- lucide-react only. Icons inherit `currentColor`, so they take the text color of their context.
+- Stroke 1.5 to 2px. Lucide's default is 2px; keep it unless an icon sits beside large display text.
+- Default size is 16px inside controls (`size-4`), 20px in stat tiles (`size-5`).
+- No emoji and no Unicode symbols as icons in the web UI.
+- Status icons pair with a label. The safe-to-spend badge shows its icon next to the status text.
+
+## 5. Index
+
+| Path | What it holds |
 |---|---|
-| Weight 300 for display and body | Thin Thai glyphs at small sizes read poorly, especially on phones |
-| Negative letter-spacing on headings | Tuned for Latin; tightening Thai tone marks and vowels causes collisions |
-| Sohne | Proprietary, not needed |
+| `src/styles/tokens/colors.css` | Primitive color ramps and semantic aliases |
+| `src/styles/tokens/typography.css` | Font stacks and the type ramp as Tailwind text utilities |
+| `src/styles/tokens/spacing.css` | Spacing base, radius scale, shadow scale, motion, layout, grid |
+| `src/app/globals.css` | shadcn slots and Tailwind color utilities mapped onto the aliases; base layer; reduced motion |
+| `src/components/ui/` | shadcn base-nova primitives on `@base-ui/react` (button, badge, card, input, select, switch, progress, ...) |
+| `src/lib/utils.ts` | `cn` configured with the custom theme scales |
+| `src/lib/chart-theme.ts` | Chart hexes (Recharts can't read CSS variables) and the validated categorical palette |
+| `src/lib/line/messages.ts` | LINE Flex palette, the source the ramps were pinned to |
+| `src/app/(app)/design-system/page.tsx` | `/design-system` specimen, signed-in, not in the nav; driven by `src/components/design-system/registry.ts` |
+| `src/styles/tokens.test.ts` | Contrast floors, chart and LINE sync, specimen registry coverage |
 
-## Colors
+### Charts
 
-Brand: `primary` for the single filled CTA per area, links, and active nav. `primary-dark` on hover, `primary-press` while pressed, `primary-soft` for tinted fills and selected states. Do not use primary as body text color.
+`src/lib/chart-theme.ts` is the only place charts get colors. Income and the accent are `jade-500`, expense is `coral-500`, budget status bars use the success, warning, and danger base tokens. The categorical palette is jade, orange, sky, gold, violet, raspberry in that fixed order. It passes the dataviz palette validator, and every slot also passes against slot 0, because a donut's last slice touches its first.
 
-Semantic (each has base / soft / strong):
-- base: bars, icons, borders (>= 3:1 on white)
-- soft: badge and tinted backgrounds
-- strong: text on soft backgrounds (>= 4.5:1)
+### Licensing
 
-Meanings: success = income, within budget, confirmed; warning = pending review, budget nearly full; danger = over budget, delete, errors; info = neutral notices. Never rely on color alone for status; pair it with a label or icon.
-
-## Typography
-
-- Latin and digits: Inter. Thai: DB Heavent, restricted to the Thai block with `unicode-range: U+0E00-0E7F`, so digits and money always render in Inter.
-- DB Heavent runs visually small; `size-adjust: 115%` brings it level with Inter. Re-check dense tables after any change to this value.
-- Available weights are 400, 500, 700 (no semibold; `font-semibold` renders bold).
-- Money and numeric cells use `tabular-nums`.
-- DB Heavent is a commercial font (DB Type). The files in `src/fonts/db-heavent/` need a license that covers web embedding.
-
-## Layout and shape
-
-- Spacing follows the Tailwind 4px scale.
-- Radius: buttons 12px, cards and dialogs 16px (`--radius-base`, `--radius-card`).
-- Content area has a faint 32px grid that fades out after 32rem from the top.
-- Touch targets: controls grow to 44px on coarse pointers (`pointer-coarse:h-11`).
-
-## Elevation
-
-| Level | Treatment | Use |
-|---|---|---|
-| 0 | flat | default surface |
-| 1 | `--elevation-card` (blue-tinted, two layers) | cards |
-| 2 | `--elevation-emphasis` (indigo glow) | hero card only |
-
-## Motion
-
-Fast and without bounce: 120ms / 160ms, `cubic-bezier(0.2, 0, 0, 1)`.
-
-## Do's and Don'ts
-
-Do
-- Reserve the filled primary button for one action per area.
-- Use semantic tokens (`bg-success-soft text-success-strong`), not raw colors.
-- Render money with `tabular-nums` and keep it in Inter.
-- Re-run contrast checks when changing any brand or semantic token.
-
-Don't
-- Don't hard-code hex values or shadow colors in components.
-- Don't use weight 300 or negative tracking on Thai text.
-- Don't introduce a pill button shape.
-- Don't use primary as a body-text color.
+DB Heavent is a commercial font (DB Type). The files in `src/fonts/db-heavent/` need a license that covers web embedding.
