@@ -91,8 +91,8 @@ try {
     const again = (await summary.innerText()).replace(/\s+/g, " ");
     assert(again === "จะนำเข้า 0 รายการ · ซ้ำ 3 · ข้าม 2", `re-import sees every row as duplicate: "${again}"`);
     await page.getByRole("button", { name: "ยกเลิกการนำเข้า" }).first().click();
-    await page.getByRole("dialog").getByRole("button", { name: /ยกเลิกการนำเข้า|ยืนยัน/ }).last().click();
-    await page.waitForTimeout(1500);
+    await page.getByRole("alertdialog").getByRole("button", { name: "ยกเลิกการนำเข้า" }).click();
+    await page.getByText(/ยกเลิกการนำเข้า ".*" แล้ว/).waitFor({ timeout: 15_000 });
     await page.goto(`${BASE}/expenses`, { waitUntil: "networkidle" });
     assert(!(await page.getByText("BTS verify csv").count()), "undo removed the imported rows");
   }
