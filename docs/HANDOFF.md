@@ -5,17 +5,16 @@
 ## สถานะตอนนี้
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
-- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–026** แล้ว · **027 (`027_csv_import_incomes.sql`) ยังไม่รัน ต้องรันก่อน push** · **028 (ลบ `import_expenses`) รันหลัง deploy เสร็จ** · ถัดไปคือ `029_…`
+- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–028** ครบ (local = remote) · ถัดไปคือ `029_…` · `import_expenses` ถูกลบแล้ว ใช้ `import_transactions`
 - **Vercel functions:** region `sin1` (`vercel.json`) live แล้ว (`X-Vercel-Id: sin1::sin1::…`) · function ที่อุ่นแล้วตอบ median 173 ms (10 ครั้ง, 163–341) จากเดิม 370–510 ms ที่ `iad1` · `/login` ตอนนี้ ~180 ms (เดิม CDN cache 145 ms, เสียไปเพราะ CSP nonce)
 - **LINE:** webhook `https://vaultessed.vercel.app/api/line/webhook` · Rich Menu เดียวใน channel `richmenu-7b76ed82985f5a0cf05313da397ebf1e`
 - **LINE reply:** ทุกข้อความเป็น Flex card (`2e9a085`) · `LineMessage` ไม่มี type `text` แล้ว ข้อความสั้น/error ใช้ `noticeMessage` ใน `src/lib/line/messages.ts`
 - **CSP:** nonce ต่อ request ใน `src/proxy.ts` + `src/lib/csp.ts` · ทุกหน้าเป็น dynamic (`await connection()` ใน root layout) · เพิ่ม origin ใหม่ที่เบราว์เซอร์ต้องเรียก ต้องแก้ `buildCsp`
-- **Tests (vitest 5):** web 419 ผ่าน · RLS 48/48 บนฐานข้อมูลจริง (รวมเคส import 10 ข้อ) · การ์ด LINE 44/44 · discord-bot 145 · typecheck/lint/build สะอาด · `drive-csv.mjs --import` ผ่าน (นำเข้า → นำเข้าซ้ำได้ 0 → ยกเลิก)
+- **Tests (vitest 5):** web 419 ผ่าน · RLS 52/52 บนฐานข้อมูลจริง (รวมเคส import รายจ่าย+รายรับ) · การ์ด LINE 44/44 · discord-bot 145 · typecheck/lint/build สะอาด · `drive-csv.mjs --import` ผ่าน (นำเข้ารายจ่าย 2 + รายรับ 1 → นำเข้าซ้ำได้ 0 → ยกเลิกแล้วหายทั้งสองฝั่ง)
 - **Push แล้วถึง `96c4da6`** (รวม merge `53970aa add design`) · ดู [devlog รอบเย็น](devlog/2026-10-08.md)
 
 ## งานที่เหลือ (Claude ทำต่อได้)
 
-- **หลังผู้ใช้รัน 027 และ deploy:** `RLS_TEST=1 npx vitest run src/lib/data/rls-isolation` (เคสรายรับใหม่) และ `node .claude/skills/verify/helpers/drive-csv.mjs --import` (คาด: นำเข้าแล้ว รายจ่าย 2 · รายรับ 1 → นำเข้าซ้ำได้ 0 → ยกเลิกแล้วรายรับหายจาก /incomes) · ยังไม่เคยรัน
 
 - **Import ต่อยอด (ถ้าต้องการ):** XLSX · เดาประเภทรายรับได้แค่ เงินเดือน/โบนัส/ดอกเบี้ย (ฟรีแลนซ์ ขายของ ต้องเลือกเอง) · ช่อง input ไฟล์ยังแสดงข้อความอังกฤษของเบราว์เซอร์ ("Choose File")
 - **401 ของ `profiles` หลัง login (แก้อาการแล้ว `135c2e4`, ยังไม่รู้ต้นเหตุ):** retry 2 รอบ + ผู้ใช้ที่ login แล้วไม่เห็นชื่อ demo อีก · ต้นเหตุเป็น JWT ที่ Supabase ปฏิเสธ (anon/publishable key ได้ 200, cookie ก้อนเดียว, ทำซ้ำไม่ได้ใน ~180 ครั้ง) · ดูได้จาก API logs ถ้า token มีสิทธิ์ `analytics_logs_read` · ถ้าเจออีก `drive-pages.mjs` จะพิมพ์ body + role ของ 4xx ให้
