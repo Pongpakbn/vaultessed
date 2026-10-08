@@ -10,7 +10,7 @@ export default function NotFound() {
       <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
         <SearchX className="size-10 text-muted-foreground/60" />
         <div>
-          <h1 className="text-lg font-semibold">ไม่พบหน้าที่คุณกำลังมองหา</h1>
+          <h1 className="text-h5">ไม่พบหน้าที่คุณกำลังมองหา</h1>
           <p className="mt-1 text-sm text-muted-foreground">
             หน้านี้อาจถูกย้าย ลบ หรือพิมพ์ที่อยู่ผิดพลาด
           </p>

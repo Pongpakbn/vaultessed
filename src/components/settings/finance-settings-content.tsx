@@ -511,7 +511,7 @@ export function FinanceSettingsContent() {
                     <div className="mt-2 flex items-center justify-between border-t pt-2">
                       <span className="font-medium">ยอดใช้ได้อย่างปลอดภัย</span>
                       <span
-                        className={`text-lg font-bold tabular-nums ${
+                        className={`text-h6 tabular-nums ${
                           preview.safeToSpend < 0 ? "text-danger-strong" : ""
                         }`}
                       >

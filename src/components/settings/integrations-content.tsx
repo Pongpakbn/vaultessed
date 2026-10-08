@@ -273,7 +273,7 @@ export function IntegrationsContent({
                       <p className="text-sm">
                         ส่งข้อความนี้ไปยังบัญชี Official Account ใน LINE:
                       </p>
-                      <p className="text-center font-mono text-3xl font-semibold tracking-[0.3em]">
+                      <p className="text-center font-mono text-h2 tracking-[0.3em]">
                         /link {pairingCode}
                       </p>
                       <p className="text-xs text-muted-foreground">

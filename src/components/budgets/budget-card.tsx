@@ -57,7 +57,7 @@ export function BudgetCard({
         </div>
 
         <div>
-          <p className="text-xl font-semibold tabular-nums">
+          <p className="text-h5 tabular-nums">
             {formatCurrency(used)}
             <span className="text-sm font-normal text-muted-foreground">
               {" "}

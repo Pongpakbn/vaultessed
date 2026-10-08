@@ -12,7 +12,7 @@ import { formatCurrency } from "@/lib/format";
 /** Tiny tag marking a number computed from demo (mock) data. */
 function MockTag() {
   return (
-    <span className="ml-1.5 rounded bg-warning/15 px-1.5 py-0.5 align-middle text-[10px] font-medium text-warning-strong">
+    <span className="ml-1.5 rounded-xs bg-warning-soft px-1.5 py-0.5 align-middle text-label-xs text-warning-strong">
       ตัวอย่าง
     </span>
   );
@@ -54,7 +54,7 @@ function StatCard({
           {loading ? (
             <Skeleton className="mt-1.5 h-6 w-28" />
           ) : (
-            <p className="truncate text-xl font-bold tabular-nums">
+            <p className="truncate text-h5 tabular-nums">
               {formatCurrency(amount)}
             </p>
           )}
@@ -98,17 +98,17 @@ export function SummaryCards({
       <div className="relative overflow-hidden rounded-xl bg-primary p-5 text-primary-foreground shadow-emphasis">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -top-10 -right-10 size-36 rounded-full bg-white/10"
+          className="pointer-events-none absolute -top-10 -right-10 size-36 rounded-full bg-primary-foreground/10"
         />
         <div className="relative flex items-center gap-4">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-white/15">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-foreground/15">
             <Wallet className="size-5" />
           </span>
           <div className="min-w-0">
-            <p className="truncate text-sm text-primary-foreground/90">
+            <p className="truncate text-sm">
               คงเหลือจากรายการที่บันทึก
               {balanceMock && !balanceLoading ? (
-                <span className="ml-1.5 rounded bg-white/15 px-1.5 py-0.5 align-middle text-[10px] font-medium text-primary-foreground/90">
+                <span className="ml-1.5 rounded-xs bg-primary-foreground/15 px-1.5 py-0.5 align-middle text-label-xs">
                   ตัวอย่าง
                 </span>
               ) : null}
@@ -122,7 +122,7 @@ export function SummaryCards({
                 {formatCurrency(monthBalance)}
               </p>
             )}
-            <p className="mt-0.5 text-xs text-primary-foreground/75">
+            <p className="mt-0.5 text-xs">
               รายรับ − รายจ่ายของเดือนที่เลือก · ไม่ใช่ยอดเงินในบัญชีจริง
             </p>
           </div>

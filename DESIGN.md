@@ -178,6 +178,7 @@ Fast and without bounce. Tailwind's default transition is 160ms with `cubic-bezi
 | `src/lib/line/messages.ts` | LINE Flex palette, the source the ramps were pinned to |
 | `src/app/(app)/design-system/page.tsx` | `/design-system` specimen, signed-in, not in the nav; driven by `src/components/design-system/registry.ts` |
 | `src/styles/tokens.test.ts` | Contrast floors, chart and LINE sync, specimen registry coverage |
+| `src/styles/design-rules.test.ts` | Components and pages use tokens only: no hex, no raw Tailwind palette colors, no font sizes outside the type ramp, no opacity-faded disabled states |
 
 ### Charts
 

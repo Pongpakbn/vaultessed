@@ -24,7 +24,7 @@ export default function Error({
       <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
         <TriangleAlert className="size-10 text-warning" />
         <div>
-          <h2 className="text-lg font-semibold">เกิดข้อผิดพลาด</h2>
+          <h2 className="text-h5">เกิดข้อผิดพลาด</h2>
           <p className="mt-1 text-sm text-muted-foreground">
             ไม่สามารถแสดงหน้านี้ได้ กรุณาลองอีกครั้ง
           </p>

@@ -22,13 +22,13 @@ export function AuthCard({
         <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
           <Wallet className="size-5" />
         </span>
-        <span className="text-lg font-semibold">{APP_NAME}</span>
+        <span className="text-h6">{APP_NAME}</span>
       </div>
 
       <Card>
         <CardContent className="space-y-6 p-6 sm:p-8">
           <div className="space-y-1">
-            <h1 className="text-xl font-bold">{title}</h1>
+            <h1 className="text-h4">{title}</h1>
             <p className="text-sm text-muted-foreground">{description}</p>
           </div>
 

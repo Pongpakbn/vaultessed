@@ -89,7 +89,7 @@ export function SafeToSpendCard({
                 : ""}
             </p>
             {isSetup ? (
-              <p className="mt-1 text-lg font-semibold">
+              <p className="mt-1 text-h6">
                 ยังไม่ได้ตั้งค่าข้อมูลการเงิน
               </p>
             ) : isLoading ? (
