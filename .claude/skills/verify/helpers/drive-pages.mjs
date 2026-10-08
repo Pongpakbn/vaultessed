@@ -28,12 +28,16 @@ try {
   const page = await context.newPage();
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) problems.push(`${page.url()} ${m.text().slice(0, 200)}`); });
   page.on("pageerror", (e) => problems.push(`${page.url()} pageerror ${e.message.slice(0, 200)}`));
+  page.on("response", (r) => { if (r.status() >= 400) problems.push(`${page.url()} HTTP ${r.status()} ${r.request().method()} ${r.url().slice(0, 160)}`); });
 
   const login = await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
   const csp = login.headers()["content-security-policy"] ?? "";
   assert(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/.test(csp), "login response carries a nonce CSP");
-  const scriptsNonced = await page.evaluate(() => [...document.scripts].every((s) => s.nonce));
-  assert(scriptsNonced, "every script on the page carries the nonce");
+  // Scripts that Next's loader adds later are trusted via 'strict-dynamic';
+  // what must carry the nonce is every script tag in the server's HTML.
+  const tags = (await login.text()).match(/<script\b[^>]*>/g) ?? [];
+  const unnonced = tags.filter((tag) => !/\snonce="/.test(tag));
+  assert(tags.length > 0 && unnonced.length === 0, `all ${tags.length} script tags in the HTML carry the nonce${unnonced.length ? `: ${unnonced.join(" ")}` : ""}`);
   await page.fill("#login-email", "verify.bot@e2etest.local");
   await page.fill("#login-password", "VerifyBot1234!");
   await page.click("button[type=submit]");
