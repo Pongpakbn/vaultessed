@@ -10,7 +10,8 @@
 // readable Thai error; successes show a brief confirmation banner.
 
 import { useMemo, useState } from "react";
-import { Download, Plus, SearchX, TrendingUp } from "lucide-react";
+import Link from "next/link";
+import { Download, Plus, SearchX, TrendingUp, Upload } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import {
@@ -35,7 +36,7 @@ import {
   incomesErrorMessage,
   useIncomesSource,
 } from "@/hooks/use-incomes-source";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createIncome,
@@ -204,6 +205,13 @@ export function IncomesContent() {
               <Download className="size-4" />
               ส่งออก CSV
             </Button>
+            <Link
+              href="/expenses/import"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <Upload className="size-4" />
+              นำเข้า CSV
+            </Link>
             <Button onClick={openAddForm}>
               <Plus className="size-4" />
               เพิ่มรายรับ

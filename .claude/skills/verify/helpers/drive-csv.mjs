@@ -1,7 +1,9 @@
 // CSV export on /expenses and /incomes, and the /expenses/import preview
-// against the verify account's seed rows. With --import it also imports,
-// re-imports the same file (expects every row skipped), and undoes the
-// batch; that part needs migration 026 applied.
+// against the verify account's seed rows: withdrawals preview as
+// expenses, the salary deposit as an income. With --import it also
+// imports, checks /expenses and /incomes, re-imports the same file
+// (expects every importable row duplicate), and undoes the batch; that
+// part needs migration 027 applied.
 //   node .claude/skills/verify/helpers/drive-csv.mjs [--import]
 import { execSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -28,7 +30,7 @@ writeFileSync(file, [
   "วันที่,รายการ,รายละเอียด,ถอนเงิน,ฝากเงิน,ยอดคงเหลือ",
   `02/${month}/${be2},ชำระเงิน,ร้านก๋วยเตี๋ยว,120.00,,9880.00`,
   `03/${month}/${ce + 543},ชำระเงิน,"GrabFood, สาขา 1",250.50,,9629.50`,
-  `04/${month}/${ce},รับโอน,เงินเดือน,,"15,000.00",24629.50`,
+  `04/${month}/${ce},รับโอน,เงินเดือน verify csv,,"15,000.00",24629.50`,
   `05/${month}/${be2},ชำระเงิน,BTS verify csv,45.00,,24584.50`,
   `xx/${month}/${be2},ชำระเงิน,อ่านไม่ได้,10.00,,24574.50`,
 ].join("\r\n"));
@@ -66,11 +68,15 @@ try {
   const summary = page.locator("p[aria-live=polite]", { hasText: "จะนำเข้า" });
   await summary.waitFor({ timeout: 20_000 });
   const summaryText = (await summary.innerText()).replace(/\s+/g, " ");
-  assert(summaryText === "จะนำเข้า 2 รายการ · ซ้ำ 1 · ข้าม 2", `preview counts: "${summaryText}"`);
+  assert(summaryText === "จะนำเข้า รายจ่าย 2 · รายรับ 1 · ซ้ำ 1 · ข้าม 1", `preview counts: "${summaryText}"`);
   const grabCategory = await page.getByLabel(/หมวดหมู่ของ .*GrabFood/).first().inputValue();
   assert(grabCategory === "อาหาร", `GrabFood guessed as ${grabCategory}`);
   const dupChecked = await page.getByLabel(/นำเข้า .*ร้านก๋วยเตี๋ยว/).first().isChecked();
   assert(!dupChecked, "the LINE/seed duplicate starts unticked");
+  const salaryType = await page.getByLabel(/ประเภทรายรับของ .*เงินเดือน verify csv/).first().inputValue();
+  assert(salaryType === "เงินเดือน", `salary deposit is an income guessed as ${salaryType}`);
+  const salaryChecked = await page.getByLabel(/นำเข้า .*เงินเดือน verify csv/).first().isChecked();
+  assert(salaryChecked, "the salary income starts ticked");
   await page.screenshot({ path: join(dir, "import-desktop.png"), fullPage: true });
 
   await page.setViewportSize({ width: 375, height: 812 });
@@ -80,21 +86,27 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
 
   if (IMPORT) {
-    await page.getByRole("button", { name: /^นำเข้า 2 รายการ$/ }).click();
-    await page.getByText(/นำเข้าแล้ว 2 รายการ|นำเข้าเรียบร้อย/).first().waitFor({ timeout: 20_000 });
-    assert(true, "imported 2 rows");
+    await page.getByRole("button", { name: /^นำเข้า 3 รายการ$/ }).click();
+    await page.getByText("นำเข้าแล้ว รายจ่าย 2 · รายรับ 1 รายการ").first().waitFor({ timeout: 20_000 });
+    assert(true, "imported 2 expenses and 1 income");
     await page.goto(`${BASE}/expenses`, { waitUntil: "networkidle" });
-    assert(await page.getByText("BTS verify csv").first().isVisible(), "imported row shows on /expenses");
+    assert(await page.getByText("BTS verify csv").first().isVisible(), "imported expense shows on /expenses");
+    await page.goto(`${BASE}/incomes`, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => !document.querySelector("[data-slot=skeleton]"));
+    assert(await page.getByText("เงินเดือน verify csv").first().isVisible(), "imported income shows on /incomes");
     await page.goto(`${BASE}/expenses/import`, { waitUntil: "networkidle" });
     await page.setInputFiles("#csv-file", file);
     await summary.waitFor({ timeout: 20_000 });
     const again = (await summary.innerText()).replace(/\s+/g, " ");
-    assert(again === "จะนำเข้า 0 รายการ · ซ้ำ 3 · ข้าม 2", `re-import sees every row as duplicate: "${again}"`);
+    assert(again === "จะนำเข้า รายจ่าย 0 · รายรับ 0 · ซ้ำ 4 · ข้าม 1", `re-import sees every importable row as duplicate: "${again}"`);
     await page.getByRole("button", { name: "ยกเลิกการนำเข้า" }).first().click();
     await page.getByRole("alertdialog").getByRole("button", { name: "ยกเลิกการนำเข้า" }).click();
     await page.getByText(/ยกเลิกการนำเข้า ".*" แล้ว/).waitFor({ timeout: 15_000 });
     await page.goto(`${BASE}/expenses`, { waitUntil: "networkidle" });
-    assert(!(await page.getByText("BTS verify csv").count()), "undo removed the imported rows");
+    assert(!(await page.getByText("BTS verify csv").count()), "undo removed the imported expenses");
+    await page.goto(`${BASE}/incomes`, { waitUntil: "networkidle" });
+    await page.waitForFunction(() => !document.querySelector("[data-slot=skeleton]"));
+    assert(!(await page.getByText("เงินเดือน verify csv").count()), "undo removed the imported income");
   }
 
   assert(problems.length === 0, `no console errors${problems.length ? `:\n  ${problems.join("\n  ")}` : ""}`);
