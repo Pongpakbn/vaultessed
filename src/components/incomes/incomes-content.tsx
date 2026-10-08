@@ -10,7 +10,7 @@
 // readable Thai error; successes show a brief confirmation banner.
 
 import { useMemo, useState } from "react";
-import { Plus, SearchX, TrendingUp } from "lucide-react";
+import { Download, Plus, SearchX, TrendingUp } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import {
@@ -42,6 +42,7 @@ import {
   deleteIncome,
   updateIncome,
 } from "@/lib/data/incomes";
+import { downloadCsv, incomesCsv } from "@/lib/csv-export";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { sortIncomesByDateDesc } from "@/lib/finance-calc";
 import { formatCurrency } from "@/lib/format";
@@ -189,10 +190,25 @@ export function IncomesContent() {
         title="รายรับ"
         description="ดู เพิ่ม และแก้ไขรายการรายรับทั้งหมด"
         action={
-          <Button onClick={openAddForm}>
-            <Plus className="size-4" />
-            เพิ่มรายรับ
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={() =>
+                downloadCsv(
+                  `incomes-${monthFilter}.csv`,
+                  incomesCsv(filtered)
+                )
+              }
+              disabled={status !== "ready" || filtered.length === 0}
+            >
+              <Download className="size-4" />
+              ส่งออก CSV
+            </Button>
+            <Button onClick={openAddForm}>
+              <Plus className="size-4" />
+              เพิ่มรายรับ
+            </Button>
+          </div>
         }
       />
 
