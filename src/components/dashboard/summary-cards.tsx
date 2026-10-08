@@ -114,10 +114,10 @@ export function SummaryCards({
               ) : null}
             </p>
             {balanceLoading ? (
-              <Skeleton className="mt-1.5 h-7 w-32" />
+              <Skeleton className="mt-1.5 h-9 w-32" />
             ) : (
               <p
-                className={`truncate text-2xl font-bold tabular-nums ${monthBalance < 0 ? "text-primary-foreground" : ""}`}
+                className={`truncate text-h3 tabular-nums ${monthBalance < 0 ? "text-primary-foreground" : ""}`}
               >
                 {formatCurrency(monthBalance)}
               </p>

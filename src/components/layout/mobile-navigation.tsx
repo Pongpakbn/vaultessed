@@ -61,7 +61,7 @@ export function MobileNavigation() {
             aria-label="เพิ่มรายจ่าย"
             className="flex flex-col items-center pb-2"
           >
-            <span className="-mt-5 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-emphasis transition-transform active:scale-95">
+            <span className="-mt-5 flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform active:scale-95">
               <Plus className="size-6" />
             </span>
           </Link>

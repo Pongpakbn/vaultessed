@@ -93,13 +93,13 @@ export function SafeToSpendCard({
                 ยังไม่ได้ตั้งค่าข้อมูลการเงิน
               </p>
             ) : isLoading ? (
-              <p className="mt-1 text-3xl font-bold tabular-nums text-muted-foreground/40">
+              <p className="mt-1 text-h2 tabular-nums text-muted-foreground/40">
                 ฿ — — —
               </p>
             ) : r ? (
               <p
                 className={cn(
-                  "mt-1 text-3xl font-bold tabular-nums",
+                  "mt-1 text-h2 tabular-nums",
                   r.safeToSpend < 0 ? "text-danger-strong" : "text-foreground"
                 )}
               >
