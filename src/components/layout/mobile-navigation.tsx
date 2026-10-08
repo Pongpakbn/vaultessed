@@ -87,6 +87,7 @@ function NavItem({
   return (
     <Link
       href={item.href}
+      prefetch
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex flex-col items-center gap-1 py-2 text-xs whitespace-nowrap transition-colors",
