@@ -1,9 +1,10 @@
 "use client";
 
 // /expenses/import: choose a CSV → map its columns → review every row
-// → import the chosen ones as one batch, undoable from the list below.
-// The file is read and parsed in the browser; only the chosen rows are
-// sent, through import_expenses (migration 026).
+// (money out as expenses, money in as incomes) → import the chosen ones
+// as one batch, undoable from the list below. The file is read and
+// parsed in the browser; only the chosen rows are sent, through
+// import_transactions (migration 027).
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -12,6 +13,7 @@ import { ArrowLeft, FileUp, Undo2 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import { ActionErrorAlert, SuccessBanner, useAutoHideMessage } from "@/components/shared/list-page";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -34,40 +36,45 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { expensesErrorMessage } from "@/hooks/use-expenses-source";
-import { CATEGORIES } from "@/lib/constants";
+import { CATEGORIES, INCOME_TYPES } from "@/lib/constants";
 import { parseCsv, type CsvTable } from "@/lib/csv";
 import { todayInBangkok } from "@/lib/dates";
 import {
   candidateDateRange,
+  choiceOf,
   classifyRows,
   extractRows,
   guessMapping,
+  isCategory,
   isIncludable,
+  isIncomeType,
   MAX_IMPORT_ROWS,
   summarize,
+  withChoice,
   type AmountMapping,
   type ColumnMapping,
-  type ExistingExpense,
+  type ExistingTransaction,
   type ImportRow,
+  type IncludableRow,
   type RowChoice,
   type SignConvention,
 } from "@/lib/data/expense-import-core";
 import {
-  getExpensesForDuplicateCheck,
-  importExpenses,
+  getTransactionsForDuplicateCheck,
+  importTransactions,
   listImportBatches,
   undoImportBatch,
   type ImportBatch,
   type ImportResult,
 } from "@/lib/data/expense-import";
 import { toBangkokISODate } from "@/lib/finance-calc";
-import { formatCurrency, formatDate, formatSource } from "@/lib/format";
+import { formatCurrency, formatDate, formatSourceLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const PREVIEW_PAGE = 100;
 
-const NO_EXISTING: ExistingExpense[] = [];
+const NO_EXISTING: ExistingTransaction[] = [];
 
 /** Everything derived from one chosen file. Changing the mapping or the
  *  sign starts the per-row choices over, since the rows change. */
@@ -80,8 +87,15 @@ type Draft = {
 };
 
 type ExistingState =
-  | { key: string; status: "ready"; rows: ExistingExpense[] }
+  | { key: string; status: "ready"; rows: ExistingTransaction[] }
   | { key: string; status: "error"; message: string };
+
+function resultMessage(result: ImportResult): string {
+  const inserted = result.expensesInserted + result.incomesInserted;
+  if (inserted === 0) return "ไม่มีรายการใหม่ ทุกรายการเคยนำเข้าแล้ว";
+  const skipped = result.skipped > 0 ? ` · ข้าม ${result.skipped} รายการที่เคยนำเข้าแล้ว` : "";
+  return `นำเข้าแล้ว รายจ่าย ${result.expensesInserted} · รายรับ ${result.incomesInserted} รายการ${skipped}`;
+}
 
 /** Thai bank exports are often Windows-874 (TIS-620), not UTF-8. */
 function decodeCsv(bytes: ArrayBuffer): string {
@@ -119,7 +133,7 @@ export function ExpenseImportContent() {
     if (!rangeFrom || !rangeTo) return;
     let cancelled = false;
     const key = `${rangeFrom}|${rangeTo}`;
-    getExpensesForDuplicateCheck({ from: rangeFrom, to: rangeTo })
+    getTransactionsForDuplicateCheck({ from: rangeFrom, to: rangeTo })
       .then((rows) => {
         if (!cancelled) setExisting({ key, status: "ready", rows });
       })
@@ -131,7 +145,7 @@ export function ExpenseImportContent() {
     };
   }, [rangeFrom, rangeTo, existingReload]);
 
-  // A file with no expense rows needs no lookup; otherwise only a
+  // A file with no importable rows needs no lookup; otherwise only a
   // result for the current date range counts (older ones are stale).
   const loaded = range && existing?.key === rangeKey ? existing : null;
   const existingForRange = !range ? NO_EXISTING : loaded?.status === "ready" ? loaded.rows : null;
@@ -139,13 +153,13 @@ export function ExpenseImportContent() {
 
   const rows: ImportRow[] | null = useMemo(() => {
     if (!draft || !existingForRange) return null;
-    return classifyRows(extracted, existingForRange).map((row) => {
-      const choice = isIncludable(row) ? draft.choices.get(row.line) : undefined;
-      return choice ? { ...row, ...choice } : row;
-    });
+    return classifyRows(extracted, existingForRange).map((row) =>
+      withChoice(row, draft.choices.get(row.line))
+    );
   }, [draft, extracted, existingForRange]);
 
   const summary = rows ? summarize(rows) : null;
+  const includedTotal = summary ? summary.included.expense + summary.included.income : 0;
 
   // ---------- Batches ----------
 
@@ -188,7 +202,7 @@ export function ExpenseImportContent() {
       return;
     }
     setVisible(PREVIEW_PAGE);
-    // Always re-check: the same dates may have gained expenses since
+    // Always re-check: the same dates may have gained records since
     // (an import a moment ago included).
     setExisting(null);
     setExistingReload((n) => n + 1);
@@ -209,18 +223,8 @@ export function ExpenseImportContent() {
     setDraft((prev) => prev && { ...prev, sign, choices: new Map() });
   }
 
-  function updateChoice(row: ImportRow, change: Partial<RowChoice>) {
-    if (!isIncludable(row)) return;
-    setDraft(
-      (prev) =>
-        prev && {
-          ...prev,
-          choices: new Map(prev.choices).set(row.line, {
-            include: change.include ?? row.include,
-            category: change.category ?? row.category,
-          }),
-        }
-    );
+  function updateChoice(row: IncludableRow, choice: RowChoice) {
+    setDraft((prev) => prev && { ...prev, choices: new Map(prev.choices).set(row.line, choice) });
   }
 
   async function runImport() {
@@ -229,7 +233,7 @@ export function ExpenseImportContent() {
     setActionError(null);
     setImporting(true);
     try {
-      const outcome = await importExpenses(draft.fileName, chosen);
+      const outcome = await importTransactions(draft.fileName, chosen);
       setResult(outcome);
       setDraft(null);
       setBatchesReload((n) => n + 1);
@@ -262,8 +266,8 @@ export function ExpenseImportContent() {
   return (
     <>
       <PageHeader
-        title="นำเข้ารายจ่ายจาก CSV"
-        description="รายการเดินบัญชีธนาคารหรือไฟล์ที่ส่งออกจากแอปอื่น"
+        title="นำเข้ารายจ่ายและรายรับจาก CSV"
+        description="รายการเดินบัญชีธนาคารหรือไฟล์ที่ส่งออกจากแอปอื่น · ยอดถอนเป็นรายจ่าย ยอดฝากเป็นรายรับ"
         action={
           <Link href="/expenses" className={buttonVariants({ variant: "outline" })}>
             <ArrowLeft className="size-4" />
@@ -281,16 +285,14 @@ export function ExpenseImportContent() {
         <Card className="mb-4 border-success/40 bg-success/10">
           <CardContent className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-success-strong" role="status">
-              {result.inserted > 0
-                ? `นำเข้าแล้ว ${result.inserted} รายการ`
-                : "ไม่มีรายการใหม่ ทุกรายการเคยนำเข้าแล้ว"}
-              {result.inserted > 0 && result.skipped > 0
-                ? ` · ข้าม ${result.skipped} รายการที่เคยนำเข้าแล้ว`
-                : ""}
+              {resultMessage(result)}
             </p>
             <div className="flex flex-wrap gap-2">
               <Link href="/expenses" className={buttonVariants({ variant: "outline" })}>
                 ดูรายจ่าย
+              </Link>
+              <Link href="/incomes" className={buttonVariants({ variant: "outline" })}>
+                ดูรายรับ
               </Link>
               {resultBatch ? (
                 <Button variant="outline" onClick={() => setUndoing(resultBatch)}>
@@ -351,7 +353,7 @@ export function ExpenseImportContent() {
             <CardHeader>
               <CardTitle>3. ตรวจสอบรายการ</CardTitle>
               <CardDescription>
-                รายการที่ยอดและวันที่ (±1 วัน) ตรงกับรายจ่ายที่บันทึกไว้แล้วจะไม่ถูกเลือกไว้ก่อน
+                รายการที่ยอดและวันที่ (±1 วัน) ตรงกับรายจ่ายหรือรายรับที่บันทึกไว้แล้วจะไม่ถูกเลือกไว้ก่อน
                 ติ๊กเลือกได้ถ้าเป็นคนละรายการ
               </CardDescription>
             </CardHeader>
@@ -372,7 +374,9 @@ export function ExpenseImportContent() {
               ) : (
                 <>
                   <p className="mb-3 text-sm" aria-live="polite">
-                    จะนำเข้า <span className="font-semibold">{summary.included}</span> รายการ · ซ้ำ{" "}
+                    จะนำเข้า รายจ่าย{" "}
+                    <span className="font-semibold">{summary.included.expense}</span> · รายรับ{" "}
+                    <span className="font-semibold">{summary.included.income}</span> · ซ้ำ{" "}
                     {summary.duplicates} · ข้าม {summary.skipped}
                   </p>
                   <PreviewRows rows={rows.slice(0, visible)} onChoiceChange={updateChoice} />
@@ -384,19 +388,17 @@ export function ExpenseImportContent() {
                     </div>
                   ) : null}
                   <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-                    {summary.included > MAX_IMPORT_ROWS ? (
+                    {includedTotal > MAX_IMPORT_ROWS ? (
                       <p className="text-sm text-destructive">
                         นำเข้าได้ครั้งละไม่เกิน {MAX_IMPORT_ROWS} รายการ
                       </p>
                     ) : null}
                     <Button
                       onClick={runImport}
-                      disabled={
-                        importing || summary.included === 0 || summary.included > MAX_IMPORT_ROWS
-                      }
+                      disabled={importing || includedTotal === 0 || includedTotal > MAX_IMPORT_ROWS}
                     >
                       <FileUp className="size-4" />
-                      {importing ? "กำลังนำเข้า…" : `นำเข้า ${summary.included} รายการ`}
+                      {importing ? "กำลังนำเข้า…" : `นำเข้า ${includedTotal} รายการ`}
                     </Button>
                   </div>
                 </>
@@ -409,7 +411,7 @@ export function ExpenseImportContent() {
       <Card>
         <CardHeader>
           <CardTitle>การนำเข้าล่าสุด</CardTitle>
-          <CardDescription>ยกเลิกการนำเข้าจะลบรายจ่ายทุกรายการที่มาจากไฟล์นั้น</CardDescription>
+          <CardDescription>ยกเลิกการนำเข้าจะลบรายจ่ายและรายรับทุกรายการที่มาจากไฟล์นั้น</CardDescription>
         </CardHeader>
         <CardContent>
           {batchesError ? (
@@ -448,7 +450,7 @@ export function ExpenseImportContent() {
         title="ยกเลิกการนำเข้า"
         description={
           undoing
-            ? `ลบรายจ่าย ${undoing.rowCount} รายการที่นำเข้าจาก "${undoing.fileName}" หรือไม่? การลบไม่สามารถย้อนกลับได้`
+            ? `ลบรายจ่ายและรายรับ ${undoing.rowCount} รายการที่นำเข้าจาก "${undoing.fileName}" หรือไม่? การลบไม่สามารถย้อนกลับได้`
             : ""
         }
         confirmLabel="ยกเลิกการนำเข้า"
@@ -557,7 +559,7 @@ function MappingCard({
             />
             <ColumnSelect
               id="map-credit"
-              label="ฝาก / รายรับ (ข้าม)"
+              label="ฝาก / รายรับ"
               options={columns}
               value={String(amount.credit)}
               onChange={(v) => setAmount({ ...amount, credit: Number(v) })}
@@ -610,26 +612,48 @@ function RowStatusBadge({ row }: { row: ImportRow }) {
     case "duplicate":
       return <Badge className="bg-warning-soft text-warning-strong">อาจซ้ำ</Badge>;
     case "skipped":
-      return (
-        <Badge variant="secondary">{row.reason === "income" ? "รายรับ · ข้าม" : "ยอด 0 · ข้าม"}</Badge>
-      );
+      return <Badge variant="secondary">ยอด 0 · ข้าม</Badge>;
     case "invalid":
       return <Badge variant="destructive">{row.reason}</Badge>;
   }
+}
+
+function DirectionBadge({ row }: { row: ImportRow }) {
+  if (!isIncludable(row)) return null;
+  return row.direction === "income" ? (
+    <Badge variant="outline" className="border-success/40 text-success-strong">
+      รายรับ
+    </Badge>
+  ) : (
+    <Badge variant="outline">รายจ่าย</Badge>
+  );
+}
+
+function RowAmount({ row }: { row: Exclude<ImportRow, { kind: "invalid" }> }) {
+  if (!isIncludable(row)) return <>{formatCurrency(row.amount)}</>;
+  return row.direction === "income" ? (
+    <span className="text-success-strong">
+      <SignedAmount sign="+" amount={row.amount} />
+    </span>
+  ) : (
+    <SignedAmount sign="−" amount={row.amount} />
+  );
 }
 
 function DuplicateNote({ row }: { row: ImportRow }) {
   if (row.kind !== "duplicate") return null;
   return (
     <p className="mt-0.5 text-xs text-warning-strong">
-      ตรงกับ {row.match.merchantName ?? "ไม่ระบุร้าน"} · {formatDate(row.match.expenseDate)} (
-      {formatSource(row.match.source)})
+      ตรงกับ {row.match.label ?? "ไม่ระบุร้าน"} · {formatDate(row.match.date)} (
+      {formatSourceLabel(row.match.source)})
     </p>
   );
 }
 
 const NATIVE_SELECT =
   "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11 dark:bg-input/30";
+
+type ChoiceHandler = (row: IncludableRow, choice: RowChoice) => void;
 
 // Native controls on purpose: a preview can hold hundreds of rows, and
 // phones open their own picker for a native select.
@@ -639,22 +663,40 @@ function RowControls({
   className,
 }: {
   row: ImportRow;
-  onChoiceChange: (row: ImportRow, change: Partial<RowChoice>) => void;
+  onChoiceChange: ChoiceHandler;
   className?: string;
 }) {
   if (!isIncludable(row)) return null;
   const label = `${row.description || "ไม่ระบุรายละเอียด"} ${formatCurrency(row.amount)}`;
+  const select =
+    row.direction === "expense"
+      ? {
+          value: row.category,
+          options: CATEGORIES,
+          label: `หมวดหมู่ของ ${label}`,
+          change: (value: string) => {
+            if (isCategory(value)) onChoiceChange(row, { include: row.include, direction: "expense", category: value });
+          },
+        }
+      : {
+          value: row.incomeType,
+          options: INCOME_TYPES,
+          label: `ประเภทรายรับของ ${label}`,
+          change: (value: string) => {
+            if (isIncomeType(value)) onChoiceChange(row, { include: row.include, direction: "income", incomeType: value });
+          },
+        };
   return (
     <div className={cn("flex items-center gap-2", className)}>
       <select
         className={NATIVE_SELECT}
-        value={row.category}
-        onChange={(event) => onChoiceChange(row, { category: event.target.value })}
-        aria-label={`หมวดหมู่ของ ${label}`}
+        value={select.value}
+        onChange={(event) => select.change(event.target.value)}
+        aria-label={select.label}
       >
-        {CATEGORIES.map((c) => (
-          <option key={c} value={c}>
-            {c}
+        {select.options.map((option) => (
+          <option key={option} value={option}>
+            {option}
           </option>
         ))}
       </select>
@@ -663,7 +705,7 @@ function RowControls({
           type="checkbox"
           className="size-4 accent-primary"
           checked={row.include}
-          onChange={(event) => onChoiceChange(row, { include: event.target.checked })}
+          onChange={(event) => onChoiceChange(row, { ...choiceOf(row), include: event.target.checked })}
           aria-label={`นำเข้า ${label}`}
         />
       </label>
@@ -676,7 +718,7 @@ function PreviewRows({
   onChoiceChange,
 }: {
   rows: ImportRow[];
-  onChoiceChange: (row: ImportRow, change: Partial<RowChoice>) => void;
+  onChoiceChange: ChoiceHandler;
 }) {
   return (
     <>
@@ -690,7 +732,7 @@ function PreviewRows({
               <TableHead>รายละเอียด</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
               <TableHead>สถานะ</TableHead>
-              <TableHead className="w-56">หมวดหมู่ / นำเข้า</TableHead>
+              <TableHead className="w-56">หมวดหมู่หรือประเภท / นำเข้า</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -703,18 +745,21 @@ function PreviewRows({
                   </TableCell>
                 ) : (
                   <>
-                    <TableCell className="whitespace-nowrap">{formatDate(row.expenseDate)}</TableCell>
+                    <TableCell className="whitespace-nowrap">{formatDate(row.date)}</TableCell>
                     <TableCell className="max-w-72">
                       <p className="truncate">{row.description || "—"}</p>
                       <DuplicateNote row={row} />
                     </TableCell>
                     <TableCell className="whitespace-nowrap text-right tabular-nums">
-                      {formatCurrency(row.amount)}
+                      <RowAmount row={row} />
                     </TableCell>
                   </>
                 )}
                 <TableCell>
-                  <RowStatusBadge row={row} />
+                  <div className="flex flex-wrap gap-1.5">
+                    <DirectionBadge row={row} />
+                    <RowStatusBadge row={row} />
+                  </div>
                 </TableCell>
                 <TableCell>
                   <RowControls row={row} onChoiceChange={onChoiceChange} />
@@ -741,14 +786,17 @@ function PreviewRows({
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{row.description || "—"}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    แถว {row.line} · {formatDate(row.expenseDate)}
+                    แถว {row.line} · {formatDate(row.date)}
                   </p>
                   <DuplicateNote row={row} />
                 </div>
-                <span className="shrink-0 text-sm font-bold tabular-nums">{formatCurrency(row.amount)}</span>
+                <span className="shrink-0 text-sm font-bold tabular-nums">
+                  <RowAmount row={row} />
+                </span>
               </div>
             )}
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <DirectionBadge row={row} />
               <RowStatusBadge row={row} />
               <RowControls row={row} onChoiceChange={onChoiceChange} className="ml-auto w-full sm:w-auto" />
             </div>

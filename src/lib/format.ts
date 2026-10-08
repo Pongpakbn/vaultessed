@@ -120,22 +120,24 @@ export function getStatusColor(status: ExpenseStatus): string {
   }
 }
 
+const SOURCE_LABELS: Record<ExpenseSource, string> = {
+  web: "เว็บ",
+  discord_text: "Discord (ข้อความ)",
+  discord_receipt: "Discord (สลิป)",
+  line_text: "LINE (ข้อความ)",
+  line_receipt: "LINE (สลิป)",
+  import_csv: "นำเข้า CSV",
+};
+
 /** Thai label for where an expense was recorded from. */
 export function formatSource(source: ExpenseSource): string {
-  switch (source) {
-    case "web":
-      return "เว็บ";
-    case "discord_text":
-      return "Discord (ข้อความ)";
-    case "discord_receipt":
-      return "Discord (สลิป)";
-    case "line_text":
-      return "LINE (ข้อความ)";
-    case "line_receipt":
-      return "LINE (สลิป)";
-    case "import_csv":
-      return "นำเข้า CSV";
-  }
+  return SOURCE_LABELS[source];
+}
+
+/** Thai label for a recording channel stored as free text: incomes.source
+ *  has no CHECK constraint, so an unknown value shows as stored. */
+export function formatSourceLabel(source: string): string {
+  return Object.hasOwn(SOURCE_LABELS, source) ? SOURCE_LABELS[source as ExpenseSource] : source;
 }
 
 /** Weekday names for bill schedules: index 0 = 1 (Monday) … 6 = 7 (Sunday). */

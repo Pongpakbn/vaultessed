@@ -1,7 +1,7 @@
 // The export column layout for each list page, and the browser download.
 
 import { toCsv } from "@/lib/csv";
-import { getStatusLabel, formatSource } from "@/lib/format";
+import { getStatusLabel, formatSource, formatSourceLabel } from "@/lib/format";
 import type { Expense, Income } from "@/types/finance";
 
 export function expensesCsv(expenses: Expense[]): string {
@@ -32,7 +32,7 @@ export function expensesCsv(expenses: Expense[]): string {
 export function incomesCsv(incomes: Income[]): string {
   return toCsv(
     ["วันที่", "ประเภทรายรับ", "จำนวนเงิน", "ช่องทางบันทึก", "หมายเหตุ"],
-    incomes.map((i) => [i.incomeDate, i.incomeType, i.amount, i.source, i.note ?? ""])
+    incomes.map((i) => [i.incomeDate, i.incomeType, i.amount, formatSourceLabel(i.source), i.note ?? ""])
   );
 }
 

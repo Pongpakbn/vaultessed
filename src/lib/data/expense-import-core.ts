@@ -1,25 +1,28 @@
-// CSV expense import — the pure half. A parsed CsvTable goes through
-// three steps, each a plain function the page and the tests share:
+// CSV import — the pure half. Money going out becomes an expense, money
+// coming in an income. A parsed CsvTable goes through three steps, each
+// a plain function the page and the tests share:
 //
 //   guessMapping(headers)                 → ColumnMapping (user may edit)
 //   extractRows(table, mapping, sign, today) → ExtractedRow[]
 //   classifyRows(extracted, existing)     → ImportRow[]
 //
-// Duplicate detection needs the user's expenses around the file's
-// dates; candidateDateRange says which window to fetch once.
+// Duplicate detection needs the user's expenses and incomes around the
+// file's dates; candidateDateRange says which window to fetch once.
 
 import type { CsvTable } from "@/lib/csv";
 import {
   CATEGORIES,
+  INCOME_TYPES,
   MAX_MERCHANT_LENGTH,
+  MAX_NOTE_LENGTH,
   MAX_TRANSACTION_AMOUNT,
   type Category,
+  type IncomeType,
 } from "@/lib/constants";
 import { isRealIsoDate } from "@/lib/dates";
 import { addDaysISO, daysBetweenISO } from "@/lib/finance-calc";
-import type { Expense } from "@/types/finance";
 
-/** Mirrors the row cap in import_expenses (migration 026). */
+/** Mirrors the row cap in import_transactions (migration 027). */
 export const MAX_IMPORT_ROWS = 2000;
 
 // ---------- Column mapping ----------
@@ -172,49 +175,102 @@ export function isCategory(value: string): value is Category {
   return (CATEGORIES as readonly string[]).includes(value);
 }
 
+// ---------- Income type guess ----------
+
+const INCOME_TYPE_KEYWORDS: readonly (readonly [IncomeType, readonly string[]])[] = [
+  ["เงินเดือน", ["เงินเดือน", "salary", "payroll"]],
+  ["โบนัส", ["โบนัส", "bonus"]],
+  ["ดอกเบี้ย/เงินปันผล", ["ดอกเบี้ย", "interest", "เงินปันผล", "dividend"]],
+];
+
+export const FALLBACK_INCOME_TYPE: IncomeType = "อื่น ๆ";
+
+export function guessIncomeType(description: string): IncomeType {
+  const text = description.toLowerCase();
+  const hit = INCOME_TYPE_KEYWORDS.find(([, words]) => words.some((w) => text.includes(w)));
+  return hit ? hit[0] : FALLBACK_INCOME_TYPE;
+}
+
+export function isIncomeType(value: string): value is IncomeType {
+  return (INCOME_TYPES as readonly string[]).includes(value);
+}
+
 // ---------- Rows ----------
 
-/** One file row that reads as an expense. `hashKey` is what
- *  import_hash is computed from. */
+/** Money out of the account is an expense, money in an income. */
+export type Direction = "expense" | "income";
+
+/** What a row is recorded as: an expense in a category, or an income
+ *  of a type. */
+export type Classification =
+  | { direction: "expense"; category: Category }
+  | { direction: "income"; incomeType: IncomeType };
+
+/** One file row to import. `hashKey` is what import_hash is computed
+ *  from. */
 export type Candidate = {
   /** 1-based data row number in the file (header excluded). */
   line: number;
-  expenseDate: string;
+  date: string;
   amount: number;
   description: string;
   hashKey: string;
-};
+} & Classification;
 
 export type ExtractedRow =
   | ({ kind: "candidate" } & Candidate)
   | {
       kind: "skipped";
       line: number;
-      reason: "income" | "zero";
-      expenseDate: string;
+      reason: "zero";
+      date: string;
       amount: number;
       description: string;
     }
   | { kind: "invalid"; line: number; reason: string; text: string };
 
-/** An existing expense a file row could be a copy of. */
-export type ExistingExpense = Pick<
-  Expense,
-  "id" | "amount" | "expenseDate" | "merchantName" | "source"
->;
+/** A recorded expense or income a file row could be a copy of. */
+export type ExistingTransaction = {
+  id: string;
+  direction: Direction;
+  amount: number;
+  date: string;
+  /** The merchant of an expense, the type of an income. */
+  label: string | null;
+  source: string;
+};
 
 /** What the user decides per row: whether to import it, and as what. */
-export type RowChoice = { include: boolean; category: string };
+export type RowChoice = { include: boolean } & Classification;
 
 export type ImportRow =
-  | ({ kind: "ready" } & Candidate & RowChoice)
-  | ({ kind: "duplicate"; match: ExistingExpense } & Candidate & RowChoice)
+  | ({ kind: "ready"; include: boolean } & Candidate)
+  | ({ kind: "duplicate"; include: boolean; match: ExistingTransaction } & Candidate)
   | Extract<ExtractedRow, { kind: "skipped" | "invalid" }>;
 
 export type IncludableRow = Extract<ImportRow, { kind: "ready" | "duplicate" }>;
 
 export function isIncludable(row: ImportRow): row is IncludableRow {
   return row.kind === "ready" || row.kind === "duplicate";
+}
+
+export function choiceOf(row: IncludableRow): RowChoice {
+  return row.direction === "expense"
+    ? { include: row.include, direction: "expense", category: row.category }
+    : { include: row.include, direction: "income", incomeType: row.incomeType };
+}
+
+/** The row with the user's choice applied. A choice made for the other
+ *  direction (the mapping changed since) is ignored. */
+export function withChoice(row: ImportRow, choice: RowChoice | undefined): ImportRow {
+  if (!choice || !isIncludable(row)) return row;
+  if (row.direction === "expense" && choice.direction === "expense") {
+    return { ...row, include: choice.include, category: choice.category };
+  }
+  if (row.direction === "income" && choice.direction === "income") {
+    return { ...row, include: choice.include, incomeType: choice.incomeType };
+  }
+  return row;
 }
 
 function normalizeDescription(text: string): string {
@@ -225,9 +281,9 @@ function cell(row: string[], index: number | null): string {
   return index === null ? "" : (row[index] ?? "").trim();
 }
 
-/** Turns file rows into expense candidates, incomes/zeros to skip, and
- *  rows that cannot be read. `today` (YYYY-MM-DD, Bangkok) bounds the
- *  date the same way import_expenses does. */
+/** Turns file rows into expense and income candidates, zero rows to
+ *  skip, and rows that cannot be read. `today` (YYYY-MM-DD, Bangkok)
+ *  bounds the date the same way import_transactions does. */
 export function extractRows(
   table: CsvTable,
   mapping: ColumnMapping,
@@ -247,9 +303,9 @@ export function extractRows(
       text: row.join(" · "),
     });
 
-    const expenseDate = parseDate(cell(row, mapping.date));
-    if (!expenseDate) return invalid("อ่านวันที่ไม่ได้");
-    if (expenseDate < "2000-01-01" || expenseDate > latest) {
+    const date = parseDate(cell(row, mapping.date));
+    if (!date) return invalid("อ่านวันที่ไม่ได้");
+    if (date < "2000-01-01" || date > latest) {
       return invalid("วันที่อยู่นอกช่วงที่นำเข้าได้");
     }
 
@@ -269,85 +325,90 @@ export function extractRows(
     }
 
     const amount = Math.abs(outgoing);
-    if (outgoing === 0) {
-      return { kind: "skipped", line, reason: "zero", expenseDate, amount, description };
-    }
-    if (outgoing < 0) {
-      return { kind: "skipped", line, reason: "income", expenseDate, amount, description };
+    if (amount === 0) {
+      return { kind: "skipped", line, reason: "zero", date, amount, description };
     }
     if (amount > MAX_TRANSACTION_AMOUNT) return invalid("จำนวนเงินสูงเกินไป");
     if (Math.round(amount * 100) / 100 !== amount) {
       return invalid("จำนวนเงินมีทศนิยมเกิน 2 ตำแหน่ง");
     }
 
-    const triple = `${expenseDate}|${amount.toFixed(2)}|${description.toLowerCase()}`;
-    const n = occurrences.get(triple) ?? 0;
-    occurrences.set(triple, n + 1);
+    // Expense keys keep the format files were first imported with, so
+    // those files stay idempotent; income keys get a prefix and so their
+    // own occurrence count.
+    const direction: Direction = outgoing > 0 ? "expense" : "income";
+    const key = `${direction === "income" ? "income|" : ""}${date}|${amount.toFixed(2)}|${description.toLowerCase()}`;
+    const n = occurrences.get(key) ?? 0;
+    occurrences.set(key, n + 1);
+    const base = { kind: "candidate" as const, line, date, amount, hashKey: `${key}|${n}` };
 
-    return {
-      kind: "candidate",
-      line,
-      expenseDate,
-      amount,
-      description: description.slice(0, MAX_MERCHANT_LENGTH),
-      hashKey: `${triple}|${n}`,
-    };
+    return direction === "expense"
+      ? {
+          ...base,
+          direction,
+          description: description.slice(0, MAX_MERCHANT_LENGTH),
+          category: guessCategory(description),
+        }
+      : {
+          ...base,
+          direction,
+          description: description.slice(0, MAX_NOTE_LENGTH),
+          incomeType: guessIncomeType(description),
+        };
   });
 }
 
-/** The window of existing expenses to fetch for duplicate detection:
- *  earliest candidate − 1 day through latest + 1 day, or null when the
- *  file has no candidates. */
+/** The window of existing expenses and incomes to fetch for duplicate
+ *  detection: earliest candidate − 1 day through latest + 1 day, or null
+ *  when the file has no candidates. */
 export function candidateDateRange(rows: ExtractedRow[]): { from: string; to: string } | null {
-  const dates = rows.flatMap((r) => (r.kind === "candidate" ? [r.expenseDate] : [])).sort();
+  const dates = rows.flatMap((r) => (r.kind === "candidate" ? [r.date] : [])).sort();
   if (dates.length === 0) return null;
   return { from: addDaysISO(dates[0], -1), to: addDaysISO(dates[dates.length - 1], 1) };
 }
 
 /**
- * Marks each candidate ready or duplicate. A duplicate is an existing,
- * non-cancelled expense with the same amount dated within ±1 day.
- * Matching is one-to-one: an existing expense absorbs at most one file
- * row, so two identical coffees against one recorded coffee leave the
- * second ready. A same-day match is preferred over a neighbouring day.
+ * Marks each candidate ready or duplicate. A duplicate is an existing
+ * record of the same direction (a non-cancelled expense, or an income)
+ * with the same amount dated within ±1 day. Matching is one-to-one: an
+ * existing record absorbs at most one file row, so two identical
+ * coffees against one recorded coffee leave the second ready. A
+ * same-day match is preferred over a neighbouring day.
  */
-export function classifyRows(rows: ExtractedRow[], existing: ExistingExpense[]): ImportRow[] {
+export function classifyRows(rows: ExtractedRow[], existing: ExistingTransaction[]): ImportRow[] {
   const unused = [...existing];
   return rows.map((row): ImportRow => {
     if (row.kind !== "candidate") return row;
-    const candidate: Candidate = {
-      line: row.line,
-      expenseDate: row.expenseDate,
-      amount: row.amount,
-      description: row.description,
-      hashKey: row.hashKey,
-    };
-    const category = guessCategory(row.description);
 
     let best = -1;
     let bestGap = Infinity;
     unused.forEach((e, i) => {
-      if (e.amount !== row.amount) return;
-      const gap = Math.abs(daysBetweenISO(e.expenseDate, row.expenseDate));
+      if (e.direction !== row.direction || e.amount !== row.amount) return;
+      const gap = Math.abs(daysBetweenISO(e.date, row.date));
       if (gap <= 1 && gap < bestGap) {
         best = i;
         bestGap = gap;
       }
     });
-    if (best === -1) return { kind: "ready", ...candidate, include: true, category };
+    if (best === -1) return { ...row, kind: "ready", include: true };
     const [match] = unused.splice(best, 1);
-    return { kind: "duplicate", ...candidate, match, include: false, category };
+    return { ...row, kind: "duplicate", match, include: false };
   });
 }
 
-export type ImportSummary = { included: number; duplicates: number; skipped: number };
+export type ImportSummary = {
+  /** Ticked rows per direction. */
+  included: Record<Direction, number>;
+  duplicates: number;
+  /** Zero and unreadable rows. */
+  skipped: number;
+};
 
-/** Counts for "จะนำเข้า N รายการ · ซ้ำ M · ข้าม K"; skipped covers
- *  incomes, zero rows and unreadable rows. */
+/** Counts for "จะนำเข้า รายจ่าย N · รายรับ M · ซ้ำ D · ข้าม K". */
 export function summarize(rows: ImportRow[]): ImportSummary {
-  const summary: ImportSummary = { included: 0, duplicates: 0, skipped: 0 };
+  const summary: ImportSummary = { included: { expense: 0, income: 0 }, duplicates: 0, skipped: 0 };
   for (const row of rows) {
-    if (isIncludable(row) && row.include) summary.included++;
+    if (isIncludable(row) && row.include) summary.included[row.direction]++;
     if (row.kind === "duplicate") summary.duplicates++;
     if (row.kind === "skipped" || row.kind === "invalid") summary.skipped++;
   }
