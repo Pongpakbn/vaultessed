@@ -133,6 +133,7 @@ try {
   }
   console.error("FAILED:", error.message);
 } finally {
+  await deleteDriveExpenses().catch((error) => console.warn(`cleanup: ${error.message}`));
   killEdge();
   await new Promise((r) => setTimeout(r, 500));
   try {
@@ -140,6 +141,27 @@ try {
   } catch (error) {
     console.warn(`cleanup: profile dir left behind (${error.code})`);
   }
+}
+
+// Removes the expenses this helper creates (and any an earlier run
+// left behind) as the verify user, so RLS limits the delete to it.
+async function deleteDriveExpenses() {
+  process.loadEnvFile(".env.local");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const auth = await fetch(`${url}/auth/v1/token?grant_type=password`, {
+    method: "POST",
+    headers: { apikey, "Content-Type": "application/json" },
+    body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
+  });
+  if (!auth.ok) throw new Error(`sign-in for cleanup failed (${auth.status})`);
+  const { access_token } = await auth.json();
+  const res = await fetch(`${url}/rest/v1/expenses?merchant_name=eq.verify%20drive`, {
+    method: "DELETE",
+    headers: { apikey, Authorization: `Bearer ${access_token}`, Prefer: "return=representation" },
+  });
+  if (!res.ok) throw new Error(`delete failed (${res.status})`);
+  ok(`cleanup: removed ${(await res.json()).length} "verify drive" expense(s)`);
 }
 
 // On Windows the headless browser detaches from the launcher, so

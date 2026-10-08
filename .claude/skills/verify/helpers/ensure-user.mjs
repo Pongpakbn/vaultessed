@@ -83,6 +83,33 @@ if (!reset.res.ok) {
 await seed(found.id, true);
 console.log(JSON.stringify({ email: EMAIL, password: PASSWORD, userId: found.id, repaired: "password" }));
 
+// Bill helpers and older seeds left copies of the same bill, which
+// inflate the bill totals every check reads. Keep the oldest bill per
+// name and drop the throwaway "verify bill…" rows.
+async function dedupeBills(userId) {
+  const { body: bills } = await j(
+    `${BASE}/rest/v1/recurring_bills?select=id,name&user_id=eq.${userId}&order=created_at.asc`,
+    { headers: adminHeaders }
+  );
+  if (!Array.isArray(bills)) return;
+  const seen = new Set();
+  const drop = bills.filter((bill) => {
+    if (bill.name.startsWith("verify bill") || seen.has(bill.name)) return true;
+    seen.add(bill.name);
+    return false;
+  });
+  if (drop.length === 0) return;
+  const res = await fetch(
+    `${BASE}/rest/v1/recurring_bills?user_id=eq.${userId}&id=in.(${drop.map((b) => b.id).join(",")})`,
+    { method: "DELETE", headers: adminHeaders }
+  );
+  if (!res.ok) {
+    console.error("bill dedupe failed:", res.status, await res.text());
+    process.exit(1);
+  }
+  console.error(`removed ${drop.length} duplicate/throwaway bill(s)`);
+}
+
 // Seed the current Bangkok month once (skips when data exists).
 // Column names mirror the app's own data-layer row types
 // (expenses.merchant_name, incomes.income_type — NOT guessed).
@@ -92,6 +119,7 @@ async function seed(userId) {
     headers: adminHeaders,
     body: JSON.stringify({ display_name: NAME }),
   });
+  await dedupeBills(userId);
 
   const existing = await j(
     `${BASE}/rest/v1/expenses?select=id&user_id=eq.${userId}&limit=1`,
