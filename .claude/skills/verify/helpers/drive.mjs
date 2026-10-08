@@ -146,7 +146,7 @@ try {
 // Removes the expenses this helper creates (and any an earlier run
 // left behind) as the verify user, so RLS limits the delete to it.
 async function deleteDriveExpenses() {
-  process.loadEnvFile(".env.local");
+  process.loadEnvFile(new URL("../../../../.env.local", import.meta.url));
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const auth = await fetch(`${url}/auth/v1/token?grant_type=password`, {
@@ -161,7 +161,7 @@ async function deleteDriveExpenses() {
     headers: { apikey, Authorization: `Bearer ${access_token}`, Prefer: "return=representation" },
   });
   if (!res.ok) throw new Error(`delete failed (${res.status})`);
-  ok(`cleanup: removed ${(await res.json()).length} "verify drive" expense(s)`);
+  console.log(`cleanup: removed ${(await res.json()).length} "verify drive" expense(s)`);
 }
 
 // On Windows the headless browser detaches from the launcher, so

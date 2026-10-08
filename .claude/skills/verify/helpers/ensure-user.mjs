@@ -83,10 +83,12 @@ if (!reset.res.ok) {
 await seed(found.id, true);
 console.log(JSON.stringify({ email: EMAIL, password: PASSWORD, userId: found.id, repaired: "password" }));
 
-// Bill helpers and older seeds left copies of the same bill, which
-// inflate the bill totals every check reads. Keep the oldest bill per
-// name and drop the throwaway "verify bill…" rows.
+// Older seeds left copies of the seed bills, and an old helper left
+// "verify bill…" rows; both inflate the bill totals every check reads.
+// Keep the oldest copy of each seed bill and drop the throwaway rows.
+// Bills other helpers create under their own names are left alone.
 async function dedupeBills(userId) {
+  const SEED_BILLS = new Set(["ค่าเช่าบ้าน", "ค่ามือถือ"]);
   const { body: bills } = await j(
     `${BASE}/rest/v1/recurring_bills?select=id,name&user_id=eq.${userId}&order=created_at.asc`,
     { headers: adminHeaders }
@@ -94,7 +96,9 @@ async function dedupeBills(userId) {
   if (!Array.isArray(bills)) return;
   const seen = new Set();
   const drop = bills.filter((bill) => {
-    if (bill.name.startsWith("verify bill") || seen.has(bill.name)) return true;
+    if (bill.name.startsWith("verify bill")) return true;
+    if (!SEED_BILLS.has(bill.name)) return false;
+    if (seen.has(bill.name)) return true;
     seen.add(bill.name);
     return false;
   });

@@ -17,6 +17,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 
 import { ensureProfile } from "@/lib/data/profiles";
@@ -41,6 +42,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = getSupabaseBrowserClient();
+  const router = useRouter();
   const [ready, setReady] = useState(!isSupabaseConfigured);
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -88,6 +90,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         if (event === "SIGNED_OUT") {
           setProfile(null);
+          // Signed out elsewhere (another tab, a revoked refresh token).
+          // Nav pages are prefetched and render from the router cache
+          // without reaching the proxy, so redirect here instead.
+          router.replace("/login");
+          router.refresh();
         }
       }
     );
@@ -96,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       cancelled = true;
       subscription.subscription.unsubscribe();
     };
-  }, [supabase, loadProfile]);
+  }, [supabase, loadProfile, router]);
 
   const refreshProfile = useCallback(async () => {
     if (user) await loadProfile();
