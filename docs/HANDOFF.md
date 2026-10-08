@@ -5,7 +5,7 @@
 ## สถานะตอนนี้
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
-- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–026** ครบ (local = remote) · ถัดไปคือ `027_…`
+- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–026** แล้ว · **027 (`027_csv_import_incomes.sql`) ยังไม่รัน ต้องรันก่อน push** · **028 (ลบ `import_expenses`) รันหลัง deploy เสร็จ** · ถัดไปคือ `029_…`
 - **Vercel functions:** region `sin1` (`vercel.json`) live แล้ว (`X-Vercel-Id: sin1::sin1::…`) · function ที่อุ่นแล้วตอบ median 173 ms (10 ครั้ง, 163–341) จากเดิม 370–510 ms ที่ `iad1` · `/login` ตอนนี้ ~180 ms (เดิม CDN cache 145 ms, เสียไปเพราะ CSP nonce)
 - **LINE:** webhook `https://vaultessed.vercel.app/api/line/webhook` · Rich Menu เดียวใน channel `richmenu-7b76ed82985f5a0cf05313da397ebf1e`
 - **LINE reply:** ทุกข้อความเป็น Flex card (`2e9a085`) · `LineMessage` ไม่มี type `text` แล้ว ข้อความสั้น/error ใช้ `noticeMessage` ใน `src/lib/line/messages.ts`
@@ -15,7 +15,9 @@
 
 ## งานที่เหลือ (Claude ทำต่อได้)
 
-- **Import ต่อยอด (ถ้าต้องการ):** นำเข้ารายรับ (ตอนนี้แถวฝากถูกข้าม) · XLSX · ช่อง input ไฟล์ยังแสดงข้อความอังกฤษของเบราว์เซอร์ ("Choose File")
+- **หลังผู้ใช้รัน 027 และ deploy:** `RLS_TEST=1 npx vitest run src/lib/data/rls-isolation` (เคสรายรับใหม่) และ `node .claude/skills/verify/helpers/drive-csv.mjs --import` (คาด: นำเข้าแล้ว รายจ่าย 2 · รายรับ 1 → นำเข้าซ้ำได้ 0 → ยกเลิกแล้วรายรับหายจาก /incomes) · ยังไม่เคยรัน
+
+- **Import ต่อยอด (ถ้าต้องการ):** XLSX · เดาประเภทรายรับได้แค่ เงินเดือน/โบนัส/ดอกเบี้ย (ฟรีแลนซ์ ขายของ ต้องเลือกเอง) · ช่อง input ไฟล์ยังแสดงข้อความอังกฤษของเบราว์เซอร์ ("Choose File")
 - **401 ของ `profiles` หลัง login (แก้อาการแล้ว `135c2e4`, ยังไม่รู้ต้นเหตุ):** retry 2 รอบ + ผู้ใช้ที่ login แล้วไม่เห็นชื่อ demo อีก · ต้นเหตุเป็น JWT ที่ Supabase ปฏิเสธ (anon/publishable key ได้ 200, cookie ก้อนเดียว, ทำซ้ำไม่ได้ใน ~180 ครั้ง) · ดูได้จาก API logs ถ้า token มีสิทธิ์ `analytics_logs_read` · ถ้าเจออีก `drive-pages.mjs` จะพิมพ์ body + role ของ 4xx ให้
 - **Helper ของ verify เปิด/ปิด Edge ซ้ำกันทุกไฟล์** — ย้ายไป module เดียวถ้าต้องแก้ teardown อีก
 
