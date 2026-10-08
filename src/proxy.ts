@@ -26,6 +26,7 @@ const PROTECTED_PREFIXES = [
   "/bills",
   "/budgets",
   "/settings",
+  "/design-system",
 ];
 
 /** Pages meant only for signed-out users. */

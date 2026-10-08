@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
+import { ALIASES, RAMPS } from "@/components/design-system/registry";
+
 const read = (file: string) =>
   readFileSync(path.resolve(__dirname, "..", file), "utf8");
 
@@ -127,5 +129,16 @@ describe("hexes that mirror a token", () => {
   it.each(Object.entries(FLEX_TOKENS))("LINE FLEX.%s = %s", (key, token) => {
     const hex = flex.match(new RegExp(`\\b${key}: "(#[0-9A-Fa-f]{6})"`))?.[1];
     expect(hex?.toLowerCase()).toBe(resolve(token));
+  });
+});
+
+describe("design-system specimen registry", () => {
+  it("lists exactly the color tokens in colors.css", () => {
+    const declared = [...rootDeclarations(read("styles/tokens/colors.css")).keys()];
+    const listed = [
+      ...RAMPS.flatMap((ramp) => ramp.steps.map((step) => `--${ramp.name}-${step}`)),
+      ...Object.values(ALIASES).flat(),
+    ];
+    expect(listed.sort()).toEqual(declared.sort());
   });
 });
