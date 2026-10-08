@@ -166,11 +166,16 @@ describe.skipIf(!enabled)("RLS isolation (live database)", () => {
     expect(asA.data).toMatchObject({ user_id: a.id, source: "web", status: "confirmed" });
   });
 
-  describe("CSV import (migration 026)", () => {
-    const importRows = [
-      { expense_date: "2026-10-01", amount: 55, merchant_name: "rls coffee", category: "อาหาร", import_hash: randomBytes(32).toString("hex") },
-      { expense_date: "2026-10-02", amount: 80, merchant_name: "rls taxi", category: "เดินทาง", import_hash: randomBytes(32).toString("hex") },
+  describe("CSV import (migrations 026, 027)", () => {
+    const hash = () => randomBytes(32).toString("hex");
+    const expenseRows = [
+      { expense_date: "2026-10-01", amount: 55, merchant_name: "rls coffee", category: "อาหาร", import_hash: hash() },
+      { expense_date: "2026-10-02", amount: 80, merchant_name: "rls taxi", category: "เดินทาง", import_hash: hash() },
     ];
+    const incomeRows = [
+      { income_date: "2026-10-03", amount: 15000, income_type: "เงินเดือน", note: "rls salary", import_hash: hash() },
+    ];
+    const importArgs = { p_file_name: "rls.csv", p_expenses: expenseRows, p_incomes: incomeRows };
     let batchOfA: string;
 
     async function batchExpenses(batchId: string) {
@@ -178,39 +183,56 @@ describe.skipIf(!enabled)("RLS isolation (live database)", () => {
       return data ?? [];
     }
 
+    async function batchIncomes(batchId: string) {
+      const { data } = await admin.from("incomes").select("user_id, source, income_type, note").eq("import_batch_id", batchId);
+      return data ?? [];
+    }
+
     beforeAll(async () => {
-      const { data, error } = await a.client.rpc("import_expenses", { p_file_name: "rls.csv", p_rows: importRows });
+      const { data, error } = await a.client.rpc("import_transactions", importArgs);
       if (error) throw new Error(`import as A: ${error.message}`);
-      expect(data).toMatchObject({ inserted: 2, skipped: 0 });
+      expect(data).toMatchObject({ expenses_inserted: 2, incomes_inserted: 1, skipped: 0 });
       batchOfA = (data as { batch_id: string }).batch_id;
     });
 
-    it("A's import writes A's confirmed import_csv rows", async () => {
+    it("A's import writes A's confirmed import_csv expenses and incomes", async () => {
       const rows = await batchExpenses(batchOfA);
       expect(rows).toHaveLength(2);
       for (const row of rows) expect(row).toEqual({ user_id: a.id, source: "import_csv", status: "confirmed" });
+      expect(await batchIncomes(batchOfA)).toEqual([
+        { user_id: a.id, source: "import_csv", income_type: "เงินเดือน", note: "rls salary" },
+      ]);
       const { data } = await admin.from("import_batches").select("user_id, row_count").eq("id", batchOfA).single();
-      expect(data).toEqual({ user_id: a.id, row_count: 2 });
+      expect(data).toEqual({ user_id: a.id, row_count: 3 });
     });
 
     it("re-importing the same rows is a no-op and keeps no empty batch", async () => {
-      const { data, error } = await a.client.rpc("import_expenses", { p_file_name: "rls.csv", p_rows: importRows });
+      const { data, error } = await a.client.rpc("import_transactions", importArgs);
       expect(error).toBeNull();
-      expect(data).toEqual({ batch_id: null, inserted: 0, skipped: 2 });
+      expect(data).toEqual({ batch_id: null, expenses_inserted: 0, incomes_inserted: 0, skipped: 3 });
     });
 
-    it("rejects a row with a non-positive amount", async () => {
-      const { error } = await a.client.rpc("import_expenses", {
-        p_file_name: "bad.csv",
-        p_rows: [{ ...importRows[0], amount: 0, import_hash: randomBytes(32).toString("hex") }],
-      });
+    it.each([
+      ["an expense with a non-positive amount", { p_expenses: [{ ...expenseRows[0], amount: 0, import_hash: hash() }], p_incomes: [] }],
+      ["an income without a type", { p_expenses: [], p_incomes: [{ ...incomeRows[0], income_type: " ", import_hash: hash() }] }],
+      ["an income with a note over 200 characters", { p_expenses: [], p_incomes: [{ ...incomeRows[0], note: "x".repeat(201), import_hash: hash() }] }],
+    ])("rejects %s", async (_, rows) => {
+      const { error } = await a.client.rpc("import_transactions", { p_file_name: "bad.csv", ...rows });
       expect(error?.message).toContain("invalid_row");
     });
 
-    it("B cannot read A's batch", async () => {
+    it("rejects an empty import", async () => {
+      const { error } = await a.client.rpc("import_transactions", { p_file_name: "x.csv", p_expenses: [], p_incomes: [] });
+      expect(error?.message).toContain("invalid_row_count");
+    });
+
+    it("B cannot read A's batch or its incomes", async () => {
       const { data, error } = await b.client.from("import_batches").select("id").eq("id", batchOfA);
       expect(error).toBeNull();
       expect(data).toEqual([]);
+      const incomes = await b.client.from("incomes").select("id").eq("import_batch_id", batchOfA);
+      expect(incomes.error).toBeNull();
+      expect(incomes.data).toEqual([]);
     });
 
     it("B cannot delete (undo) A's batch", async () => {
@@ -218,6 +240,7 @@ describe.skipIf(!enabled)("RLS isolation (live database)", () => {
       const { data } = await admin.from("import_batches").select("id").eq("id", batchOfA);
       expect(data).toHaveLength(1);
       expect(await batchExpenses(batchOfA)).toHaveLength(2);
+      expect(await batchIncomes(batchOfA)).toHaveLength(1);
     });
 
     it("nobody inserts a batch directly, not even for themselves", async () => {
@@ -232,27 +255,36 @@ describe.skipIf(!enabled)("RLS isolation (live database)", () => {
       expect(error?.code).toBe("23503");
     });
 
+    it("B cannot attach an income to A's batch", async () => {
+      const { error } = await b.client
+        .from("incomes")
+        .insert({ ...OWNED_ROWS.incomes(b.id), import_batch_id: batchOfA });
+      expect(error?.code).toBe("23503");
+    });
+
     it("B calling the RPC with A's rows writes only B's own rows", async () => {
-      const { data, error } = await b.client.rpc("import_expenses", { p_file_name: "rls.csv", p_rows: importRows });
+      const { data, error } = await b.client.rpc("import_transactions", importArgs);
       expect(error).toBeNull();
       const batchOfB = (data as { batch_id: string }).batch_id;
-      const rows = await batchExpenses(batchOfB);
-      expect(rows).toHaveLength(2);
+      const rows = [...(await batchExpenses(batchOfB)), ...(await batchIncomes(batchOfB))];
+      expect(rows).toHaveLength(3);
       for (const row of rows) expect(row.user_id).toBe(b.id);
       expect(await batchExpenses(batchOfA)).toHaveLength(2);
+      expect(await batchIncomes(batchOfA)).toHaveLength(1);
     });
 
     it("signed-out callers cannot import", async () => {
       const anon = createClient(url, anonKey, noSession);
-      const { error } = await anon.rpc("import_expenses", { p_file_name: "x.csv", p_rows: importRows });
+      const { error } = await anon.rpc("import_transactions", importArgs);
       expect(error?.code).toBe("42501");
     });
 
-    it("A's undo deletes the batch and its expenses", async () => {
+    it("A's undo deletes the batch, its expenses and its incomes", async () => {
       const { data, error } = await a.client.from("import_batches").delete().eq("id", batchOfA).select("id");
       expect(error).toBeNull();
       expect(data).toHaveLength(1);
       expect(await batchExpenses(batchOfA)).toEqual([]);
+      expect(await batchIncomes(batchOfA)).toEqual([]);
     });
   });
 
