@@ -117,6 +117,7 @@ const VALID_SOURCES: readonly ExpenseSource[] = [
   "discord_receipt",
   "line_text",
   "line_receipt",
+  "import_csv",
 ];
 const VALID_STATUSES: readonly ExpenseStatus[] = [
   "pending",

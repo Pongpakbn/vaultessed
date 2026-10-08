@@ -117,6 +117,8 @@ export function formatSource(source: ExpenseSource): string {
       return "LINE (ข้อความ)";
     case "line_receipt":
       return "LINE (สลิป)";
+    case "import_csv":
+      return "นำเข้า CSV";
   }
 }
 
