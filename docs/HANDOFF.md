@@ -16,7 +16,7 @@
 ## งานที่เหลือ (Claude ทำต่อได้)
 
 - **Import ต่อยอด (ถ้าต้องการ):** นำเข้ารายรับ (ตอนนี้แถวฝากถูกข้าม) · XLSX · ช่อง input ไฟล์ยังแสดงข้อความอังกฤษของเบราว์เซอร์ ("Choose File")
-- **`GET /rest/v1/profiles` ได้ 401 ทันทีหลัง login บางครั้ง** (เจอ 2 จาก ~10 รอบของ `drive-pages.mjs`, ทั้ง dev และ production build, ก่อนและหลัง merge design) · น่าจะเป็น `ensureProfile` ใน `AuthProvider` ยิงก่อน session พร้อม (เดา ยังไม่ได้ trace) · หน้ายังขึ้นปกติ
+- **401 ของ `profiles` หลัง login (แก้อาการแล้ว `135c2e4`, ยังไม่รู้ต้นเหตุ):** retry 2 รอบ + ผู้ใช้ที่ login แล้วไม่เห็นชื่อ demo อีก · ต้นเหตุเป็น JWT ที่ Supabase ปฏิเสธ (anon/publishable key ได้ 200, cookie ก้อนเดียว, ทำซ้ำไม่ได้ใน ~180 ครั้ง) · ดูได้จาก API logs ถ้า token มีสิทธิ์ `analytics_logs_read` · ถ้าเจออีก `drive-pages.mjs` จะพิมพ์ body + role ของ 4xx ให้
 - **Helper ของ verify เปิด/ปิด Edge ซ้ำกันทุกไฟล์** — ย้ายไป module เดียวถ้าต้องแก้ teardown อีก
 
 ## รอผู้ใช้ทำเอง (Claude ทำแทนไม่ได้)
