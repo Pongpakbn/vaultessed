@@ -28,6 +28,22 @@ export function formatCurrency(amount: number): string {
   })}`;
 }
 
+export type AmountSign = "+" | "−" | "";
+
+/**
+ * Screen-reader text for a signed amount, e.g. ("−", 120) -> "ลบ 120 บาท".
+ * Readers skip or mispronounce "−฿", so the visible text is hidden
+ * from them and this is read instead.
+ */
+export function spokenAmount(sign: AmountSign, amount: number): string {
+  const minus = sign === "−" || (sign === "" && amount < 0);
+  const prefix = minus ? "ลบ " : sign === "+" ? "บวก " : "";
+  const digits = Math.abs(amount).toLocaleString("en-US", {
+    maximumFractionDigits: 2,
+  });
+  return `${prefix}${digits} บาท`;
+}
+
 /**
  * Formats a date in Thai, e.g. "2026-09-15" -> "15 ก.ย. 2569".
  * Date-only strings are parsed manually so the result never shifts

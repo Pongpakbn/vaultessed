@@ -9,7 +9,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { SignedAmount } from "@/components/shared/signed-amount";
+import { formatDate } from "@/lib/format";
 import type { Income } from "@/types/finance";
 
 /**
@@ -47,7 +48,7 @@ export function IncomeTable({
                 </TableCell>
                 <TableCell className="font-medium">{income.incomeType}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-success-strong">
-                  +{formatCurrency(income.amount)}
+                  <SignedAmount sign="+" amount={income.amount} />
                 </TableCell>
                 <TableCell className="max-w-55 truncate text-muted-foreground">
                   {income.note ?? (
@@ -83,7 +84,7 @@ export function IncomeTable({
                 </p>
               </div>
               <span className="shrink-0 text-sm font-bold tabular-nums text-success-strong">
-                +{formatCurrency(income.amount)}
+                <SignedAmount sign="+" amount={income.amount} />
               </span>
             </div>
 

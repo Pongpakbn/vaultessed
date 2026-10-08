@@ -4,7 +4,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
-import { formatCategory, formatCurrency, formatDate, formatSource } from "@/lib/format";
+import { SignedAmount } from "@/components/shared/signed-amount";
+import { formatCategory, formatDate, formatSource } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Expense } from "@/types/finance";
 
@@ -54,7 +55,7 @@ export function PendingExpenses({
                     </p>
                   </div>
                   <span className="shrink-0 text-sm font-bold tabular-nums text-danger">
-                    −{formatCurrency(expense.amount)}
+                    <SignedAmount sign="−" amount={expense.amount} />
                   </span>
                 </div>
 

@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
 
-import { formatBillSchedule, formatDueIn } from "./format";
+import { formatBillSchedule, formatDueIn, spokenAmount } from "./format";
+
+describe("spokenAmount", () => {
+  it("reads the sign as a word and the currency as บาท", () => {
+    expect(spokenAmount("−", 120)).toBe("ลบ 120 บาท");
+    expect(spokenAmount("+", 1250.5)).toBe("บวก 1,250.5 บาท");
+    expect(spokenAmount("", 99.99)).toBe("99.99 บาท");
+  });
+
+  it("reads an unsigned negative amount as ลบ without a doubled minus", () => {
+    expect(spokenAmount("", -500)).toBe("ลบ 500 บาท");
+  });
+});
 
 describe("formatDueIn", () => {
   it("says overdue, today, tomorrow or days left", () => {

@@ -11,9 +11,9 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import {
   formatCategory,
-  formatCurrency,
   formatDate,
   formatSource,
 } from "@/lib/format";
@@ -71,7 +71,7 @@ export function ExpenseTable({
                       expense.status === "cancelled" && "line-through"
                     )}
                   >
-                    −{formatCurrency(expense.amount)}
+                    <SignedAmount sign="−" amount={expense.amount} />
                   </span>
                 </TableCell>
                 <TableCell className="hidden whitespace-nowrap xl:table-cell">
@@ -126,7 +126,7 @@ export function ExpenseTable({
                   expense.status === "cancelled" && "line-through"
                 )}
               >
-                −{formatCurrency(expense.amount)}
+                <SignedAmount sign="−" amount={expense.amount} />
               </span>
             </div>
 

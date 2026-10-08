@@ -12,6 +12,7 @@ import { CheckCircle2, PiggyBank, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -34,7 +35,7 @@ import {
 } from "@/lib/data/financial-settings";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, type AmountSign } from "@/lib/format";
 import {
   describeError,
   getSupabaseBrowserClient,
@@ -555,15 +556,14 @@ function Row({
 }: {
   label: string;
   amount: number;
-  sign?: string;
+  sign?: AmountSign;
   tone?: string;
 }) {
   return (
     <div className="flex items-center justify-between text-sm">
       <span className="text-muted-foreground">{label}</span>
       <span className={`font-medium tabular-nums ${tone}`}>
-        {sign}
-        {formatCurrency(amount)}
+        <SignedAmount sign={sign} amount={amount} />
       </span>
     </div>
   );

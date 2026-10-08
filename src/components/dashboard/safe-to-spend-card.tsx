@@ -15,6 +15,7 @@ import {
   Settings2,
 } from "lucide-react";
 
+import { SignedAmount } from "@/components/shared/signed-amount";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -237,8 +238,10 @@ function BreakdownItem({
           negative && "text-danger"
         )}
       >
-        {negative ? "−" : positive ? "+" : ""}
-        {formatCurrency(amount)}
+        <SignedAmount
+          sign={negative ? "−" : positive ? "+" : ""}
+          amount={amount}
+        />
       </p>
     </div>
   );

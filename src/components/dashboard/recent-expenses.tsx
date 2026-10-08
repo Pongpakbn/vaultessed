@@ -3,8 +3,9 @@ import { ArrowRight, Inbox } from "lucide-react";
 
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { formatCategory, formatCurrency, formatDate } from "@/lib/format";
+import { formatCategory, formatDate } from "@/lib/format";
 import { EmptyState } from "@/components/shared/empty-state";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import { cn } from "@/lib/utils";
 import type { Expense } from "@/types/finance";
 
@@ -51,7 +52,7 @@ export function RecentExpenses({
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
                   <span className="text-sm font-bold tabular-nums text-danger">
-                    −{formatCurrency(expense.amount)}
+                    <SignedAmount sign="−" amount={expense.amount} />
                   </span>
                   <ExpenseStatusBadge status={expense.status} />
                 </div>
