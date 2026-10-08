@@ -203,11 +203,12 @@ export type ExistingExpense = Pick<
   "id" | "amount" | "expenseDate" | "merchantName" | "source"
 >;
 
-type Choice = { include: boolean; category: string };
+/** What the user decides per row: whether to import it, and as what. */
+export type RowChoice = { include: boolean; category: string };
 
 export type ImportRow =
-  | ({ kind: "ready" } & Candidate & Choice)
-  | ({ kind: "duplicate"; match: ExistingExpense } & Candidate & Choice)
+  | ({ kind: "ready" } & Candidate & RowChoice)
+  | ({ kind: "duplicate"; match: ExistingExpense } & Candidate & RowChoice)
   | Extract<ExtractedRow, { kind: "skipped" | "invalid" }>;
 
 export type IncludableRow = Extract<ImportRow, { kind: "ready" | "duplicate" }>;
