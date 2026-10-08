@@ -7,7 +7,8 @@ export type ExpenseSource =
   | "discord_text"
   | "discord_receipt"
   | "line_text"
-  | "line_receipt";
+  | "line_receipt"
+  | "import_csv";
 
 export type Expense = {
   id: string;

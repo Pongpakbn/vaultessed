@@ -10,7 +10,8 @@
 // readable Thai error; successes show a brief confirmation banner.
 
 import { useMemo, useState } from "react";
-import { Plus, Receipt, SearchX } from "lucide-react";
+import Link from "next/link";
+import { Download, Plus, Receipt, SearchX, Upload } from "lucide-react";
 
 import { ExpenseFilters } from "@/components/expenses/expense-filters";
 import { ExpenseForm } from "@/components/expenses/expense-form";
@@ -32,13 +33,14 @@ import {
   expensesErrorMessage,
   useExpensesSource,
 } from "@/hooks/use-expenses-source";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createExpense,
   deleteExpense,
   updateExpense,
 } from "@/lib/data/expenses";
+import { downloadCsv, expensesCsv } from "@/lib/csv-export";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   expenseInScope,
@@ -136,6 +138,15 @@ export function ExpensesContent({
     switchToReal();
   }
 
+  // Exports what the list shows: the selected month (or every pending
+  // row) narrowed by any active search/category/status filter.
+  function exportCsv() {
+    downloadCsv(
+      `expenses-${scope === "pending" ? "pending" : scope.slice(0, 7)}.csv`,
+      expensesCsv(filtered)
+    );
+  }
+
   function openAddForm() {
     setEditing(null);
     setFormOpen(true);
@@ -219,10 +230,27 @@ export function ExpensesContent({
         title="รายจ่าย"
         description="ดู เพิ่ม และแก้ไขรายการรายจ่ายทั้งหมด"
         action={
-          <Button onClick={openAddForm}>
-            <Plus className="size-4" />
-            เพิ่มรายจ่าย
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="outline"
+              onClick={exportCsv}
+              disabled={status !== "ready" || filtered.length === 0}
+            >
+              <Download className="size-4" />
+              ส่งออก CSV
+            </Button>
+            <Link
+              href="/expenses/import"
+              className={buttonVariants({ variant: "outline" })}
+            >
+              <Upload className="size-4" />
+              นำเข้า CSV
+            </Link>
+            <Button onClick={openAddForm}>
+              <Plus className="size-4" />
+              เพิ่มรายจ่าย
+            </Button>
+          </div>
         }
       />
 
