@@ -48,6 +48,25 @@ function mapRow(row: ProfileRow): Profile {
   };
 }
 
+/**
+ * The profile a user would get from their own account data: the
+ * display_name sent at signup, else the email handle, else the generic
+ * Thai default. Seeds a missing row, and stands in on screen while the
+ * row cannot be read.
+ */
+export function fallbackProfile(
+  user: Pick<User, "id" | "email" | "user_metadata">
+): Profile {
+  const metadataName = user.user_metadata?.display_name;
+  return {
+    id: user.id,
+    displayName:
+      (typeof metadataName === "string" && metadataName.trim()) ||
+      user.email?.split("@")[0] ||
+      "ผู้ใช้",
+  };
+}
+
 // ---------- Context guard ----------
 
 async function requireAuthContext(): Promise<{
@@ -93,13 +112,7 @@ export async function ensureProfile(): Promise<Profile> {
   const existing = await getProfile();
   if (existing) return existing;
 
-  // Fallback name: the display_name sent at signup, else the email
-  // handle, else the generic Thai default.
-  const metadataName = user.user_metadata?.display_name;
-  const fallbackName =
-    (typeof metadataName === "string" && metadataName.trim()) ||
-    user.email?.split("@")[0] ||
-    "ผู้ใช้";
+  const fallbackName = fallbackProfile(user).displayName;
 
   const { data, error } = await supabase
     .from("profiles")

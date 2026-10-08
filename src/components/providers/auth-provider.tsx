@@ -21,6 +21,7 @@ import { useRouter } from "next/navigation";
 import type { User } from "@supabase/supabase-js";
 
 import { ensureProfile } from "@/lib/data/profiles";
+import { withRetries } from "@/lib/retry";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { Profile } from "@/types/finance";
@@ -40,6 +41,8 @@ type AuthContextValue = {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+const PROFILE_RETRY_DELAYS_MS = [500, 2000];
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = getSupabaseBrowserClient();
   const router = useRouter();
@@ -49,11 +52,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadProfile = useCallback(async () => {
     try {
-      // Covers users who signed up before the trigger existed.
-      setProfile(await ensureProfile());
+      // Covers users who signed up before the trigger existed. Retried
+      // because the read right after sign-in has been seen to get a
+      // one-off 401 that the next attempt does not.
+      setProfile(await withRetries(ensureProfile, PROFILE_RETRY_DELAYS_MS));
     } catch (error) {
-      // The app still works with the mock profile fallback — surface
-      // why instead of hiding it.
+      // FinanceProvider shows a name from the user's own account
+      // meanwhile — surface why instead of hiding it.
       console.warn("[auth] โหลดโปรไฟล์ไม่สำเร็จ:", error);
       setProfile(null);
     }

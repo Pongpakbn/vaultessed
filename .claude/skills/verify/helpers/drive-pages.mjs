@@ -28,7 +28,14 @@ try {
   const page = await context.newPage();
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) problems.push(`${page.url()} ${m.text().slice(0, 200)}`); });
   page.on("pageerror", (e) => problems.push(`${page.url()} pageerror ${e.message.slice(0, 200)}`));
-  page.on("response", (r) => { if (r.status() >= 400) problems.push(`${page.url()} HTTP ${r.status()} ${r.request().method()} ${r.url().slice(0, 160)}`); });
+  page.on("response", async (r) => {
+    if (r.status() < 400) return;
+    const auth = r.request().headers()["authorization"] ?? "";
+    let role = "no bearer";
+    try { role = `role=${JSON.parse(Buffer.from(auth.split(".")[1], "base64url").toString()).role}`; } catch {}
+    const body = (await r.text().catch(() => "")).slice(0, 160);
+    problems.push(`${page.url()} HTTP ${r.status()} ${r.request().method()} ${r.url().slice(0, 120)} (${role}) ${body}`);
+  });
 
   const login = await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
   const csp = login.headers()["content-security-policy"] ?? "";

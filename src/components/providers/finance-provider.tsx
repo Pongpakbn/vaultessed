@@ -15,7 +15,10 @@ import {
 } from "react";
 
 import { useAuth } from "@/components/providers/auth-provider";
-import { updateProfileRow as updateOwnProfileRow } from "@/lib/data/profiles";
+import {
+  fallbackProfile,
+  updateProfileRow as updateOwnProfileRow,
+} from "@/lib/data/profiles";
 import { mockProfile } from "@/lib/mock-data";
 import type { Profile } from "@/types/finance";
 
@@ -29,10 +32,15 @@ const FinanceContext = createContext<FinanceContextValue | null>(null);
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
   // Real profile from the signed-in session; the mock profile keeps the
-  // demo (no credentials / signed out) coherent.
+  // demo (no credentials / signed out) coherent. A signed-in user whose
+  // row could not be read sees their own account's name, never the demo.
   const { profile: authProfile, user: authUser, refreshProfile } = useAuth();
   const [demoProfile, setDemoProfile] = useState(mockProfile);
-  const profile = authProfile ?? demoProfile;
+  const accountProfile = useMemo(
+    () => (authUser ? fallbackProfile(authUser) : null),
+    [authUser]
+  );
+  const profile = authProfile ?? accountProfile ?? demoProfile;
 
   const value = useMemo<FinanceContextValue>(
     () => ({
