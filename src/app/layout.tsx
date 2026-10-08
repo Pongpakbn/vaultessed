@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Anuphan, Inter } from "next/font/google";
+import { connection } from "next/server";
 import "./globals.css";
 
 import { APP_NAME } from "@/lib/navigation";
@@ -25,11 +26,14 @@ export const metadata: Metadata = {
     "เว็บแอปจัดการการเงินส่วนตัว: รายรับ รายจ่าย บิลประจำ งบประมาณ และภาพรวมในหน้าเดียว",
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  // The proxy's CSP nonce changes per request, so no page may be
+  // prerendered: a static page's inline scripts would carry no nonce.
+  await connection();
   return (
     <html
       lang="th"

@@ -14,7 +14,8 @@
 
 import { NextResponse, type NextRequest } from "next/server";
 
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { buildCsp, createNonce } from "@/lib/csp";
+import { getSupabaseEnv, isSupabaseConfigured } from "@/lib/supabase/env";
 import { updateSession } from "@/lib/supabase/server";
 
 /** App pages that require a signed-in user. */
@@ -47,7 +48,17 @@ function redirectToLogin(request: NextRequest, pathname: string): NextResponse {
 }
 
 export async function proxy(request: NextRequest) {
-  const { response, user } = await updateSession(request);
+  const csp = buildCsp({
+    nonce: createNonce(),
+    supabaseUrl: getSupabaseEnv()?.url ?? null,
+    isDev: process.env.NODE_ENV === "development",
+  });
+  // Next reads the nonce from the request's CSP header and stamps it
+  // on its own scripts; the browser enforces the response header.
+  const { response, user } = await updateSession(request, {
+    "Content-Security-Policy": csp,
+  });
+  response.headers.set("Content-Security-Policy", csp);
 
   if (!isSupabaseConfigured) {
     if (process.env.NODE_ENV !== "production") return response;
