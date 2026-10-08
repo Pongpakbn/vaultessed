@@ -7,7 +7,9 @@
 
    globals.css maps the aliases onto shadcn slots and Tailwind utilities.
    The ramps share their pinned values with the LINE Flex palette in
-   src/lib/line/messages.ts, so web and chat read as one product. */
+   src/lib/line/messages.ts, so web and chat read as one product.
+   src/styles/tokens.test.ts holds the contrast floors and the LINE and
+   chart sync; rerun it after any edit here. */
 
 :root {
   /* Brand. 500 is the LINE emerald; 600 is the first step that carries

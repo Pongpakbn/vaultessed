@@ -1,64 +1,64 @@
-// Chart color system — the single place every chart gets its colors and
-// shared styling from. Values mirror the design tokens in
-// src/styles/tokens.css (noted inline); the categorical order is validated
-// for CVD separation and contrast with the dataviz palette validator.
-// Do not hardcode these hexes anywhere else.
+// Chart color system: the single place every chart gets its colors and
+// shared styling from. Recharts writes colors into SVG attributes, which
+// can't read CSS variables, so these are hexes. A value marked
+// `= --token` mirrors that token, and src/styles/tokens.test.ts fails when
+// the two drift. Do not hardcode these hexes anywhere else.
 
 import type { BudgetStatus } from "@/lib/finance-calc";
 
-/** Income series — = --success. */
-export const CHART_INCOME = "#16A34A";
-/** Expense series — = --brand-primary (spec: primary or danger). */
-export const CHART_EXPENSE = "#635BFF";
-/** Single-series accent for line/area charts — = --brand-primary. */
-export const CHART_ACCENT = "#635BFF";
+/** Income series. */
+export const CHART_INCOME = "#0E9F6E"; // = --bg-success-strong-default
+/** Expense series, the same coral the LINE bot uses for amounts. */
+export const CHART_EXPENSE = "#E0472F"; // = --coral-500
+/** Single-series accent for line/area charts. */
+export const CHART_ACCENT = "#0E9F6E"; // = --jade-500
 
 /**
  * Categorical palette for identity data (donut slices, multi-series).
- * Fixed order — assign in this order, never cycled or re-sorted by value.
- * Slots 5–6 (sky/pink) sit in the validator's 6–8 CVD band, which is legal
- * only because charts pair them with a 2px surface gap and text labels.
+ * Fixed order: assign in this order, never re-sorted by value. Every slot
+ * also clears the dataviz validator against slot 0, because in a donut the
+ * last slice touches the first. Teal and lime were dropped for sitting too
+ * close to jade.
  */
 export const CHART_CATEGORICAL = [
-  "#635BFF", // indigo (brand)
+  "#0E9F6E", // jade, = --jade-500
   "#C2410C", // orange
-  "#0D9488", // teal
-  "#7C3AED", // violet
   "#0369A1", // sky
-  "#DB2777", // pink
-  "#4D7C0F", // lime
+  "#A16207", // gold
+  "#7C3AED", // violet
+  "#BE185D", // raspberry
 ] as const;
 
-/** Budget usage bars — status colors; always paired with a visible label. */
+/** Budget usage bars: status colors, always paired with a visible label. */
 export const CHART_BUDGET_STATUS: Record<BudgetStatus, string> = {
-  ok: "#16A34A", // = --success
-  warning: "#D97706", // = --warning
-  over: "#DC2626", // = --danger
+  ok: "#0E9F6E", // = --bg-success-strong-default
+  warning: "#D97706", // = --bg-warning-strong-default
+  over: "#E0472F", // = --bg-danger-strong-default
 };
 
-/** Recessive grid lines — = --neutral-border. */
-export const CHART_GRID = "#E2E8F0";
-/** Axis tick ink — = --neutral-text-muted. */
-export const CHART_AXIS_INK = "#64748B";
-/** Bar hover cursor + budget track fill — = --neutral-muted. */
-export const CHART_TRACK = "#F1F5F9";
+/** Recessive grid lines. */
+export const CHART_GRID = "#E5EEE8"; // = --border
+/** Axis tick ink. */
+export const CHART_AXIS_INK = "#4F6B5B"; // = --muted-foreground
+/** Bar hover cursor + budget track fill. */
+export const CHART_TRACK = "#E5EEE8"; // = --muted
 /** Surface color used for the 2px gap ring between donut slices. */
-export const CHART_SURFACE = "#FFFFFF"; // = --neutral-surface
+export const CHART_SURFACE = "#FFFFFF"; // = --card
 
-/** Shared tooltip shell (white card, soft border). */
+/** Shared tooltip shell (white card, soft border, ink-tinted shadow). */
 export const CHART_TOOLTIP_STYLE = {
   backgroundColor: CHART_SURFACE,
   border: `1px solid ${CHART_GRID}`,
   borderRadius: 12,
-  boxShadow: "0 4px 12px rgb(0 55 112 / 0.08)",
+  boxShadow: "0 6px 16px color-mix(in srgb, #14261D 8%, transparent)", // = --neutral-900
   fontSize: 12,
   padding: "8px 12px",
 } as const;
 
-/** Tooltip label (x value) styling — title ink. */
+/** Tooltip label (x value) styling: title ink. */
 export const CHART_TOOLTIP_LABEL = {
-  color: "#0F172A", // = --neutral-text
-  fontWeight: 600,
+  color: "#14261D", // = --foreground
+  fontWeight: 700,
   marginBottom: 4,
 } as const;
 
