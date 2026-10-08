@@ -65,7 +65,7 @@ export function ExpenseTable({
                   )}
                 </TableCell>
                 <TableCell>{formatCategory(expense.category)}</TableCell>
-                <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-danger">
+                <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-danger-strong">
                   <span
                     className={cn(
                       expense.status === "cancelled" && "line-through"
@@ -122,7 +122,7 @@ export function ExpenseTable({
               </div>
               <span
                 className={cn(
-                  "shrink-0 text-sm font-bold tabular-nums text-danger",
+                  "shrink-0 text-sm font-bold tabular-nums text-danger-strong",
                   expense.status === "cancelled" && "line-through"
                 )}
               >

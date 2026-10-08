@@ -54,7 +54,7 @@ export function PendingExpenses({
                       {formatCategory(expense.category)}
                     </p>
                   </div>
-                  <span className="shrink-0 text-sm font-bold tabular-nums text-danger">
+                  <span className="shrink-0 text-sm font-bold tabular-nums text-danger-strong">
                     <SignedAmount sign="−" amount={expense.amount} />
                   </span>
                 </div>

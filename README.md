@@ -6,7 +6,7 @@ Safe-to-Spend และรับข้อมูลผ่าน LINE (ข้อ�
 ## Stack
 
 - **Next.js 16 (App Router)** + React 19 + TypeScript
-- **Tailwind CSS 4** + design tokens ใน `src/styles/tokens.css`
+- **Tailwind CSS 4** + design tokens ใน `src/styles/tokens/` (colors, typography, spacing)
 - **Supabase** (Postgres + Auth + RLS — ทุกตารางกรองตาม `auth.uid()`)
 - **recharts** (โหลดแบบ lazy ต่อกราฟ), **@base-ui/react** primitives
 - **LINE Messaging API** (webhook + push สำหรับแจ้งเตือน), **Discord bot** (อยู่ใน `discord-bot/`)

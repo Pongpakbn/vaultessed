@@ -1,14 +1,17 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "../styles/tokens.css";
+@import "../styles/tokens/colors.css";
+@import "../styles/tokens/typography.css";
+@import "../styles/tokens/spacing.css";
 
 /* Class-based dark variant keeps the ui primitives' `dark:` styles
    dormant while the app is light-only (theme toggle is "เร็ว ๆ นี้"). */
 @custom-variant dark (&:is(.dark *));
 
+/* Layer 3: Tailwind utilities and shadcn slots, resolved from the semantic
+   aliases in tokens/colors.css. Components use only these names. */
 @theme inline {
-  /* shadcn semantic slots — resolved from tokens.css */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -17,9 +20,9 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-primary-dark: var(--brand-primary-dark);
-  --color-primary-press: var(--brand-primary-press);
-  --color-primary-soft: var(--brand-primary-soft);
+  --color-primary-dark: var(--bg-brand-strong-hover);
+  --color-primary-press: var(--bg-brand-strong-press);
+  --color-primary-soft: var(--bg-brand-weak-default);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -30,69 +33,54 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-disabled: var(--bg-neutral-weak-disabled);
+  --color-disabled-foreground: var(--text-neutral-weak-disabled);
 
-  /* Semantic palette — utilities like bg-success-soft / text-danger-strong */
-  --color-success: var(--success);
-  --color-success-soft: var(--success-soft);
-  --color-success-strong: var(--success-strong);
-  --color-warning: var(--warning);
-  --color-warning-soft: var(--warning-soft);
-  --color-warning-strong: var(--warning-strong);
-  --color-danger: var(--danger);
-  --color-danger-soft: var(--danger-soft);
-  --color-danger-strong: var(--danger-strong);
-  --color-info: var(--info);
-  --color-info-soft: var(--info-soft);
-  --color-info-strong: var(--info-strong);
+  /* base: bars, icons, borders (>= 3:1 on white)
+     soft: badge and tinted backgrounds
+     strong: text, on white or on soft (>= 4.5:1) */
+  --color-success: var(--bg-success-strong-default);
+  --color-success-soft: var(--bg-success-weak-default);
+  --color-success-strong: var(--text-success-strong-default);
+  --color-warning: var(--bg-warning-strong-default);
+  --color-warning-soft: var(--bg-warning-weak-default);
+  --color-warning-strong: var(--text-warning-strong-default);
+  --color-danger: var(--bg-danger-strong-default);
+  --color-danger-soft: var(--bg-danger-weak-default);
+  --color-danger-strong: var(--text-danger-strong-default);
+  --color-info: var(--bg-info-strong-default);
+  --color-info-soft: var(--bg-info-weak-default);
+  --color-info-strong: var(--text-info-strong-default);
 
-  /* Typography: Latin+digits → Inter, Thai → DB Heavent */
-  --font-sans: var(--font-inter), var(--font-db-heavent), ui-sans-serif, system-ui,
-    sans-serif;
-  --font-heading: var(--font-inter), var(--font-db-heavent), ui-sans-serif,
-    system-ui, sans-serif;
-
-  /* Radius scale anchored on the token values (card 16px, button 12px) */
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius-card);
-  --radius-2xl: calc(var(--radius-card) * 1.25);
-  --radius-3xl: calc(var(--radius-card) * 1.5);
-  --radius-4xl: calc(var(--radius-card) * 2);
-
-  /* Elevation */
-  --shadow-card: var(--elevation-card);
-  --shadow-emphasis: var(--elevation-emphasis);
-
-  /* Main content container — fluid 100% up to 1440px, centered */
-  --container-page: 90rem;
+  --shadow-card: var(--shadow-sm);
+  --shadow-emphasis: var(--shadow-brand);
 }
 
 :root {
-  --background: var(--neutral-background);
-  --foreground: var(--neutral-text);
-  --card: var(--neutral-surface);
-  --card-foreground: var(--neutral-text);
-  --popover: var(--neutral-surface);
-  --popover-foreground: var(--neutral-text);
-  --primary: var(--brand-primary);
-  --primary-foreground: var(--neutral-surface);
-  --secondary: var(--neutral-muted);
-  --secondary-foreground: var(--neutral-text-secondary);
-  --muted: var(--neutral-muted);
-  --muted-foreground: var(--neutral-text-muted);
-  --accent: var(--brand-primary-soft);
-  --accent-foreground: var(--brand-primary-dark);
-  --destructive: var(--danger);
-  --border: var(--neutral-border);
-  --input: var(--neutral-border);
-  --ring: var(--brand-primary);
-  --radius: var(--radius-base);
+  --background: var(--bg-neutral-canvas-default);
+  --foreground: var(--text-neutral-strong-default);
+  --card: var(--bg-neutral-surface-default);
+  --card-foreground: var(--text-neutral-strong-default);
+  --popover: var(--bg-neutral-surface-default);
+  --popover-foreground: var(--text-neutral-strong-default);
+  --primary: var(--bg-brand-strong-default);
+  --primary-foreground: var(--text-neutral-inverse-default);
+  --secondary: var(--bg-neutral-medium-default);
+  --secondary-foreground: var(--text-neutral-medium-default);
+  --muted: var(--bg-neutral-weak-default);
+  --muted-foreground: var(--text-neutral-weak-default);
+  --accent: var(--bg-brand-weak-default);
+  --accent-foreground: var(--text-brand-strong-default);
+  /* Destructive is mostly error text, so it takes the text-safe step. */
+  --destructive: var(--text-danger-strong-default);
+  --border: var(--border-neutral-weak-default);
+  --input: var(--border-neutral-medium-default);
+  --ring: var(--border-brand-strong-default);
+  --grid-line: color-mix(in oklab, var(--border) 55%, transparent);
 }
 
-/* Subtle grid pattern for the app background (token-driven).
-   The grid is masked with a vertical fade so it reads at the top
-   of the page and disappears before dense content areas. */
+/* Faint grid for the app background, masked with a vertical fade so it
+   reads at the top of the page and disappears before dense content. */
 @utility bg-grid-fade {
   background-image:
     linear-gradient(to right, var(--grid-line) 1px, transparent 1px),

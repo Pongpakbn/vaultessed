@@ -100,7 +100,7 @@ export function SafeToSpendCard({
               <p
                 className={cn(
                   "mt-1 text-3xl font-bold tabular-nums",
-                  r.safeToSpend < 0 ? "text-danger" : "text-foreground"
+                  r.safeToSpend < 0 ? "text-danger-strong" : "text-foreground"
                 )}
               >
                 {formatCurrency(r.safeToSpend)}
@@ -235,7 +235,7 @@ function BreakdownItem({
         className={cn(
           "truncate font-medium tabular-nums",
           positive && "text-success-strong",
-          negative && "text-danger"
+          negative && "text-danger-strong"
         )}
       >
         <SignedAmount

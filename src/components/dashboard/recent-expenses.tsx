@@ -51,7 +51,7 @@ export function RecentExpenses({
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="text-sm font-bold tabular-nums text-danger">
+                  <span className="text-sm font-bold tabular-nums text-danger-strong">
                     <SignedAmount sign="−" amount={expense.amount} />
                   </span>
                   <ExpenseStatusBadge status={expense.status} />

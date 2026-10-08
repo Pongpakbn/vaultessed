@@ -492,34 +492,34 @@ export function FinanceSettingsContent() {
                       label="บิลที่กำลังจะถึง (ก่อนรายรับถัดไป/สิ้นเดือน)"
                       amount={preview.upcomingBills}
                       sign="−"
-                      tone="text-danger"
+                      tone="text-danger-strong"
                     />
                     <Row
                       label="เงินสำรองขั้นต่ำ"
                       amount={preview.safetyBuffer}
                       sign="−"
-                      tone="text-danger"
+                      tone="text-danger-strong"
                     />
                     {preview.plannedSavings > 0 ? (
                       <Row
                         label="เงินออมตามแผน"
                         amount={preview.plannedSavings}
                         sign="−"
-                        tone="text-danger"
+                        tone="text-danger-strong"
                       />
                     ) : null}
                     <div className="mt-2 flex items-center justify-between border-t pt-2">
                       <span className="font-medium">ยอดใช้ได้อย่างปลอดภัย</span>
                       <span
                         className={`text-lg font-bold tabular-nums ${
-                          preview.safeToSpend < 0 ? "text-danger" : ""
+                          preview.safeToSpend < 0 ? "text-danger-strong" : ""
                         }`}
                       >
                         {formatCurrency(preview.safeToSpend)}
                       </span>
                     </div>
                     {preview.safeToSpend < 0 ? (
-                      <p className="text-sm text-danger">
+                      <p className="text-sm text-danger-strong">
                         ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรองและเงินออมมากกว่าเงินที่มี
                         และรายรับที่คาดว่าจะเข้า —{" "}
                         <Link

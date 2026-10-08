@@ -67,7 +67,7 @@ export function BudgetCard({
           <p
             className={cn(
               "mt-0.5 text-sm tabular-nums",
-              remaining < 0 ? "text-danger" : "text-muted-foreground"
+              remaining < 0 ? "text-danger-strong" : "text-muted-foreground"
             )}
           >
             {remaining < 0

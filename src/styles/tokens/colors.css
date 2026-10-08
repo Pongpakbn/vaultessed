@@ -1,0 +1,116 @@
+/* Color tokens. Two layers live here:
+
+   1. Primitive ramps (--jade-500, --neutral-100, ...). Raw values only;
+      components never read these directly.
+   2. Semantic aliases named --{role}-{tone}-{strength}-{state}, each pointing
+      at a ramp step. Only combinations something consumes are defined.
+
+   globals.css maps the aliases onto shadcn slots and Tailwind utilities.
+   The ramps share their pinned values with the LINE Flex palette in
+   src/lib/line/messages.ts, so web and chat read as one product. */
+
+:root {
+  /* Brand. 500 is the LINE emerald; 600 is the first step that carries
+     white text at 4.5:1, so filled CTAs start there. */
+  --jade-50: #eafcf2;
+  --jade-100: #d0f8e3;
+  --jade-200: #a9e2c5;
+  --jade-300: #80cba7;
+  --jade-400: #54b58a;
+  --jade-500: #0e9f6e;
+  --jade-600: #0a8259;
+  --jade-700: #0b6a4a;
+  --jade-800: #0b533a;
+  --jade-900: #0b3c2b;
+
+  /* Neutrals carry a faint green tint: 50 = LINE pill, 100 = LINE hairline,
+     500 = LINE slate, 900 = LINE ink. */
+  --neutral-0: #ffffff;
+  --neutral-50: #eff5f1;
+  --neutral-100: #e5eee8;
+  --neutral-200: #ceded3;
+  --neutral-300: #afc4b7;
+  --neutral-400: #89a393;
+  --neutral-500: #5f7d6c;
+  --neutral-600: #4f6b5b;
+  --neutral-700: #3b5246;
+  --neutral-800: #263b30;
+  --neutral-900: #14261d;
+
+  /* Danger and expense. 100 = LINE coralSoft, 500 = LINE coral,
+     700 = LINE coralInk. */
+  --coral-50: #fff4f2;
+  --coral-100: #fde7e2;
+  --coral-200: #fac2b6;
+  --coral-300: #f49c8a;
+  --coral-400: #ec755f;
+  --coral-500: #e0472f;
+  --coral-600: #cc3e27;
+  --coral-700: #b8361f;
+  --coral-800: #882b1b;
+  --coral-900: #5b1f15;
+
+  /* Warning. 500 = LINE amber. */
+  --amber-50: #fffaec;
+  --amber-100: #fff1cf;
+  --amber-200: #f7d49a;
+  --amber-300: #edb76f;
+  --amber-400: #e39844;
+  --amber-500: #d97706;
+  --amber-600: #b96313;
+  --amber-700: #9a5016;
+  --amber-800: #7b3f15;
+  --amber-900: #5e2e12;
+
+  /* Info. */
+  --blue-50: #f1f8ff;
+  --blue-100: #ddedff;
+  --blue-200: #add2fa;
+  --blue-300: #81b5f1;
+  --blue-400: #5598e7;
+  --blue-500: #2279dc;
+  --blue-600: #2466bb;
+  --blue-700: #22539c;
+  --blue-800: #1e417d;
+  --blue-900: #183060;
+
+  /* Strength: strong = filled or high-emphasis, medium, weak = tinted or
+     low-emphasis. Neutral backgrounds add canvas (app background) and
+     surface (cards). Text on a filled brand color is neutral inverse. */
+  --bg-neutral-canvas-default: var(--neutral-50);
+  --bg-neutral-surface-default: var(--neutral-0);
+  --bg-neutral-weak-default: var(--neutral-50);
+  --bg-neutral-medium-default: var(--neutral-100);
+  --bg-neutral-weak-disabled: var(--neutral-100);
+
+  --bg-brand-strong-default: var(--jade-600);
+  --bg-brand-strong-hover: var(--jade-700);
+  --bg-brand-strong-press: var(--jade-800);
+  --bg-brand-weak-default: var(--jade-50);
+
+  /* One green: income, within budget, and confirmed all read as brand. */
+  --bg-success-strong-default: var(--jade-500);
+  --bg-success-weak-default: var(--jade-100);
+  --bg-warning-strong-default: var(--amber-500);
+  --bg-warning-weak-default: var(--amber-100);
+  --bg-danger-strong-default: var(--coral-500);
+  --bg-danger-weak-default: var(--coral-100);
+  --bg-info-strong-default: var(--blue-500);
+  --bg-info-weak-default: var(--blue-100);
+
+  --text-neutral-strong-default: var(--neutral-900);
+  --text-neutral-medium-default: var(--neutral-700);
+  /* 500 clears 4.5:1 on white but not on the 50 fill, so muted text is 600. */
+  --text-neutral-weak-default: var(--neutral-600);
+  --text-neutral-weak-disabled: var(--neutral-400);
+  --text-neutral-inverse-default: var(--neutral-0);
+  --text-brand-strong-default: var(--jade-700);
+  --text-success-strong-default: var(--jade-700);
+  --text-warning-strong-default: var(--amber-700);
+  --text-danger-strong-default: var(--coral-700);
+  --text-info-strong-default: var(--blue-700);
+
+  --border-neutral-weak-default: var(--neutral-100);
+  --border-neutral-medium-default: var(--neutral-200);
+  --border-brand-strong-default: var(--jade-500);
+}
