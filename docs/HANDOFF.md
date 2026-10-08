@@ -5,47 +5,31 @@
 ## สถานะตอนนี้
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
-- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–025** ครบ (local = remote) · ถัดไปคือ `026_…`
+- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–025** แล้ว · **026 (`026_csv_import.sql`) ยังไม่รัน** ต้องรันก่อน push
+- **Vercel functions:** region `sin1` ใน `vercel.json` (`0798a42`, มีผลหลัง deploy) · ก่อนหน้านี้อยู่ `iad1`
 - **LINE:** webhook `https://vaultessed.vercel.app/api/line/webhook` · Rich Menu เดียวใน channel `richmenu-7b76ed82985f5a0cf05313da397ebf1e`
 - **LINE reply:** ทุกข้อความเป็น Flex card (`2e9a085`) · `LineMessage` ไม่มี type `text` แล้ว ข้อความสั้น/error ใช้ `noticeMessage` ใน `src/lib/line/messages.ts`
-- **Tests (vitest 5):** web 375 ผ่าน · RLS 38/38 บนฐานข้อมูลจริง (`RLS_TEST=1`) · การ์ด LINE 44/44 ผ่าน validate ของ LINE (`LINE_VALIDATE=1`) · discord-bot 145 ผ่าน · typecheck/lint สะอาด
-- **ยังไม่ push:** `2e9a085` (การ์ด LINE, เป็นโค้ด — push แล้ว Vercel deploy) + commit เอกสาร
+- **CSP:** nonce ต่อ request ใน `src/proxy.ts` + `src/lib/csp.ts` · ทุกหน้าเป็น dynamic (`await connection()` ใน root layout) · เพิ่ม origin ใหม่ที่เบราว์เซอร์ต้องเรียก ต้องแก้ `buildCsp`
+- **Tests (vitest 5):** web 419 ผ่าน · RLS 38/38 ก่อน merge CSV (เคส import ใหม่รันได้หลัง 026) · การ์ด LINE 44/44 · discord-bot 145 · typecheck/lint/build สะอาด
+- **ยังไม่ push:** `0798a42` → `ba83ffc` (ดู [devlog รอบเย็น](devlog/2026-10-08.md))
 
 ## งานที่เหลือ (Claude ทำต่อได้)
 
-เรียงตามที่แนะนำ ทุกข้อต่อยอดโค้ดเดิมได้โดยไม่ต้องรอผู้ใช้ตัดสินใจก่อน
-
-### 1. CSP (Content-Security-Policy) — เล็ก
-
-- ตอนนี้ไม่มี CSP · security headers อื่นอยู่ใน `next.config.ts` (`headers()`)
-- ต้องอนุญาต: Supabase (`https://pbgsukwzcnahgayedylw.supabase.co` ทั้ง `connect-src` และ `wss://` สำหรับ realtime ถ้ามี), ไฟล์ของ Next.js เอง
-- Next.js ใช้ inline script ตอน hydrate → ต้องใช้ nonce ผ่าน `src/proxy.ts` (middleware ของ Next 16 ในโปรเจกต์นี้) หรือเริ่มจาก `Content-Security-Policy-Report-Only` ก่อน · อ่าน `node_modules/next/dist/docs/` เรื่อง CSP ก่อนลงมือ (AGENTS.md บังคับ)
-- recharts / base-ui ใช้ inline style → `style-src` ต้องมี `'unsafe-inline'` หรือ nonce
-- ตรวจ: ขับทุกหน้าด้วย helper ใน `.claude/skills/verify/helpers/` แล้วดูว่าไม่มี console error เรื่อง CSP
-
-### 2. Import / Export CSV — ใหญ่ (มี MVP ใน audit Area 10)
-
-- **Export ก่อน** (เร็ว ไม่มีความเสี่ยง): ปุ่มบน `/expenses` และ `/incomes` ส่งออกเดือนที่เลือก ใช้ `getExpenses(scope)` เดิม + `Blob` ฝั่ง client · ใส่ BOM (U+FEFF) ให้ Excel อ่านภาษาไทยถูก
-- **Import:** parse ในเบราว์เซอร์ (ไฟล์ไม่ขึ้น server) → หน้า preview + map คอลัมน์ (date / description / amount หรือ debit/credit) → แก้หมวดรายแถว
-- **ต้องกันนับซ้ำก่อนเปิดใช้:** เทียบกับ `expenses` เดิมด้วยยอดเท่ากันและวันที่ห่าง ±1 วัน (รายการที่บันทึกทาง LINE) + คอลัมน์ `import_hash` unique ต่อ user
-- Migration: เพิ่ม `import_csv` ใน CHECK ของ `expenses.source` (และ `ExpenseSource` / `VALID_SOURCES` ใน `src/lib/data/expenses-core.ts`), ตาราง `import_batches` (metadata เท่านั้น), RPC insert ทั้งชุดใน transaction เดียว, undo = ลบตาม `batch_id`
-
-### 3. งานเล็กที่ค้าง
-
-- **Screen reader อ่าน "−฿" ไม่ชัด** (audit Area 9 PARTIAL) — เช่น `aria-label` "ลบ 120 บาท" ที่ตัวเลขเงินในตาราง/การ์ด หรือ `<span class="sr-only">`
-- **เงินเดือนเข้าก่อนกำหนด** — ถ้าบันทึกรายรับก่อนวันรับเงินจริง Safe to Spend ยังนับรายรับที่คาดไว้ซ้ำจนถึงวันนั้น (ทั้งโหมดรายเดือนและระบุวันที่) · ทางเลือก: นับว่าได้รับแล้วถ้ามีรายรับ ≥ 50% ของยอดคาดหวังภายใน 7 วันก่อนวันรับเงิน (`nextPaydayISO` ใน `src/lib/finance-calc.ts` + `src/lib/finance/safe-to-spend.ts`) · วิธีที่ง่ายกว่านี้ทำให้รายรับเล็ก ๆ ตัดเงินเดือนทิ้งทั้งก้อน
-- **SQL backfill ประวัติการจ่าย (migration 025)** ยังไม่เคยเจอข้อมูลจริง (ตอนรันไม่มีรายจ่ายจ่ายบิลเก่าเลย) — ทดสอบด้วยแถวปลอมแล้วรัน `update` เดียวกันถ้าต้องการความมั่นใจ
-- **บัญชี verify มีข้อมูลรก:** บิลซ้ำ (ค่าเช่าบ้าน ×2, ค่ามือถือ ×2, verify bill ×3) และรายจ่าย "verify drive" สะสมจาก `drive.mjs` · แก้ให้ `ensure-user.mjs` ไม่ seed ซ้ำ และให้ `drive.mjs` ลบรายจ่ายที่สร้างตอนจบ
+- **หลังผู้ใช้รัน 026:** `RLS_TEST=1 npx vitest run src/lib/data/rls-isolation` (มีเคส `import_batches` / `import_expenses` ใหม่) และ `node .claude/skills/verify/helpers/drive-csv.mjs --import` (นำเข้า → นำเข้าซ้ำได้ 0 → ยกเลิก) · ยังไม่เคยรันทั้งสองอย่าง
+- **หลัง push:** วัด region ใหม่ด้วย `curl -sI https://vaultessed.vercel.app/api/line/webhook` ต้องได้ `X-Vercel-Id: sin1::sin1::…` และวัดเวลาตอบเทียบกับ 370–510 ms เดิม
+- **Import ต่อยอด (ถ้าต้องการ):** นำเข้ารายรับ (ตอนนี้แถวฝากถูกข้าม) · XLSX · ช่อง input ไฟล์ยังแสดงข้อความอังกฤษของเบราว์เซอร์ ("Choose File")
+- **Helper ของ verify เปิด/ปิด Edge ซ้ำกันทุกไฟล์** — ย้ายไป module เดียวถ้าต้องแก้ teardown อีก
 
 ## รอผู้ใช้ทำเอง (Claude ทำแทนไม่ได้)
 
 | # | งาน | ทำไม |
 |---|---|---|
+| 0 | `npm run db -- db push --dry-run` แล้ว `npm run db -- db push --yes` (รัน 026) **แล้วค่อย** `git push firstcommit master` | auto mode ไม่ให้ Claude รัน migration บน production · โค้ด import เรียกตาราง/RPC ใหม่ push ก่อนจะ error |
 | 1 | Rotate `CRON_SECRET` บน Vercel | ค่าเคยหลุดใน git history (`fe1ecae`, `docs/testing-checklist.md`) |
 | 2 | Supabase → Authentication → URL Configuration → Redirect URLs: เพิ่ม `https://vaultessed.vercel.app/auth/callback` | ไม่งั้นลิงก์ลืมรหัสผ่านในอีเมลพาไปหน้าแรกและตั้งรหัสใหม่ไม่ได้ · ถ้าจะให้คนนอกทีมใช้ได้ ต้องตั้ง custom SMTP (ค่าเริ่มต้นส่งได้เฉพาะสมาชิกทีม ~2 ฉบับ/ชม.) |
 | 3 | Supabase access token ใหม่ (ตัวใน `.env.local` หมดราว **2026-10-14**) | ไม่มี token รัน migration ไม่ได้ · สิทธิ์: API Keys / API Key Secrets = Read, Migrations = Read-write, Database pooling config = Read (เพิ่ม Auth config = Read แล้ว Claude จะเช็ค Redirect URLs เองได้) |
 | 4 | ตั้งค่าการเงินในบัญชีจริงที่ `/settings/finance` | มีแค่บัญชี verify ที่ตั้งไว้ การ์ด Safe to Spend จึงยังไม่ขึ้นในบัญชีจริง |
-| 5 | ทดสอบบน production สิ่งที่ Claude ทดสอบเองไม่ได้ | ส่งสลิปจริง (จุด "กำลังพิมพ์" + การ์ดรอตรวจ) · ส่งสลิปเดิมซ้ำ ("สลิปนี้ส่งมาแล้ว") · `/bills` แล้วกด "✓ บันทึกจ่าย" (LINE ตอบการ์ด) · "ลืมรหัสผ่าน" ด้วยอีเมลตัวเอง · Rich Menu ใหม่ในแอป LINE |
+| 5 | ทดสอบบน production สิ่งที่ Claude ทดสอบเองไม่ได้ | ส่งสลิปจริง (จุด "กำลังพิมพ์" + การ์ดรอตรวจ) · ส่งสลิปเดิมซ้ำ ("สลิปนี้ส่งมาแล้ว") · `/bills` แล้วกด "✓ บันทึกจ่าย" (LINE ตอบการ์ด) · "ลืมรหัสผ่าน" ด้วยอีเมลตัวเอง · Rich Menu ใหม่ในแอป LINE · นำเข้า CSV จาก statement ธนาคารจริงของตัวเอง (หัวตารางของแต่ละธนาคารต่างกัน ที่ทดสอบไปเป็นไฟล์ที่สร้างเอง) |
 | 6 | ตัดสินเรื่อง `verify-drive-extra.mjs` / `verify-reg-probe.mjs` / `img/` (13 MB) ที่ commit ใน `2b5bd81` | สองไฟล์ verify มีรหัสผ่านบัญชีทดสอบ · `img/` เพิ่มขนาด repo |
 | 7 | (ถ้าต้องการ) ใส่ RLS test ใน CI | ผู้ใช้เลือกไม่ใส่ไว้ก่อน · ต้องเพิ่ม secret 3 ตัวใน GitHub |
 
@@ -63,7 +47,8 @@
 | บัญชีทดสอบ | `verify.bot@e2etest.local` สร้าง/ซ่อมด้วย `node .claude/skills/verify/helpers/ensure-user.mjs` |
 | RLS test | `RLS_TEST=1 npx vitest run src/lib/data/rls-isolation` (สร้างผู้ใช้ทิ้ง 2 คนแล้วลบเอง) |
 | ตรวจการ์ด LINE | `LINE_VALIDATE=1 npx vitest run src/lib/line/flex-validate` ส่งทุก builder ให้ `validate/reply` ของ LINE (ไม่ส่งถึงใคร ไม่กินโควตา) · เพิ่ม builder ใหม่ต้องเพิ่มเคสในไฟล์นี้ · ดูบนมือถือจริงด้วย push ไปบัญชีที่ผูกไว้ (กินโควตา ถามผู้ใช้ก่อน) |
-| Drive helpers | `.claude/skills/verify/helpers/`: `drive.mjs` (เส้นทางหลัก), `drive-expenses-month`, `drive-account` (ลืมรหัส/ลบบัญชี/ยกเลิก LINE), `drive-bill-pay`, `drive-line-bill-pay` (postback เซ็นจริง), `drive-bill-schedules`, `drive-income-day --save`, `drive-a11y` · ทุกตัวคืนค่าข้อมูลที่แตะเอง |
+| Drive helpers | `.claude/skills/verify/helpers/`: `drive.mjs` (เส้นทางหลัก), `drive-expenses-month`, `drive-account` (ลืมรหัส/ลบบัญชี/ยกเลิก LINE), `drive-bill-pay`, `drive-line-bill-pay` (postback เซ็นจริง), `drive-bill-schedules`, `drive-income-day --save`, `drive-a11y`, `drive-pages [baseUrl]` (ทุกหน้า + CSP + เวลาเปลี่ยนหน้า), `drive-csv [--import]` · ทุกตัวคืนค่าข้อมูลที่แตะเอง |
+| Production build ในเครื่อง | `npm run build` แล้ว `preview_start` ชื่อ `finance-dashboard-prod` (`next start -p 4000`) · prefetch ทำงานเฉพาะ production build จึงต้องวัดความเร็วเปลี่ยนหน้าที่นี่ ไม่ใช่ `next dev` |
 
 ## Gotchas
 
@@ -82,3 +67,6 @@
 - **ไม่มี esbuild ใน repo:** `scripts/line-flex-preview.mjs` บอกให้ bundle ด้วย esbuild แต่ `npx` จะขอติดตั้ง · วิธีที่ใช้ได้คือเขียน test ชั่วคราวใน `src/` แล้วรันผ่าน vitest (resolve alias `@/` ให้) แล้วลบทิ้ง
 - **LINE loading animation:** `loadingSeconds` 5–60 (คูณ 5) ขึ้นเฉพาะตอนผู้ใช้เปิดแชท และ reply ลบเอง
 - **ผู้ใช้มักรัน migration เองก่อน Claude สั่ง** → `db push` ตอบ "up to date" ให้เช็ค `migration list` + query คอลัมน์ยืนยันแทน
+- **auto mode ของ Claude Code บล็อก `db push` ไปที่ production** (2026-10-08) → Claude เขียน migration + dry-run ได้ ผู้ใช้รันเอง · query อ่านอย่างเดียวผ่าน `npx supabase db query --db-url <pooler>` ยังใช้ได้ · ทดสอบ SQL ที่เขียนข้อมูลให้ห่อใน `do $$ … raise exception … $$` ให้ rollback เสมอ
+- **`loading.tsx` ทำให้เปลี่ยนหน้าช้าอย่างน้อย 300 ms** (React ค้าง Suspense fallback) ถ้าหน้านั้นไม่ได้ prefetch เต็ม · ลิงก์ใหม่ที่ใช้บ่อยให้ใส่ `prefetch`
+- **Prefetch ไม่ทำงานใน `next dev`** · วัดความเร็วเปลี่ยนหน้าบน production build เท่านั้น
