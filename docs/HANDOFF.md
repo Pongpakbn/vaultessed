@@ -6,16 +6,15 @@
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
 - **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–026** ครบ (local = remote) · ถัดไปคือ `027_…`
-- **Vercel functions:** region `sin1` ใน `vercel.json` (`0798a42`, มีผลหลัง deploy) · ก่อนหน้านี้อยู่ `iad1`
+- **Vercel functions:** region `sin1` (`vercel.json`) live แล้ว (`X-Vercel-Id: sin1::sin1::…`) · function ที่อุ่นแล้วตอบ median 173 ms (10 ครั้ง, 163–341) จากเดิม 370–510 ms ที่ `iad1` · `/login` ตอนนี้ ~180 ms (เดิม CDN cache 145 ms, เสียไปเพราะ CSP nonce)
 - **LINE:** webhook `https://vaultessed.vercel.app/api/line/webhook` · Rich Menu เดียวใน channel `richmenu-7b76ed82985f5a0cf05313da397ebf1e`
 - **LINE reply:** ทุกข้อความเป็น Flex card (`2e9a085`) · `LineMessage` ไม่มี type `text` แล้ว ข้อความสั้น/error ใช้ `noticeMessage` ใน `src/lib/line/messages.ts`
 - **CSP:** nonce ต่อ request ใน `src/proxy.ts` + `src/lib/csp.ts` · ทุกหน้าเป็น dynamic (`await connection()` ใน root layout) · เพิ่ม origin ใหม่ที่เบราว์เซอร์ต้องเรียก ต้องแก้ `buildCsp`
 - **Tests (vitest 5):** web 419 ผ่าน · RLS 48/48 บนฐานข้อมูลจริง (รวมเคส import 10 ข้อ) · การ์ด LINE 44/44 · discord-bot 145 · typecheck/lint/build สะอาด · `drive-csv.mjs --import` ผ่าน (นำเข้า → นำเข้าซ้ำได้ 0 → ยกเลิก)
-- **ยังไม่ push:** `0798a42` → HEAD รวม merge `53970aa add design` จาก GitHub (ดู [devlog รอบเย็น](devlog/2026-10-08.md))
+- **Push แล้วถึง `96c4da6`** (รวม merge `53970aa add design`) · ดู [devlog รอบเย็น](devlog/2026-10-08.md)
 
 ## งานที่เหลือ (Claude ทำต่อได้)
 
-- **หลัง push:** วัด region ใหม่ด้วย `curl -sI https://vaultessed.vercel.app/api/line/webhook` ต้องได้ `X-Vercel-Id: sin1::sin1::…` และวัดเวลาตอบเทียบกับ 370–510 ms เดิม
 - **Import ต่อยอด (ถ้าต้องการ):** นำเข้ารายรับ (ตอนนี้แถวฝากถูกข้าม) · XLSX · ช่อง input ไฟล์ยังแสดงข้อความอังกฤษของเบราว์เซอร์ ("Choose File")
 - **`GET /rest/v1/profiles` ได้ 401 ทันทีหลัง login บางครั้ง** (เจอ 2 จาก ~10 รอบของ `drive-pages.mjs`, ทั้ง dev และ production build, ก่อนและหลัง merge design) · น่าจะเป็น `ensureProfile` ใน `AuthProvider` ยิงก่อน session พร้อม (เดา ยังไม่ได้ trace) · หน้ายังขึ้นปกติ
 - **Helper ของ verify เปิด/ปิด Edge ซ้ำกันทุกไฟล์** — ย้ายไป module เดียวถ้าต้องแก้ teardown อีก
