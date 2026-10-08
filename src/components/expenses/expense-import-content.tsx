@@ -653,10 +653,10 @@ function DuplicateNote({ row }: { row: ImportRow }) {
 const NATIVE_SELECT =
   "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 pointer-coarse:h-11 dark:bg-input/30";
 
-// Native controls on purpose: a preview can hold hundreds of rows, and
-// phones open their own picker for a native select.
 type ChoiceHandler = (row: IncludableRow, choice: RowChoice) => void;
 
+// Native controls on purpose: a preview can hold hundreds of rows, and
+// phones open their own picker for a native select.
 function RowControls({
   row,
   onChoiceChange,
