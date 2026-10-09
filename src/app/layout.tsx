@@ -24,7 +24,7 @@ const dbHeavent = localFont({
   ],
   declarations: [
     { prop: "unicode-range", value: "U+0E00-0E7F" },
-    { prop: "size-adjust", value: "115%" },
+    { prop: "size-adjust", value: "130%" },
   ],
 });
 
