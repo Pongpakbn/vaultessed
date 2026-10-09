@@ -10,8 +10,7 @@
 // readable Thai error; successes show a brief confirmation banner.
 
 import { useMemo, useState } from "react";
-import Link from "next/link";
-import { Download, Plus, Receipt, SearchX, Upload } from "lucide-react";
+import { Download, Plus, Receipt, SearchX } from "lucide-react";
 
 import { ExpenseFilters } from "@/components/expenses/expense-filters";
 import { ExpenseForm } from "@/components/expenses/expense-form";
@@ -33,7 +32,7 @@ import {
   expensesErrorMessage,
   useExpensesSource,
 } from "@/hooks/use-expenses-source";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createExpense,
@@ -239,13 +238,6 @@ export function ExpensesContent({
               <Download className="size-4" />
               ส่งออก CSV
             </Button>
-            <Link
-              href="/expenses/import"
-              className={buttonVariants({ variant: "outline" })}
-            >
-              <Upload className="size-4" />
-              นำเข้า CSV
-            </Link>
             <Button onClick={openAddForm}>
               <Plus className="size-4" />
               เพิ่มรายจ่าย

@@ -148,9 +148,7 @@ export function toIncomesError(error: unknown): IncomesError {
  * Inserts one income as `userId` through the injected client and
  * returns the stored row.
  *
- * This is the ONLY single-income insert in the codebase (a CSV import
- * writes its batch through the import_transactions RPC, migration
- * 027). The web passes the
+ * This is the ONLY single-income insert in the codebase. The web passes the
  * signed-in user's client (user_id must equal auth.uid() — enforced
  * again by RLS); the bot passes its service-role client after
  * resolving the user from the Discord account link. Callers must

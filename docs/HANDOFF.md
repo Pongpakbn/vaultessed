@@ -5,18 +5,17 @@
 ## สถานะตอนนี้
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
-- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–028** ครบ (local = remote) · ถัดไปคือ `029_…` · `import_expenses` ถูกลบแล้ว ใช้ `import_transactions`
+- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–028** ครบ (local = remote) · ถัดไปคือ `029_…` · ฟีเจอร์นำเข้า CSV ถูกถอดออกจากแอปแล้ว (2026-10-10: statement ธนาคารจริงเป็น PDF ไม่มีเครื่องหมายบวกลบ ใช้ไม่คุ้ม) แต่ RPC `import_transactions` กับคอลัมน์ `import_hash` ยังอยู่ในฐานข้อมูล ถ้าจะลบต้องเขียน `029_…`
 - **Vercel functions:** region `sin1` (`vercel.json`) live แล้ว (`X-Vercel-Id: sin1::sin1::…`) · function ที่อุ่นแล้วตอบ median 173 ms (10 ครั้ง, 163–341) จากเดิม 370–510 ms ที่ `iad1` · `/login` ตอนนี้ ~180 ms (เดิม CDN cache 145 ms, เสียไปเพราะ CSP nonce)
 - **LINE:** webhook `https://vaultessed.vercel.app/api/line/webhook` · Rich Menu เดียวใน channel `richmenu-7b76ed82985f5a0cf05313da397ebf1e`
 - **LINE reply:** ทุกข้อความเป็น Flex card (`2e9a085`) · `LineMessage` ไม่มี type `text` แล้ว ข้อความสั้น/error ใช้ `noticeMessage` ใน `src/lib/line/messages.ts`
 - **CSP:** nonce ต่อ request ใน `src/proxy.ts` + `src/lib/csp.ts` · ทุกหน้าเป็น dynamic (`await connection()` ใน root layout) · เพิ่ม origin ใหม่ที่เบราว์เซอร์ต้องเรียก ต้องแก้ `buildCsp`
-- **Tests (vitest 5):** web 419 ผ่าน · RLS 52/52 บนฐานข้อมูลจริง (รวมเคส import รายจ่าย+รายรับ) · การ์ด LINE 44/44 · discord-bot 145 · typecheck/lint/build สะอาด · `drive-csv.mjs --import` ผ่าน (นำเข้ารายจ่าย 2 + รายรับ 1 → นำเข้าซ้ำได้ 0 → ยกเลิกแล้วหายทั้งสองฝั่ง)
+- **Tests (vitest 5):** web 419 ผ่าน · RLS 52/52 บนฐานข้อมูลจริง (รวมเคส import รายจ่าย+รายรับ) · การ์ด LINE 44/44 · discord-bot 145 · typecheck/lint/build สะอาด
 - **Push แล้วถึง `96c4da6`** (รวม merge `53970aa add design`) · ดู [devlog รอบเย็น](devlog/2026-10-08.md)
 
 ## งานที่เหลือ (Claude ทำต่อได้)
 
 
-- **Import ต่อยอด (ถ้าต้องการ):** XLSX · เดาประเภทรายรับได้แค่ เงินเดือน/โบนัส/ดอกเบี้ย (ฟรีแลนซ์ ขายของ ต้องเลือกเอง) · ช่อง input ไฟล์ยังแสดงข้อความอังกฤษของเบราว์เซอร์ ("Choose File")
 - **401 ของ `profiles` หลัง login (แก้อาการแล้ว `135c2e4`, ยังไม่รู้ต้นเหตุ):** retry 2 รอบ + ผู้ใช้ที่ login แล้วไม่เห็นชื่อ demo อีก · ต้นเหตุเป็น JWT ที่ Supabase ปฏิเสธ (anon/publishable key ได้ 200, cookie ก้อนเดียว, ทำซ้ำไม่ได้ใน ~180 ครั้ง) · ดูได้จาก API logs ถ้า token มีสิทธิ์ `analytics_logs_read` · ถ้าเจออีก `drive-pages.mjs` จะพิมพ์ body + role ของ 4xx ให้
 - **Helper ของ verify เปิด/ปิด Edge ซ้ำกันทุกไฟล์** — ย้ายไป module เดียวถ้าต้องแก้ teardown อีก
 
@@ -28,7 +27,7 @@
 | 2 | Supabase → Authentication → URL Configuration → Redirect URLs: เพิ่ม `https://vaultessed.vercel.app/auth/callback` | ไม่งั้นลิงก์ลืมรหัสผ่านในอีเมลพาไปหน้าแรกและตั้งรหัสใหม่ไม่ได้ · ถ้าจะให้คนนอกทีมใช้ได้ ต้องตั้ง custom SMTP (ค่าเริ่มต้นส่งได้เฉพาะสมาชิกทีม ~2 ฉบับ/ชม.) |
 | 3 | Supabase access token ใหม่ (ตัวใน `.env.local` หมดราว **2026-10-14**) | ไม่มี token รัน migration ไม่ได้ · สิทธิ์: API Keys / API Key Secrets = Read, Migrations = Read-write, Database pooling config = Read (เพิ่ม Auth config = Read แล้ว Claude จะเช็ค Redirect URLs เองได้) |
 | 4 | ตั้งค่าการเงินในบัญชีจริงที่ `/settings/finance` | มีแค่บัญชี verify ที่ตั้งไว้ การ์ด Safe to Spend จึงยังไม่ขึ้นในบัญชีจริง |
-| 5 | ทดสอบบน production สิ่งที่ Claude ทดสอบเองไม่ได้ | ส่งสลิปจริง (จุด "กำลังพิมพ์" + การ์ดรอตรวจ) · ส่งสลิปเดิมซ้ำ ("สลิปนี้ส่งมาแล้ว") · `/bills` แล้วกด "✓ บันทึกจ่าย" (LINE ตอบการ์ด) · "ลืมรหัสผ่าน" ด้วยอีเมลตัวเอง · Rich Menu ใหม่ในแอป LINE · นำเข้า CSV จาก statement ธนาคารจริงของตัวเอง (หัวตารางของแต่ละธนาคารต่างกัน ที่ทดสอบไปเป็นไฟล์ที่สร้างเอง) |
+| 5 | ทดสอบบน production สิ่งที่ Claude ทดสอบเองไม่ได้ | ส่งสลิปจริง (จุด "กำลังพิมพ์" + การ์ดรอตรวจ) · ส่งสลิปเดิมซ้ำ ("สลิปนี้ส่งมาแล้ว") · `/bills` แล้วกด "✓ บันทึกจ่าย" (LINE ตอบการ์ด) · "ลืมรหัสผ่าน" ด้วยอีเมลตัวเอง · Rich Menu ใหม่ในแอป LINE |
 | 6 | ตัดสินเรื่อง `verify-drive-extra.mjs` / `verify-reg-probe.mjs` / `img/` (13 MB) ที่ commit ใน `2b5bd81` | สองไฟล์ verify มีรหัสผ่านบัญชีทดสอบ · `img/` เพิ่มขนาด repo |
 | 7 | (ถ้าต้องการ) ใส่ RLS test ใน CI | ผู้ใช้เลือกไม่ใส่ไว้ก่อน · ต้องเพิ่ม secret 3 ตัวใน GitHub |
 
@@ -46,7 +45,7 @@
 | บัญชีทดสอบ | `verify.bot@e2etest.local` สร้าง/ซ่อมด้วย `node .claude/skills/verify/helpers/ensure-user.mjs` |
 | RLS test | `RLS_TEST=1 npx vitest run src/lib/data/rls-isolation` (สร้างผู้ใช้ทิ้ง 2 คนแล้วลบเอง) |
 | ตรวจการ์ด LINE | `LINE_VALIDATE=1 npx vitest run src/lib/line/flex-validate` ส่งทุก builder ให้ `validate/reply` ของ LINE (ไม่ส่งถึงใคร ไม่กินโควตา) · เพิ่ม builder ใหม่ต้องเพิ่มเคสในไฟล์นี้ · ดูบนมือถือจริงด้วย push ไปบัญชีที่ผูกไว้ (กินโควตา ถามผู้ใช้ก่อน) |
-| Drive helpers | `.claude/skills/verify/helpers/`: `drive.mjs` (เส้นทางหลัก), `drive-expenses-month`, `drive-account` (ลืมรหัส/ลบบัญชี/ยกเลิก LINE), `drive-bill-pay`, `drive-line-bill-pay` (postback เซ็นจริง), `drive-bill-schedules`, `drive-income-day --save`, `drive-a11y`, `drive-pages [baseUrl]` (ทุกหน้า + CSP + เวลาเปลี่ยนหน้า), `drive-csv [--import]` · ทุกตัวคืนค่าข้อมูลที่แตะเอง |
+| Drive helpers | `.claude/skills/verify/helpers/`: `drive.mjs` (เส้นทางหลัก), `drive-expenses-month`, `drive-account` (ลืมรหัส/ลบบัญชี/ยกเลิก LINE), `drive-bill-pay`, `drive-line-bill-pay` (postback เซ็นจริง), `drive-bill-schedules`, `drive-income-day --save`, `drive-a11y`, `drive-pages [baseUrl]` (ทุกหน้า + CSP + เวลาเปลี่ยนหน้า) · ทุกตัวคืนค่าข้อมูลที่แตะเอง |
 | Production build ในเครื่อง | `npm run build` แล้ว `preview_start` ชื่อ `finance-dashboard-prod` (`next start -p 4000`) · prefetch ทำงานเฉพาะ production build จึงต้องวัดความเร็วเปลี่ยนหน้าที่นี่ ไม่ใช่ `next dev` |
 
 ## Gotchas
