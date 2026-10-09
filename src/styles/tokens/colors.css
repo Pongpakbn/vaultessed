@@ -1,6 +1,6 @@
 /* Color tokens. Two layers live here:
 
-   1. Primitive ramps (--jade-500, --neutral-100, ...). Raw values only;
+   1. Primitive ramps (--indigo-500, --neutral-100, ...). Raw values only;
       components never read these directly.
    2. Semantic aliases named --{role}-{tone}-{strength}-{state}, each pointing
       at a ramp step. Only combinations something consumes are defined.
@@ -12,32 +12,44 @@
    chart sync; rerun it after any edit here. */
 
 :root {
-  /* Brand. 500 is the LINE emerald; 600 is the first step that carries
-     white text at 4.5:1, so filled CTAs start there. */
-  --jade-50: #eafcf2;
-  --jade-100: #d0f8e3;
-  --jade-200: #a9e2c5;
-  --jade-300: #80cba7;
-  --jade-400: #54b58a;
-  --jade-500: #0e9f6e;
-  --jade-600: #0a8259;
-  --jade-700: #0b6a4a;
-  --jade-800: #0b533a;
-  --jade-900: #0b3c2b;
+  /* Brand: a Stripe-style indigo. 500 is the signature blurple and carries
+     white text at 4.7:1, so filled CTAs start there. */
+  --indigo-50: #f4f3ff;
+  --indigo-100: #e9e8ff;
+  --indigo-200: #d4d1ff;
+  --indigo-300: #b5b0ff;
+  --indigo-400: #8c85ff;
+  --indigo-500: #635bff;
+  --indigo-600: #5146e0;
+  --indigo-700: #4338c4;
+  --indigo-800: #342d9a;
+  --indigo-900: #262070;
 
-  /* Neutrals carry a faint green tint: 50 = LINE pill, 100 = LINE hairline,
-     500 = LINE slate, 900 = LINE ink. */
+  /* Success and income: its own green, because the brand is no longer one. */
+  --green-50: #effbee;
+  --green-100: #cbf4c9;
+  --green-200: #9fe5a0;
+  --green-300: #6ed174;
+  --green-400: #45bc54;
+  --green-500: #1f9d55;
+  --green-600: #17844a;
+  --green-700: #0e6245;
+  --green-800: #0b4d37;
+  --green-900: #083a2a;
+
+  /* Neutrals are cool slate: 50 = canvas, 100 = hairline and muted fill,
+     500 = LINE slate, 900 = navy ink. */
   --neutral-0: #ffffff;
-  --neutral-50: #eff5f1;
-  --neutral-100: #e5eee8;
-  --neutral-200: #ceded3;
-  --neutral-300: #afc4b7;
-  --neutral-400: #89a393;
-  --neutral-500: #5f7d6c;
-  --neutral-600: #4f6b5b;
-  --neutral-700: #3b5246;
-  --neutral-800: #263b30;
-  --neutral-900: #14261d;
+  --neutral-50: #f6f9fc;
+  --neutral-100: #e9eef5;
+  --neutral-200: #d5dce8;
+  --neutral-300: #b4bfd0;
+  --neutral-400: #8792a2;
+  --neutral-500: #697386;
+  --neutral-600: #4f5b76;
+  --neutral-700: #3c4a63;
+  --neutral-800: #1f3350;
+  --neutral-900: #0a2540;
 
   /* Danger and expense. 100 = LINE coralSoft, 500 = LINE coral,
      700 = LINE coralInk. */
@@ -85,14 +97,14 @@
   --bg-neutral-weak-hover: var(--neutral-200);
   --bg-neutral-weak-disabled: var(--neutral-100);
 
-  --bg-brand-strong-default: var(--jade-600);
-  --bg-brand-strong-hover: var(--jade-700);
-  --bg-brand-strong-press: var(--jade-800);
-  --bg-brand-weak-default: var(--jade-50);
+  --bg-brand-strong-default: var(--indigo-500);
+  --bg-brand-strong-hover: var(--indigo-600);
+  --bg-brand-strong-press: var(--indigo-700);
+  --bg-brand-weak-default: var(--indigo-50);
 
-  /* One green: income, within budget, and confirmed all read as brand. */
-  --bg-success-strong-default: var(--jade-500);
-  --bg-success-weak-default: var(--jade-100);
+  /* One green: income, within budget, and confirmed all read as success. */
+  --bg-success-strong-default: var(--green-500);
+  --bg-success-weak-default: var(--green-100);
   --bg-warning-strong-default: var(--amber-500);
   --bg-warning-weak-default: var(--amber-100);
   --bg-danger-strong-default: var(--coral-500);
@@ -106,13 +118,13 @@
   --text-neutral-weak-default: var(--neutral-600);
   --text-neutral-weak-disabled: var(--neutral-400);
   --text-neutral-inverse-default: var(--neutral-0);
-  --text-brand-strong-default: var(--jade-700);
-  --text-success-strong-default: var(--jade-700);
+  --text-brand-strong-default: var(--indigo-700);
+  --text-success-strong-default: var(--green-700);
   --text-warning-strong-default: var(--amber-700);
   --text-danger-strong-default: var(--coral-700);
   --text-info-strong-default: var(--blue-700);
 
   --border-neutral-weak-default: var(--neutral-100);
   --border-neutral-medium-default: var(--neutral-200);
-  --border-brand-strong-default: var(--jade-500);
+  --border-brand-strong-default: var(--indigo-500);
 }

@@ -32,7 +32,7 @@
   --shadow-xl:
     0 8px 16px color-mix(in srgb, var(--neutral-900) 6%, transparent),
     0 24px 48px color-mix(in srgb, var(--neutral-900) 12%, transparent);
-  --shadow-brand: 0 8px 24px color-mix(in srgb, var(--jade-600) 30%, transparent);
+  --shadow-brand: 0 8px 24px color-mix(in srgb, var(--indigo-500) 30%, transparent);
 
   /* Fast and without bounce; globals.css flattens it under
      prefers-reduced-motion. */

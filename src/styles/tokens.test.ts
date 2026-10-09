@@ -112,10 +112,12 @@ describe("hexes that mirror a token", () => {
   });
 
   // The LINE Flex palette in messages.ts is the source the ramps were
-  // pinned to. emeraldInk sits between jade-600 and jade-700 and has no step.
+  // pinned to. brand is the filled-button indigo.
   const flex = read("lib/line/messages.ts");
   const FLEX_TOKENS: Record<string, string> = {
-    emerald: "--jade-500",
+    brand: "--indigo-600",
+    emerald: "--green-500",
+    emeraldInk: "--green-700",
     coral: "--coral-500",
     coralSoft: "--coral-100",
     coralInk: "--coral-700",

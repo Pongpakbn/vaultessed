@@ -1,24 +1,25 @@
 ---
 version: beta
 name: vaultessed-design
-description: Design language for the vaultessed Thai personal-finance dashboard and its LINE bot. One jade brand color shared with the LINE Flex messages, green-tinted neutrals, coral for expense and danger, amber for warning, blue for info. Inter for Latin and digits, DB Heavent for Thai. Pill controls, 12-16px cards and inputs, soft ink-tinted shadows. Values live in src/styles/tokens/; this file records intent.
+description: Design language for the vaultessed Thai personal-finance dashboard and its LINE bot. A Stripe-style indigo brand shared with the LINE Flex buttons, cool slate neutrals with a navy ink, a separate green for success and income, coral for expense and danger, amber for warning, blue for info. Inter for Latin and digits, DB Heavent for Thai. Pill controls, 12-16px cards and inputs, soft ink-tinted shadows. Values live in src/styles/tokens/; this file records intent.
 
 colors:
-  jade-500: "#0e9f6e"        # brand, success base, income; = LINE emerald
-  jade-600: "#0a8259"        # filled CTA (white text 4.83:1), links
-  jade-700: "#0b6a4a"        # CTA hover, brand text on tints
-  jade-800: "#0b533a"        # CTA pressed
-  jade-50: "#eafcf2"         # selected and tinted fills
-  jade-100: "#d0f8e3"        # success soft
+  indigo-500: "#635bff"      # brand, filled CTA (white text 4.70:1), focus ring, links
+  indigo-600: "#5146e0"      # CTA hover; = LINE brand button
+  indigo-700: "#4338c4"      # CTA pressed, brand text on tints
+  indigo-50: "#f4f3ff"       # selected and tinted fills
+  green-500: "#1f9d55"       # success base, income; = LINE emerald
+  green-700: "#0e6245"       # success text; = LINE emeraldInk
+  green-100: "#cbf4c9"       # success soft
   neutral-0: "#ffffff"       # surfaces: cards, popovers
-  neutral-50: "#eff5f1"      # app canvas; = LINE pill
-  neutral-100: "#e5eee8"     # muted fill, hairline, disabled fill; = LINE hairline
-  neutral-200: "#ceded3"     # input border, secondary hover
-  neutral-400: "#89a393"     # disabled text
-  neutral-500: "#5f7d6c"     # = LINE slate
-  neutral-600: "#4f6b5b"     # muted text (4.94:1 on neutral-100)
-  neutral-700: "#3b5246"     # secondary text
-  neutral-900: "#14261d"     # ink; = LINE ink
+  neutral-50: "#f6f9fc"      # app canvas; = LINE pill
+  neutral-100: "#e9eef5"     # muted fill, hairline, disabled fill; = LINE hairline
+  neutral-200: "#d5dce8"     # input border, secondary hover
+  neutral-400: "#8792a2"     # disabled text
+  neutral-500: "#697386"     # = LINE slate
+  neutral-600: "#4f5b76"     # muted text (5.83:1 on neutral-100)
+  neutral-700: "#3c4a63"     # secondary text
+  neutral-900: "#0a2540"     # navy ink; = LINE ink
   coral-100: "#fde7e2"       # danger soft; = LINE coralSoft
   coral-500: "#e0472f"       # danger base, expense; = LINE coral
   coral-700: "#b8361f"       # danger text, destructive; = LINE coralInk
@@ -51,13 +52,13 @@ spacing:
 
 elevation:
   card: "--shadow-sm (two layers, neutral-900 at 4% and 6%)"
-  emphasis: "--shadow-brand (jade-600 at 30%), hero card only"
+  emphasis: "--shadow-brand (indigo-500 at 30%), hero card only"
 
 components:
   button-primary:
-    backgroundColor: "{colors.jade-600}"
-    hover: "{colors.jade-700}"
-    pressed: "{colors.jade-800}"
+    backgroundColor: "{colors.indigo-500}"
+    hover: "{colors.indigo-600}"
+    pressed: "{colors.indigo-700}"
     textColor: "{colors.neutral-0}"
     rounded: "{rounded.control}"
   button-disabled:
@@ -75,16 +76,16 @@ components:
 
 vaultessed is a Thai-language personal-finance web app. People log income and expenses, track recurring bills and monthly budgets, and check a safe-to-spend figure before their next payday. A LINE bot is the second front door. It records expenses from chat messages and slip photos, sends Flex message receipts and reminders, and has a rich menu (`docs/richmenu-preview.jpg`) built around a sugar-glider mascot on a mint background.
 
-The web app and the bot share one palette. The jade, coral, amber, and neutral ramps are pinned to the Flex colors in `src/lib/line/messages.ts`, and `src/styles/tokens.test.ts` fails if either side drifts.
+The web app and the bot share one palette. The green, indigo, coral, amber, and neutral ramps are pinned to the Flex colors in `src/lib/line/messages.ts`, and `src/styles/tokens.test.ts` fails if either side drifts.
 
-The tone is calm and trustworthy. Color carries money meaning and nothing else, so a screen with no status to report is mostly white, ink, and one jade action.
+The tone is calm and trustworthy. Color carries money meaning and nothing else, so a screen with no status to report is mostly white, navy ink, and one indigo action.
 
 ## 2. Content fundamentals
 
 - Thai first. Every label, button, message, and empty state is Thai. Latin appears for brand names, product terms the user already reads in English (LINE, Dashboard), and the Latin overline.
 - Money is `฿` plus thousands separators and two decimals, rendered by `formatCurrency` in `src/lib/format.ts`. Amounts use `tabular-nums` so columns line up.
 - Signed amounts use `SignedAmount` (`src/components/shared/signed-amount.tsx`). It prints `+฿32,000.00` or `−฿120.00` (a true minus sign) on screen and reads "ลบ 120 บาท" to screen readers.
-- Income is jade (`text-success-strong`), expense is coral (`text-danger-strong`), neutral sums stay ink. Never rely on color alone; the sign, a label, or an icon carries the same meaning.
+- Income is green (`text-success-strong`), expense is coral (`text-danger-strong`), neutral sums stay ink. Never rely on color alone; the sign, a label, or an icon carries the same meaning.
 - CTAs are short imperatives: เพิ่มรายจ่าย, เพิ่มรายรับ, บันทึก, ดูทั้งหมด, ตั้งค่า. One filled primary button per area.
 - No emoji in the web UI. The LINE bot uses emoji in Flex headers because chat is a different register; the web does not copy that.
 - Dates use `formatDate` in `src/lib/format.ts`: Thai short month and Buddhist-era year (15 ก.ย. 2569).
@@ -95,17 +96,17 @@ The tone is calm and trustworthy. Color carries money meaning and nothing else, 
 
 Three layers, each in one place:
 
-1. Primitive ramps in `src/styles/tokens/colors.css`: `--jade-*`, `--neutral-*`, `--coral-*`, `--amber-*`, `--blue-*`, steps 50 to 900, plus `--neutral-0`. Components never read these.
+1. Primitive ramps in `src/styles/tokens/colors.css`: `--indigo-*`, `--green-*`, `--neutral-*`, `--coral-*`, `--amber-*`, `--blue-*`, steps 50 to 900, plus `--neutral-0`. Components never read these.
 2. Semantic aliases in the same file, named `--{role}-{tone}-{strength}-{state}`, for example `--bg-brand-strong-hover` or `--text-neutral-weak-default`. Roles are `bg`, `text`, `border`. Tones are `brand`, `neutral`, `success`, `warning`, `danger`, `info`. Strengths are `strong`, `medium`, `weak`, plus `canvas`, `surface`, and `inverse` for the neutral cases. States are `default`, `hover`, `press`, `disabled`. Only combinations something consumes are defined.
 3. `src/app/globals.css` maps the aliases onto shadcn slots (`--primary`, `--muted-foreground`, ...) and Tailwind utilities (`bg-primary`, `text-success-strong`, `bg-danger-soft`, `bg-disabled`, ...). Components use only these utility names.
 
 The ramps are OKLCH interpolations around the pinned values listed in the front matter. Decisions worth knowing:
 
-- Jade is the brand. `jade-500` is the LINE emerald, but white text on it is 3.39:1, so filled buttons start at `jade-600` (4.83:1). Hover is 700, press is 800.
-- Success is jade. Income, within budget, and confirmed all read as the brand green, as they already do in LINE. There is no second green.
+- Indigo is the brand, tuned to Stripe's blurple. White text on `indigo-500` is 4.70:1, so filled buttons start there. Hover is 600, press is 700.
+- Success is green, a ramp of its own now that the brand is indigo. Income, within budget, and confirmed all read as green, as they do in LINE. `green-500` is a mark color (3.49:1 on white); success text uses `green-700`.
 - Coral is danger and expense. `coral-500` is a mark color (bars, icons, borders; 4.11:1 on white). Text in a danger color uses `coral-700` (`text-danger-strong`, `text-destructive`).
 - Each status tone has three utilities. Base (`bg-success`) is for marks and must clear 3:1 on white. Soft (`bg-success-soft`) is a badge or tinted background. Strong (`text-success-strong`) is text and must clear 4.5:1 on white and on soft.
-- Neutrals carry a faint green tint so gray reads as part of the mint brand. The canvas is `neutral-50`, cards are white, muted fills and hairlines are `neutral-100`. Muted text is `neutral-600`, because `neutral-500` (the LINE slate) clears 4.5:1 on white but not on the muted fill.
+- Neutrals are cool slate with a navy ink, the way Stripe's are, so gray sits next to the indigo. The canvas is `neutral-50`, cards are white, muted fills and hairlines are `neutral-100`. Muted text is `neutral-600`, because `neutral-500` (the LINE slate) clears 4.5:1 on white but not on the muted fill.
 
 The contrast floors are not prose rules. `src/styles/tokens.test.ts` resolves every pair and fails below 4.5:1 for text and 3:1 for marks.
 
@@ -134,7 +135,7 @@ Shadows are soft, low-contrast, and tinted with the neutral ink (`neutral-900`),
 |---|---|---|
 | `shadow-card` | `--shadow-sm` | cards (with a `neutral-100` hairline ring, no hard border) |
 | `shadow-lg` | `--shadow-lg` | the floating add button on mobile |
-| `shadow-emphasis` | `--shadow-brand` (jade glow) | the hero balance card only, one per screen |
+| `shadow-emphasis` | `--shadow-brand` (indigo glow) | the hero balance card only, one per screen |
 
 ### Backgrounds
 
@@ -142,7 +143,7 @@ The canvas is flat `neutral-50` with a faint 32px grid (`bg-grid-fade`) that fad
 
 ### Imagery
 
-The sugar-glider mascot from the LINE rich menu is the only illustration style. Use it for empty states, onboarding, and LINE-facing moments, on a mint (`jade-50`) or white ground. The rich menu tiles use their own saturated colors per action; those belong to the illustrations and are not UI tokens.
+The sugar-glider mascot from the LINE rich menu is the only illustration style. Use it for empty states, onboarding, and LINE-facing moments, on a tinted (`indigo-50`) or white ground. The rich menu tiles use their own saturated colors per action; those belong to the illustrations and are not UI tokens.
 
 ### Motion
 
@@ -150,9 +151,9 @@ Fast and without bounce. Tailwind's default transition is 160ms with `cubic-bezi
 
 ### Interaction states
 
-- Hover darkens one ramp step (`jade-600` to `jade-700`; muted fills to `neutral-200` for secondary).
-- Press darkens one more (`active:bg-primary-press`, `jade-800`).
-- Focus is a jade ring: `focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50`. Links get a 2px jade outline.
+- Hover darkens one ramp step (`indigo-500` to `indigo-600`; muted fills to `neutral-200` for secondary).
+- Press darkens one more (`active:bg-primary-press`, `indigo-700`).
+- Focus is an indigo ring: `focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50`. Links get a 2px indigo outline.
 - Selected is a brand tint or fill: the active sidebar item is `bg-primary-soft text-primary-dark`; a checked switch is `bg-primary`.
 - Disabled is `neutral-100` fill, `neutral-400` text, and a not-allowed cursor (`bg-disabled text-disabled-foreground`). Do not fade controls with opacity.
 
@@ -182,7 +183,7 @@ Fast and without bounce. Tailwind's default transition is 160ms with `cubic-bezi
 
 ### Charts
 
-`src/lib/chart-theme.ts` is the only place charts get colors. Income and the accent are `jade-500`, expense is `coral-500`, budget status bars use the success, warning, and danger base tokens. The categorical palette is jade, orange, sky, gold, violet, raspberry in that fixed order. It passes the dataviz palette validator, and every slot also passes against slot 0, because a donut's last slice touches its first.
+`src/lib/chart-theme.ts` is the only place charts get colors. Income is `green-500` and the accent is `indigo-500`, expense is `coral-500`, budget status bars use the success, warning, and danger base tokens. The categorical palette is indigo, orange, sky, gold, teal, raspberry in that fixed order. It passes the dataviz palette validator, and every slot also passes against slot 0, because a donut's last slice touches its first.
 
 ### Licensing
 

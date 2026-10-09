@@ -119,16 +119,17 @@ export type LineFlexMessage = {
 export type LineMessage = LineFlexMessage;
 
 const FLEX = {
-  emerald: "#0E9F6E",
-  emeraldInk: "#0A7A54",
+  brand: "#5146E0",
+  emerald: "#1F9D55",
+  emeraldInk: "#0E6245",
   coral: "#E0472F",
   coralSoft: "#FDE7E2",
   coralInk: "#B8361F",
   amber: "#D97706",
-  ink: "#14261D",
-  slate: "#5F7D6C",
-  hairline: "#E5EEE8",
-  pill: "#EFF5F1",
+  ink: "#0A2540",
+  slate: "#697386",
+  hairline: "#E9EEF5",
+  pill: "#F6F9FC",
   white: "#FFFFFF",
 } as const;
 
@@ -173,10 +174,10 @@ function danger(action: FlexAction): DangerAction {
   return { danger: action };
 }
 
-// Colors are the ink shades: white-on-emeraldInk and coralInk-on-white
+// Colors are the ink shades: white-on-brand and coralInk-on-white
 // both clear WCAG AA (4.5:1); the brighter emerald/coral do not.
 function primaryButton(action: FlexAction): FlexComponent {
-  return { type: "button", action, height: "sm", style: "primary", color: FLEX.emeraldInk };
+  return { type: "button", action, height: "sm", style: "primary", color: FLEX.brand };
 }
 
 /** Footer buttons (max 3 — LINE's per-row limit). The first is the
@@ -208,7 +209,7 @@ function flexGauge(percent: number, fillColor: string): FlexComponent {
         layout: "horizontal",
         contents: [
           { type: "box", layout: "horizontal", contents: [], backgroundColor: fillColor, flex: clamped, height: "12px", cornerRadius: "6px" },
-          { type: "box", layout: "horizontal", contents: [], backgroundColor: "#E5EEE8", flex: 100 - clamped, height: "12px", cornerRadius: "6px" },
+          { type: "box", layout: "horizontal", contents: [], backgroundColor: "#E9EEF5", flex: 100 - clamped, height: "12px", cornerRadius: "6px" },
         ],
         spacing: "0px",
       },
