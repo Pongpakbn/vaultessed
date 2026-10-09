@@ -15,6 +15,13 @@
 }
 
 @theme {
+  /* Tailwind's own text-sm and text-xs, raised one step. Most UI text is
+     written with these two, and Thai at 14px and 12px read too small. */
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.5;
+
   --text-display: clamp(3rem, 2rem + 3vw, 4rem);
   --text-display--line-height: 1.15;
   --text-display--font-weight: 700;
@@ -42,26 +49,26 @@
   --text-body-lg--line-height: 1.6;
   --text-body-md: 1rem;
   --text-body-md--line-height: 1.6;
-  --text-body-sm: 0.875rem;
+  --text-body-sm: 1rem;
   --text-body-sm--line-height: 1.5;
-  --text-body-xs: 0.75rem;
+  --text-body-xs: 0.875rem;
   --text-body-xs--line-height: 1.5;
 
-  --text-label-lg: 1rem;
+  --text-label-lg: 1.125rem;
   --text-label-lg--line-height: 1.4;
   --text-label-lg--font-weight: 700;
-  --text-label-md: 0.875rem;
+  --text-label-md: 1rem;
   --text-label-md--line-height: 1.4;
   --text-label-md--font-weight: 700;
-  --text-label-sm: 0.75rem;
+  --text-label-sm: 0.875rem;
   --text-label-sm--line-height: 1.4;
   --text-label-sm--font-weight: 700;
-  --text-label-xs: 0.625rem;
+  --text-label-xs: 0.75rem;
   --text-label-xs--line-height: 1.4;
   --text-label-xs--font-weight: 700;
 
   /* Pair with the `uppercase` utility; Thai has no case and ignores it. */
-  --text-overline: 0.75rem;
+  --text-overline: 0.8125rem;
   --text-overline--line-height: 1.4;
   --text-overline--font-weight: 700;
   --text-overline--letter-spacing: 0.08em;

@@ -64,7 +64,7 @@ export function CashFlowChart({
           {latest ? ` · ล่าสุด ${formatCurrency(latest.endBalance)}` : ""}
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="relative">
         {hasData ? (
           <>
             <div

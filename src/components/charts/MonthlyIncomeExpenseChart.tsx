@@ -54,7 +54,7 @@ export function MonthlyIncomeExpenseChart({
           เปรียบเทียบรายรับและรายจ่ายของแต่ละเดือน (บาท)
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="relative">
         {hasData ? (
           <>
             <div

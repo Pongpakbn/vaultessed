@@ -113,7 +113,7 @@ export function BudgetUsageChart({
           {BUDGET_WARNING_PERCENT}–100% · แดง เกินงบ
         </CardDescription>
       </CardHeader>
-      <CardContent>
+      <CardContent className="relative">
         {hasData ? (
           <>
             <div

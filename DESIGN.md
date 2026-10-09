@@ -36,9 +36,9 @@ typography:
   weights: "400 regular, 500 medium, 700 bold (600 resolves to bold)"
   display: "48-64px / 1.15 / 700"
   h1-h6: "40 / 32 / 28 / 24 / 20 / 18px, 700"
-  body: "18 / 16 / 14 / 12px, 400"
-  label: "16 / 14 / 12 / 10px, 700"
-  overline: "12px / 700 / 0.08em tracking, uppercase, Latin only"
+  body: "18 / 16 / 16 / 14px, 400 (lg / md / sm / xs)"
+  label: "18 / 16 / 14 / 12px, 700 (lg / md / sm / xs)"
+  overline: "13px / 700 / 0.08em tracking, uppercase, Latin only"
   numeric-feature: "tabular-nums on every money and count cell"
 
 rounded:
@@ -114,6 +114,7 @@ The contrast floors are not prose rules. `src/styles/tokens.test.ts` resolves ev
 
 - Inter covers Latin and digits. DB Heavent covers only the Thai block (`unicode-range: U+0E00-0E7F`), so digits and money always render in Inter. Both are wired in `src/app/layout.tsx`.
 - DB Heavent runs small; `size-adjust: 130%` brings its Thai glyphs level with Inter (measured: Thai x-height matches Inter x-height at 130%; at 115% it rendered about 10% smaller). Re-check dense tables after changing it.
+- Thai needs a larger floor than Latin: its stacked vowels and tone marks stop being legible small. Primary UI text (tables, rows, forms, buttons) is 16px, secondary text is 14px, and nothing goes below 12px. Tailwind's own `text-sm` and `text-xs` are raised to 16px and 14px in `typography.css`, because most components are written with them.
 - Weights are 400, 500, and 700. There is no semibold file; `font-semibold` renders bold.
 - The ramp lives in `src/styles/tokens/typography.css` as Tailwind theme utilities that set size, line height, and weight together: `text-display`, `text-h1` to `text-h6`, `text-body-lg/md/sm/xs`, `text-label-lg/md/sm/xs`, `text-overline`. Headings and labels are 700.
 - Page titles use `text-h4` on phones and `text-h3` from `sm`. `CardTitle` uses `text-h6`. The hero card figure uses `text-h3`; the safe-to-spend figure uses `text-h2`.
