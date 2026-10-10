@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 
 process.loadEnvFile(".env.local");
 const PORT = 9341;
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? ".claude/skills/verify/evidence";
 const SAVE = process.argv.includes("--save");
 const BASE = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? "http://localhost:4000";
 const USER_ID = "10efbab2-6c4f-431b-b67c-a627506c4c3f";
@@ -38,16 +39,16 @@ try {
   await page.click("button[aria-pressed]:has-text('ระบุวันที่')");
   assert((await page.locator("#next-income-date").count()) === 1 && (await page.locator("#income-day").count()) === 0, "switching to one-off shows the date field instead");
   await page.click("button[aria-pressed]:has-text('ทุกเดือน')");
-  await page.screenshot({ path: ".claude/skills/verify/evidence/income-day-form.png" });
+  await page.screenshot({ path: `${EVIDENCE}/income-day-form.png` });
   if (SAVE) {
     await page.click("form button[type=submit]");
-    await page.waitForSelector("text=บันทึกเรียบร้อย", { timeout: 15_000 });
+    await page.waitForSelector("li[data-sonner-toast]:has-text('บันทึกข้อมูลการเงินเรียบร้อย')", { timeout: 15_000 });
     const { data: saved } = await db.from("financial_settings").select("income_day, next_income_date, next_income_amount").eq("user_id", USER_ID).single();
     assert(saved.income_day === 5 && saved.next_income_date === null && Number(saved.next_income_amount) === 20000, `stored income_day 5, no fixed date (${JSON.stringify(saved)})`);
     await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
     const head = await page.locator("text=ใช้ได้อย่างปลอดภัยก่อนรายรับครั้งถัดไป").innerText({ timeout: 30_000 });
     assert(/\(.*2569\)/.test(head), `dashboard card names the payday (${head})`);
-    await page.screenshot({ path: ".claude/skills/verify/evidence/income-day-dashboard.png" });
+    await page.screenshot({ path: `${EVIDENCE}/income-day-dashboard.png` });
   }
   assert(errors.length === 0, `console: ${errors.length} errors ${errors[0] ?? ""}`);
   browser.close();

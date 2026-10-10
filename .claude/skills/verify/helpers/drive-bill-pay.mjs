@@ -6,6 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 
 process.loadEnvFile(".env.local");
 const PORT = 9340;
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? ".claude/skills/verify/evidence";
 const USER_ID = "10efbab2-6c4f-431b-b67c-a627506c4c3f";
 const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `vb2-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
@@ -34,12 +35,12 @@ try {
   const before = await pay.getAttribute("aria-label");
   await pay.click();
   await page.click("button:has-text('บันทึกว่าจ่ายแล้ว')");
-  await page.waitForSelector(`text=บันทึกจ่าย "${bill.name}" แล้ว`, { timeout: 15_000 });
+  await page.waitForSelector(`li[data-sonner-toast]:has-text('บันทึกจ่าย "${bill.name}" แล้ว')`, { timeout: 15_000 });
   const after = await page.locator(`table [aria-label^="บันทึกจ่ายบิล ${bill.name} "]`).first().getAttribute("aria-label");
   assert(before !== after, `next due date moves on in place (${before} → ${after})`);
   const { data: paid } = await db.from("expenses").select("id, source, note").in("id", await newIds());
   assert(paid.length === 1 && paid[0].source === "web", `one web expense recorded (${paid.map((p) => p.note).join(", ")})`);
-  await page.screenshot({ path: ".claude/skills/verify/evidence/bill-pay-web.png" });
+  await page.screenshot({ path: `${EVIDENCE}/bill-pay-web.png` });
   assert(errors.length === 0, `console: ${errors.length} errors ${errors[0] ?? ""}`);
   browser.close();
 } catch (e) { console.error("FAILED:", e.message); failed = true; }

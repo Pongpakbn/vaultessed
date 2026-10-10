@@ -115,7 +115,7 @@ try {
 
   passwordAtRisk = true;
   await changePassword(PASSWORD, TEMP_PASSWORD);
-  await page.waitForSelector("text=เปลี่ยนรหัสผ่านแล้ว", { timeout: 30_000 });
+  await page.waitForSelector("li[data-sonner-toast]:has-text('เปลี่ยนรหัสผ่านแล้ว')", { timeout: 30_000 });
   const cleared = await page.$$eval("form input[type=password]", (inputs) => inputs.every((i) => i.value === ""));
   assert(cleared, "success message shows and the fields are cleared");
   assert((await canSignIn(TEMP_PASSWORD)) && !(await canSignIn(PASSWORD)), "the new password signs in and the old one no longer does");
@@ -126,7 +126,7 @@ try {
 
   await page.goto(`${BASE}/settings/security`, { waitUntil: "networkidle" });
   await changePassword(TEMP_PASSWORD, PASSWORD);
-  await page.waitForSelector("text=เปลี่ยนรหัสผ่านแล้ว", { timeout: 30_000 });
+  await page.waitForSelector("li[data-sonner-toast]:has-text('เปลี่ยนรหัสผ่านแล้ว')", { timeout: 30_000 });
   assert(await canSignIn(PASSWORD), "changed back to the original password");
   passwordAtRisk = false;
 
@@ -161,7 +161,7 @@ try {
   console.error("FAILED:", e.message);
   failed = true;
   if (page) {
-    const shown = await page.locator("[role=alert], [role=status], p.text-destructive").allInnerTexts().catch(() => []);
+    const shown = await page.locator("li[data-sonner-toast], [role=alert], p.text-destructive").allInnerTexts().catch(() => []);
     console.error(`on screen at ${page.url()}: ${JSON.stringify(shown)}`);
     await page.screenshot({ path: `${EVIDENCE}/settings-failure.png`, fullPage: true }).catch(() => {});
   }
