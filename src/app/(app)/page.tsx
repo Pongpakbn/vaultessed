@@ -10,9 +10,9 @@
 
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { TriangleAlert } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Inbox, TriangleAlert } from "lucide-react";
 
-import { PendingExpenses } from "@/components/dashboard/pending-expenses";
 import { RecentExpenses } from "@/components/dashboard/recent-expenses";
 import { SafeToSpendCard } from "@/components/dashboard/safe-to-spend-card";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
@@ -24,7 +24,7 @@ import {
   useDashboardSource,
 } from "@/hooks/use-dashboard-source";
 import { expensesErrorMessage } from "@/hooks/use-expenses-source";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
@@ -34,15 +34,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { updateExpense } from "@/lib/data/expenses";
-import { getBudgetSummaries } from "@/lib/data/budgets";
 import {
   isRecurringBillsError,
   payRecurringBill,
 } from "@/lib/data/recurring-bills";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
-  categoryTotals,
   cashFlowSeries,
   type UpcomingBill,
   dailyExpenseSeries,
@@ -50,11 +47,10 @@ import {
   monthOpeningBalance,
   recentExpensesInMonth,
   recentMonthOptions,
-  totalExpenses,
 } from "@/lib/finance-calc";
 import { formatCurrency, formatDate, formatMonthLabel } from "@/lib/format";
+import { PENDING_HREF } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
-import type { Expense, ExpenseStatus } from "@/types/finance";
 
 // recharts is the heaviest dependency in the app — each chart loads in
 // its own lazily-fetched chunk with the widget skeleton (same grid
@@ -129,16 +125,10 @@ export default function DashboardPage() {
     data,
     loadError,
     retryLoad,
-    applyLocalUpdate,
     switchToMock,
     switchToReal,
   } = useDashboardSource();
   const [actionError, setActionError] = useState<string | null>(null);
-  /** id of the pending expense being confirmed/cancelled — blocks
-   *  double-clicks and shows the busy row in the widget. */
-  const [busyExpenseId, setBusyExpenseId] = useState<string | null>(null);
-  /** Pending expense awaiting the cancel-confirmation dialog. */
-  const [cancellingId, setCancellingId] = useState<string | null>(null);
   /** Bill occurrence awaiting the "paid" confirmation dialog. */
   const [payingBill, setPayingBill] = useState<UpcomingBill | null>(null);
   const now = useMemo(() => new Date(), []);
@@ -146,8 +136,7 @@ export default function DashboardPage() {
 
   const loading = status === "loading";
   const isDemoMode = mode === "mock";
-  const cancellingExpense =
-    (data?.pendingExpenses ?? []).find((e) => e.id === cancellingId) ?? null;
+  const pendingCount = data?.pendingExpenses.length ?? 0;
   // Demo fallback for one source can only happen in development; the
   // tag marks whichever number then comes from mock data.
   const mockTag = isDemoMode && CAN_FALLBACK_TO_DASHBOARD_MOCK;
@@ -179,65 +168,6 @@ export default function DashboardPage() {
     () => monthlySeries(data?.incomes ?? [], data?.expenses ?? []),
     [data?.incomes, data?.expenses]
   );
-
-  // Pending review actions — real writes wait for the database, then
-  // patch the loaded view locally (one month-scoped budget-summary
-  // refresh) instead of reloading all seven dashboard queries. Demo
-  // mode runs the same view transition minus the database.
-  async function setExpenseStatus(id: string, next: ExpenseStatus) {
-    if (busyExpenseId) return; // one in-flight review action at a time
-    setActionError(null);
-    setBusyExpenseId(id);
-    try {
-      let expenses: Expense[];
-      if (mode === "mock") {
-        expenses = (data?.expenses ?? []).map((expense) =>
-          expense.id === id ? { ...expense, status: next } : expense
-        );
-      } else {
-        const updated = await updateExpense(id, { status: next });
-        if (!updated) return; // nothing changed — keep the loaded view
-        expenses = (data?.expenses ?? []).map((expense) =>
-          expense.id === id ? updated : expense
-        );
-      }
-      const monthKey = monthStart.slice(0, 7);
-      applyLocalUpdate((current) => {
-        const confirmedMonth = expenses.filter(
-          (expense) =>
-            expense.status === "confirmed" &&
-            expense.expenseDate.slice(0, 7) === monthKey
-        );
-        const monthlyExpense = totalExpenses(confirmedMonth);
-        return {
-          ...current,
-          expenses,
-          pendingExpenses: current.pendingExpenses.filter(
-            (expense) => expense.id !== id
-          ),
-          monthlyExpense,
-          monthlyBalance: current.monthlyIncome - monthlyExpense,
-          categoryExpense: categoryTotals(confirmedMonth),
-        };
-      });
-      if (mode === "real") {
-        // Budget bars also depend on confirmed spend — refresh just
-        // the summaries (one query); on failure the patched view stays
-        // and the next full load is exact again.
-        getBudgetSummaries(monthStart)
-          .then((budgetSummary) =>
-            applyLocalUpdate((current) => ({ ...current, budgetSummary }))
-          )
-          .catch(() => {
-            /* keep the locally patched view */
-          });
-      }
-    } catch (error) {
-      setActionError(expensesErrorMessage(error));
-    } finally {
-      setBusyExpenseId(null);
-    }
-  }
 
   return (
     <>
@@ -331,18 +261,42 @@ export default function DashboardPage() {
       ) : null}
 
       <div className="space-y-6">
+        {/* The review queue lives on /pending; the dashboard only says
+            when it has something in it. */}
+        {!loading && pendingCount > 0 ? (
+          <div className="flex flex-col gap-3 rounded-xl bg-warning-soft px-4 py-3 text-warning-strong ring-1 ring-current/20 ring-inset sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-start gap-3">
+              <Inbox className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+              <span>
+                <span className="block font-medium">
+                  มี {pendingCount} รายการรอตรวจสอบ
+                </span>
+                <span className="block text-xs">
+                  ยังไม่นับในยอดรายจ่ายจนกว่าจะยืนยัน
+                </span>
+              </span>
+            </p>
+            <Link
+              href={PENDING_HREF}
+              prefetch
+              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0 self-start sm:self-auto")}
+            >
+              ตรวจสอบรายการ
+              <ArrowRight className="size-4" />
+            </Link>
+          </div>
+        ) : null}
+
         {/* Row 0 — month metrics. Numbers first; the safe-to-spend
             setup nudge follows and stays out of the way. */}
         <SummaryCards
           monthIncome={data?.monthlyIncome ?? 0}
           monthExpense={data?.monthlyExpense ?? 0}
           monthBalance={data?.monthlyBalance ?? 0}
-          incomeMock={mockTag}
-          incomeLoading={loading}
-          expenseMock={mockTag}
-          expenseLoading={loading}
-          balanceMock={mockTag}
-          balanceLoading={loading}
+          incomeFlow={data?.incomeFlow ?? null}
+          expenseFlow={data?.expenseFlow ?? null}
+          mock={mockTag}
+          loading={loading}
         />
 
         {/* Row 1 — safe to spend (pre-computed in the data layer).
@@ -418,30 +372,19 @@ export default function DashboardPage() {
             />
           )}
 
-          {/* Row 5 — cash flow (current month) + pending review */}
+          {/* Row 5 — cash flow (current month), full width */}
           {loading ? (
-            <WidgetSkeleton className="md:col-span-2 lg:col-span-8" />
+            <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
           ) : cashFlowData.length === 0 ? (
             <SparseChartNote
-              className="md:col-span-2 lg:col-span-8"
+              className="md:col-span-2 lg:col-span-12"
               text="ยังไม่มีรายรับหรือรายจ่ายที่ยืนยันแล้วในเดือนนี้ — กราฟกระแสเงินสดจะขึ้นเองเมื่อเริ่มบันทึก"
             />
           ) : (
             <CashFlowChart
               data={cashFlowData}
               anchored={liveBalance !== null}
-              className="md:col-span-2 lg:col-span-8"
-            />
-          )}
-          {loading ? (
-            <WidgetSkeleton className="md:col-span-2 lg:col-span-4" />
-          ) : (
-            <PendingExpenses
-              expenses={data?.pendingExpenses ?? []}
-              busyId={busyExpenseId}
-              onConfirm={(id) => void setExpenseStatus(id, "confirmed")}
-              onCancel={setCancellingId}
-              className="md:col-span-2 lg:col-span-4"
+              className="md:col-span-2 lg:col-span-12"
             />
           )}
 
@@ -495,30 +438,6 @@ export default function DashboardPage() {
             throw error; // keep the dialog open
           }
           retryLoad();
-        }}
-      />
-      {/* Cancel needs confirmation — a cancelled expense is only
-          recoverable by editing it back on /expenses. */}
-      <ConfirmDeleteDialog
-        open={cancellingId !== null}
-        onOpenChange={(next) => {
-          if (!next) setCancellingId(null);
-        }}
-        title="ยกเลิกรายการนี้"
-        description={
-          cancellingExpense
-            ? `ยกเลิก "${
-                cancellingExpense.merchantName ?? "ไม่ระบุร้าน"
-              }" จำนวน ${formatCurrency(cancellingExpense.amount)} หรือไม่? รายการที่ยกเลิกแล้วจะไม่ถูกนับในยอดรวม และแก้กลับได้ที่หน้ารายจ่าย`
-            : ""
-        }
-        confirmLabel="ยกเลิกรายการ"
-        busyLabel="กำลังยกเลิก…"
-        onConfirm={async () => {
-          if (!cancellingId) return;
-          const id = cancellingId;
-          setCancellingId(null);
-          await setExpenseStatus(id, "cancelled");
         }}
       />
     </>

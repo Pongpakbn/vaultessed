@@ -20,6 +20,7 @@ import {
 import {
   loadFinanceSnapshot,
   type CategoryExpenseSummary as CoreCategoryExpenseSummary,
+  type MonthFlow,
 } from "@/lib/data/dashboard-core";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
@@ -47,6 +48,9 @@ export type DashboardData = {
   monthlyBalance: number;
   /** Metric 4 — confirmed expenses grouped by category, desc. */
   categoryExpense: CoreCategoryExpenseSummary[];
+  /** Entry counts and the change against the previous month. */
+  incomeFlow: MonthFlow;
+  expenseFlow: MonthFlow;
   /** Metric 6 — pending expenses awaiting review. */
   pendingExpenses: Expense[];
   /** Metric 7 — active bills by next due date (due_day 28–31 safe). */
@@ -107,6 +111,8 @@ export async function getDashboardData(
     monthlyExpense: snapshot.monthlyExpense,
     monthlyBalance: snapshot.monthlyBalance,
     categoryExpense: snapshot.categoryExpense,
+    incomeFlow: snapshot.incomeFlow,
+    expenseFlow: snapshot.expenseFlow,
     pendingExpenses: snapshot.pendingExpenses,
     upcomingBills: snapshot.upcomingBills,
     budgetSummary: computeBudgetSummaries(budgets, snapshot.expenses, month),

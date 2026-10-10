@@ -75,10 +75,18 @@ type FinancialSettingsRow = {
 /** Confirmed-expense total per category of the month, highest first. */
 export type CategoryExpenseSummary = { category: string; total: number };
 
-/** Everything the dashboard page AND the LINE summary need, from one
- *  fetch per table. */
-export type FinanceSnapshot = {
-  monthStart: string;
+/** How many entries make up a month's total, and how that total moved
+ *  against the month before. */
+export type MonthFlow = {
+  entryCount: number;
+  previousTotal: number;
+  /** (total − previousTotal) / previousTotal; null when the previous
+   *  month had nothing to compare against. */
+  changeRatio: number | null;
+};
+
+/** The selected month's totals, all derived from the same rows. */
+export type MonthSummary = {
   /** Sum of the month's incomes. */
   monthlyIncome: number;
   /** Sum of the month's CONFIRMED expenses. */
@@ -87,6 +95,15 @@ export type FinanceSnapshot = {
   monthlyBalance: number;
   /** Confirmed expenses of the month grouped by category, desc. */
   categoryExpense: CategoryExpenseSummary[];
+  incomeFlow: MonthFlow;
+  /** Counts confirmed expenses only, like monthlyExpense. */
+  expenseFlow: MonthFlow;
+};
+
+/** Everything the dashboard page AND the LINE summary need, from one
+ *  fetch per table. */
+export type FinanceSnapshot = MonthSummary & {
+  monthStart: string;
   /** Pending expenses awaiting review, newest first. */
   pendingExpenses: Expense[];
   /** Active bills by next due date (due_day 28–31 safe). */
@@ -114,6 +131,59 @@ function isSameMonth(isoDate: string, monthStart: string): boolean {
   return isoDate.slice(0, 7) === monthStart.slice(0, 7);
 }
 
+/** "2026-01-01" → "2025-12-01". */
+function previousMonthStart(monthStart: string): string {
+  const year = Number(monthStart.slice(0, 4));
+  const month = Number(monthStart.slice(5, 7));
+  return month === 1
+    ? `${year - 1}-12-01`
+    : `${year}-${String(month - 1).padStart(2, "0")}-01`;
+}
+
+function monthFlow(total: number, entryCount: number, previousTotal: number): MonthFlow {
+  return {
+    entryCount,
+    previousTotal,
+    changeRatio: previousTotal === 0 ? null : (total - previousTotal) / previousTotal,
+  };
+}
+
+/**
+ * The month metrics shown on the dashboard, from rows that must cover
+ * `monthStart` and the month before it. Expense figures count
+ * confirmed rows only.
+ */
+export function summarizeMonth(
+  expenses: Expense[],
+  incomes: Income[],
+  monthStart: string
+): MonthSummary {
+  const month = normalizeMonthStart(monthStart);
+  const previous = previousMonthStart(month);
+  const confirmed = expenses.filter((e) => e.status === "confirmed");
+  const monthExpenses = confirmed.filter((e) => isSameMonth(e.expenseDate, month));
+  const monthIncomes = incomes.filter((i) => isSameMonth(i.incomeDate, month));
+  const monthlyIncome = totalIncomes(monthIncomes);
+  const monthlyExpense = totalExpenses(monthExpenses);
+
+  return {
+    monthlyIncome,
+    monthlyExpense,
+    monthlyBalance: monthlyIncome - monthlyExpense,
+    categoryExpense: categoryTotals(monthExpenses),
+    incomeFlow: monthFlow(
+      monthlyIncome,
+      monthIncomes.length,
+      totalIncomes(incomes.filter((i) => isSameMonth(i.incomeDate, previous)))
+    ),
+    expenseFlow: monthFlow(
+      monthlyExpense,
+      monthExpenses.length,
+      totalExpenses(confirmed.filter((e) => isSameMonth(e.expenseDate, previous)))
+    ),
+  };
+}
+
 /** Months of transactions the snapshot reads (current month included). */
 export const SNAPSHOT_HISTORY_MONTHS = 12;
 
@@ -137,7 +207,7 @@ function historyStart(
   const statedDay = balanceAsOf
     ? toBangkokISODate(new Date(Date.parse(balanceAsOf)))
     : windowStart;
-  return [windowStart, month, statedDay].sort()[0];
+  return [windowStart, previousMonthStart(month), statedDay].sort()[0];
 }
 
 type TableQuery = ReturnType<ReturnType<SupabaseClient["from"]>["select"]>;
@@ -231,13 +301,6 @@ export async function loadFinanceSnapshot(
       }
     : null;
 
-  const monthIncomes = incomes.filter((i) =>
-    isSameMonth(i.incomeDate, month)
-  );
-  const confirmedMonthExpenses = expenses.filter(
-    (e) => e.status === "confirmed" && isSameMonth(e.expenseDate, month)
-  );
-
   const pendingExpenses = [...expenses]
     .filter((e) => e.status === "pending")
     .sort(
@@ -246,15 +309,9 @@ export async function loadFinanceSnapshot(
         b.createdAt.localeCompare(a.createdAt)
     );
 
-  const monthlyIncome = totalIncomes(monthIncomes);
-  const monthlyExpense = totalExpenses(confirmedMonthExpenses);
-
   return {
     monthStart: month,
-    monthlyIncome,
-    monthlyExpense,
-    monthlyBalance: monthlyIncome - monthlyExpense,
-    categoryExpense: categoryTotals(confirmedMonthExpenses),
+    ...summarizeMonth(expenses, incomes, month),
     pendingExpenses,
     upcomingBills: upcomingBills(bills, now, 4),
     financialSettings,

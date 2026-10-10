@@ -105,6 +105,18 @@ export async function getExpenses(scope: ExpenseScope): Promise<Expense[]> {
   return (data as ExpenseRow[]).map(mapRow);
 }
 
+/** How many of the signed-in user's expenses wait for review. A
+ *  head-only count: no rows travel. */
+export async function countPendingExpenses(): Promise<number> {
+  const { supabase } = await requireAuthContext();
+  const { count, error } = await supabase
+    .from("expenses")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "pending");
+  if (error) throw toExpensesError(error);
+  return count ?? 0;
+}
+
 /**
  * Inserts one expense for the signed-in user; returns the stored row.
  * The insert itself lives in expenses-core (shared with the Discord

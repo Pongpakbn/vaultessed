@@ -108,18 +108,6 @@ export function getStatusLabel(status: ExpenseStatus): string {
   }
 }
 
-/** Readable Tailwind classes (bg + text) for an expense status. */
-export function getStatusColor(status: ExpenseStatus): string {
-  switch (status) {
-    case "pending":
-      return "bg-warning-soft text-warning-strong";
-    case "confirmed":
-      return "bg-success-soft text-success-strong";
-    case "cancelled":
-      return "bg-muted text-muted-foreground";
-  }
-}
-
 const SOURCE_LABELS: Record<ExpenseSource, string> = {
   web: "เว็บ",
   discord_text: "Discord (ข้อความ)",
@@ -172,6 +160,15 @@ export function formatDueIn(daysUntil: number): string {
   if (daysUntil === 0) return "ครบกำหนดวันนี้";
   if (daysUntil === 1) return "พรุ่งนี้";
   return `อีก ${daysUntil} วัน`;
+}
+
+/** A month total's change against the month before, e.g. 0.12 ->
+ *  "มากกว่าเดือนก่อน 12%"; null means the previous month had none. */
+export function formatMonthChange(changeRatio: number | null): string {
+  if (changeRatio === null) return "เดือนก่อนไม่มีรายการ";
+  const percent = Math.round(Math.abs(changeRatio) * 100);
+  if (percent === 0) return "ใกล้เคียงเดือนก่อน";
+  return `${changeRatio > 0 ? "มากกว่า" : "น้อยกว่า"}เดือนก่อน ${percent.toLocaleString("en-US")}%`;
 }
 
 /** "วันที่ 5 ของทุกเดือน" / "ทุกวันจันทร์" / "ทุกปี วันที่ 1 มกราคม". */

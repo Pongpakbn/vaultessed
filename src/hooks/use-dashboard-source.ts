@@ -20,7 +20,8 @@ import { budgetsErrorMessage } from "@/hooks/use-budgets-source";
 import { expensesErrorMessage } from "@/hooks/use-expenses-source";
 import { incomesErrorMessage } from "@/hooks/use-incomes-source";
 import { mockBudgetSummaries } from "@/hooks/use-budgets-source";
-import { monthKeyOf, totalIncomes, upcomingBills } from "@/lib/finance-calc";
+import { summarizeMonth } from "@/lib/data/dashboard-core";
+import { monthKeyOf, upcomingBills } from "@/lib/finance-calc";
 import {
   mockBudgets,
   mockExpenses,
@@ -56,9 +57,6 @@ function currentMonthStart(now: Date = new Date()): string {
   return `${monthKeyOf(now)}-01`;
 }
 
-const isSameMonth = (isoDate: string, monthStart: string) =>
-  isoDate.slice(0, 7) === monthStart.slice(0, 7);
-
 function sortByNewest<T extends { expenseDate: string; createdAt: string }>(
   rows: T[]
 ): T[] {
@@ -71,38 +69,12 @@ function sortByNewest<T extends { expenseDate: string; createdAt: string }>(
 
 /** Demo dataset with the exact same rules as the real data layer. */
 function mockDashboardData(monthStart: string): DashboardData {
-  const monthIncomes = mockIncomes.filter((i) =>
-    isSameMonth(i.incomeDate, monthStart)
-  );
-  const confirmedMonthExpenses = mockExpenses.filter(
-    (e) => e.status === "confirmed" && isSameMonth(e.expenseDate, monthStart)
-  );
-
-  const monthlyIncome = totalIncomes(monthIncomes);
-  const monthlyExpense = confirmedMonthExpenses.reduce(
-    (sum, e) => sum + e.amount,
-    0
-  );
-
-  const totals = new Map<string, number>();
-  for (const expense of confirmedMonthExpenses) {
-    totals.set(
-      expense.category,
-      (totals.get(expense.category) ?? 0) + expense.amount
-    );
-  }
-
   const newest = sortByNewest(mockExpenses);
   const now = new Date();
 
   return {
     monthStart,
-    monthlyIncome,
-    monthlyExpense,
-    monthlyBalance: monthlyIncome - monthlyExpense,
-    categoryExpense: [...totals.entries()]
-      .map(([category, total]) => ({ category, total }))
-      .sort((a, b) => b.total - a.total),
+    ...summarizeMonth(mockExpenses, mockIncomes, monthStart),
     pendingExpenses: newest.filter((e) => e.status === "pending"),
     upcomingBills: upcomingBills(mockRecurringBills, now, 4),
     budgetSummary: mockBudgetSummaries(monthStart, mockBudgets),
@@ -158,17 +130,6 @@ export function useDashboardSource() {
     setReloadKey((key) => key + 1);
   }
 
-  /**
-   * Applies a local patch to the loaded data (used after a confirmed
-   * write, e.g. reviewing a pending expense) without reloading every
-   * table. No-ops while nothing is loaded.
-   */
-  function applyLocalUpdate(
-    updater: (current: DashboardData) => DashboardData
-  ) {
-    setData((current) => (current ? updater(current) : current));
-  }
-
   function switchMonth(next: string) {
     setMonthStart(next);
     if (mode === "mock") {
@@ -199,7 +160,6 @@ export function useDashboardSource() {
     data,
     loadError,
     retryLoad,
-    applyLocalUpdate,
     switchToMock,
     switchToReal,
   };

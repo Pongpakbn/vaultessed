@@ -5,7 +5,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { describe, expect, it } from "vitest";
 
-import { loadFinanceSnapshot } from "./dashboard-core";
+import { loadFinanceSnapshot, summarizeMonth } from "./dashboard-core";
+import type { Expense, Income } from "../../types/finance";
 
 // ---------- Supabase stub ----------
 
@@ -272,6 +273,38 @@ describe("loadFinanceSnapshot", () => {
     expect(snap.monthlyBalance).toBe(0);
     expect(snap.pendingExpenses).toEqual([]);
     expect(snap.categoryExpense).toEqual([]);
+    expect(snap.incomeFlow).toEqual({ entryCount: 0, previousTotal: 0, changeRatio: null });
+    expect(snap.expenseFlow).toEqual({ entryCount: 0, previousTotal: 0, changeRatio: null });
+  });
+
+  it("counts the month's entries and compares each total with the month before", async () => {
+    const supabase = makeSupabaseStub(tables());
+
+    const snap = await loadFinanceSnapshot(supabase, USER_ID, "2026-10-01", NOW);
+
+    // October: income 45000 (1 row) vs September 3000.
+    expect(snap.incomeFlow).toEqual({ entryCount: 1, previousTotal: 3000, changeRatio: 14 });
+    // October confirmed: 120 (1 row; pending e2 and cancelled e3 excluded) vs September 80.
+    expect(snap.expenseFlow).toEqual({ entryCount: 1, previousTotal: 80, changeRatio: 0.5 });
+  });
+
+  it("reads the month before the oldest selectable month so its comparison is real", async () => {
+    const data = tables();
+    data.expenses.push({
+      ...data.expenses[0], id: "before-window", expense_date: "2025-10-20",
+      amount: "200.00", created_at: "2025-10-20T10:00:00.000Z",
+    });
+    data.expenses.push({
+      ...data.expenses[0], id: "oldest-month", expense_date: "2025-11-05",
+      amount: "100.00", created_at: "2025-11-05T10:00:00.000Z",
+    });
+    data.financial_settings = [];
+    const supabase = makeSupabaseStub(data);
+
+    const snap = await loadFinanceSnapshot(supabase, USER_ID, "2025-11-01", NOW);
+
+    expect(snap.monthlyExpense).toBe(100);
+    expect(snap.expenseFlow).toEqual({ entryCount: 1, previousTotal: 200, changeRatio: -0.5 });
   });
 
   it("rejects a malformed monthStart", async () => {
@@ -279,5 +312,28 @@ describe("loadFinanceSnapshot", () => {
     await expect(
       loadFinanceSnapshot(supabase, USER_ID, "oktober", NOW)
     ).rejects.toThrow(/YYYY-MM/);
+  });
+});
+
+describe("summarizeMonth", () => {
+  const expense = (expenseDate: string, amount: number): Expense => ({
+    id: expenseDate, userId: USER_ID, amount, merchantName: null, expenseDate,
+    category: "อาหาร", paymentMethod: null, source: "web", status: "confirmed",
+    note: null, createdAt: `${expenseDate}T00:00:00.000Z`,
+  });
+  const income = (incomeDate: string, amount: number): Income => ({
+    id: incomeDate, userId: USER_ID, amount, incomeDate, incomeType: "เงินเดือน",
+    source: "web", note: null, createdAt: `${incomeDate}T00:00:00.000Z`,
+  });
+
+  it("compares January with December of the year before", () => {
+    const summary = summarizeMonth(
+      [expense("2025-12-31", 400), expense("2026-01-02", 100), expense("2026-01-20", 200)],
+      [income("2025-12-25", 1000), income("2026-01-25", 1000)],
+      "2026-01-01"
+    );
+
+    expect(summary.expenseFlow).toEqual({ entryCount: 2, previousTotal: 400, changeRatio: -0.25 });
+    expect(summary.incomeFlow).toEqual({ entryCount: 1, previousTotal: 1000, changeRatio: 0 });
   });
 });

@@ -108,14 +108,16 @@
   --bg-brand-weak-default: var(--indigo-50);
 
   /* One green: income, within budget, and confirmed all read as success. */
+  /* Weak status fills are the 50 steps: at 100 the green read twice as
+     loud as the coral and amber, so a row of badges looked unbalanced. */
   --bg-success-strong-default: var(--green-500);
-  --bg-success-weak-default: var(--green-100);
+  --bg-success-weak-default: var(--green-50);
   --bg-warning-strong-default: var(--amber-500);
-  --bg-warning-weak-default: var(--amber-100);
+  --bg-warning-weak-default: var(--amber-50);
   --bg-danger-strong-default: var(--coral-500);
-  --bg-danger-weak-default: var(--coral-100);
+  --bg-danger-weak-default: var(--coral-50);
   --bg-info-strong-default: var(--blue-500);
-  --bg-info-weak-default: var(--blue-100);
+  --bg-info-weak-default: var(--blue-50);
 
   --text-neutral-strong-default: var(--neutral-900);
   --text-neutral-medium-default: var(--neutral-700);

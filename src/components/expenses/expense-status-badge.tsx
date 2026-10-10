@@ -1,9 +1,9 @@
-import { Badge } from "@/components/ui/badge";
-import { getStatusColor, getStatusLabel } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { getStatusLabel } from "@/lib/format";
+import { EXPENSE_STATUS_TONE } from "@/lib/status-tone";
 import type { ExpenseStatus } from "@/types/finance";
 
-/** Colored badge for an expense status (รอตรวจสอบ / ยืนยันแล้ว / ยกเลิก). */
+/** Status pill for an expense (รอตรวจสอบ / ยืนยันแล้ว / ยกเลิก). */
 export function ExpenseStatusBadge({
   status,
   className,
@@ -12,8 +12,8 @@ export function ExpenseStatusBadge({
   className?: string;
 }) {
   return (
-    <Badge className={cn(getStatusColor(status), className)}>
+    <StatusBadge tone={EXPENSE_STATUS_TONE[status]} className={className}>
       {getStatusLabel(status)}
-    </Badge>
+    </StatusBadge>
   );
 }

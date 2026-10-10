@@ -10,7 +10,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Bot, Check, Link2, Link2Off, MessageCircle, TriangleAlert } from "lucide-react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
@@ -226,8 +226,12 @@ export function IntegrationsContent({
         description="เชื่อมบัญชีภายนอกกับแดชบอร์ดของคุณ"
       />
 
-      <div className="mx-auto w-full max-w-3xl space-y-6">
-        {banner ? <BannerView banner={banner} /> : null}
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2">
+        {banner ? (
+          <div className="lg:col-span-2">
+            <BannerView banner={banner} />
+          </div>
+        ) : null}
 
         <Card>
           <CardHeader>
@@ -261,9 +265,9 @@ export function IntegrationsContent({
                     )}
                   </div>
                   {lineStatus.linked ? (
-                    <Badge>เชื่อมต่อแล้ว</Badge>
+                    <StatusBadge tone="success">เชื่อมต่อแล้ว</StatusBadge>
                   ) : (
-                    <Badge variant="outline">ยังไม่เชื่อมต่อ</Badge>
+                    <StatusBadge tone="neutral">ยังไม่เชื่อมต่อ</StatusBadge>
                   )}
                 </div>
 
@@ -355,9 +359,9 @@ export function IntegrationsContent({
                     )}
                   </div>
                   {status.connected ? (
-                    <Badge>เชื่อมต่อแล้ว</Badge>
+                    <StatusBadge tone="success">เชื่อมต่อแล้ว</StatusBadge>
                   ) : (
-                    <Badge variant="outline">ยังไม่เชื่อมต่อ</Badge>
+                    <StatusBadge tone="neutral">ยังไม่เชื่อมต่อ</StatusBadge>
                   )}
                 </div>
 

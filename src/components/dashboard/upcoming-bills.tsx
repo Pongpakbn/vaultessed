@@ -1,15 +1,15 @@
 import Link from "next/link";
 import { ArrowRight, CalendarClock } from "lucide-react";
 
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
 import type { UpcomingBill } from "@/lib/finance-calc";
 import { formatCurrency, formatDate, formatDueIn } from "@/lib/format";
+import { billDueTone } from "@/lib/status-tone";
 import { cn } from "@/lib/utils";
 
-/** Due label: "ครบกำหนดวันนี้", "พรุ่งนี้", or "อีก X วัน". */
 /** Active bills sorted by their next unpaid due date. */
 export function UpcomingBills({
   bills,
@@ -41,8 +41,6 @@ export function UpcomingBills({
         {hasBills ? (
           <ul className="divide-y">
             {bills.map((bill) => {
-              const urgent = bill.daysUntil <= 3;
-              const overdue = bill.daysUntil < 0;
               return (
                 <li
                   key={bill.id}
@@ -59,16 +57,9 @@ export function UpcomingBills({
                       {formatCurrency(bill.amount)}
                     </span>
                     <div className="flex items-center gap-1.5">
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          overdue
-                            ? "border-destructive/40 bg-destructive/10 text-destructive"
-                            : urgent && "border-warning/40 bg-warning-soft text-warning-strong"
-                        )}
-                      >
+                      <StatusBadge tone={billDueTone(bill.daysUntil)}>
                         {formatDueIn(bill.daysUntil)}
-                      </Badge>
+                      </StatusBadge>
                       {onPay ? (
                         <Button
                           variant="outline"
