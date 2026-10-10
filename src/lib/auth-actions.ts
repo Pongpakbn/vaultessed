@@ -47,7 +47,7 @@ async function emailForUsername(username: string): Promise<string | null> {
     "login_email_for_username",
     { p_username: username }
   );
-  if (error) throw error;
+  if (error) throw new Error(`login_email_for_username: ${error.code} ${error.message}`);
   return typeof data === "string" ? data : null;
 }
 
