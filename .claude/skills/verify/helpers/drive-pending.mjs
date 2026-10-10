@@ -9,7 +9,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 
-const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "evidence");
+const OUT = process.env.VERIFY_EVIDENCE_DIR ?? join(dirname(fileURLToPath(import.meta.url)), "..", "evidence");
 const BASE = process.argv[2] ?? "http://localhost:4000";
 const EMAIL = "verify.bot@e2etest.local";
 const USERNAME = "verify.bot";
@@ -75,7 +75,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
 
   await page.click(`button[aria-label='ยืนยันรายการ ${PREFIX} A']`);
-  await page.waitForSelector(`text=ยืนยัน "${PREFIX} A" แล้ว`);
+  await page.waitForSelector(`li[data-sonner-toast]:has-text('ยืนยัน "${PREFIX} A" แล้ว')`);
   assert(await page.locator("main li").count() === 2, "confirming removes the item");
 
   await page.click(`button[aria-label='แก้ไขรายการ ${PREFIX} B']`);
@@ -84,7 +84,7 @@ try {
   await page.click("#expense-status");
   await page.click("[role=option]:has-text('ยืนยันแล้ว')");
   await page.click("div[role=dialog] button[type=submit]");
-  await page.waitForSelector("text=บันทึกการแก้ไขเรียบร้อย");
+  await page.waitForSelector("li[data-sonner-toast]:has-text('บันทึกการแก้ไขเรียบร้อย')");
   assert(await page.locator("main li").count() === 1, "editing to confirmed removes the item");
 
   await page.click(`button[aria-label='ยกเลิกรายการ ${PREFIX} C']`);

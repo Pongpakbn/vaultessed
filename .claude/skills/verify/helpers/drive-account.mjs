@@ -13,7 +13,7 @@ import { createClient } from "@supabase/supabase-js";
 process.loadEnvFile(".env.local");
 const BASE = process.argv[2] ?? "http://localhost:4000";
 const PORT = 9338;
-const EVIDENCE = new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const anon = () => createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
@@ -51,7 +51,7 @@ try {
 
   await page.goto(`${BASE}/settings/integrations`, { waitUntil: "networkidle" });
   await page.click("text=ยกเลิกการเชื่อมต่อ LINE");
-  await page.waitForSelector("text=ยกเลิกการเชื่อมต่อ LINE แล้ว", { timeout: 15_000 });
+  await page.waitForSelector("li[data-sonner-toast]:has-text('ยกเลิกการเชื่อมต่อ LINE แล้ว')", { timeout: 15_000 });
   const { data: afterUnlink } = await admin.from("profiles").select("line_user_id").eq("id", userId).single();
   assert(afterUnlink.line_user_id === null, "LINE unlink clears line_user_id in the database");
   assert((await page.locator("text=รับรหัสเชื่อมต่อ LINE").count()) === 1, "card switches back to the pairing button");
@@ -61,7 +61,7 @@ try {
   await page.fill("#reset-password", newPassword);
   await page.fill("#reset-password-confirm", newPassword + "x");
   await page.click("button[type=submit]");
-  await page.waitForSelector("text=รหัสผ่านทั้งสองช่องไม่ตรงกัน");
+  await page.waitForSelector("li[data-sonner-toast]:has-text('รหัสผ่านทั้งสองช่องไม่ตรงกัน')");
   await page.fill("#reset-password-confirm", newPassword);
   await page.click("button[type=submit]");
   await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
@@ -89,7 +89,7 @@ try {
   assert(true, "reset page without a session points to a new link");
   await out.goto(`${BASE}/forgot-password`, { waitUntil: "networkidle" });
   await out.click("button[type=submit]");
-  await out.waitForSelector("text=กรุณากรอกอีเมล");
+  await out.waitForSelector("li[data-sonner-toast]:has-text('กรุณากรอกอีเมล')");
   assert(true, "forgot password page renders and validates (no email sent)");
   await fresh.close();
 

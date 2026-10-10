@@ -5,7 +5,6 @@
 // session (demo mode) the password form stays visible but disabled.
 
 import { useState, useTransition, type FormEvent } from "react";
-import { CheckCircle2, TriangleAlert } from "lucide-react";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
@@ -21,6 +20,7 @@ import {
   type PasswordChangeInput,
 } from "@/lib/auth";
 import { changePassword } from "@/lib/auth-actions";
+import { notify } from "@/lib/notify";
 
 const EMPTY_FORM: PasswordChangeInput = {
   currentPassword: "",
@@ -62,15 +62,11 @@ function ChangePasswordSection({
 }) {
   const [form, setForm] = useState(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState<PasswordChangeErrors>({});
-  const [formError, setFormError] = useState<string | null>(null);
-  const [changed, setChanged] = useState(false);
   const [submitting, startSubmit] = useTransition();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting || !signedIn) return;
-    setFormError(null);
-    setChanged(false);
 
     const errors = validatePasswordChange(form);
     setFieldErrors(errors);
@@ -82,14 +78,14 @@ function ChangePasswordSection({
         if (result.status === "changed") {
           setForm(EMPTY_FORM);
           setFieldErrors({});
-          setChanged(true);
+          notify.success("เปลี่ยนรหัสผ่านแล้ว");
         } else if (result.status === "invalid") {
           setFieldErrors(result.fieldErrors);
         } else {
-          setFormError(result.message);
+          notify.error(result.message);
         }
       } catch {
-        setFormError("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
+        notify.error("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
       }
     });
   }
@@ -104,22 +100,6 @@ function ChangePasswordSection({
       }
     >
       <form onSubmit={handleSubmit} className="max-w-md space-y-4" noValidate>
-        {formError ? (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            <span>{formError}</span>
-          </div>
-        ) : null}
-        {changed ? (
-          <p role="status" className="flex items-center gap-1 text-sm text-success-strong">
-            <CheckCircle2 className="size-4" />
-            เปลี่ยนรหัสผ่านแล้ว
-          </p>
-        ) : null}
-
         <fieldset disabled={!signedIn || submitting} className="space-y-4">
           {username ? (
             <input type="text" autoComplete="username" value={username} readOnly hidden />
@@ -137,7 +117,6 @@ function ChangePasswordSection({
                   onChange={(event) => {
                     const value = event.target.value;
                     setForm((current) => ({ ...current, [name]: value }));
-                    setChanged(false);
                   }}
                   aria-invalid={!!error}
                   aria-describedby={error ? `${id}-error` : undefined}

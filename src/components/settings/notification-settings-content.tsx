@@ -2,11 +2,11 @@
 
 // Notification settings page (/settings/notifications) — the five
 // MVP switches. Every toggle saves to Supabase IMMEDIATELY on change
-// (no submit button): optimistic UI, per-toggle loading, a transient
-// success indicator, and revert + error message when a save fails.
+// (no submit button): optimistic UI, per-toggle loading, a success
+// toast, and revert + error toast when a save fails.
 
 import { useEffect, useState } from "react";
-import { Bell, CheckCircle2, TriangleAlert } from "lucide-react";
+import { Bell, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -20,6 +20,7 @@ import {
   type NotificationSettings,
   type NotificationToggleKey,
 } from "@/lib/data/notification-settings";
+import { notify } from "@/lib/notify";
 import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
 
 function settingsErrorMessage(error: unknown): string {
@@ -69,11 +70,6 @@ export function NotificationSettingsContent() {
   const [settings, setSettings] = useState<NotificationSettings | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [savingKey, setSavingKey] = useState<NotificationToggleKey | null>(null);
-  // Saved indicator: a flag + a tick counter (no Date.now() in an
-  // event handler — keeps the compiler's purity rule happy).
-  const [justSaved, setJustSaved] = useState(false);
-  const [savedTick, setSavedTick] = useState(0);
-  const [saveError, setSaveError] = useState<string | null>(null);
 
   // Load the effective switches once. Without env config the proxy
   // never routes here, but the page stays honest if it does.
@@ -92,13 +88,6 @@ export function NotificationSettingsContent() {
     };
   }, []);
 
-  // Auto-hide the saved indicator.
-  useEffect(() => {
-    if (!justSaved) return;
-    const timer = setTimeout(() => setJustSaved(false), 2500);
-    return () => clearTimeout(timer);
-  }, [justSaved, savedTick]);
-
   /** Toggle → save immediately; revert + show error on failure. */
   async function handleToggle(key: NotificationToggleKey, next: boolean) {
     if (!settings || savingKey !== null) return;
@@ -106,18 +95,16 @@ export function NotificationSettingsContent() {
     const previous = settings[key];
     setSettings({ ...settings, [key]: next });
     setSavingKey(key);
-    setSaveError(null);
     try {
       const saved = await updateNotificationSettings({ [key]: next });
       setSettings(saved);
-      setJustSaved(true);
-      setSavedTick((tick) => tick + 1);
+      notify.success("บันทึกการตั้งค่าแล้ว", { id: "notification-settings-saved" });
     } catch (error) {
       // Put the switch back — the server state is the truth.
       setSettings((current) =>
         current ? { ...current, [key]: previous } : current
       );
-      setSaveError(settingsErrorMessage(error));
+      notify.error(settingsErrorMessage(error));
     } finally {
       setSavingKey(null);
     }
@@ -161,22 +148,6 @@ export function NotificationSettingsContent() {
         </>
       }
     >
-      {saveError ? (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-        >
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <span>{saveError}</span>
-        </div>
-      ) : null}
-      {justSaved ? (
-        <p className="flex items-center gap-1 text-sm text-success-strong">
-          <CheckCircle2 className="size-4" />
-          บันทึกการตั้งค่าแล้ว
-        </p>
-      ) : null}
-
       <div className="-mx-3 space-y-1">
         {TOGGLES.map(({ key, title, description }) => (
           <div

@@ -7,7 +7,7 @@
 //
 // No optimistic updates: the list only changes AFTER the database
 // confirms a mutation. Failures keep the previous list and surface a
-// readable Thai error; successes show a brief confirmation banner.
+// readable Thai error; successes show a brief confirmation toast.
 
 import { useMemo, useState } from "react";
 import { Download, Plus, SearchX, TrendingUp } from "lucide-react";
@@ -22,13 +22,10 @@ import { IncomeTable } from "@/components/incomes/income-table";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
-  ActionErrorAlert,
   DemoBanner,
   ListErrorCard,
   ListLoadingCard,
   newId,
-  SuccessBanner,
-  useAutoHideMessage,
 } from "@/components/shared/list-page";
 import { DataTableCard } from "@/components/shared/data-table-card";
 import { TablePagination } from "@/components/shared/table-pagination";
@@ -50,6 +47,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { sortIncomesByDateDesc } from "@/lib/finance-calc";
 import { formatCurrency } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
+import { notify } from "@/lib/notify";
 import type { Income, IncomeInput } from "@/types/finance";
 
 export function IncomesContent() {
@@ -63,8 +61,6 @@ export function IncomesContent() {
     switchToMock,
     switchToReal,
   } = useIncomesSource();
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useAutoHideMessage();
 
   const [typeFilter, setTypeFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("all");
@@ -102,16 +98,6 @@ export function IncomesContent() {
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
 
-  function handleSwitchToMock() {
-    setActionError(null);
-    switchToMock();
-  }
-
-  function handleSwitchToReal() {
-    setActionError(null);
-    switchToReal();
-  }
-
   function openAddForm() {
     setEditing(null);
     setFormOpen(true);
@@ -123,8 +109,6 @@ export function IncomesContent() {
   }
 
   async function handleSubmit(values: IncomeInput) {
-    setActionError(null);
-
     if (mode === "mock") {
       setIncomes((prev) =>
         editing
@@ -140,7 +124,7 @@ export function IncomesContent() {
               ...prev,
             ]
       );
-      setSuccessMessage(editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
+      notify.success(editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
 
@@ -152,26 +136,25 @@ export function IncomesContent() {
             prev.map((i) => (i.id === updated.id ? updated : i))
           );
         }
-        setSuccessMessage("บันทึกการแก้ไขเรียบร้อย");
+        notify.success("บันทึกการแก้ไขเรียบร้อย");
       } else {
         const created = await createIncome(values);
         setIncomes((prev) => [created, ...prev]);
-        setSuccessMessage("เพิ่มรายรับเรียบร้อย");
+        notify.success("เพิ่มรายรับเรียบร้อย");
       }
     } catch (error) {
-      setActionError(incomesErrorMessage(error));
+      notify.error(incomesErrorMessage(error));
       throw error; // let the form keep its entered values
     }
   }
 
   async function confirmDelete() {
     if (!deleting) return;
-    setActionError(null);
 
     if (mode === "mock") {
       setIncomes((prev) => prev.filter((i) => i.id !== deleting.id));
       setDeleting(null);
-      setSuccessMessage("ลบรายการแล้ว (โหมดตัวอย่าง)");
+      notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
 
@@ -179,9 +162,9 @@ export function IncomesContent() {
       await deleteIncome(deleting.id);
       setIncomes((prev) => prev.filter((i) => i.id !== deleting.id));
       setDeleting(null);
-      setSuccessMessage("ลบรายรับเรียบร้อย");
+      notify.success("ลบรายรับเรียบร้อย");
     } catch (error) {
-      setActionError(incomesErrorMessage(error));
+      notify.error(incomesErrorMessage(error));
       throw error; // dialog stays open on failure
     }
   }
@@ -219,18 +202,9 @@ export function IncomesContent() {
       {mode === "mock" ? (
         <DemoBanner
           message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
-          onSwitchToReal={isSupabaseConfigured ? handleSwitchToReal : undefined}
+          onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
         />
       ) : null}
-
-      {actionError ? (
-        <ActionErrorAlert
-          message={actionError}
-          onDismiss={() => setActionError(null)}
-        />
-      ) : null}
-
-      {successMessage ? <SuccessBanner message={successMessage} /> : null}
 
       <IncomeFilters
         incomeType={typeFilter}
@@ -249,7 +223,7 @@ export function IncomesContent() {
           title="โหลดรายรับไม่สำเร็จ"
           description={loadError}
           onRetry={retryLoad}
-          onUseMock={CAN_FALLBACK_TO_INCOME_MOCK ? handleSwitchToMock : undefined}
+          onUseMock={CAN_FALLBACK_TO_INCOME_MOCK ? switchToMock : undefined}
         />
       ) : filtered.length > 0 ? (
         <DataTableCard

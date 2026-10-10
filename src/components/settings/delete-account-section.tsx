@@ -6,7 +6,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2, TriangleAlert } from "lucide-react";
+import { Trash2 } from "lucide-react";
 
 import { SettingsSection } from "@/components/settings/settings-section";
 import {
@@ -22,26 +22,24 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { deleteConfirmationMatches } from "@/lib/auth";
+import { notify } from "@/lib/notify";
 
 export function DeleteAccountSection({ email }: { email: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const confirmed = deleteConfirmationMatches(typed, email);
 
   function changeOpen(next: boolean) {
     if (busy) return;
     setOpen(next);
     setTyped("");
-    setError(null);
   }
 
   async function deleteAccount() {
     if (busy || !confirmed) return;
     setBusy(true);
-    setError(null);
     try {
       const response = await fetch("/api/account/delete", {
         method: "POST",
@@ -52,7 +50,7 @@ export function DeleteAccountSection({ email }: { email: string }) {
         | { ok?: boolean; message?: string }
         | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.message ?? "ลบบัญชีไม่สำเร็จ โปรดลองอีกครั้ง");
+        notify.error(data?.message ?? "ลบบัญชีไม่สำเร็จ โปรดลองอีกครั้ง");
         setBusy(false);
         return;
       }
@@ -60,7 +58,7 @@ export function DeleteAccountSection({ email }: { email: string }) {
       router.replace("/login");
       router.refresh();
     } catch {
-      setError("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
+      notify.error("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
       setBusy(false);
     }
   }
@@ -96,12 +94,6 @@ export function DeleteAccountSection({ email }: { email: string }) {
               placeholder={email}
             />
           </div>
-          {error ? (
-            <p role="alert" className="flex items-center gap-1 text-sm text-destructive">
-              <TriangleAlert className="size-4" />
-              {error}
-            </p>
-          ) : null}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>ยกเลิก</AlertDialogCancel>
             <Button

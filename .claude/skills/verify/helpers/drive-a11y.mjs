@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { chromium } from "playwright-core";
 
 const PORT = 9343;
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? ".claude/skills/verify/evidence";
 const BASE = "http://localhost:4000";
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `va11y-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
 let failed = false;
@@ -107,7 +108,7 @@ try {
     return { w: Math.round(r.width - 2 * parseFloat(after.left)), h: Math.round(r.height - 2 * parseFloat(after.top)) };
   });
   assert(switchHit.w >= 44 && switchHit.h >= 44, `switch tap area ${switchHit.w}x${switchHit.h}px`);
-  await phone.screenshot({ path: ".claude/skills/verify/evidence/a11y-touch-bills.png" });
+  await phone.screenshot({ path: `${EVIDENCE}/a11y-touch-bills.png` });
   const navFont = await phone.evaluate(() => {
     const link = [...document.querySelectorAll("a[href='/bills']")].find((a) => a.offsetParent);
     return getComputedStyle(link).fontSize;

@@ -8,7 +8,7 @@
 // No optimistic updates: the list only changes AFTER the database
 // confirms a mutation (including the active toggle). Failures keep
 // the previous list and surface a readable Thai error; successes show
-// a brief confirmation banner.
+// a brief confirmation toast.
 
 import { useMemo, useState } from "react";
 import { CalendarClock, Plus } from "lucide-react";
@@ -20,13 +20,10 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
-  ActionErrorAlert,
   DemoBanner,
   ListErrorCard,
   ListLoadingCard,
   newId,
-  SuccessBanner,
-  useAutoHideMessage,
 } from "@/components/shared/list-page";
 import { DataTableCard } from "@/components/shared/data-table-card";
 import { TablePagination } from "@/components/shared/table-pagination";
@@ -50,6 +47,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { billMonthlyEquivalent } from "@/lib/finance-calc";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
+import { notify } from "@/lib/notify";
 import type { BillInput, RecurringBill } from "@/types/finance";
 
 export function BillsContent() {
@@ -63,8 +61,6 @@ export function BillsContent() {
     switchToMock,
     switchToReal,
   } = useBillsSource();
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useAutoHideMessage();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringBill | null>(null);
@@ -85,16 +81,6 @@ export function BillsContent() {
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
 
-  function handleSwitchToMock() {
-    setActionError(null);
-    switchToMock();
-  }
-
-  function handleSwitchToReal() {
-    setActionError(null);
-    switchToReal();
-  }
-
   function openAddForm() {
     setEditing(null);
     setFormOpen(true);
@@ -106,8 +92,6 @@ export function BillsContent() {
   }
 
   async function handleSubmit(values: BillInput) {
-    setActionError(null);
-
     if (mode === "mock") {
       setBills((prev) =>
         editing
@@ -117,7 +101,7 @@ export function BillsContent() {
               ...prev,
             ]
       );
-      setSuccessMessage(
+      notify.success(
         editing ? "แก้ไขบิลแล้ว (โหมดตัวอย่าง)" : "เพิ่มบิลแล้ว (โหมดตัวอย่าง)"
       );
       return;
@@ -131,21 +115,20 @@ export function BillsContent() {
             prev.map((b) => (b.id === updated.id ? updated : b))
           );
         }
-        setSuccessMessage("บันทึกการแก้ไขเรียบร้อย");
+        notify.success("บันทึกการแก้ไขเรียบร้อย");
       } else {
         const created = await createRecurringBill(values);
         setBills((prev) => [...prev, created]);
-        setSuccessMessage("เพิ่มบิลประจำเรียบร้อย");
+        notify.success("เพิ่มบิลประจำเรียบร้อย");
       }
     } catch (error) {
-      setActionError(billsErrorMessage(error));
+      notify.error(billsErrorMessage(error));
       throw error; // let the form keep its entered values
     }
   }
 
   async function handleToggleActive(bill: RecurringBill, isActive: boolean) {
     if (togglingId) return; // one toggle write at a time
-    setActionError(null);
 
     if (mode === "mock") {
       setBills((prev) =>
@@ -160,11 +143,11 @@ export function BillsContent() {
       setBills((prev) =>
         prev.map((b) => (b.id === updated.id ? updated : b))
       );
-      setSuccessMessage(
+      notify.success(
         isActive ? `เปิดใช้งาน "${updated.name}" แล้ว` : `ปิดใช้งาน "${updated.name}" แล้ว`
       );
     } catch (error) {
-      setActionError(billsErrorMessage(error));
+      notify.error(billsErrorMessage(error));
     } finally {
       setTogglingId(null);
     }
@@ -172,12 +155,11 @@ export function BillsContent() {
 
   async function confirmDelete() {
     if (!deleting) return;
-    setActionError(null);
 
     if (mode === "mock") {
       setBills((prev) => prev.filter((b) => b.id !== deleting.id));
       setDeleting(null);
-      setSuccessMessage("ลบบิลแล้ว (โหมดตัวอย่าง)");
+      notify.success("ลบบิลแล้ว (โหมดตัวอย่าง)");
       return;
     }
 
@@ -185,9 +167,9 @@ export function BillsContent() {
       await deleteRecurringBill(deleting.id);
       setBills((prev) => prev.filter((b) => b.id !== deleting.id));
       setDeleting(null);
-      setSuccessMessage("ลบบิลประจำเรียบร้อย");
+      notify.success("ลบบิลประจำเรียบร้อย");
     } catch (error) {
-      setActionError(billsErrorMessage(error));
+      notify.error(billsErrorMessage(error));
       throw error; // dialog stays open on failure
     }
   }
@@ -210,18 +192,9 @@ export function BillsContent() {
       {mode === "mock" ? (
         <DemoBanner
           message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
-          onSwitchToReal={isSupabaseConfigured ? handleSwitchToReal : undefined}
+          onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
         />
       ) : null}
-
-      {actionError ? (
-        <ActionErrorAlert
-          message={actionError}
-          onDismiss={() => setActionError(null)}
-        />
-      ) : null}
-
-      {successMessage ? <SuccessBanner message={successMessage} /> : null}
 
       {status === "loading" ? (
         <ListLoadingCard rows={5} />
@@ -230,7 +203,7 @@ export function BillsContent() {
           title="โหลดบิลประจำไม่สำเร็จ"
           description={loadError}
           onRetry={retryLoad}
-          onUseMock={CAN_FALLBACK_TO_BILL_MOCK ? handleSwitchToMock : undefined}
+          onUseMock={CAN_FALLBACK_TO_BILL_MOCK ? switchToMock : undefined}
         />
       ) : bills.length > 0 ? (
         <DataTableCard
@@ -285,12 +258,11 @@ export function BillsContent() {
         onConfirm={async () => {
           if (!paying) return;
           const { bill, dueDate } = paying;
-          setActionError(null);
           if (mode === "real") {
             try {
               await payRecurringBill(bill.id, dueDate);
             } catch (error) {
-              setActionError(
+              notify.error(
                 isRecurringBillsError(error) ? error.message : billsErrorMessage(error)
               );
               throw error; // keep the dialog open
@@ -299,7 +271,7 @@ export function BillsContent() {
           setBills((prev) =>
             prev.map((b) => (b.id === bill.id ? { ...b, lastPaidDueDate: dueDate } : b))
           );
-          setSuccessMessage(
+          notify.success(
             mode === "real"
               ? `บันทึกจ่าย "${bill.name}" แล้ว`
               : `บันทึกจ่าย "${bill.name}" แล้ว (โหมดตัวอย่าง)`

@@ -177,6 +177,12 @@ Fast and without bounce. Tailwind's default transition is 160ms with `cubic-bezi
 - Selected is a brand tint or fill: the active sidebar item is `bg-primary-soft text-primary-dark`; a checked switch is `bg-primary`.
 - Disabled is `neutral-100` fill, `neutral-400` text, and a not-allowed cursor (`bg-disabled text-disabled-foreground`). Do not fade controls with opacity.
 
+### Feedback
+
+- The result of an action (saved, deleted, a server error) is a toast, sent through `notify` in `src/lib/notify.ts`. Success stays 3 seconds; an error stays 6 seconds and has a close button labelled ปิดการแจ้งเตือน.
+- Toasts sit top-right on desktop and top-center on phones, clear of the bottom navigation. They are popover surfaces (`bg-popover`, hairline ring, `shadow-lg`) with the tone carried by the icon (`text-success-strong`, `text-danger-strong`), so they follow the theme with no prop of their own.
+- What stays in the page: field errors under their input (with `aria-invalid` and `aria-describedby`), load failures with a retry button, the demo notice, and confirm dialogs. A toast is for something that just happened, never for a state the page is still in.
+
 ## 4. Iconography
 
 - lucide-react for every UI glyph. Icons inherit `currentColor`, so they take the text color of their context.
@@ -197,6 +203,7 @@ Fast and without bounce. Tailwind's default transition is 160ms with `cubic-bezi
 | `src/components/ui/` | shadcn base-nova primitives on `@base-ui/react` (button, badge, card, input, select, switch, progress, ...) |
 | `src/lib/utils.ts` | `cn` configured with the custom theme scales |
 | `src/lib/chart-theme.ts` | Chart colors as CSS variables, so charts follow the theme |
+| `src/lib/notify.ts`, `src/components/ui/sonner.tsx` | Toast helper (durations) and the unstyled Sonner toaster drawn with tokens |
 | `src/lib/theme.ts`, `src/components/providers/theme-provider.tsx` | Theme preference, its cookie, and the `<html>` class |
 | `src/lib/line/messages.ts` | LINE Flex palette, the source the ramps were pinned to |
 | `src/app/(app)/design-system/page.tsx` | `/design-system` specimen, signed-in, not in the nav; driven by `src/components/design-system/registry.ts` |

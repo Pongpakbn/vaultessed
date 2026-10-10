@@ -7,7 +7,7 @@
 //
 // No optimistic updates: the list only changes AFTER the database
 // confirms a mutation. Failures keep the previous list and surface a
-// readable Thai error; successes show a brief confirmation banner.
+// readable Thai error; successes show a brief confirmation toast.
 
 import { useMemo, useState } from "react";
 import { Download, Plus, Receipt, SearchX } from "lucide-react";
@@ -19,13 +19,10 @@ import { PageHeader } from "@/components/layout/page-header";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
-  ActionErrorAlert,
   DemoBanner,
   ListErrorCard,
   ListLoadingCard,
   newId,
-  SuccessBanner,
-  useAutoHideMessage,
 } from "@/components/shared/list-page";
 import { DataTableCard } from "@/components/shared/data-table-card";
 import { TablePagination } from "@/components/shared/table-pagination";
@@ -53,6 +50,7 @@ import {
 } from "@/lib/finance-calc";
 import { formatCurrency, getStatusLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
+import { notify } from "@/lib/notify";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
 
 export function ExpensesContent({
@@ -82,8 +80,6 @@ export function ExpensesContent({
     switchToMock,
     switchToReal,
   } = useExpensesSource(scope);
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useAutoHideMessage();
 
   const [formOpen, setFormOpen] = useState(initialAddOpen);
   const [editing, setEditing] = useState<Expense | null>(null);
@@ -127,16 +123,6 @@ export function ExpensesContent({
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
 
-  function handleSwitchToMock() {
-    setActionError(null);
-    switchToMock();
-  }
-
-  function handleSwitchToReal() {
-    setActionError(null);
-    switchToReal();
-  }
-
   // Exports what the list shows: the selected month (or every pending
   // row) narrowed by any active search/category/status filter.
   function exportCsv() {
@@ -157,8 +143,6 @@ export function ExpensesContent({
   }
 
   async function handleSubmit(values: ExpenseInput) {
-    setActionError(null);
-
     if (mode === "mock") {
       setExpenses((prev) =>
         editing
@@ -173,7 +157,7 @@ export function ExpensesContent({
               ...prev,
             ]
       );
-      setSuccessMessage(
+      notify.success(
         editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)"
       );
       return;
@@ -187,26 +171,25 @@ export function ExpensesContent({
             prev.map((e) => (e.id === updated.id ? updated : e))
           );
         }
-        setSuccessMessage("บันทึกการแก้ไขเรียบร้อย");
+        notify.success("บันทึกการแก้ไขเรียบร้อย");
       } else {
         const created = await createExpense(values);
         setExpenses((prev) => [created, ...prev]);
-        setSuccessMessage("เพิ่มรายจ่ายเรียบร้อย");
+        notify.success("เพิ่มรายจ่ายเรียบร้อย");
       }
     } catch (error) {
-      setActionError(expensesErrorMessage(error));
+      notify.error(expensesErrorMessage(error));
       throw error; // let the form keep its entered values
     }
   }
 
   async function confirmDelete() {
     if (!deleting) return;
-    setActionError(null);
 
     if (mode === "mock") {
       setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
       setDeleting(null);
-      setSuccessMessage("ลบรายการแล้ว (โหมดตัวอย่าง)");
+      notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
 
@@ -214,9 +197,9 @@ export function ExpensesContent({
       await deleteExpense(deleting.id);
       setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
       setDeleting(null);
-      setSuccessMessage("ลบรายจ่ายเรียบร้อย");
+      notify.success("ลบรายจ่ายเรียบร้อย");
     } catch (error) {
-      setActionError(expensesErrorMessage(error));
+      notify.error(expensesErrorMessage(error));
       throw error; // dialog stays open on failure
     }
   }
@@ -249,18 +232,9 @@ export function ExpensesContent({
       {mode === "mock" ? (
         <DemoBanner
           message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
-          onSwitchToReal={isSupabaseConfigured ? handleSwitchToReal : undefined}
+          onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
         />
       ) : null}
-
-      {actionError ? (
-        <ActionErrorAlert
-          message={actionError}
-          onDismiss={() => setActionError(null)}
-        />
-      ) : null}
-
-      {successMessage ? <SuccessBanner message={successMessage} /> : null}
 
       <ExpenseFilters
         search={search}
@@ -283,7 +257,7 @@ export function ExpensesContent({
           title="โหลดรายจ่ายไม่สำเร็จ"
           description={loadError}
           onRetry={retryLoad}
-          onUseMock={CAN_FALLBACK_TO_MOCK ? handleSwitchToMock : undefined}
+          onUseMock={CAN_FALLBACK_TO_MOCK ? switchToMock : undefined}
         />
       ) : filtered.length > 0 ? (
         <DataTableCard

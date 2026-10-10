@@ -7,6 +7,8 @@ import { chromium } from "playwright-core";
 import { createClient } from "@supabase/supabase-js";
 
 process.loadEnvFile(".env.local");
+const BASE = process.argv[2] ?? "http://localhost:4000";
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? ".claude/skills/verify/evidence";
 const PORT = 9342;
 const USER_ID = "10efbab2-6c4f-431b-b67c-a627506c4c3f";
 const TAG = "drive-sched";
@@ -51,12 +53,12 @@ try {
   const page = await browser.contexts()[0].newPage();
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) errors.push(m.text().slice(0, 160)); });
   await page.setViewportSize({ width: 1440, height: 1200 });
-  await page.goto("http://localhost:4000/login", { waitUntil: "networkidle" });
+  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
   await page.fill("#login-username", "verify.bot");
   await page.fill("#login-password", "VerifyBot1234!");
   await page.click("button[type=submit]");
-  await page.waitForURL("http://localhost:4000/", { timeout: 30_000 });
-  await page.goto("http://localhost:4000/bills", { waitUntil: "networkidle" });
+  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+  await page.goto(`${BASE}/bills`, { waitUntil: "networkidle" });
   await page.waitForSelector(`text=${TAG} overdue`, { timeout: 30_000 });
 
   const row = (name) => page.locator("table tr", { hasText: name });
@@ -80,18 +82,18 @@ try {
     { name: `${TAG} weekly`, frequency: "weekly", due_day: 5, due_month: null },
     { name: `${TAG} yearly`, frequency: "yearly", due_day: 29, due_month: 2 },
   ]), `stored schedules ${JSON.stringify(stored)}`);
-  await page.screenshot({ path: ".claude/skills/verify/evidence/bill-schedules.png" });
+  await page.screenshot({ path: `${EVIDENCE}/bill-schedules.png` });
 
   await row(`${TAG} overdue`).locator("button:has-text('บันทึกจ่าย')").click();
   await page.click("button:has-text('บันทึกว่าจ่ายแล้ว')");
-  await page.waitForSelector(`text=บันทึกจ่าย "${TAG} overdue" แล้ว`, { timeout: 15_000 });
+  await page.waitForSelector(`li[data-sonner-toast]:has-text('บันทึกจ่าย "${TAG} overdue" แล้ว')`, { timeout: 15_000 });
   assert(!(await row(`${TAG} overdue`).innerText()).includes("เลยกำหนด"), "paying the overdue occurrence clears the overdue label");
 
   await row(`${TAG} overdue`).locator("button:has-text('ประวัติ')").click();
   await page.waitForSelector("div[role=dialog] li", { timeout: 15_000 });
   const history = await page.locator("div[role=dialog]").innerText();
   assert(history.includes("฿250.00") && history.includes("เว็บ"), `history lists the payment (${history.replace(/\s+/g, " ").slice(0, 160)})`);
-  await page.screenshot({ path: ".claude/skills/verify/evidence/bill-history.png" });
+  await page.screenshot({ path: `${EVIDENCE}/bill-history.png` });
 
   assert(errors.length === 0, `console: ${errors.length} errors ${errors[0] ?? ""}`);
   browser.close();

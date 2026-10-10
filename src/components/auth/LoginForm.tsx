@@ -8,7 +8,6 @@
 import { useEffect, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { TriangleAlert } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
 import { Button } from "@/components/ui/button";
@@ -16,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authErrorMessage, sanitizeNextPath } from "@/lib/auth";
 import { signInWithUsername } from "@/lib/auth-actions";
+import { notify } from "@/lib/notify";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function LoginForm() {
@@ -26,13 +26,16 @@ export function LoginForm() {
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(
-    // /auth/callback sent us back with an unusable code.
-    searchParams.get("error") === "callback"
-      ? "ลิงก์ยืนยันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบอีกครั้ง"
-      : null
-  );
   const [submitting, startSubmit] = useTransition();
+  const callbackFailed = searchParams.get("error") === "callback";
+
+  // /auth/callback sent us back with an unusable code.
+  useEffect(() => {
+    if (!callbackFailed) return;
+    notify.error("ลิงก์ยืนยันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบอีกครั้ง", {
+      id: "auth-callback-failed",
+    });
+  }, [callbackFailed]);
 
   // Already signed in? Go straight to the app instead of the form.
   useEffect(() => {
@@ -51,16 +54,15 @@ export function LoginForm() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    setError(null);
 
     if (!supabase) {
-      setError(
+      notify.error(
         "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — กรุณากรอก NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ใน .env.local ก่อนใช้ระบบสมาชิก"
       );
       return;
     }
     if (!username.trim() || !password) {
-      setError("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน");
+      notify.error("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน");
       return;
     }
 
@@ -72,13 +74,13 @@ export function LoginForm() {
           next: searchParams.get("next"),
         });
         if (!result.ok) {
-          setError(result.error);
+          notify.error(result.error);
           return;
         }
         router.replace(result.redirectTo);
         router.refresh();
       } catch (actionError) {
-        setError(authErrorMessage(actionError));
+        notify.error(authErrorMessage(actionError));
       }
     });
   }
@@ -97,16 +99,6 @@ export function LoginForm() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        {error ? (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        ) : null}
-
         <div className="space-y-1.5">
           <Label htmlFor="login-username">ชื่อผู้ใช้</Label>
           <Input

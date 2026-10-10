@@ -11,7 +11,7 @@ import { createClient } from "@supabase/supabase-js";
 
 process.loadEnvFile(".env.local");
 const BASE = "http://localhost:4000";
-const EVIDENCE = new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
 const EDGE_PORT = 9334;
 const USERNAME = "verify.bot";
 const PASSWORD = "VerifyBot1234!";

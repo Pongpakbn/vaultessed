@@ -7,34 +7,33 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { MailCheck, TriangleAlert } from "lucide-react";
+import { MailCheck } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authErrorMessage } from "@/lib/auth";
+import { notify } from "@/lib/notify";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function ForgotPasswordForm() {
   const supabase = getSupabaseBrowserClient();
   const [email, setEmail] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    setError(null);
 
     if (!supabase) {
-      setError("ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase");
+      notify.error("ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase");
       return;
     }
     const address = email.trim();
     if (!address) {
-      setError("กรุณากรอกอีเมล");
+      notify.error("กรุณากรอกอีเมล");
       return;
     }
 
@@ -45,7 +44,7 @@ export function ForgotPasswordForm() {
     setSubmitting(false);
 
     if (resetError) {
-      setError(authErrorMessage(resetError));
+      notify.error(authErrorMessage(resetError));
       return;
     }
     setSentTo(address);
@@ -73,16 +72,6 @@ export function ForgotPasswordForm() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {error ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-          ) : null}
-
           <div className="space-y-1.5">
             <Label htmlFor="forgot-email">อีเมลที่ใช้สมัคร</Label>
             <Input

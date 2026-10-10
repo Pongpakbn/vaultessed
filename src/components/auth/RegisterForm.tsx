@@ -8,7 +8,7 @@
 import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MailCheck, TriangleAlert } from "lucide-react";
+import { MailCheck } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
 import { Button } from "@/components/ui/button";
@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authErrorMessage, validateRegistration, type RegistrationErrors } from "@/lib/auth";
 import { registerAccount } from "@/lib/auth-actions";
+import { notify } from "@/lib/notify";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function RegisterForm() {
@@ -28,7 +29,6 @@ export function RegisterForm() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errors, setErrors] = useState<RegistrationErrors>({});
-  const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, startSubmit] = useTransition();
   /** True after a successful signup that still needs email confirmation. */
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
@@ -36,10 +36,9 @@ export function RegisterForm() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
-    setServerError(null);
 
     if (!supabase) {
-      setServerError(
+      notify.error(
         "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — กรุณากรอก NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ใน .env.local ก่อนใช้ระบบสมาชิก"
       );
       return;
@@ -65,11 +64,11 @@ export function RegisterForm() {
             setErrors(result.fieldErrors);
             return;
           case "error":
-            setServerError(result.message);
+            notify.error(result.message);
             return;
         }
       } catch (actionError) {
-        setServerError(authErrorMessage(actionError));
+        notify.error(authErrorMessage(actionError));
       }
     });
   }
@@ -113,16 +112,6 @@ export function RegisterForm() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        {serverError ? (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            <span>{serverError}</span>
-          </div>
-        ) : null}
-
         <div className="space-y-1.5">
           <Label htmlFor="register-username">
             ชื่อผู้ใช้ <span className="text-destructive">*</span>

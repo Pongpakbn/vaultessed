@@ -1,6 +1,6 @@
 // /settings/integrations — external account linking (Discord first).
 // Server component: reads the signed-in user's connection state once,
-// then hands it to the client component for actions and banners.
+// then hands it to the client component for actions and toasts.
 // The proxy already keeps this page behind /login.
 
 import { Suspense } from "react";
