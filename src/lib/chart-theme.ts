@@ -1,65 +1,69 @@
 // Chart color system: the single place every chart gets its colors and
-// shared styling from. Recharts writes colors into SVG attributes, which
-// can't read CSS variables, so these are hexes. A value marked
-// `= --token` mirrors that token, and src/styles/tokens.test.ts fails when
-// the two drift. Do not hardcode these hexes anywhere else.
+// shared styling from. Each value is a CSS variable, which SVG presentation
+// attributes and inline styles both resolve, so charts follow the light,
+// dark, and system themes without re-rendering. src/styles/tokens.test.ts
+// resolves every one in both modes and checks it against the card.
 
 import type { BudgetStatus } from "@/lib/finance-calc";
 
 /** Income series. */
-export const CHART_INCOME = "#1F9D55"; // = --bg-success-strong-default
+export const CHART_INCOME = "var(--bg-success-strong-default)";
 /** Expense series, the same coral the LINE bot uses for amounts. */
-export const CHART_EXPENSE = "#E0472F"; // = --coral-500
+export const CHART_EXPENSE = "var(--bg-danger-strong-default)";
 /** Single-series accent for line/area charts. */
-export const CHART_ACCENT = "#635BFF"; // = --indigo-500
+export const CHART_ACCENT = "var(--primary)";
 
 /**
  * Categorical palette for identity data (donut slices, multi-series).
- * Fixed order: assign in this order, never re-sorted by value. Every slot
- * also clears the dataviz validator against slot 0, because in a donut the
- * last slice touches the first. Violet was dropped for sitting too close to
- * indigo.
+ * Fixed order: assign in this order, never re-sorted by value. Values and
+ * their validation live in globals.css (--chart-1..6).
  */
 export const CHART_CATEGORICAL = [
-  "#635BFF", // indigo, = --indigo-500
-  "#C2410C", // orange
-  "#0369A1", // sky
-  "#A16207", // gold
-  "#0F766E", // teal
-  "#BE185D", // raspberry
+  "var(--chart-1)", // indigo
+  "var(--chart-2)", // orange
+  "var(--chart-3)", // sky
+  "var(--chart-4)", // gold
+  "var(--chart-5)", // teal
+  "var(--chart-6)", // raspberry
 ] as const;
 
 /** Budget usage bars: status colors, always paired with a visible label. */
 export const CHART_BUDGET_STATUS: Record<BudgetStatus, string> = {
-  ok: "#1F9D55", // = --bg-success-strong-default
-  warning: "#D97706", // = --bg-warning-strong-default
-  over: "#E0472F", // = --bg-danger-strong-default
+  ok: "var(--bg-success-strong-default)",
+  warning: "var(--bg-warning-strong-default)",
+  over: "var(--bg-danger-strong-default)",
 };
 
 /** Recessive grid lines. */
-export const CHART_GRID = "#E9EEF5"; // = --border
+export const CHART_GRID = "var(--border)";
 /** Axis tick ink. */
-export const CHART_AXIS_INK = "#4F5B76"; // = --muted-foreground
+export const CHART_AXIS_INK = "var(--muted-foreground)";
 /** Bar hover cursor + budget track fill. */
-export const CHART_TRACK = "#E9EEF5"; // = --muted
+export const CHART_TRACK = "var(--muted)";
 /** Surface color used for the 2px gap ring between donut slices. */
-export const CHART_SURFACE = "#FFFFFF"; // = --card
+export const CHART_SURFACE = "var(--card)";
 
-/** Shared tooltip shell (white card, soft border, ink-tinted shadow). */
+/** Shared tooltip shell, styled like a popover. */
 export const CHART_TOOLTIP_STYLE = {
-  backgroundColor: CHART_SURFACE,
+  backgroundColor: "var(--popover)",
+  color: "var(--popover-foreground)",
   border: `1px solid ${CHART_GRID}`,
   borderRadius: 12,
-  boxShadow: "0 6px 16px color-mix(in srgb, #0A2540 8%, transparent)", // = --neutral-900
+  boxShadow: "0 6px 16px color-mix(in srgb, var(--neutral-900) 8%, transparent)",
   fontSize: 12,
   padding: "8px 12px",
 } as const;
 
 /** Tooltip label (x value) styling: title ink. */
 export const CHART_TOOLTIP_LABEL = {
-  color: "#0A2540", // = --foreground
+  color: "var(--popover-foreground)",
   fontWeight: 700,
   marginBottom: 4,
+} as const;
+
+/** Tooltip rows: text ink, since a series color as text misses 4.5:1 on the dark popover. */
+export const CHART_TOOLTIP_ITEM = {
+  color: "var(--popover-foreground)",
 } as const;
 
 /** Compact axis tick, e.g. 45000 -> "45K". */

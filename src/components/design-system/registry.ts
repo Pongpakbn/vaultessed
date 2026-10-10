@@ -9,7 +9,7 @@ const STEPS = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900] as const;
 export const RAMPS = [
   { name: "indigo", role: "Brand", steps: STEPS },
   { name: "green", role: "Success, income", steps: STEPS },
-  { name: "neutral", role: "Text, surfaces, borders", steps: [0, ...STEPS] },
+  { name: "neutral", role: "Text, surfaces, borders", steps: [0, ...STEPS, 950] },
   { name: "coral", role: "Danger, expense", steps: STEPS },
   { name: "amber", role: "Warning", steps: STEPS },
   { name: "blue", role: "Info", steps: STEPS },
@@ -19,6 +19,7 @@ export const ALIASES = {
   Background: [
     "--bg-neutral-canvas-default",
     "--bg-neutral-surface-default",
+    "--bg-neutral-raised-default",
     "--bg-neutral-weak-default",
     "--bg-neutral-weak-hover",
     "--bg-neutral-weak-disabled",

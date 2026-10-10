@@ -6,13 +6,14 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { Check, Monitor, Moon, Sun, TriangleAlert } from "lucide-react";
+import { Check, TriangleAlert } from "lucide-react";
 
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { DeleteAccountCard } from "@/components/settings/delete-account-card";
+import { ThemeCard } from "@/components/settings/theme-card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -25,12 +26,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-
-const THEME_OPTIONS = [
-  { key: "light", label: "สว่าง", icon: Sun, enabled: true },
-  { key: "dark", label: "มืด", icon: Moon, enabled: false },
-  { key: "system", label: "ตามระบบ", icon: Monitor, enabled: false },
-];
 
 const FUTURE_FEATURES = ["อ่านสลิปด้วย OCR บนหน้าเว็บ"];
 
@@ -240,36 +235,7 @@ function ProfileSettingsForm() {
 
         {user?.email ? <DeleteAccountCard email={user.email} /> : null}
 
-        {/* Theme (placeholder) */}
-        <Card>
-          <CardHeader>
-            <CardTitle>ธีม</CardTitle>
-            <CardDescription>ธีมเพิ่มเติมจะพร้อมใช้งานในอนาคต</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {THEME_OPTIONS.map(({ key, label, icon: Icon, enabled }) => (
-                <div
-                  key={key}
-                  className={
-                    enabled
-                      ? "flex items-center gap-3 rounded-lg border-2 border-primary bg-primary/5 p-3"
-                      : "flex items-center gap-3 rounded-lg border p-3 opacity-60"
-                  }
-                  aria-disabled={!enabled}
-                >
-                  <Icon className="size-5 shrink-0 text-muted-foreground" />
-                  <span className="flex-1 text-sm font-medium">{label}</span>
-                  {enabled ? (
-                    <Badge>ใช้งานอยู่</Badge>
-                  ) : (
-                    <Badge variant="outline">เร็ว ๆ นี้</Badge>
-                  )}
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
+        <ThemeCard />
 
         {/* System info */}
         <Card>

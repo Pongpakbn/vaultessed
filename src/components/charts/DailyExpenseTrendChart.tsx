@@ -23,6 +23,7 @@ import {
   CHART_ACCENT,
   CHART_AXIS_INK,
   CHART_GRID,
+  CHART_TOOLTIP_ITEM,
   CHART_TOOLTIP_LABEL,
   CHART_TOOLTIP_STYLE,
   formatAxisTick,
@@ -92,6 +93,7 @@ export function DailyExpenseTrendChart({
                     cursor={{ stroke: CHART_GRID }}
                     contentStyle={CHART_TOOLTIP_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL}
+                    itemStyle={CHART_TOOLTIP_ITEM}
                     labelFormatter={(_, payload) => {
                       const point = payload?.[0]?.payload as
                         | DailyExpensePoint

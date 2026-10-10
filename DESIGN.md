@@ -19,7 +19,8 @@ colors:
   neutral-500: "#697386"     # = LINE slate
   neutral-600: "#4f5b76"     # muted text (5.83:1 on neutral-100)
   neutral-700: "#3c4a63"     # secondary text
-  neutral-900: "#0a2540"     # navy ink; = LINE ink
+  neutral-900: "#0a2540"     # navy ink; = LINE ink; dark-mode cards
+  neutral-950: "#05172a"     # dark-mode canvas
   coral-100: "#fde7e2"       # danger soft; = LINE coralSoft
   coral-500: "#e0472f"       # danger base, expense; = LINE coral
   coral-700: "#b8361f"       # danger text, destructive; = LINE coralInk
@@ -108,7 +109,19 @@ The ramps are OKLCH interpolations around the pinned values listed in the front 
 - Each status tone has three utilities. Base (`bg-success`) is for marks and must clear 3:1 on white. Soft (`bg-success-soft`) is a badge or tinted background. Strong (`text-success-strong`) is text and must clear 4.5:1 on white and on soft.
 - Neutrals are cool slate with a navy ink, the way Stripe's are, so gray sits next to the indigo. The canvas is `neutral-50`, cards are white, muted fills and hairlines are `neutral-100`. Muted text is `neutral-600`, because `neutral-500` (the LINE slate) clears 4.5:1 on white but not on the muted fill.
 
-The contrast floors are not prose rules. `src/styles/tokens.test.ts` resolves every pair and fails below 4.5:1 for text and 3:1 for marks.
+The contrast floors are not prose rules. `src/styles/tokens.test.ts` resolves every pair in both light and dark and fails below 4.5:1 for text and 3:1 for marks.
+
+### Dark mode
+
+The theme preference is `light`, `dark`, or `system`, chosen in the settings Theme card and stored in the `theme` cookie (`src/lib/theme.ts`). The root layout reads the cookie on the server and puts `light` or `dark` on `<html>`; `system` (the default) sets neither class, and the `dark` variant in `globals.css` then follows `prefers-color-scheme` live. The first paint is already in the right theme, with no inline script for the CSP to allow.
+
+Dark mode re-points the semantic aliases in a `@variant dark` block in `colors.css`; the ramps and the components stay as they are. Every alias must appear there, and the test fails if one falls back to its light value.
+
+- Navy, not black. The canvas is `neutral-950`, cards are `neutral-900` (the navy ink), popovers, dialogs, muted fills, and hairlines are `neutral-800`. Raised surfaces get lighter, never darker.
+- No indigo step carries 4.5:1 against white text and against the navy card, so the brand fill turns light: `indigo-400` with navy text, hover `indigo-300`, press `indigo-200`. Links (`text-primary`) use the same `indigo-400`.
+- Status marks step up to 400, soft fills down to 900, status text up to 300. Danger marks stay at `coral-500`: `coral-400` next to `green-400` is indistinguishable for deuteranopes, and income and expense bars sit side by side.
+- Muted text is `neutral-300`; `neutral-400` misses 4.5:1 on the `neutral-800` muted fill.
+- `color-scheme: dark` comes with the class, so scrollbars, date pickers, and other native controls follow.
 
 ### Typography
 
@@ -137,6 +150,8 @@ Shadows are soft, low-contrast, and tinted with the neutral ink (`neutral-900`),
 | `shadow-card` | `--shadow-sm` | cards (with a `neutral-100` hairline ring, no hard border) |
 | `shadow-lg` | `--shadow-lg` | the floating add button on mobile |
 | `shadow-emphasis` | `--shadow-brand` (indigo glow) | the hero balance card only, one per screen |
+
+In dark mode the navy-tinted shadows all but vanish against the navy canvas, and that is intended: elevation there comes from lighter surfaces and the hairline rings cards and popovers already carry. The indigo glow still reads.
 
 ### Backgrounds
 
@@ -176,7 +191,8 @@ Fast and without bounce. Tailwind's default transition is 160ms with `cubic-bezi
 | `src/app/globals.css` | shadcn slots and Tailwind color utilities mapped onto the aliases; base layer; reduced motion |
 | `src/components/ui/` | shadcn base-nova primitives on `@base-ui/react` (button, badge, card, input, select, switch, progress, ...) |
 | `src/lib/utils.ts` | `cn` configured with the custom theme scales |
-| `src/lib/chart-theme.ts` | Chart hexes (Recharts can't read CSS variables) and the validated categorical palette |
+| `src/lib/chart-theme.ts` | Chart colors as CSS variables, so charts follow the theme |
+| `src/lib/theme.ts`, `src/components/providers/theme-provider.tsx` | Theme preference, its cookie, and the `<html>` class |
 | `src/lib/line/messages.ts` | LINE Flex palette, the source the ramps were pinned to |
 | `src/app/(app)/design-system/page.tsx` | `/design-system` specimen, signed-in, not in the nav; driven by `src/components/design-system/registry.ts` |
 | `src/styles/tokens.test.ts` | Contrast floors, chart and LINE sync, specimen registry coverage |
@@ -184,7 +200,9 @@ Fast and without bounce. Tailwind's default transition is 160ms with `cubic-bezi
 
 ### Charts
 
-`src/lib/chart-theme.ts` is the only place charts get colors. Income is `green-500` and the accent is `indigo-500`, expense is `coral-500`, budget status bars use the success, warning, and danger base tokens. The categorical palette is indigo, orange, sky, gold, teal, raspberry in that fixed order. It passes the dataviz palette validator, and every slot also passes against slot 0, because a donut's last slice touches its first.
+`src/lib/chart-theme.ts` is the only place charts get colors. Every value is a CSS variable (`var(--primary)`, `var(--chart-3)`): SVG presentation attributes and inline styles resolve them, so a theme switch, including an OS switch under `system`, repaints charts without a re-render. Income, expense, and the budget status bars use the success, warning, and danger base tokens; the single-series accent is `--primary`. Tooltip rows use text ink, not the series color.
+
+The categorical palette is indigo, orange, sky, gold, teal, raspberry in that fixed order, as `--chart-1` to `--chart-6` in `globals.css`. The dark set is the same hues re-stepped for the navy card (`#0a2540`) and passes the dataviz palette validator in dark mode: adjacent pairs and every slot against slot 1 (a donut's last slice touches its first), worst CVD Delta E 9.6. The light set is unchanged; the current validator flags it (teal chroma 0.086, teal next to raspberry at CVD Delta E 5.6), which the visible legend and amounts list mitigate.
 
 ### Licensing
 

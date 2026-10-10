@@ -25,6 +25,7 @@ import {
   CHART_EXPENSE,
   CHART_GRID,
   CHART_INCOME,
+  CHART_TOOLTIP_ITEM,
   CHART_TOOLTIP_LABEL,
   CHART_TOOLTIP_STYLE,
   CHART_TRACK,
@@ -91,6 +92,7 @@ export function MonthlyIncomeExpenseChart({
                     cursor={{ fill: CHART_TRACK }}
                     contentStyle={CHART_TOOLTIP_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL}
+                    itemStyle={CHART_TOOLTIP_ITEM}
                     formatter={(value) => formatCurrency(Number(value))}
                   />
                   <Legend
