@@ -63,6 +63,7 @@ import {
   ocrFailedMessage,
   pendingReviewMessage,
   resentReceiptMessage,
+  slipLimitMessage,
   summaryMessage,
   usageMessage,
 } from "./messages";
@@ -82,6 +83,7 @@ import {
 import { parseBillPayPostbackData, parsePostbackData } from "./postback";
 import { LINE_SIGNATURE_HEADER, verifyLineSignature } from "./signature";
 import {
+  getImageSet,
   getSourceType,
   getSourceUserId,
   isMessageEvent,
@@ -101,6 +103,7 @@ import {
   receiptHash,
 } from "@/lib/data/receipt-expense-core";
 import { isReceiptOcrError, type ReceiptExtraction } from "@/lib/ocr/receipt-ocr";
+import { MAX_SLIPS_PER_SEND } from "@/lib/constants";
 import { todayInBangkok } from "@/lib/dates";
 import { captureException } from "@/lib/monitoring";
 import {
@@ -309,7 +312,8 @@ function replyForPendingError(
 /** Handles one event end-to-end; never throws. */
 async function processEvent(
   event: LineWebhookEvent,
-  deps: LineWebhookDeps
+  deps: LineWebhookDeps,
+  slipPosition: number | null
 ): Promise<void> {
   const replyToken = (event as { replyToken?: unknown }).replyToken;
   if (typeof replyToken !== "string") return;
@@ -333,7 +337,7 @@ async function processEvent(
 
   try {
     if (isMessageEvent(event)) {
-      await handleMessageEvent(event, deps, replyToken, userId);
+      await handleMessageEvent(event, deps, replyToken, userId, slipPosition);
     } else if (isPostbackEvent(event)) {
       await handlePostbackEvent(event, deps, replyToken, userId);
     } else {
@@ -512,7 +516,8 @@ async function handleMessageEvent(
   event: LineMessageEvent,
   deps: LineWebhookDeps,
   replyToken: string,
-  userId: string
+  userId: string,
+  slipPosition: number | null
 ): Promise<void> {
   const message = getMessageContent(event);
   if (!message) return;
@@ -523,6 +528,13 @@ async function handleMessageEvent(
   }
 
   if (message.type === "image") {
+    if (slipPosition != null && slipPosition > MAX_SLIPS_PER_SEND) {
+      logEvent("image_over_limit", { slipPosition });
+      if (slipPosition === MAX_SLIPS_PER_SEND + 1) {
+        await safeReply(deps, replyToken, slipLimitMessage());
+      }
+      return;
+    }
     await handleImageMessage(deps, replyToken, userId, message.id);
     return;
   }
@@ -965,12 +977,34 @@ async function handleBillPayment(
   }
 }
 
+/**
+ * The 1-based place of each image in the send it belongs to, null for
+ * every other event. LINE numbers images sent together (imageSet), and
+ * those may arrive across several deliveries; images without a set
+ * are counted per user within this delivery.
+ */
+function slipPositions(events: LineWebhookEvent[]): (number | null)[] {
+  const countedPerUser = new Map<string, number>();
+  return events.map((event) => {
+    if (!isMessageEvent(event)) return null;
+    const message = getMessageContent(event);
+    if (message?.type !== "image") return null;
+    const imageSet = getImageSet(message);
+    if (imageSet) return imageSet.index;
+    const userId = getSourceUserId(event) ?? "";
+    const position = (countedPerUser.get(userId) ?? 0) + 1;
+    countedPerUser.set(userId, position);
+    return position;
+  });
+}
+
 /** Processes claimed events sequentially; one failing event never stops the rest. */
 export async function processLineEvents(
   events: LineWebhookEvent[],
   deps: LineWebhookDeps
 ): Promise<void> {
-  for (const event of events) {
-    await processEvent(event, deps);
+  const positions = slipPositions(events);
+  for (const [index, event] of events.entries()) {
+    await processEvent(event, deps, positions[index]);
   }
 }

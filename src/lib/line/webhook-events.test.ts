@@ -4,6 +4,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  getImageSet,
   getMessageContent,
   getPostbackData,
   getSourceUserId,
@@ -75,6 +76,28 @@ describe("event narrowing", () => {
       /^expense:confirm:/
     );
     expect(getPostbackData({ postback: {} } as never)).toBeNull();
+  });
+
+  it("reads a well-formed imageSet and rejects any other shape", () => {
+    const image = (imageSet: unknown) => ({ id: "msg-9", type: "image", imageSet });
+    expect(getImageSet(image({ id: "set-1", index: 6, total: 8 }))).toEqual({
+      id: "set-1",
+      index: 6,
+      total: 8,
+    });
+    for (const imageSet of [
+      undefined,
+      null,
+      "set-1",
+      { id: "set-1", index: "6", total: 8 },
+      { id: "set-1", index: 0, total: 8 },
+      { id: "set-1", index: 1.5, total: 8 },
+      { id: "set-1", index: 9, total: 8 },
+      { id: 7, index: 1, total: 8 },
+      { index: 1, total: 8 },
+    ]) {
+      expect(getImageSet(image(imageSet))).toBeNull();
+    }
   });
 
   it("extracts source.userId — the only trusted identity", () => {

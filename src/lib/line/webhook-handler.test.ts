@@ -400,7 +400,7 @@ function textEvent(text: string, userId = "U123"): LineMessageEvent {
   };
 }
 
-function imageEvent(userId = "U123"): LineMessageEvent {
+function imageEvent(userId = "U123", imageSet?: unknown): LineMessageEvent {
   eventSeq += 1;
   return {
     type: "message",
@@ -408,7 +408,11 @@ function imageEvent(userId = "U123"): LineMessageEvent {
     webhookEventId: `evt-${eventSeq}`,
     timestamp: 1759400000000,
     source: { type: "user", userId },
-    message: { id: `msg-${eventSeq}`, type: "image" },
+    message: {
+      id: `msg-${eventSeq}`,
+      type: "image",
+      ...(imageSet === undefined ? {} : { imageSet }),
+    },
   };
 }
 
@@ -695,6 +699,91 @@ describe("processLineEvents — image messages", () => {
     const text = firstReplyText(log);
     expect(text).toContain("อ่านยอดรวมจากสลิปไม่ได้");
     expect(text).toContain("ยังไม่ได้บันทึกรายการ");
+  });
+});
+
+describe("processLineEvents — slips per send", () => {
+  const LIMIT_TITLE = "ส่งสลิปได้ครั้งละไม่เกิน 5 ใบ";
+  const linked = () => makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+  const repliesTo = (log: DepsLog) => log.replies.map((reply) => reply.replyToken);
+  const replyTexts = (log: DepsLog) =>
+    log.replies.map((reply) => messageTexts(reply.messages[0]).join(" "));
+
+  it("reads all five slips of a five-image send with no notice", async () => {
+    const { deps, log, supabaseCalls } = linked();
+    const events = Array.from({ length: 5 }, () => imageEvent());
+
+    await processLineEvents(events, deps);
+
+    expect(log.downloads).toEqual(events.map((e) => e.message.id));
+    expect(log.extractions).toHaveLength(5);
+    expect(supabaseCalls.inserts).toHaveLength(5);
+    expect(replyTexts(log).some((text) => text.includes(LIMIT_TITLE))).toBe(false);
+  });
+
+  it("reads the first five of a delivery, notices on the sixth, stays silent after", async () => {
+    const { deps, log, supabaseCalls } = linked();
+    const events = Array.from({ length: 7 }, () => imageEvent());
+
+    await processLineEvents(events, deps);
+
+    expect(log.downloads).toEqual(events.slice(0, 5).map((e) => e.message.id));
+    expect(log.extractions).toHaveLength(5);
+    expect(supabaseCalls.inserts).toHaveLength(5);
+    expect(repliesTo(log)).toEqual(events.slice(0, 6).map((e) => e.replyToken));
+    const notices = replyTexts(log).filter((text) => text.includes(LIMIT_TITLE));
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain("ใบที่เหลือยังไม่ได้อ่าน");
+    expect(replyTexts(log)[5]).toBe(notices[0]);
+  });
+
+  it("counts each user's images separately within a delivery", async () => {
+    const { deps, log } = linked();
+    const events = [
+      ...Array.from({ length: 5 }, () => imageEvent("U123")),
+      imageEvent("U456"),
+    ];
+
+    await processLineEvents(events, deps);
+
+    expect(log.downloads).toHaveLength(6);
+    expect(replyTexts(log).some((text) => text.includes(LIMIT_TITLE))).toBe(false);
+  });
+
+  it("uses imageSet.index when LINE splits one send across deliveries", async () => {
+    const set = (index: number) => ({ id: "set-1", index, total: 8 });
+    const fifth = linked();
+    await processLineEvents([imageEvent("U123", set(5))], fifth.deps);
+    expect(fifth.log.downloads).toHaveLength(1);
+    expect(fifth.supabaseCalls.inserts).toHaveLength(1);
+
+    const sixth = linked();
+    const sixthEvent = imageEvent("U123", set(6));
+    await processLineEvents([sixthEvent], sixth.deps);
+    expect(sixth.log.downloads).toHaveLength(0);
+    expect(sixth.supabaseCalls.inserts).toHaveLength(0);
+    expect(repliesTo(sixth.log)).toEqual([sixthEvent.replyToken]);
+    expect(firstReplyText(sixth.log)).toContain(LIMIT_TITLE);
+
+    for (const index of [7, 8]) {
+      const later = linked();
+      await processLineEvents([imageEvent("U123", set(index))], later.deps);
+      expect(later.log.downloads).toHaveLength(0);
+      expect(later.log.replies).toHaveLength(0);
+    }
+  });
+
+  it("an imageSet index outranks the delivery count", async () => {
+    const { deps, log } = linked();
+    const events = Array.from({ length: 6 }, (_, i) =>
+      imageEvent("U123", { id: "set-2", index: i + 1, total: 6 })
+    );
+    events.unshift(imageEvent("U123"), imageEvent("U123"));
+
+    await processLineEvents(events, deps);
+
+    expect(log.downloads).toHaveLength(7);
+    expect(replyTexts(log).filter((text) => text.includes(LIMIT_TITLE))).toHaveLength(1);
   });
 });
 

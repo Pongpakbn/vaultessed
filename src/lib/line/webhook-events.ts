@@ -18,6 +18,15 @@ export type LineMessageContent = {
   id: string;
   type: string;
   text?: string;
+  /** Present on images sent together; read it through getImageSet. */
+  imageSet?: unknown;
+};
+
+/** Where an image sits in a group the user sent at once. index is 1-based. */
+export type LineImageSet = {
+  id: string;
+  index: number;
+  total: number;
 };
 
 export type LineMessageEvent = {
@@ -118,6 +127,26 @@ export function getMessageContent(
     return event.message as LineMessageContent;
   }
   return null;
+}
+
+function isPositiveInteger(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value > 0;
+}
+
+/** The image's place in a multi-image send, or null when the message
+ *  carries no well-formed imageSet. */
+export function getImageSet(message: LineMessageContent): LineImageSet | null {
+  const shape = asEvent(message.imageSet);
+  if (
+    !shape ||
+    typeof shape.id !== "string" ||
+    !isPositiveInteger(shape.index) ||
+    !isPositiveInteger(shape.total) ||
+    shape.index > shape.total
+  ) {
+    return null;
+  }
+  return { id: shape.id, index: shape.index, total: shape.total };
 }
 
 /** The postback data of a postback event, when present. */

@@ -5,6 +5,7 @@
 // Structural types match the LINE Messaging API message schema. Every
 // reply is a Flex card; there is deliberately no plain-text type.
 
+import { MAX_SLIPS_PER_SEND } from "@/lib/constants";
 import { formatThaiDate } from "@/lib/dates";
 import { formatDueIn, formatMonthLabel } from "@/lib/format";
 import type { Expense, Income } from "@/types/finance";
@@ -549,6 +550,19 @@ export function ocrFailedMessage(): LineMessage {
     title: "อ่านสลิปไม่สำเร็จในขณะนี้",
     body: [flexLine("กรุณาลองส่งรูปใหม่อีกครั้ง หรือพิมพ์รายการด้วยตัวเอง")],
     buttons: [{ type: "message", label: "พิมพ์เองเลย: อาหาร 120", text: "อาหาร 120" }],
+  });
+}
+
+/** More slips arrived in one send than the bot reads. */
+export function slipLimitMessage(): LineMessage {
+  return noticeMessage({
+    tone: "warning",
+    icon: "🧾",
+    title: `ส่งสลิปได้ครั้งละไม่เกิน ${MAX_SLIPS_PER_SEND} ใบ`,
+    body: [
+      flexLine(`ระบบอ่านเฉพาะ ${MAX_SLIPS_PER_SEND} ใบแรก ใบที่เหลือยังไม่ได้อ่าน`),
+      flexNote("กรุณาส่งสลิปที่เหลือมาใหม่อีกครั้ง"),
+    ],
   });
 }
 
