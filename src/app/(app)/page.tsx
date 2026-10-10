@@ -50,6 +50,7 @@ import {
 } from "@/lib/finance-calc";
 import { formatCurrency, formatDate, formatMonthLabel } from "@/lib/format";
 import { PENDING_HREF } from "@/lib/navigation";
+import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
 // recharts is the heaviest dependency in the app — each chart loads in
@@ -128,7 +129,6 @@ export default function DashboardPage() {
     switchToMock,
     switchToReal,
   } = useDashboardSource();
-  const [actionError, setActionError] = useState<string | null>(null);
   /** Bill occurrence awaiting the "paid" confirmation dialog. */
   const [payingBill, setPayingBill] = useState<UpcomingBill | null>(null);
   const now = useMemo(() => new Date(), []);
@@ -239,24 +239,6 @@ export default function DashboardPage() {
               </Button>
             ) : null}
           </div>
-        </div>
-      ) : null}
-
-      {actionError ? (
-        <div
-          role="alert"
-          className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-          <p className="flex-1">{actionError}</p>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setActionError(null)}
-            aria-label="ปิดข้อความแจ้งเตือน"
-          >
-            ปิด
-          </Button>
         </div>
       ) : null}
 
@@ -428,15 +410,15 @@ export default function DashboardPage() {
         busyLabel="กำลังบันทึก…"
         onConfirm={async () => {
           if (!payingBill) return;
-          setActionError(null);
           try {
             await payRecurringBill(payingBill.id, payingBill.nextDueDate);
           } catch (error) {
-            setActionError(
+            notify.error(
               isRecurringBillsError(error) ? error.message : expensesErrorMessage(error)
             );
             throw error; // keep the dialog open
           }
+          notify.success(`บันทึกจ่าย "${payingBill.name}" แล้ว`);
           retryLoad();
         }}
       />
