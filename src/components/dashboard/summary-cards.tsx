@@ -1,26 +1,12 @@
 import Image from "next/image";
 
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MonthFlow } from "@/lib/data/dashboard-core";
 import { formatCurrency, formatMonthChange } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** Tiny tag marking a number computed from demo (mock) data. */
-function MockTag({ hero }: { hero: boolean }) {
-  return (
-    <span
-      className={cn(
-        "ml-1.5 rounded-xs px-1.5 py-0.5 align-middle text-label-xs",
-        hero
-          ? "bg-primary-foreground/15"
-          : "bg-warning-soft text-warning-strong"
-      )}
-    >
-      ตัวอย่าง
-    </span>
-  );
-}
 
 /** The same anatomy for all three cards (illustration, label, figure,
  *  one context line) so they line up; only the hero is filled. Loading
@@ -65,7 +51,11 @@ function StatCard({
         <div className="min-w-0 flex-1">
           <p className={cn("truncate text-sm", !hero && "text-muted-foreground")}>
             {label}
-            {mock && !loading ? <MockTag hero={hero} /> : null}
+            {mock && !loading ? (
+              <StatusBadge tone="warning" className="ml-1.5 align-middle">
+                ตัวอย่าง
+              </StatusBadge>
+            ) : null}
           </p>
           <div className="text-h3 tabular-nums">
             {loading ? (

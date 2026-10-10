@@ -108,18 +108,6 @@ export function getStatusLabel(status: ExpenseStatus): string {
   }
 }
 
-/** Readable Tailwind classes (bg + text) for an expense status. */
-export function getStatusColor(status: ExpenseStatus): string {
-  switch (status) {
-    case "pending":
-      return "bg-warning-soft text-warning-strong";
-    case "confirmed":
-      return "bg-success-soft text-success-strong";
-    case "cancelled":
-      return "bg-muted text-muted-foreground";
-  }
-}
-
 const SOURCE_LABELS: Record<ExpenseSource, string> = {
   web: "เว็บ",
   discord_text: "Discord (ข้อความ)",

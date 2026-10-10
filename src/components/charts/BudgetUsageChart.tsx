@@ -20,7 +20,7 @@ type ChartValue = number | string | readonly (number | string)[];
 type ChartName = number | string;
 
 import { EmptyState } from "@/components/shared/empty-state";
-import { BUDGET_STATUS_META } from "@/components/budgets/budget-card";
+import { BUDGET_STATUS_LABEL } from "@/components/budgets/budget-card";
 import {
   Card,
   CardContent,
@@ -75,7 +75,7 @@ function BudgetTooltip({
           : `คงเหลือ ${formatCurrency(row.remaining)}`}
       </p>
       <p className="font-medium">
-        สถานะ: {BUDGET_STATUS_META[row.status].label} ({row.percentLabel})
+        สถานะ: {BUDGET_STATUS_LABEL[row.status]} ({row.percentLabel})
       </p>
     </div>
   );
@@ -192,7 +192,7 @@ export function BudgetUsageChart({
                         : formatCurrency(row.remaining)}
                     </td>
                     <td>
-                      {BUDGET_STATUS_META[row.status].label} ({row.percentLabel})
+                      {BUDGET_STATUS_LABEL[row.status]} ({row.percentLabel})
                     </td>
                   </tr>
                 ))}

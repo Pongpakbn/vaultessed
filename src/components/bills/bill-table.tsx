@@ -1,6 +1,7 @@
 "use client";
 
 import { RowActions } from "@/components/shared/row-actions";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -11,7 +12,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { nextDueDateISO, toBangkokISODate } from "@/lib/finance-calc";
+import {
+  daysBetweenISO,
+  nextDueDateISO,
+  toBangkokISODate,
+} from "@/lib/finance-calc";
 import {
   formatBillSchedule,
   formatCategory,
@@ -19,18 +24,21 @@ import {
   formatDate,
   formatDueIn,
 } from "@/lib/format";
+import { billDueTone } from "@/lib/status-tone";
 import { cn } from "@/lib/utils";
 import type { RecurringBill } from "@/types/finance";
 
-/** "ถัดไป <date>", or "เลยกำหนด N วัน (<date>)" in red when overdue. */
+/** "ถัดไป <date>", with a due-soon or overdue pill in front when the
+ *  date is close or past. */
 function NextDue({ bill, now }: { bill: RecurringBill; now: Date }) {
   const due = nextDueDateISO(bill, now);
-  const today = toBangkokISODate(now);
-  if (due >= today) return <>ถัดไป {formatDate(due)}</>;
-  const days = Math.round((Date.parse(today) - Date.parse(due)) / 86_400_000);
+  const daysUntil = daysBetweenISO(toBangkokISODate(now), due);
+  const tone = billDueTone(daysUntil);
+  if (tone === "neutral") return <>ถัดไป {formatDate(due)}</>;
   return (
-    <span className="font-medium text-destructive">
-      {formatDueIn(-days)} ({formatDate(due)})
+    <span className="inline-flex flex-wrap items-center gap-x-1.5">
+      <StatusBadge tone={tone}>{formatDueIn(daysUntil)}</StatusBadge>
+      {formatDate(due)}
     </span>
   );
 }

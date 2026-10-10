@@ -2,11 +2,14 @@
 
 import { Progress } from "@/components/ui/progress";
 import type { BudgetStatus } from "@/lib/finance-calc";
+import { BUDGET_STATUS_TONE, type StatusTone } from "@/lib/status-tone";
 
-const STATUS_BAR_COLOR: Record<BudgetStatus, string> = {
-  ok: "[&_[data-slot=progress-indicator]]:bg-success",
+const TONE_BAR_COLOR: Record<StatusTone, string> = {
+  success: "[&_[data-slot=progress-indicator]]:bg-success",
   warning: "[&_[data-slot=progress-indicator]]:bg-warning",
-  over: "[&_[data-slot=progress-indicator]]:bg-danger",
+  danger: "[&_[data-slot=progress-indicator]]:bg-danger",
+  info: "[&_[data-slot=progress-indicator]]:bg-info",
+  neutral: "[&_[data-slot=progress-indicator]]:bg-muted-foreground",
 };
 
 /**
@@ -32,7 +35,7 @@ export function BudgetProgress({
       </div>
       <Progress
         value={clamped}
-        className={STATUS_BAR_COLOR[status]}
+        className={TONE_BAR_COLOR[BUDGET_STATUS_TONE[status]]}
         aria-label={`ใช้งบไป ${Math.round(percent)} เปอร์เซ็นต์`}
       />
     </div>

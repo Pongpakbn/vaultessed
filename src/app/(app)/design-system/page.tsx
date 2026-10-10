@@ -16,6 +16,7 @@ import {
 import { TokenValue } from "@/components/design-system/token-value";
 import { PageHeader } from "@/components/layout/page-header";
 import { SignedAmount } from "@/components/shared/signed-amount";
+import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -291,10 +292,11 @@ export default function DesignSystemPage() {
                 <Badge variant="destructive">ผิดพลาด</Badge>
               </Row>
               <Row label="status soft">
-                <Badge className="bg-success-soft text-success-strong">อยู่ในงบ</Badge>
-                <Badge className="bg-warning-soft text-warning-strong">ใกล้เกินงบ</Badge>
-                <Badge className="bg-danger-soft text-danger-strong">เกินงบ</Badge>
-                <Badge className="bg-info-soft text-info-strong">แจ้งเพื่อทราบ</Badge>
+                <StatusBadge tone="success">อยู่ในงบ</StatusBadge>
+                <StatusBadge tone="warning">ใกล้เกินงบ</StatusBadge>
+                <StatusBadge tone="danger">เกินงบ</StatusBadge>
+                <StatusBadge tone="info">แจ้งเพื่อทราบ</StatusBadge>
+                <StatusBadge tone="neutral">ยกเลิก</StatusBadge>
               </Row>
             </CardContent>
           </Card>
