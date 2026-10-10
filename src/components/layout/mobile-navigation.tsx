@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Inbox, Plus, Wallet } from "lucide-react";
+import { Inbox, Plus } from "lucide-react";
 
+import { BrandMark } from "@/components/layout/brand-mark";
 import { useFinance } from "@/components/providers/finance-provider";
 import { usePendingCount } from "@/components/providers/pending-count-provider";
 import { CountBadge } from "@/components/shared/status-badge";
@@ -40,9 +41,7 @@ export function MobileNavigation() {
       {/* Header */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b bg-card/95 px-4 backdrop-blur lg:hidden">
         <Link href="/" className="flex items-center gap-2.5">
-          <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Wallet className="size-4" />
-          </span>
+          <BrandMark size={32} />
           <span className="text-sm font-semibold">{APP_NAME}</span>
         </Link>
         <div className="flex items-center gap-2">
@@ -58,7 +57,7 @@ export function MobileNavigation() {
             className={cn(
               "relative flex size-9 items-center justify-center rounded-full transition-colors",
               inboxActive
-                ? "bg-primary-soft text-primary-dark"
+                ? "bg-primary-soft text-brand-strong"
                 : "text-muted-foreground hover:bg-accent"
             )}
           >
@@ -127,7 +126,7 @@ function NavItem({
       aria-current={active ? "page" : undefined}
       className={cn(
         "flex flex-col items-center gap-1 py-2 text-xs whitespace-nowrap transition-colors",
-        active ? "text-primary" : "text-muted-foreground"
+        active ? "text-link" : "text-muted-foreground"
       )}
     >
       <Icon className="size-5" />

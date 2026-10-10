@@ -115,10 +115,12 @@ const TEXT_PAIRS: [string, string][] = [
   ["--primary-foreground", "--bg-brand-strong-default"],
   ["--primary-foreground", "--bg-brand-strong-hover"],
   ["--primary-foreground", "--bg-brand-strong-press"],
-  ["--primary", "--card"],
+  ["--text-brand-link-default", "--card"],
+  ["--text-brand-link-default", "--background"],
+  ["--text-brand-link-default", "--popover"],
   ["--accent-foreground", "--accent"],
-  // Active sidebar item: text-primary-dark on bg-primary-soft.
-  ["--bg-brand-strong-hover", "--bg-brand-weak-default"],
+  // Active sidebar item: text-brand-strong on bg-primary-soft.
+  ["--text-brand-strong-default", "--bg-brand-weak-default"],
   ["--destructive", "--card"],
   ["--text-success-strong-default", "--bg-success-weak-default"],
   ["--text-warning-strong-default", "--bg-warning-weak-default"],
@@ -131,6 +133,8 @@ const TEXT_PAIRS: [string, string][] = [
 ];
 
 const MARK_PAIRS: [string, string][] = [
+  // Filled brand controls, selected borders and switch tracks against the card.
+  ["--primary", "--card"],
   ["--bg-success-strong-default", "--card"],
   ["--bg-warning-strong-default", "--card"],
   ["--bg-danger-strong-default", "--card"],

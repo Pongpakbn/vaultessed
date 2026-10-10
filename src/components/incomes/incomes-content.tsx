@@ -30,6 +30,7 @@ import {
   SuccessBanner,
   useAutoHideMessage,
 } from "@/components/shared/list-page";
+import { DataTableCard } from "@/components/shared/data-table-card";
 import { TablePagination } from "@/components/shared/table-pagination";
 import {
   CAN_FALLBACK_TO_INCOME_MOCK,
@@ -251,20 +252,23 @@ export function IncomesContent() {
           onUseMock={CAN_FALLBACK_TO_INCOME_MOCK ? handleSwitchToMock : undefined}
         />
       ) : filtered.length > 0 ? (
-        <>
-          <p className="mb-2 text-sm text-muted-foreground">
-            พบ {filtered.length} รายการ · ยอดรวม{" "}
-            <span className="font-bold text-success-strong">
-              {formatCurrency(filteredTotal)}
-            </span>
-          </p>
+        <DataTableCard
+          summary={
+            <>
+              พบ {filtered.length} รายการ · ยอดรวม{" "}
+              <span className="font-bold text-success-strong">
+                {formatCurrency(filteredTotal)}
+              </span>
+            </>
+          }
+        >
           <IncomeTable
             incomes={pagination.rows}
             onEdit={openEditForm}
             onDelete={setDeleting}
           />
           <TablePagination pagination={pagination} />
-        </>
+        </DataTableCard>
       ) : (
         <Card>
           <CardContent>

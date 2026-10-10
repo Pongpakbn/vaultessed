@@ -26,7 +26,7 @@ export function RecentExpenses({
         {hasExpenses ? (
           <Link
             href="/expenses"
-            className="flex items-center gap-1 text-sm text-primary hover:underline"
+            className="flex items-center gap-1 text-sm text-link hover:underline"
           >
             ดูทั้งหมด
             <ArrowRight className="size-3.5" />

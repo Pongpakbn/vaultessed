@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Wallet } from "lucide-react";
 
+import { BrandMark } from "@/components/layout/brand-mark";
 import { Card, CardContent } from "@/components/ui/card";
 import { APP_NAME } from "@/lib/navigation";
 
@@ -19,9 +19,7 @@ export function AuthCard({
   return (
     <div className="w-full max-w-md">
       <div className="mb-6 flex items-center justify-center gap-2.5">
-        <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground">
-          <Wallet className="size-5" />
-        </span>
+        <BrandMark size={44} />
         <span className="text-h6">{APP_NAME}</span>
       </div>
 

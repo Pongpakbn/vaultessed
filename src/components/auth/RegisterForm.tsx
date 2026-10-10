@@ -82,7 +82,7 @@ export function RegisterForm() {
         footer={
           <>
             ยืนยันแล้ว?{" "}
-            <Link href="/login" className="font-medium text-primary hover:underline">
+            <Link href="/login" className="font-medium text-link hover:underline">
               เข้าสู่ระบบ
             </Link>
           </>
@@ -106,7 +106,7 @@ export function RegisterForm() {
       footer={
         <>
           มีบัญชีอยู่แล้ว?{" "}
-          <Link href="/login" className="font-medium text-primary hover:underline">
+          <Link href="/login" className="font-medium text-link hover:underline">
             เข้าสู่ระบบ
           </Link>
         </>

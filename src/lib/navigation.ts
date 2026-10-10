@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 
 /** App name shown in the sidebar and mobile header. */
-export const APP_NAME = "แดชบอร์ดการเงิน";
+export const APP_NAME = "vaultessed";
 
 export type NavItem = {
   href: string;

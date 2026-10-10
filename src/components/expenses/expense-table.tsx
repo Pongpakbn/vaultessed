@@ -36,7 +36,7 @@ export function ExpenseTable({
   return (
     <>
       {/* Desktop table */}
-      <div className="hidden overflow-hidden rounded-lg border md:block">
+      <div className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -101,12 +101,12 @@ export function ExpenseTable({
       </div>
 
       {/* Mobile cards */}
-      <ul className="space-y-3 md:hidden">
+      <ul className="divide-y md:hidden">
         {expenses.map((expense) => (
           <li
             key={expense.id}
             className={cn(
-              "rounded-lg border p-3",
+              "p-4",
               expense.status === "cancelled" && "opacity-60"
             )}
           >

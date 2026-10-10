@@ -95,7 +95,7 @@ export function BillTable({
   return (
     <>
       {/* Desktop table */}
-      <div className="hidden overflow-hidden rounded-lg border md:block">
+      <div className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -154,11 +154,11 @@ export function BillTable({
       </div>
 
       {/* Mobile cards */}
-      <ul className="space-y-3 md:hidden">
+      <ul className="divide-y md:hidden">
         {bills.map((bill) => (
           <li
             key={bill.id}
-            className={cn("rounded-lg border p-3", !bill.isActive && "opacity-60")}
+            className={cn("p-4", !bill.isActive && "opacity-60")}
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">

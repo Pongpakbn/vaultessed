@@ -70,7 +70,7 @@ export function ResetPasswordForm() {
         title="ลิงก์ใช้ไม่ได้แล้ว"
         description="ลิงก์ตั้งรหัสผ่านหมดอายุ หรือเปิดคนละเบราว์เซอร์กับที่ขอไว้"
         footer={
-          <Link href="/forgot-password" className="font-medium text-primary hover:underline">
+          <Link href="/forgot-password" className="font-medium text-link hover:underline">
             ขอลิงก์ใหม่
           </Link>
         }

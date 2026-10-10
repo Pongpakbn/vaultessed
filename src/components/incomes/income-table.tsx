@@ -29,7 +29,7 @@ export function IncomeTable({
   return (
     <>
       {/* Desktop table */}
-      <div className="hidden overflow-hidden rounded-lg border md:block">
+      <div className="hidden md:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -71,9 +71,9 @@ export function IncomeTable({
       </div>
 
       {/* Mobile cards */}
-      <ul className="space-y-3 md:hidden">
+      <ul className="divide-y md:hidden">
         {incomes.map((income) => (
-          <li key={income.id} className="rounded-lg border p-3">
+          <li key={income.id} className="p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">

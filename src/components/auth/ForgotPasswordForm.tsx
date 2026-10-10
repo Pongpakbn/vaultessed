@@ -56,7 +56,7 @@ export function ForgotPasswordForm() {
       title="ลืมรหัสผ่าน"
       description="กรอกอีเมลที่ใช้สมัคร (ไม่ใช่ชื่อผู้ใช้) ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่"
       footer={
-        <Link href="/login" className="font-medium text-primary hover:underline">
+        <Link href="/login" className="font-medium text-link hover:underline">
           กลับไปหน้าเข้าสู่ระบบ
         </Link>
       }

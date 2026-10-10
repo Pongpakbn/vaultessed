@@ -90,7 +90,7 @@ export function LoginForm() {
       footer={
         <>
           ยังไม่มีบัญชี?{" "}
-          <Link href="/register" className="font-medium text-primary hover:underline">
+          <Link href="/register" className="font-medium text-link hover:underline">
             สมัครสมาชิก
           </Link>
         </>
@@ -125,7 +125,7 @@ export function LoginForm() {
             <Label htmlFor="login-password">รหัสผ่าน</Label>
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-primary hover:underline"
+              className="text-xs font-medium text-link hover:underline"
             >
               ลืมรหัสผ่าน?
             </Link>

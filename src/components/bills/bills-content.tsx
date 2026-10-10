@@ -28,6 +28,7 @@ import {
   SuccessBanner,
   useAutoHideMessage,
 } from "@/components/shared/list-page";
+import { DataTableCard } from "@/components/shared/data-table-card";
 import { TablePagination } from "@/components/shared/table-pagination";
 import {
   billsErrorMessage,
@@ -232,13 +233,16 @@ export function BillsContent() {
           onUseMock={CAN_FALLBACK_TO_BILL_MOCK ? handleSwitchToMock : undefined}
         />
       ) : bills.length > 0 ? (
-        <>
-          <p className="mb-2 text-sm text-muted-foreground">
-            เปิดใช้งาน {activeBills.length} จาก {bills.length} บิล · รวมต่อเดือน{" "}
-            <span className="font-medium text-foreground">
-              {formatCurrency(monthlyTotal)}
-            </span>
-          </p>
+        <DataTableCard
+          summary={
+            <>
+              เปิดใช้งาน {activeBills.length} จาก {bills.length} บิล · รวมต่อเดือน{" "}
+              <span className="font-medium text-foreground">
+                {formatCurrency(monthlyTotal)}
+              </span>
+            </>
+          }
+        >
           <BillTable
             bills={pagination.rows}
             now={now}
@@ -250,7 +254,7 @@ export function BillsContent() {
             onHistory={setHistoryFor}
           />
           <TablePagination pagination={pagination} />
-        </>
+        </DataTableCard>
       ) : (
         <Card>
           <CardContent>

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Wallet } from "lucide-react";
 
+import { BrandMark } from "@/components/layout/brand-mark";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { usePendingCount } from "@/components/providers/pending-count-provider";
@@ -22,9 +22,7 @@ export function Sidebar() {
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r bg-card lg:flex">
       {/* Brand */}
       <div className="flex h-14 items-center gap-2.5 border-b px-5">
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <Wallet className="size-4" />
-        </span>
+        <BrandMark size={32} />
         <span className="text-sm font-semibold">{APP_NAME}</span>
       </div>
 
@@ -42,7 +40,7 @@ export function Sidebar() {
               className={cn(
                 "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
                 active
-                  ? "bg-primary-soft font-medium text-primary-dark"
+                  ? "bg-primary-soft font-medium text-brand-strong"
                   : "text-muted-foreground hover:bg-accent hover:text-foreground"
               )}
             >

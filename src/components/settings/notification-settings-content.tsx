@@ -167,7 +167,7 @@ export function NotificationSettingsContent() {
                 การแจ้งเตือนส่งไปยังบัญชี LINE ที่เชื่อมต่ออยู่ — เชื่อมหรือจัดการการเชื่อมต่อได้ที่หน้า{" "}
                 <Link
                   href="/settings/integrations"
-                  className="text-primary underline"
+                  className="text-link underline"
                 >
                   การเชื่อมต่อ
                 </Link>

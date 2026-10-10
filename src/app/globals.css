@@ -29,6 +29,8 @@
   --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-link: var(--text-brand-link-default);
+  --color-brand-strong: var(--text-brand-strong-default);
   --color-primary-dark: var(--bg-brand-strong-hover);
   --color-primary-press: var(--bg-brand-strong-press);
   --color-primary-soft: var(--bg-brand-weak-default);
@@ -74,7 +76,7 @@
   --popover: var(--bg-neutral-raised-default);
   --popover-foreground: var(--text-neutral-strong-default);
   --primary: var(--bg-brand-strong-default);
-  --primary-foreground: var(--text-neutral-inverse-default);
+  --primary-foreground: var(--text-on-brand-default);
   --secondary: var(--bg-neutral-weak-default);
   --secondary-foreground: var(--text-neutral-medium-default);
   --muted: var(--bg-neutral-weak-default);

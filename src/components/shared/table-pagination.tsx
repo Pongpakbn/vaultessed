@@ -26,7 +26,7 @@ export function TablePagination({ pagination }: { pagination: PaginationState })
   if (total <= PAGE_SIZES[0]) return null;
 
   return (
-    <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
         {pageRangeLabel(pagination, total)}
       </p>

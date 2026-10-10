@@ -27,6 +27,7 @@ import {
   SuccessBanner,
   useAutoHideMessage,
 } from "@/components/shared/list-page";
+import { DataTableCard } from "@/components/shared/data-table-card";
 import { TablePagination } from "@/components/shared/table-pagination";
 import {
   CAN_FALLBACK_TO_MOCK,
@@ -285,21 +286,24 @@ export function ExpensesContent({
           onUseMock={CAN_FALLBACK_TO_MOCK ? handleSwitchToMock : undefined}
         />
       ) : filtered.length > 0 ? (
-        <>
-          <p className="mb-2 text-sm text-muted-foreground">
-            พบ {filtered.length} รายการ · ยอดรวม (
-            {getStatusLabel(listTotal.status)}){" "}
-            <span className="font-medium text-foreground">
-              {formatCurrency(listTotal.total)}
-            </span>
-          </p>
+        <DataTableCard
+          summary={
+            <>
+              พบ {filtered.length} รายการ · ยอดรวม (
+              {getStatusLabel(listTotal.status)}){" "}
+              <span className="font-medium text-foreground">
+                {formatCurrency(listTotal.total)}
+              </span>
+            </>
+          }
+        >
           <ExpenseTable
             expenses={pagination.rows}
             onEdit={openEditForm}
             onDelete={setDeleting}
           />
           <TablePagination pagination={pagination} />
-        </>
+        </DataTableCard>
       ) : (
         <Card>
           <CardContent>

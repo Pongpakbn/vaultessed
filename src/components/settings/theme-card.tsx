@@ -51,7 +51,7 @@ export function ThemeCard() {
                 />
                 <Icon className="size-5 shrink-0 text-muted-foreground" />
                 <span className="flex-1 text-sm font-medium">{label}</span>
-                {selected ? <Check className="size-4 shrink-0 text-primary" /> : null}
+                {selected ? <Check className="size-4 shrink-0 text-link" /> : null}
               </label>
             );
           })}

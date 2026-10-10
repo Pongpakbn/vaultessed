@@ -192,7 +192,7 @@ function ProfileSettingsForm() {
           <CardContent className="mt-auto">
             <Link
               href="/settings/finance"
-              className="text-sm font-medium text-primary hover:underline"
+              className="text-sm font-medium text-link hover:underline"
             >
               ตั้งค่าข้อมูลการเงิน →
             </Link>
@@ -210,7 +210,7 @@ function ProfileSettingsForm() {
           <CardContent className="mt-auto">
             <Link
               href="/settings/notifications"
-              className="text-sm font-medium text-primary hover:underline"
+              className="text-sm font-medium text-link hover:underline"
             >
               จัดการการแจ้งเตือน →
             </Link>
@@ -228,7 +228,7 @@ function ProfileSettingsForm() {
           <CardContent className="mt-auto">
             <Link
               href="/settings/integrations"
-              className="text-sm font-medium text-primary hover:underline"
+              className="text-sm font-medium text-link hover:underline"
             >
               จัดการการเชื่อมต่อ →
             </Link>

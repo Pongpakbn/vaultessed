@@ -43,6 +43,8 @@ export const ALIASES = {
     "--text-neutral-weak-disabled",
     "--text-neutral-inverse-default",
     "--text-brand-strong-default",
+    "--text-brand-link-default",
+    "--text-on-brand-default",
     "--text-success-strong-default",
     "--text-warning-strong-default",
     "--text-danger-strong-default",
