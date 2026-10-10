@@ -98,10 +98,12 @@ function ProfileSettingsForm() {
         }
       />
 
-      {/* Settings reads best narrow — centered with its own max-width. */}
-      <div className="mx-auto w-full max-w-3xl space-y-6">
+      {/* From lg: account and profile side by side, the three sub-page
+          cards in one row, then theme, system info, and the danger zone
+          on full rows. */}
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 lg:grid-cols-6">
         {/* Account */}
-        <Card>
+        <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle>บัญชี</CardTitle>
             <CardDescription>
@@ -130,7 +132,7 @@ function ProfileSettingsForm() {
         </Card>
 
         {/* Profile */}
-        <Card>
+        <Card className="lg:col-span-3">
           <CardHeader>
             <CardTitle>โปรไฟล์</CardTitle>
             <CardDescription>
@@ -178,14 +180,14 @@ function ProfileSettingsForm() {
         </Card>
 
         {/* Financial settings (Safe to Spend) */}
-        <Card>
+        <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>ข้อมูลการเงิน (Safe to Spend)</CardTitle>
             <CardDescription>
               ยอดเงินปัจจุบัน เงินสำรอง และรายรับครั้งถัดไป — ใช้คำนวณยอดที่ใช้ได้อย่างปลอดภัยบนแดชบอร์ด
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="mt-auto">
             <Link
               href="/settings/finance"
               className="text-sm font-medium text-primary hover:underline"
@@ -196,14 +198,14 @@ function ProfileSettingsForm() {
         </Card>
 
         {/* Notifications (LINE push switches) */}
-        <Card>
+        <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>การแจ้งเตือน</CardTitle>
             <CardDescription>
               สรุปรายวัน สรุปรายเดือน บิลใกล้ครบกำหนด และการแจ้งเตือนงบประมาณ ผ่าน LINE
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="mt-auto">
             <Link
               href="/settings/notifications"
               className="text-sm font-medium text-primary hover:underline"
@@ -214,14 +216,14 @@ function ProfileSettingsForm() {
         </Card>
 
         {/* Integrations (Discord account linking) */}
-        <Card>
+        <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>การเชื่อมต่อ</CardTitle>
             <CardDescription>
               เชื่อมบัญชี Discord กับแดชบอร์ดเพื่อใช้คำสั่ง /expense ของบอท
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="mt-auto">
             <Link
               href="/settings/integrations"
               className="text-sm font-medium text-primary hover:underline"
@@ -231,10 +233,8 @@ function ProfileSettingsForm() {
           </CardContent>
         </Card>
 
-        {user?.email ? <DeleteAccountCard email={user.email} /> : null}
-
         {/* Theme (placeholder) */}
-        <Card>
+        <Card className="lg:col-span-6">
           <CardHeader>
             <CardTitle>ธีม</CardTitle>
             <CardDescription>ธีมเพิ่มเติมจะพร้อมใช้งานในอนาคต</CardDescription>
@@ -265,7 +265,7 @@ function ProfileSettingsForm() {
         </Card>
 
         {/* System info */}
-        <Card>
+        <Card className="lg:col-span-6">
           <CardHeader>
             <CardTitle>เกี่ยวกับระบบ</CardTitle>
             <CardDescription>
@@ -294,6 +294,12 @@ function ProfileSettingsForm() {
             </p>
           </CardContent>
         </Card>
+
+        {user?.email ? (
+          <div className="lg:col-span-6">
+            <DeleteAccountCard email={user.email} />
+          </div>
+        ) : null}
       </div>
     </>
   );
