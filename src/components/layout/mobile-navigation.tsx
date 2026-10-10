@@ -2,27 +2,36 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Plus, Wallet } from "lucide-react";
+import { Inbox, Plus, Wallet } from "lucide-react";
 
 import { useFinance } from "@/components/providers/finance-provider";
-import { APP_NAME, isActivePath, NAV_ITEMS } from "@/lib/navigation";
+import { usePendingCount } from "@/components/providers/pending-count-provider";
+import { CountBadge } from "@/components/shared/status-badge";
+import {
+  APP_NAME,
+  isActivePath,
+  NAV_ITEMS,
+  PENDING_HREF,
+} from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 /**
  * Mobile chrome — a top header plus a fixed bottom navigation bar.
  * Hidden from the `lg` breakpoint up, where the Sidebar takes over.
  *
- * The bar carries the five destinations (settings lives behind the
- * header avatar) and a floating "+" in its center: the one place a
- * mobile thumb rests, spent on the most common action — recording an
- * expense (/expenses?add=1 opens the form directly).
+ * The bar carries four destinations and a floating "+" in its center:
+ * the one place a mobile thumb rests, spent on the most common action,
+ * recording an expense (/expenses?add=1 opens the form directly). The
+ * header holds the review inbox with its pending count, and settings
+ * behind the avatar.
  */
 export function MobileNavigation() {
   const pathname = usePathname();
   const { profile } = useFinance();
+  const { count: pendingCount } = usePendingCount();
+  const inboxActive = isActivePath(pathname, PENDING_HREF);
 
-  const items = NAV_ITEMS.filter((item) => item.href !== "/settings");
-  // Five slots: two items, FAB, two items — keeps destinations even.
+  const items = NAV_ITEMS.filter((item) => item.mobileTab);
   const left = items.slice(0, 2);
   const right = items.slice(2, 4);
 
@@ -36,13 +45,40 @@ export function MobileNavigation() {
           </span>
           <span className="text-sm font-semibold">{APP_NAME}</span>
         </Link>
-        <Link
-          href="/settings"
-          aria-label="ตั้งค่าโปรไฟล์"
-          className="flex size-9 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
-        >
-          {profile.displayName.trim().charAt(0) || "U"}
-        </Link>
+        <div className="flex items-center gap-2">
+          <Link
+            href={PENDING_HREF}
+            prefetch
+            aria-label={
+              pendingCount
+                ? `รอตรวจสอบ ${pendingCount} รายการ`
+                : "รายการรอตรวจสอบ"
+            }
+            aria-current={inboxActive ? "page" : undefined}
+            className={cn(
+              "relative flex size-9 items-center justify-center rounded-full transition-colors",
+              inboxActive
+                ? "bg-primary-soft text-primary-dark"
+                : "text-muted-foreground hover:bg-accent"
+            )}
+          >
+            <Inbox className="size-5" />
+            {pendingCount ? (
+              <CountBadge
+                tone="warning"
+                count={pendingCount}
+                className="absolute -top-1 -right-1"
+              />
+            ) : null}
+          </Link>
+          <Link
+            href="/settings"
+            aria-label="ตั้งค่าโปรไฟล์"
+            className="flex size-9 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
+          >
+            {profile.displayName.trim().charAt(0) || "U"}
+          </Link>
+        </div>
       </header>
 
       {/* Bottom navigation with a floating quick-add */}

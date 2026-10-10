@@ -25,6 +25,7 @@ const PROTECTED_PREFIXES = [
   "/incomes",
   "/bills",
   "/budgets",
+  "/pending",
   "/settings",
   "/design-system",
 ];

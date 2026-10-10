@@ -6,6 +6,8 @@ import { Wallet } from "lucide-react";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
+import { usePendingCount } from "@/components/providers/pending-count-provider";
+import { CountBadge } from "@/components/shared/status-badge";
 import { APP_NAME, isActivePath, NAV_ITEMS } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +16,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const { profile } = useFinance();
   const { user } = useAuth();
+  const { count: pendingCount } = usePendingCount();
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r bg-card lg:flex">
@@ -45,6 +48,14 @@ export function Sidebar() {
             >
               <Icon className="size-4 shrink-0" />
               {item.label}
+              {item.showsPendingCount && pendingCount ? (
+                <CountBadge
+                  tone="warning"
+                  count={pendingCount}
+                  label={`${pendingCount} รายการ`}
+                  className="ml-auto"
+                />
+              ) : null}
             </Link>
           );
         })}
