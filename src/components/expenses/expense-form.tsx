@@ -6,6 +6,7 @@
 
 import { useState, type FormEvent } from "react";
 
+import { DatePicker } from "@/components/shared/date-picker";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -153,11 +154,10 @@ export function ExpenseForm({
               <Label htmlFor="expense-date">
                 วันที่ <span className="text-destructive">*</span>
               </Label>
-              <Input
+              <DatePicker
                 id="expense-date"
-                type="date"
                 value={expenseDate}
-                onChange={(event) => setExpenseDate(event.target.value)}
+                onChange={setExpenseDate}
                 aria-invalid={!!errors.expenseDate}
                 aria-describedby={errors.expenseDate ? "expense-date-error" : undefined}
               />

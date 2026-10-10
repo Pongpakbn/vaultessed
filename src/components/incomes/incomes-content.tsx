@@ -30,11 +30,13 @@ import {
   SuccessBanner,
   useAutoHideMessage,
 } from "@/components/shared/list-page";
+import { TablePagination } from "@/components/shared/table-pagination";
 import {
   CAN_FALLBACK_TO_INCOME_MOCK,
   incomesErrorMessage,
   useIncomesSource,
 } from "@/hooks/use-incomes-source";
+import { usePagination } from "@/hooks/use-pagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -90,6 +92,7 @@ export function IncomesContent() {
   );
 
   const filteredTotal = filtered.reduce((sum, income) => sum + income.amount, 0);
+  const pagination = usePagination(filtered, `${typeFilter}|${monthFilter}`);
 
   function resetFilters() {
     setTypeFilter("all");
@@ -256,10 +259,11 @@ export function IncomesContent() {
             </span>
           </p>
           <IncomeTable
-            incomes={filtered}
+            incomes={pagination.rows}
             onEdit={openEditForm}
             onDelete={setDeleting}
           />
+          <TablePagination pagination={pagination} />
         </>
       ) : (
         <Card>

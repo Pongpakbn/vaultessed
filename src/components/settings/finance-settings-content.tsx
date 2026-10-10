@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, PiggyBank, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
+import { DatePicker } from "@/components/shared/date-picker";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { PageHeader } from "@/components/layout/page-header";
@@ -25,6 +26,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   loadFinanceSnapshot,
   type FinanceSnapshot,
@@ -376,20 +378,18 @@ export function FinanceSettingsContent() {
                             ? "รับเงินทุกเดือน วันที่"
                             : "วันที่รายรับครั้งถัดไป"}
                         </Label>
-                        <div role="group" aria-label="รอบรับเงิน" className="flex gap-1">
-                          {(["monthly", "once"] as const).map((mode) => (
-                            <Button
-                              key={mode}
-                              type="button"
-                              size="xs"
-                              variant={incomeMode === mode ? "secondary" : "ghost"}
-                              aria-pressed={incomeMode === mode}
-                              onClick={() => setIncomeMode(mode)}
-                            >
-                              {mode === "monthly" ? "ทุกเดือน" : "ระบุวันที่"}
-                            </Button>
-                          ))}
-                        </div>
+                        <ToggleGroup
+                          aria-label="รอบรับเงิน"
+                          size="sm"
+                          spacing={1}
+                          value={[incomeMode]}
+                          onValueChange={(value) => {
+                            if (value[0]) setIncomeMode(value[0] as IncomeMode);
+                          }}
+                        >
+                          <ToggleGroupItem value="monthly">ทุกเดือน</ToggleGroupItem>
+                          <ToggleGroupItem value="once">ระบุวันที่</ToggleGroupItem>
+                        </ToggleGroup>
                       </div>
                       {incomeMode === "monthly" ? (
                         <>
@@ -417,11 +417,10 @@ export function FinanceSettingsContent() {
                         </>
                       ) : (
                         <>
-                          <Input
+                          <DatePicker
                             id="next-income-date"
-                            type="date"
                             value={nextIncomeDate}
-                            onChange={(event) => setNextIncomeDate(event.target.value)}
+                            onChange={setNextIncomeDate}
                             aria-invalid={!!errors.nextIncomeDate}
                             aria-describedby={errors.nextIncomeDate ? "next-income-date-error" : undefined}
                           />

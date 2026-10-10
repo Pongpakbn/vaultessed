@@ -1,7 +1,7 @@
 ---
 version: beta
 name: vaultessed-design
-description: Design language for the vaultessed Thai personal-finance dashboard and its LINE bot. A Stripe-style indigo brand shared with the LINE Flex buttons, cool slate neutrals with a navy ink, a separate green for success and income, coral for expense and danger, amber for warning, blue for info. Inter for Latin and digits, DB Heavent for Thai. Pill controls, 12-16px cards and inputs, soft ink-tinted shadows. Values live in src/styles/tokens/; this file records intent.
+description: Design language for the vaultessed Thai personal-finance dashboard and its LINE bot. A Stripe-style indigo brand shared with the LINE Flex buttons, cool slate neutrals with a navy ink, a separate green for success and income, coral for expense and danger, amber for warning, blue for info. Inter for Latin and digits, DB Heavent for Thai. 8px buttons and fields, pill badges and switches, 16px cards, soft ink-tinted shadows. Values live in src/styles/tokens/; this file records intent.
 
 colors:
   indigo-500: "#635bff"      # brand, filled CTA (white text 4.70:1), focus ring, links
@@ -46,9 +46,10 @@ typography:
 
 rounded:
   tag: 4px
-  input: 12px
+  control: 8px    # buttons at every size, inputs, textareas, select triggers and their lists
+  popover: 12px   # date picker
   card: 16px
-  control: pill   # buttons, badges, switches, progress
+  pill: pill      # badges, switches, progress
 
 spacing:
   base: 4px
@@ -91,7 +92,7 @@ The tone is calm and trustworthy. Color carries money meaning and nothing else, 
 - Income is green (`text-success-strong`), expense is coral (`text-danger-strong`), neutral sums stay ink. Never rely on color alone; the sign, a label, or an icon carries the same meaning.
 - CTAs are short imperatives: เพิ่มรายจ่าย, เพิ่มรายรับ, บันทึก, ดูทั้งหมด, ตั้งค่า. One filled primary button per area.
 - No emoji in the web UI. The LINE bot uses emoji in Flex headers because chat is a different register; the web does not copy that.
-- Dates use `formatDate` in `src/lib/format.ts`: Thai short month and Buddhist-era year (15 ก.ย. 2569).
+- Dates use `formatDate` in `src/lib/format.ts`: Thai short month and Buddhist-era year (15 ก.ย. 2569). Date fields use `DatePicker` (`src/components/shared/date-picker.tsx`), a calendar in a popover that shows the same format and stores an ISO `YYYY-MM-DD` string. No native `<input type="date">`; it shows Gregorian years in the browser's own format.
 
 ## 3. Visual foundations
 
@@ -140,7 +141,7 @@ Dark mode re-points the semantic aliases in a `@variant dark` block in `colors.c
 ### Spacing, radius, and layout
 
 - Spacing is Tailwind's 4px scale (`--spacing: 0.25rem`).
-- Radius: small tags 4px (`rounded-xs`), inputs, selects, and textareas 12px (`rounded-lg`), cards and dialogs 16px (`rounded-xl`). Buttons at every size, badges, chips, switches, and progress bars are pills (`rounded-full`).
+- Radius: small tags 4px (`rounded-xs`). Buttons at every size, inputs, textareas, select triggers, and the select list are 8px (`rounded-md`), so a button sitting next to a field has the same corner. Popovers such as the date picker are 12px (`rounded-lg`), cards and dialogs 16px (`rounded-xl`). Badges, chips, switches, and progress bars stay pills (`rounded-full`).
 - Controls grow to 44px on coarse pointers (`pointer-coarse:h-11`).
 - The content container is fluid up to 1440px (`max-w-page`).
 

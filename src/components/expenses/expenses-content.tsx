@@ -27,11 +27,13 @@ import {
   SuccessBanner,
   useAutoHideMessage,
 } from "@/components/shared/list-page";
+import { TablePagination } from "@/components/shared/table-pagination";
 import {
   CAN_FALLBACK_TO_MOCK,
   expensesErrorMessage,
   useExpensesSource,
 } from "@/hooks/use-expenses-source";
+import { usePagination } from "@/hooks/use-pagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -51,9 +53,6 @@ import {
 import { formatCurrency, getStatusLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
-
-/** Rows rendered per "show more" step; totals still use the whole month. */
-const PAGE_SIZE = 50;
 
 export function ExpensesContent({
   initialAddOpen = false,
@@ -113,10 +112,10 @@ export function ExpensesContent({
 
   const listTotal = expenseListTotal(filtered, statusFilter);
 
-  // Any filter change starts the list from the top again.
-  const filterKey = [scope, search, category, statusFilter].join("|");
-  const [page, setPage] = useState({ key: filterKey, count: PAGE_SIZE });
-  const visibleCount = page.key === filterKey ? page.count : PAGE_SIZE;
+  const pagination = usePagination(
+    filtered,
+    [scope, search, category, statusFilter].join("|")
+  );
 
   function resetFilters() {
     setSearch("");
@@ -295,22 +294,11 @@ export function ExpensesContent({
             </span>
           </p>
           <ExpenseTable
-            expenses={filtered.slice(0, visibleCount)}
+            expenses={pagination.rows}
             onEdit={openEditForm}
             onDelete={setDeleting}
           />
-          {filtered.length > visibleCount ? (
-            <div className="mt-3 flex justify-center">
-              <Button
-                variant="outline"
-                onClick={() =>
-                  setPage({ key: filterKey, count: visibleCount + PAGE_SIZE })
-                }
-              >
-                แสดงเพิ่ม ({filtered.length - visibleCount} รายการ)
-              </Button>
-            </div>
-          ) : null}
+          <TablePagination pagination={pagination} />
         </>
       ) : (
         <Card>
