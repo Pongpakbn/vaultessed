@@ -28,11 +28,13 @@ import {
   SuccessBanner,
   useAutoHideMessage,
 } from "@/components/shared/list-page";
+import { TablePagination } from "@/components/shared/table-pagination";
 import {
   billsErrorMessage,
   CAN_FALLBACK_TO_BILL_MOCK,
   useBillsSource,
 } from "@/hooks/use-bills-source";
+import { usePagination } from "@/hooks/use-pagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -74,6 +76,7 @@ export function BillsContent() {
 
   const now = useMemo(() => new Date(), []);
   const activeBills = bills.filter((bill) => bill.isActive);
+  const pagination = usePagination(bills, "");
   const monthlyTotal = activeBills.reduce(
     (sum, bill) => sum + billMonthlyEquivalent(bill),
     0
@@ -237,7 +240,7 @@ export function BillsContent() {
             </span>
           </p>
           <BillTable
-            bills={bills}
+            bills={pagination.rows}
             now={now}
             togglingId={togglingId}
             onEdit={openEditForm}
@@ -246,6 +249,7 @@ export function BillsContent() {
             onPay={(bill, dueDate) => setPaying({ bill, dueDate })}
             onHistory={setHistoryFor}
           />
+          <TablePagination pagination={pagination} />
         </>
       ) : (
         <Card>
