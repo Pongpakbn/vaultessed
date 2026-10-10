@@ -27,6 +27,7 @@ const RULES: { name: string; pattern: RegExp }[] = [
   { name: "arbitrary font size (use the type ramp)", pattern: /\btext-\[\d/ },
   { name: "heading size outside the ramp (use text-h1..h6)", pattern: /\btext-(?:lg|xl|[2-9]xl)\b/ },
   { name: "faded disabled state (use bg-disabled / text-disabled-foreground)", pattern: /disabled[^\s"'`]*:opacity-\d/ },
+  { name: "native date input (use DatePicker)", pattern: /type=["']date["']/ },
 ];
 
 describe("buttons and text fields use the md radius, never a pill", () => {
@@ -46,7 +47,8 @@ describe("buttons and text fields use the md radius, never a pill", () => {
   }
 
   it("no call site overrides a Button, Input, Textarea, or SelectTrigger radius", () => {
-    const hits = files.flatMap((file) =>
+    const callSites = files.filter((file) => !file.includes(path.join("components", "ui")));
+    const hits = callSites.flatMap((file) =>
       [...readFileSync(file, "utf8").matchAll(/<(?:Button|Input|Textarea|SelectTrigger)\b[^>]*?className=["{`][^>]*?\brounded-/g)].map(
         () => path.relative(SRC, file)
       )

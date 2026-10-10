@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, PiggyBank, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
+import { DatePicker } from "@/components/shared/date-picker";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { PageHeader } from "@/components/layout/page-header";
@@ -417,11 +418,10 @@ export function FinanceSettingsContent() {
                         </>
                       ) : (
                         <>
-                          <Input
+                          <DatePicker
                             id="next-income-date"
-                            type="date"
                             value={nextIncomeDate}
-                            onChange={(event) => setNextIncomeDate(event.target.value)}
+                            onChange={setNextIncomeDate}
                             aria-invalid={!!errors.nextIncomeDate}
                             aria-describedby={errors.nextIncomeDate ? "next-income-date-error" : undefined}
                           />
