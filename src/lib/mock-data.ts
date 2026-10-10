@@ -17,6 +17,7 @@ export const MOCK_USER_ID = "user-001";
 export const mockProfile: Profile = {
   id: MOCK_USER_ID,
   displayName: "แม็กซ์",
+  username: null,
 };
 
 export const mockExpenses: Expense[] = [

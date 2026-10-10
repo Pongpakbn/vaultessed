@@ -12,6 +12,7 @@ const BASE = process.env.VERIFY_BASE_URL ?? "http://localhost:4000";
 const EVIDENCE = new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
 const EDGE_PORT = 9333;
 const EMAIL = "verify.bot@e2etest.local";
+const USERNAME = "verify.bot";
 const PASSWORD = "VerifyBot1234!";
 
 mkdirSync(EVIDENCE, { recursive: true });
@@ -81,7 +82,7 @@ try {
 
   // 1. Login lands on the dashboard.
   await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-email", EMAIL);
+  await page.fill("#login-username", USERNAME);
   await page.fill("#login-password", PASSWORD);
   await page.click("button[type=submit]");
   await page.waitForURL(`${BASE}/`, { timeout: 30_000 });

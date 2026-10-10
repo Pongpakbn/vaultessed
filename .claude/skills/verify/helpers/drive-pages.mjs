@@ -45,7 +45,7 @@ try {
   const tags = (await login.text()).match(/<script\b[^>]*>/g) ?? [];
   const unnonced = tags.filter((tag) => !/\snonce="/.test(tag));
   assert(tags.length > 0 && unnonced.length === 0, `all ${tags.length} script tags in the HTML carry the nonce${unnonced.length ? `: ${unnonced.join(" ")}` : ""}`);
-  await page.fill("#login-email", "verify.bot@e2etest.local");
+  await page.fill("#login-username", "verify.bot");
   await page.fill("#login-password", "VerifyBot1234!");
   await page.click("button[type=submit]");
   await page.waitForURL(`${BASE}/`, { timeout: 30_000 });

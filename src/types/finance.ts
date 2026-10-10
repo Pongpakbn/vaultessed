@@ -97,6 +97,8 @@ export type BudgetSummary = {
 export type Profile = {
   id: string;
   displayName: string;
+  /** Login name; null for the demo profile and the stand-in shown before the row loads. */
+  username: string | null;
 };
 
 /** Manual safe-to-spend inputs, one row per user (no bank connection). */

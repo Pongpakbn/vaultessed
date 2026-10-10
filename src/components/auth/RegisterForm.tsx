@@ -1,10 +1,11 @@
 "use client";
 
-// Email + password registration. The profile row is created by the
-// database trigger (003_profiles_for_auth.sql) using the display_name
-// sent here via signUp options.data.
+// Username + email + password registration through a server action,
+// which checks the username is free before signUp. The profile row is
+// created by the database trigger (030_profile_username.sql) from the
+// display_name and username sent in signUp options.data.
 
-import { useState, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { MailCheck, TriangleAlert } from "lucide-react";
@@ -13,31 +14,26 @@ import { AuthCard } from "@/components/auth/AuthCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { authErrorMessage } from "@/lib/auth";
+import { authErrorMessage, validateRegistration, type RegistrationErrors } from "@/lib/auth";
+import { registerAccount } from "@/lib/auth-actions";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-
-type FormErrors = {
-  displayName?: string;
-  email?: string;
-  password?: string;
-  confirmPassword?: string;
-};
 
 export function RegisterForm() {
   const router = useRouter();
   const supabase = getSupabaseBrowserClient();
 
+  const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [errors, setErrors] = useState<FormErrors>({});
+  const [errors, setErrors] = useState<RegistrationErrors>({});
   const [serverError, setServerError] = useState<string | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, startSubmit] = useTransition();
   /** True after a successful signup that still needs email confirmation. */
   const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
     setServerError(null);
@@ -49,50 +45,33 @@ export function RegisterForm() {
       return;
     }
 
-    // Client-side validation — the clearest messages closest to the
-    // field they belong to.
-    const nextErrors: FormErrors = {};
-    if (!displayName.trim()) {
-      nextErrors.displayName = "กรุณาระบุชื่อที่ต้องการแสดง";
-    }
-    if (!email.trim() || !email.includes("@")) {
-      nextErrors.email = "กรุณากรอกอีเมลที่ถูกต้อง";
-    }
-    if (password.length < 8) {
-      nextErrors.password = "รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร";
-    }
-    if (confirmPassword !== password || !confirmPassword) {
-      nextErrors.confirmPassword = "รหัสผ่านทั้งสองช่องไม่ตรงกัน";
-    }
+    const form = { username, displayName, email, password, confirmPassword };
+    const nextErrors = validateRegistration(form);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
-    setSubmitting(true);
-    const { data, error: authError } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        // Read by the on_auth_user_created trigger → profiles.display_name
-        data: { display_name: displayName.trim() },
-      },
+    startSubmit(async () => {
+      try {
+        const result = await registerAccount(form);
+        switch (result.status) {
+          case "signed_in":
+            router.replace("/");
+            router.refresh();
+            return;
+          case "confirm_email":
+            setAwaitingConfirmation(true);
+            return;
+          case "invalid":
+            setErrors(result.fieldErrors);
+            return;
+          case "error":
+            setServerError(result.message);
+            return;
+        }
+      } catch (actionError) {
+        setServerError(authErrorMessage(actionError));
+      }
     });
-    setSubmitting(false);
-
-    if (authError) {
-      setServerError(authErrorMessage(authError));
-      return;
-    }
-
-    if (data.session) {
-      // Signed in immediately (email confirmation disabled) — the
-      // profile row was created by the trigger.
-      router.replace("/");
-      router.refresh();
-      return;
-    }
-
-    // A user exists but no session: email confirmation is required.
-    setAwaitingConfirmation(true);
   }
 
   if (awaitingConfirmation) {
@@ -145,6 +124,30 @@ export function RegisterForm() {
         ) : null}
 
         <div className="space-y-1.5">
+          <Label htmlFor="register-username">
+            ชื่อผู้ใช้ <span className="text-destructive">*</span>
+          </Label>
+          <Input
+            id="register-username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="เช่น max.b"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            aria-invalid={!!errors.username}
+            aria-describedby={errors.username ? "register-username-error" : "register-username-hint"}
+          />
+          {errors.username ? (
+            <p id="register-username-error" className="text-xs text-destructive">{errors.username}</p>
+          ) : (
+            <p id="register-username-hint" className="text-xs text-muted-foreground">
+              ใช้เข้าสู่ระบบ 3–20 ตัว: a–z ตัวเลข _ และ .
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-1.5">
           <Label htmlFor="register-name">
             ชื่อที่แสดง <span className="text-destructive">*</span>
           </Label>
@@ -174,11 +177,15 @@ export function RegisterForm() {
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             aria-invalid={!!errors.email}
-            aria-describedby={errors.email ? "register-email-error" : undefined}
+            aria-describedby={errors.email ? "register-email-error" : "register-email-hint"}
           />
           {errors.email ? (
             <p id="register-email-error" className="text-xs text-destructive">{errors.email}</p>
-          ) : null}
+          ) : (
+            <p id="register-email-hint" className="text-xs text-muted-foreground">
+              ใช้ยืนยันบัญชีและรีเซ็ตรหัสผ่าน
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">

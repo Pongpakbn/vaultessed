@@ -16,7 +16,7 @@ const assert = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) f
 
 async function login(page) {
   await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-email", "verify.bot@e2etest.local");
+  await page.fill("#login-username", "verify.bot");
   await page.fill("#login-password", "VerifyBot1234!");
   await page.click("button[type=submit]");
   await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
