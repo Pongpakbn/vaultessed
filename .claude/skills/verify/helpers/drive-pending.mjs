@@ -12,6 +12,7 @@ import { chromium } from "playwright-core";
 const OUT = join(dirname(fileURLToPath(import.meta.url)), "..", "evidence");
 const BASE = process.argv[2] ?? "http://localhost:4000";
 const EMAIL = "verify.bot@e2etest.local";
+const USERNAME = "verify.bot";
 const PASSWORD = "VerifyBot1234!";
 const PREFIX = "d2 pending";
 const PORT = 9404;
@@ -44,7 +45,7 @@ try {
   page.on("pageerror", (e) => problems.push(`${page.url()} pageerror ${e.message.slice(0, 200)}`));
 
   await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-email", EMAIL);
+  await page.fill("#login-username", USERNAME);
   await page.fill("#login-password", PASSWORD);
   await page.click("button[type=submit]");
   await page.waitForURL(`${BASE}/`, { timeout: 60_000 });
