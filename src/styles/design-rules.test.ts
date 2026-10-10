@@ -29,6 +29,32 @@ const RULES: { name: string; pattern: RegExp }[] = [
   { name: "faded disabled state (use bg-disabled / text-disabled-foreground)", pattern: /disabled[^\s"'`]*:opacity-\d/ },
 ];
 
+describe("buttons and text fields use the md radius, never a pill", () => {
+  const CONTROLS = [
+    ["button.tsx", /const buttonVariants = cva\(\s*"([^"]+)"/],
+    ["input.tsx", /data-slot="input"[\s\S]*?cn\(\s*"([^"]+)"/],
+    ["textarea.tsx", /data-slot="textarea"[\s\S]*?cn\(\s*"([^"]+)"/],
+    ["select.tsx", /data-slot="select-trigger"[\s\S]*?cn\(\s*"([^"]+)"/],
+  ] as const;
+
+  for (const [file, base] of CONTROLS) {
+    it(file, () => {
+      const source = readFileSync(path.join(SRC, "components", "ui", file), "utf8");
+      const classes = source.match(base)?.[1].split(/\s+/) ?? [];
+      expect(classes.filter((c) => c.startsWith("rounded-"))).toEqual(["rounded-md"]);
+    });
+  }
+
+  it("no call site overrides a Button, Input, Textarea, or SelectTrigger radius", () => {
+    const hits = files.flatMap((file) =>
+      [...readFileSync(file, "utf8").matchAll(/<(?:Button|Input|Textarea|SelectTrigger)\b[^>]*?className=["{`][^>]*?\brounded-/g)].map(
+        () => path.relative(SRC, file)
+      )
+    );
+    expect(hits).toEqual([]);
+  });
+});
+
 describe("DESIGN.md rules hold in components and pages", () => {
   for (const rule of RULES) {
     it(`no ${rule.name}`, () => {

@@ -5,8 +5,8 @@
 @theme {
   --spacing: 0.25rem;
 
-  /* Tags 4px, inputs 12px (rounded-lg), cards and dialogs 16px (rounded-xl).
-     Buttons, badges, chips, switches, and progress bars are pills
+  /* Tags 4px, buttons and fields 8px (rounded-md), cards and dialogs 16px
+     (rounded-xl). Badges, chips, switches, and progress bars are pills
      (rounded-full). */
   --radius-xs: 4px;
   --radius-sm: 6px;
