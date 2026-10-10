@@ -114,8 +114,15 @@ function ProfileSettingsForm() {
             {user ? (
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
-                  {user.email ?? "ไม่ทราบอีเมล"}
+                  {profile.username
+                    ? `ชื่อผู้ใช้: ${profile.username}`
+                    : (user.email ?? "ไม่ทราบอีเมล")}
                 </p>
+                {profile.username && user.email ? (
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    อีเมล: {user.email}
+                  </p>
+                ) : null}
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   รหัสผู้ใช้: {user.id}
                 </p>

@@ -36,6 +36,7 @@ export class ProfileError extends Error {
 type ProfileRow = {
   id: string;
   display_name: string;
+  username: string;
   discord_user_id: string | null;
   created_at: string;
   updated_at: string;
@@ -45,6 +46,7 @@ function mapRow(row: ProfileRow): Profile {
   return {
     id: row.id,
     displayName: row.display_name,
+    username: row.username,
   };
 }
 
@@ -64,6 +66,7 @@ export function fallbackProfile(
       (typeof metadataName === "string" && metadataName.trim()) ||
       user.email?.split("@")[0] ||
       "ผู้ใช้",
+    username: null,
   };
 }
 
