@@ -2,26 +2,26 @@
 
 // Integrations page content — Discord account linking UI with every
 // state the spec asks for: connection status, link/unlink actions,
-// loading states on the buttons, and success/error banners (including
+// loading states on the buttons, and success/error toasts (including
 // the ?discord= result flags produced by the OAuth callback route).
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Bot, Check, Link2, Link2Off, MessageCircle, TriangleAlert } from "lucide-react";
+import { Bot, Link2, Link2Off, MessageCircle, TriangleAlert } from "lucide-react";
 
 import { SettingsSection } from "@/components/settings/settings-section";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import type { DiscordConnectionStatus } from "@/lib/data/discord-connection";
 import type { LineLinkStatus } from "@/lib/data/line-link";
+import { notify } from "@/lib/notify";
 
-// ---------- Callback result banners ----------
+// ---------- Callback results ----------
 
-type BannerKind = "success" | "error" | "info";
-type Banner = { kind: BannerKind; text: string };
+type CallbackResult = { kind: keyof typeof notify; text: string };
 
 /** Flags set by /api/integrations/discord/callback, in Thai. */
-const CALLBACK_BANNERS: Record<string, Banner> = {
+const CALLBACK_RESULTS: Record<string, CallbackResult> = {
   linked: { kind: "success", text: "เชื่อมต่อ Discord สำเร็จแล้ว" },
   cancelled: {
     kind: "info",
@@ -48,39 +48,6 @@ const CALLBACK_BANNERS: Record<string, Banner> = {
   error: { kind: "error", text: "เชื่อมต่อไม่สำเร็จ โปรดลองอีกครั้ง" },
 };
 
-function BannerView({ banner }: { banner: Banner }) {
-  if (banner.kind === "success") {
-    return (
-      <div
-        role="status"
-        className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success-strong"
-      >
-        <Check className="size-4 shrink-0" />
-        {banner.text}
-      </div>
-    );
-  }
-  if (banner.kind === "info") {
-    return (
-      <div
-        role="status"
-        className="rounded-lg border bg-muted p-3 text-sm text-muted-foreground"
-      >
-        {banner.text}
-      </div>
-    );
-  }
-  return (
-    <div
-      role="alert"
-      className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
-    >
-      <TriangleAlert className="size-4 shrink-0" />
-      {banner.text}
-    </div>
-  );
-}
-
 // ---------- Content ----------
 
 export function IntegrationsContent({
@@ -97,28 +64,26 @@ export function IntegrationsContent({
   const router = useRouter();
   const searchParams = useSearchParams();
   const callbackFlag = searchParams.get("discord");
-  const callbackBanner = callbackFlag
-    ? (CALLBACK_BANNERS[callbackFlag] ?? CALLBACK_BANNERS.error)
-    : null;
 
   const [status, setStatus] = useState(initialStatus);
   const [unlinking, setUnlinking] = useState(false);
-  const [localBanner, setLocalBanner] = useState<Banner | null>(
-    initialError ? { kind: "error", text: initialError } : null
-  );
   const [lineStatus, setLineStatus] = useState(initialLineStatus);
   const [unlinkingLine, setUnlinkingLine] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [pairingCode, setPairingCode] = useState<string | null>(null);
 
-  // The OAuth callback banner wins until the user acts again; after an
-  // action the local banner reflects that action's result.
-  const banner = callbackBanner ?? localBanner;
+  // Toast the OAuth result once, then drop the flag so a reload does
+  // not repeat it.
+  useEffect(() => {
+    if (!callbackFlag) return;
+    const result = CALLBACK_RESULTS[callbackFlag] ?? CALLBACK_RESULTS.error;
+    notify[result.kind](result.text, { id: `discord-callback-${callbackFlag}` });
+    router.replace("/settings/integrations");
+  }, [callbackFlag, router]);
 
   async function unlink() {
     if (unlinking) return;
     setUnlinking(true);
-    setLocalBanner(null);
     try {
       const response = await fetch("/api/integrations/discord/unlink", {
         method: "POST",
@@ -133,20 +98,12 @@ export function IntegrationsContent({
 
       if (response.ok && data?.ok && data.status) {
         setStatus(data.status);
-        setLocalBanner({ kind: "success", text: "ยกเลิกการเชื่อมต่อ Discord แล้ว" });
-        // Drop any ?discord= flag left over from the OAuth flow.
-        if (callbackFlag) router.replace("/settings/integrations");
+        notify.success("ยกเลิกการเชื่อมต่อ Discord แล้ว");
       } else {
-        setLocalBanner({
-          kind: "error",
-          text: data?.message ?? "ยกเลิกการเชื่อมต่อไม่สำเร็จ โปรดลองอีกครั้ง",
-        });
+        notify.error(data?.message ?? "ยกเลิกการเชื่อมต่อไม่สำเร็จ โปรดลองอีกครั้ง");
       }
     } catch {
-      setLocalBanner({
-        kind: "error",
-        text: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
-      });
+      notify.error("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
     } finally {
       setUnlinking(false);
     }
@@ -155,7 +112,6 @@ export function IntegrationsContent({
   async function unlinkLine() {
     if (unlinkingLine) return;
     setUnlinkingLine(true);
-    setLocalBanner(null);
     try {
       const response = await fetch("/api/integrations/line/unlink", {
         method: "POST",
@@ -166,18 +122,12 @@ export function IntegrationsContent({
       if (response.ok && data?.ok && data.status) {
         setLineStatus(data.status);
         setPairingCode(null);
-        setLocalBanner({ kind: "success", text: "ยกเลิกการเชื่อมต่อ LINE แล้ว" });
+        notify.success("ยกเลิกการเชื่อมต่อ LINE แล้ว");
       } else {
-        setLocalBanner({
-          kind: "error",
-          text: data?.message ?? "ยกเลิกการเชื่อมต่อ LINE ไม่สำเร็จ โปรดลองอีกครั้ง",
-        });
+        notify.error(data?.message ?? "ยกเลิกการเชื่อมต่อ LINE ไม่สำเร็จ โปรดลองอีกครั้ง");
       }
     } catch {
-      setLocalBanner({
-        kind: "error",
-        text: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
-      });
+      notify.error("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
     } finally {
       setUnlinkingLine(false);
     }
@@ -186,7 +136,6 @@ export function IntegrationsContent({
   async function requestPairingCode() {
     if (pairing) return;
     setPairing(true);
-    setLocalBanner(null);
     try {
       const response = await fetch("/api/integrations/line/code", {
         method: "POST",
@@ -197,16 +146,10 @@ export function IntegrationsContent({
       if (response.ok && data?.ok && data.code) {
         setPairingCode(data.code);
       } else {
-        setLocalBanner({
-          kind: "error",
-          text: "สร้างรหัสเชื่อมต่อไม่สำเร็จ โปรดลองอีกครั้ง",
-        });
+        notify.error("สร้างรหัสเชื่อมต่อไม่สำเร็จ โปรดลองอีกครั้ง");
       }
     } catch {
-      setLocalBanner({
-        kind: "error",
-        text: "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่",
-      });
+      notify.error("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
     } finally {
       setPairing(false);
     }
@@ -214,7 +157,15 @@ export function IntegrationsContent({
 
   return (
     <>
-      {banner ? <BannerView banner={banner} /> : null}
+      {initialError ? (
+        <p
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+          {initialError}
+        </p>
+      ) : null}
 
       <SettingsSection
         title={

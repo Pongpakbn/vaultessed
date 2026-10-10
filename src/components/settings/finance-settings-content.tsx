@@ -8,7 +8,7 @@
 // saving it unchanged restates the same number as of now.
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { CheckCircle2, PiggyBank, TriangleAlert } from "lucide-react";
+import { PiggyBank, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -31,6 +31,7 @@ import {
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
 import { formatCurrency, formatDate, type AmountSign } from "@/lib/format";
+import { notify } from "@/lib/notify";
 import {
   describeError,
   getSupabaseBrowserClient,
@@ -70,8 +71,6 @@ export function FinanceSettingsContent() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
 
   const [currentBalance, setCurrentBalance] = useState("");
@@ -121,13 +120,6 @@ export function FinanceSettingsContent() {
     };
   }, []);
 
-  // Auto-hide the saved indicator.
-  useEffect(() => {
-    if (savedAt === null) return;
-    const timer = setTimeout(() => setSavedAt(null), 2500);
-    return () => clearTimeout(timer);
-  }, [savedAt]);
-
   /** What the dashboard will show right after saving: the typed
    *  balance restated as of now. */
   const preview = useMemo(() => {
@@ -160,7 +152,6 @@ export function FinanceSettingsContent() {
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (saving) return;
-    setSaveError(null);
 
     const balance = Number(currentBalance);
     const buffer = Number(safetyBuffer);
@@ -220,9 +211,9 @@ export function FinanceSettingsContent() {
         nextIncomeAmount: incomeAmount,
       });
       setLoaded((prev) => (prev ? { ...prev, financialSettings: settings } : prev));
-      setSavedAt(Date.now());
+      notify.success("บันทึกข้อมูลการเงินเรียบร้อย");
     } catch (error) {
-      setSaveError(settingsErrorMessage(error));
+      notify.error(settingsErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -262,22 +253,6 @@ export function FinanceSettingsContent() {
         }
       >
         <form onSubmit={handleSave} className="space-y-4" noValidate>
-          {saveError ? (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-            >
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-              <span>{saveError}</span>
-            </div>
-          ) : null}
-          {savedAt !== null ? (
-            <p className="flex items-center gap-1 text-sm text-success-strong">
-              <CheckCircle2 className="size-4" />
-              บันทึกเรียบร้อย
-            </p>
-          ) : null}
-
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="current-balance">

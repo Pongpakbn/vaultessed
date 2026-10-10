@@ -3,8 +3,7 @@
 // /settings: the signed-in account (with logout) and the editable display
 // name, stored per user when signed in and in the local mock in demo mode.
 
-import { useEffect, useState, type FormEvent } from "react";
-import { Check, TriangleAlert } from "lucide-react";
+import { useState, type FormEvent } from "react";
 
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -13,6 +12,7 @@ import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { notify } from "@/lib/notify";
 
 export function ProfileSettingsContent() {
   const { profile } = useFinance();
@@ -28,17 +28,7 @@ function ProfileSettingsForm() {
 
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [nameError, setNameError] = useState<string | null>(null);
-  const [saveError, setSaveError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
-  const [savedTick, setSavedTick] = useState(0);
-
-  // Show "บันทึกแล้ว" briefly after each successful save.
-  useEffect(() => {
-    if (savedAt === null) return;
-    const timer = setTimeout(() => setSavedAt(null), 2000);
-    return () => clearTimeout(timer);
-  }, [savedAt, savedTick]);
 
   async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,13 +41,11 @@ function ProfileSettingsForm() {
     setNameError(null);
 
     setSaving(true);
-    setSaveError(null);
     try {
       await updateProfile({ displayName: displayName.trim() });
-      setSavedAt(Date.now());
-      setSavedTick((tick) => tick + 1);
+      notify.success("บันทึกชื่อที่แสดงแล้ว");
     } catch (error) {
-      setSaveError(
+      notify.error(
         error instanceof Error
           ? `บันทึกไม่สำเร็จ: ${error.message}`
           : "บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง"
@@ -131,17 +119,6 @@ function ProfileSettingsForm() {
             {saving ? "กำลังบันทึก…" : "บันทึก"}
           </Button>
         </form>
-        {saveError ? (
-          <p className="flex items-center gap-1 text-sm text-destructive">
-            <TriangleAlert className="size-4" />
-            {saveError}
-          </p>
-        ) : savedAt !== null ? (
-          <p className="flex items-center gap-1 text-sm text-success-strong">
-            <Check className="size-4" />
-            บันทึกแล้ว
-          </p>
-        ) : null}
       </SettingsSection>
     </>
   );
