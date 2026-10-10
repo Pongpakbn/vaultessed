@@ -13,7 +13,6 @@ process.loadEnvFile(".env.local");
 const BASE = "http://localhost:4000";
 const EVIDENCE = new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
 const EDGE_PORT = 9334;
-const EMAIL = "verify.bot@e2etest.local";
 const USERNAME = "verify.bot";
 const PASSWORD = "VerifyBot1234!";
 const USER_ID = "10efbab2-6c4f-431b-b67c-a627506c4c3f";
