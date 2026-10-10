@@ -8,7 +8,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { TriangleAlert } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,7 @@ import {
   PASSWORD_MISMATCH_MESSAGE,
   PASSWORD_TOO_SHORT_MESSAGE,
 } from "@/lib/auth";
+import { notify } from "@/lib/notify";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type SessionState = "checking" | "ready" | "missing";
@@ -30,7 +30,6 @@ export function ResetPasswordForm() {
   const [session, setSession] = useState<SessionState>("checking");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -47,14 +46,13 @@ export function ResetPasswordForm() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting || !supabase) return;
-    setError(null);
 
     if (password.length < MIN_PASSWORD_LENGTH) {
-      setError(PASSWORD_TOO_SHORT_MESSAGE);
+      notify.error(PASSWORD_TOO_SHORT_MESSAGE);
       return;
     }
     if (password !== confirm) {
-      setError(PASSWORD_MISMATCH_MESSAGE);
+      notify.error(PASSWORD_MISMATCH_MESSAGE);
       return;
     }
 
@@ -62,7 +60,7 @@ export function ResetPasswordForm() {
     const { error: updateError } = await supabase.auth.updateUser({ password });
     setSubmitting(false);
     if (updateError) {
-      setError(authErrorMessage(updateError));
+      notify.error(authErrorMessage(updateError));
       return;
     }
     router.replace("/");
@@ -90,16 +88,6 @@ export function ResetPasswordForm() {
   return (
     <AuthCard title="ตั้งรหัสผ่านใหม่" description="รหัสผ่านใหม่ต้องยาวอย่างน้อย 8 ตัวอักษร">
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        {error ? (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-          >
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-            <span>{error}</span>
-          </div>
-        ) : null}
-
         <div className="space-y-1.5">
           <Label htmlFor="reset-password">รหัสผ่านใหม่</Label>
           <Input
