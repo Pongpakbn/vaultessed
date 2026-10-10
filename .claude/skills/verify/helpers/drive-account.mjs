@@ -1,7 +1,8 @@
 // Account flows on a throwaway user: unlink LINE, set a new password on
-// /reset-password, delete the account from /settings. Creates the user
-// with the service key; the delete step is the cleanup, with a fallback
-// admin delete if any step fails. Sends no email.
+// /reset-password, delete the account from /settings/security. Creates
+// the user with the service key; the delete step is the cleanup, with a
+// fallback admin delete if any step fails. Sends no email.
+//   node .claude/skills/verify/helpers/drive-account.mjs [baseUrl]
 import { execSync, spawn } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -10,7 +11,7 @@ import { chromium } from "playwright-core";
 import { createClient } from "@supabase/supabase-js";
 
 process.loadEnvFile(".env.local");
-const BASE = "http://localhost:4000";
+const BASE = process.argv[2] ?? "http://localhost:4000";
 const PORT = 9338;
 const EVIDENCE = new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -68,7 +69,7 @@ try {
   const newLogin = await anon().auth.signInWithPassword({ email, password: newPassword });
   assert(oldLogin.error && !newLogin.error, "new password works and the old one no longer does");
 
-  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+  await page.goto(`${BASE}/settings/security`, { waitUntil: "networkidle" });
   await page.click("text=ลบบัญชีนี้");
   await page.fill("#delete-account-email", "someone.else@e2etest.local");
   assert(await page.locator("button:has-text('ลบบัญชีถาวร')").isDisabled(), "delete stays disabled for another email");
