@@ -7,6 +7,7 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 
 import { IntegrationsContent } from "@/components/settings/integrations-content";
+import { SETTINGS } from "@/components/settings/settings-sections";
 import {
   getDiscordConnectionStatus,
   isDiscordConnectionError,
@@ -19,7 +20,7 @@ import {
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = {
-  title: "การเชื่อมต่อ",
+  title: SETTINGS.integrations.label,
 };
 
 export default async function IntegrationsPage() {

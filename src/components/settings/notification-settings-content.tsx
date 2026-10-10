@@ -9,15 +9,8 @@ import { useEffect, useState } from "react";
 import { Bell, CheckCircle2, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
+import { SettingsSection } from "@/components/settings/settings-section";
 import { EmptyState } from "@/components/shared/empty-state";
-import { PageHeader } from "@/components/layout/page-header";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -130,95 +123,87 @@ export function NotificationSettingsContent() {
     }
   }
 
-  return (
-    <>
-      <PageHeader
-        title="การแจ้งเตือน"
-        description="เลือกการแจ้งเตือนที่ต้องการรับทาง LINE — บันทึกทันทีที่เปลี่ยน"
+  if (loadError) {
+    return (
+      <EmptyState
+        icon={<TriangleAlert className="size-8 text-destructive/70" />}
+        title="โหลดข้อมูลไม่สำเร็จ"
+        description={loadError}
       />
+    );
+  }
 
-      <div className="mx-auto w-full max-w-3xl space-y-6">
-        {loadError ? (
-          <Card>
-            <CardContent>
-              <EmptyState
-                icon={<TriangleAlert className="size-8 text-destructive/70" />}
-                title="โหลดข้อมูลไม่สำเร็จ"
-                description={loadError}
-              />
-            </CardContent>
-          </Card>
-        ) : settings === null ? (
-          <Card>
-            <CardContent className="space-y-3 py-8">
-              <Skeleton className="mx-auto h-6 w-48" />
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-12 w-full" />
-              <p className="text-center text-sm text-muted-foreground">
-                กำลังโหลดการตั้งค่า…
-              </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>การแจ้งเตือนผ่าน LINE</CardTitle>
-              <CardDescription>
-                การแจ้งเตือนส่งไปยังบัญชี LINE ที่เชื่อมต่ออยู่ — เชื่อมหรือจัดการการเชื่อมต่อได้ที่หน้า{" "}
-                <Link
-                  href="/settings/integrations"
-                  className="text-primary underline"
-                >
-                  การเชื่อมต่อ
-                </Link>
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-1">
-              {saveError ? (
-                <div
-                  role="alert"
-                  className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                >
-                  <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                  <span>{saveError}</span>
-                </div>
-              ) : null}
-              {justSaved ? (
-                <p className="mb-3 flex items-center gap-1 text-sm text-success-strong">
-                  <CheckCircle2 className="size-4" />
-                  บันทึกการตั้งค่าแล้ว
-                </p>
-              ) : null}
-
-              {TOGGLES.map(({ key, title, description }) => (
-                <div
-                  key={key}
-                  className="flex items-center justify-between gap-4 rounded-lg px-3 py-3 hover:bg-muted/50"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{title}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {description}
-                    </p>
-                  </div>
-                  <Switch
-                    checked={settings[key]}
-                    onCheckedChange={(checked) => handleToggle(key, checked)}
-                    disabled={savingKey !== null}
-                    aria-label={title}
-                  />
-                </div>
-              ))}
-
-              <p className="mt-2 flex items-start gap-2 px-3 pb-1 text-xs text-muted-foreground">
-                <Bell className="mt-0.5 size-3.5 shrink-0" />
-                ปิดทุกการแจ้งเตือนได้ตลอดเวลา — ระบบส่งข้อความหาคุณเท่านั้น
-                และไม่ส่งข้อมูลละเอียดเกินจำเป็นในข้อความแจ้งเตือน
-              </p>
-            </CardContent>
-          </Card>
-        )}
+  if (settings === null) {
+    return (
+      <div className="space-y-3 py-4">
+        <Skeleton className="mx-auto h-6 w-48" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-full" />
+        <p className="text-center text-sm text-muted-foreground">
+          กำลังโหลดการตั้งค่า…
+        </p>
       </div>
-    </>
+    );
+  }
+
+  return (
+    <SettingsSection
+      title="การแจ้งเตือนผ่าน LINE"
+      description={
+        <>
+          การแจ้งเตือนส่งไปยังบัญชี LINE ที่เชื่อมต่ออยู่ — เชื่อมหรือจัดการการเชื่อมต่อได้ที่หมวด{" "}
+          <Link
+            href="/settings/integrations"
+            className="text-primary underline"
+          >
+            การเชื่อมต่อ
+          </Link>
+        </>
+      }
+    >
+      {saveError ? (
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+          <span>{saveError}</span>
+        </div>
+      ) : null}
+      {justSaved ? (
+        <p className="flex items-center gap-1 text-sm text-success-strong">
+          <CheckCircle2 className="size-4" />
+          บันทึกการตั้งค่าแล้ว
+        </p>
+      ) : null}
+
+      <div className="-mx-3 space-y-1">
+        {TOGGLES.map(({ key, title, description }) => (
+          <div
+            key={key}
+            className="flex items-center justify-between gap-4 rounded-lg px-3 py-3 hover:bg-muted/50"
+          >
+            <div className="min-w-0">
+              <p className="text-sm font-medium">{title}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {description}
+              </p>
+            </div>
+            <Switch
+              checked={settings[key]}
+              onCheckedChange={(checked) => handleToggle(key, checked)}
+              disabled={savingKey !== null}
+              aria-label={title}
+            />
+          </div>
+        ))}
+
+        <p className="mt-2 flex items-start gap-2 px-3 pb-1 text-xs text-muted-foreground">
+          <Bell className="mt-0.5 size-3.5 shrink-0" />
+          ปิดทุกการแจ้งเตือนได้ตลอดเวลา — ระบบส่งข้อความหาคุณเท่านั้น
+          และไม่ส่งข้อมูลละเอียดเกินจำเป็นในข้อความแจ้งเตือน
+        </p>
+      </div>
+    </SettingsSection>
   );
 }
