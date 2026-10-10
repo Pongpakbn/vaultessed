@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 
-import { SettingsContent } from "@/components/settings/settings-content";
+import { ProfileSettingsContent } from "@/components/settings/profile-settings-content";
+import { SETTINGS } from "@/components/settings/settings-sections";
 
 export const metadata: Metadata = {
-  title: "ตั้งค่า",
+  title: SETTINGS.profile.label,
 };
 
 export default function SettingsPage() {
-  return <SettingsContent />;
+  return <ProfileSettingsContent />;
 }

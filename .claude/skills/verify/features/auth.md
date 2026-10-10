@@ -7,7 +7,8 @@
 - ไม่มี session → redirect ไป `/login` (proxy + layout guard)
 - Supabase ไม่ตั้งค่า → ฟอร์มแสดงข้อความอธิบาย ไม่แกล้งสำเร็จ
 - ลืมรหัสผ่าน `/forgot-password` → อีเมล → `/auth/callback?next=/reset-password` → ตั้งรหัสใหม่
-- ลบบัญชี (การ์ดแดงบน `/settings`, พิมพ์อีเมลยืนยัน) และยกเลิกผูก LINE (`/settings/integrations`)
+- เปลี่ยนรหัสผ่าน (`/settings/security`, ต้องกรอกรหัสปัจจุบัน) — ดู [settings.md](settings.md)
+- ลบบัญชี (กรอบแดงบน `/settings/security`, พิมพ์อีเมลยืนยัน) และยกเลิกผูก LINE (`/settings/integrations`)
 
 ## How to get to it (user POV)
 
@@ -25,8 +26,10 @@ node .claude/skills/verify/helpers/drive.mjs   # ขั้น 1 = login → /
 รีเซ็ตรหัส + ลบบัญชี + ยกเลิกผูก LINE บนผู้ใช้ทิ้ง (ไม่ส่งอีเมลจริง):
 
 ```bash
-node .claude/skills/verify/helpers/drive-account.mjs
+node .claude/skills/verify/helpers/drive-account.mjs [baseUrl]
 ```
+
+เปลี่ยนรหัสบัญชี verify แล้วเปลี่ยนกลับ (`drive-settings.mjs`, ดู settings.md)
 
 ตรวจ redirect แบบไม่ต้อง login:
 

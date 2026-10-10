@@ -15,7 +15,7 @@ import {
 } from "@/components/design-system/registry";
 import { TokenValue } from "@/components/design-system/token-value";
 import { PageHeader } from "@/components/layout/page-header";
-import { ThemeCard } from "@/components/settings/theme-card";
+import { ThemeSection } from "@/components/settings/theme-section";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -99,7 +99,11 @@ export default function DesignSystemPage() {
         description="สี ตัวอักษร ระยะ และคอมโพเนนต์ของแดชบอร์ด ค่าทุกตัวอ่านจาก token จริง"
       />
 
-      <ThemeCard />
+      <Card>
+        <CardContent>
+          <ThemeSection />
+        </CardContent>
+      </Card>
 
       <Section eyebrow="Color" title="สี">
         <Card>

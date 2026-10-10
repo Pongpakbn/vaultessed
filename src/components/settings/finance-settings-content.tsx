@@ -11,18 +11,11 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { CheckCircle2, PiggyBank, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
+import { SettingsSection } from "@/components/settings/settings-section";
 import { DatePicker } from "@/components/shared/date-picker";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SignedAmount } from "@/components/shared/signed-amount";
-import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -235,314 +228,305 @@ export function FinanceSettingsContent() {
     }
   }
 
+  if (loadError) {
+    return (
+      <EmptyState
+        icon={<TriangleAlert className="size-8 text-destructive/70" />}
+        title="โหลดข้อมูลไม่สำเร็จ"
+        description={loadError}
+      />
+    );
+  }
+
+  if (loaded === null) {
+    return (
+      <div className="space-y-3 py-4">
+        <Skeleton className="mx-auto h-6 w-48" />
+        <Skeleton className="h-10 w-full" />
+        <Skeleton className="h-10 w-full" />
+        <p className="text-center text-sm text-muted-foreground">
+          กำลังโหลดการตั้งค่า…
+        </p>
+      </div>
+    );
+  }
+
   return (
     <>
-      <PageHeader
-        title="ตั้งค่าการเงิน"
-        description="ข้อมูลสำหรับคำนวณยอดที่ใช้ได้อย่างปลอดภัย (Safe to Spend) — กรอกเอง ไม่มีการเชื่อมต่อบัญชีธนาคาร"
-      />
+      <SettingsSection
+        title="ข้อมูลการเงินของคุณ"
+        description={
+          loaded.financialSettings
+            ? "แก้ไขข้อมูลแล้วกดบันทึก — ยอดใช้ได้อย่างปลอดภัยบนแดชบอร์ดจะอัปเดตตาม"
+            : "ยังไม่เคยตั้งค่า — กรอกข้อมูลเบื้องต้นเพื่อเริ่มใช้งาน"
+        }
+      >
+        <form onSubmit={handleSave} className="space-y-4" noValidate>
+          {saveError ? (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+              <span>{saveError}</span>
+            </div>
+          ) : null}
+          {savedAt !== null ? (
+            <p className="flex items-center gap-1 text-sm text-success-strong">
+              <CheckCircle2 className="size-4" />
+              บันทึกเรียบร้อย
+            </p>
+          ) : null}
 
-      <div className="mx-auto w-full max-w-6xl space-y-6">
-        {loadError ? (
-          <Card>
-            <CardContent>
-              <EmptyState
-                icon={<TriangleAlert className="size-8 text-destructive/70" />}
-                title="โหลดข้อมูลไม่สำเร็จ"
-                description={loadError}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="current-balance">
+                ยอดเงินปัจจุบัน <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="current-balance"
+                type="number"
+                step="0.01"
+                inputMode="decimal"
+                placeholder="0.00"
+                value={currentBalance}
+                onChange={(event) => setCurrentBalance(event.target.value)}
+                aria-invalid={!!errors.currentBalance}
+                aria-describedby={errors.currentBalance ? "current-balance-error current-balance-hint" : "current-balance-hint"}
               />
-            </CardContent>
-          </Card>
-        ) : loaded === null ? (
-          <Card>
-            <CardContent className="space-y-3 py-8">
-              <Skeleton className="mx-auto h-6 w-48" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <p className="text-center text-sm text-muted-foreground">
-                กำลังโหลดการตั้งค่า…
+              {errors.currentBalance ? (
+                <p id="current-balance-error" className="text-xs text-destructive">
+                  {errors.currentBalance}
+                </p>
+              ) : null}
+              {loaded.financialSettings ? (
+                <p id="current-balance-hint" className="text-xs text-muted-foreground">
+                  ประมาณจากยอดที่บันทึกเมื่อ{" "}
+                  {formatDate(toBangkokISODate(new Date(loaded.financialSettings.balanceAsOf)))}{" "}
+                  หักรายจ่ายและบวกรายรับที่บันทึกหลังจากนั้น
+                  แก้ให้ตรงกับยอดในบัญชีจริงได้
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="safety-buffer">
+                เงินสำรองขั้นต่ำ <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="safety-buffer"
+                type="number"
+                step="0.01"
+                min="0"
+                inputMode="decimal"
+                placeholder="0.00"
+                value={safetyBuffer}
+                onChange={(event) => setSafetyBuffer(event.target.value)}
+                aria-invalid={!!errors.safetyBuffer}
+                aria-describedby={errors.safetyBuffer ? "safety-buffer-error" : undefined}
+              />
+              {errors.safetyBuffer ? (
+                <p id="safety-buffer-error" className="text-xs text-destructive">
+                  {errors.safetyBuffer}
+                </p>
+              ) : null}
+            </div>
+
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label htmlFor="planned-savings">เงินออมตามแผน</Label>
+              <Input
+                id="planned-savings"
+                type="number"
+                step="0.01"
+                min="0"
+                inputMode="decimal"
+                placeholder="0.00 (ไม่บังคับ)"
+                value={plannedSavings}
+                onChange={(event) => setPlannedSavings(event.target.value)}
+                aria-invalid={!!errors.plannedSavings}
+                aria-describedby={errors.plannedSavings ? "planned-savings-error planned-savings-hint" : "planned-savings-hint"}
+              />
+              {errors.plannedSavings ? (
+                <p id="planned-savings-error" className="text-xs text-destructive">
+                  {errors.plannedSavings}
+                </p>
+              ) : null}
+              <p id="planned-savings-hint" className="text-xs text-muted-foreground">
+                เงินที่ตั้งใจเก็บไว้ก่อนรับเงินครั้งถัดไป หักออกจากยอดที่ใช้ได้
               </p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <Card>
-              <CardHeader>
-                <CardTitle>ข้อมูลการเงินของคุณ</CardTitle>
-                <CardDescription>
-                  {loaded.financialSettings
-                    ? "แก้ไขข้อมูลแล้วกดบันทึก — ยอดใช้ได้อย่างปลอดภัยบนแดชบอร์ดจะอัปเดตตาม"
-                    : "ยังไม่เคยตั้งค่า — กรอกข้อมูลเบื้องต้นเพื่อเริ่มใช้งาน"}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={handleSave} className="space-y-4" noValidate>
-                  {saveError ? (
-                    <div
-                      role="alert"
-                      className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
-                    >
-                      <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-                      <span>{saveError}</span>
-                    </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor={incomeMode === "monthly" ? "income-day" : "next-income-date"}>
+                  {incomeMode === "monthly"
+                    ? "รับเงินทุกเดือน วันที่"
+                    : "วันที่รายรับครั้งถัดไป"}
+                </Label>
+                <ToggleGroup
+                  aria-label="รอบรับเงิน"
+                  size="sm"
+                  spacing={1}
+                  value={[incomeMode]}
+                  onValueChange={(value) => {
+                    if (value[0]) setIncomeMode(value[0] as IncomeMode);
+                  }}
+                >
+                  <ToggleGroupItem value="monthly">ทุกเดือน</ToggleGroupItem>
+                  <ToggleGroupItem value="once">ระบุวันที่</ToggleGroupItem>
+                </ToggleGroup>
+              </div>
+              {incomeMode === "monthly" ? (
+                <>
+                  <Input
+                    id="income-day"
+                    type="number"
+                    min="1"
+                    max="31"
+                    step="1"
+                    inputMode="numeric"
+                    placeholder="เช่น 25"
+                    value={incomeDay}
+                    onChange={(event) => setIncomeDay(event.target.value)}
+                    aria-invalid={!!errors.incomeDay}
+                    aria-describedby={errors.incomeDay ? "income-day-error income-day-hint" : "income-day-hint"}
+                  />
+                  {errors.incomeDay ? (
+                    <p id="income-day-error" className="text-xs text-destructive">{errors.incomeDay}</p>
                   ) : null}
-                  {savedAt !== null ? (
-                    <p className="flex items-center gap-1 text-sm text-success-strong">
-                      <CheckCircle2 className="size-4" />
-                      บันทึกเรียบร้อย
+                  <p id="income-day-hint" className="text-xs text-muted-foreground">
+                    {preview?.nextIncomeDate
+                      ? `ครั้งถัดไป ${formatDate(preview.nextIncomeDate)} · เลื่อนไปเดือนถัดไปเองเมื่อผ่านวันนั้นหรือบันทึกรายรับแล้ว`
+                      : "เลื่อนไปเดือนถัดไปเองทุกเดือน ไม่ต้องแก้มือ"}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <DatePicker
+                    id="next-income-date"
+                    value={nextIncomeDate}
+                    onChange={setNextIncomeDate}
+                    aria-invalid={!!errors.nextIncomeDate}
+                    aria-describedby={errors.nextIncomeDate ? "next-income-date-error" : undefined}
+                  />
+                  {errors.nextIncomeDate ? (
+                    <p id="next-income-date-error" className="text-xs text-destructive">
+                      {errors.nextIncomeDate}
                     </p>
                   ) : null}
+                </>
+              )}
+            </div>
 
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="current-balance">
-                        ยอดเงินปัจจุบัน <span className="text-destructive">*</span>
-                      </Label>
-                      <Input
-                        id="current-balance"
-                        type="number"
-                        step="0.01"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        value={currentBalance}
-                        onChange={(event) => setCurrentBalance(event.target.value)}
-                        aria-invalid={!!errors.currentBalance}
-                        aria-describedby={errors.currentBalance ? "current-balance-error current-balance-hint" : "current-balance-hint"}
-                      />
-                      {errors.currentBalance ? (
-                        <p id="current-balance-error" className="text-xs text-destructive">
-                          {errors.currentBalance}
-                        </p>
-                      ) : null}
-                      {loaded.financialSettings ? (
-                        <p id="current-balance-hint" className="text-xs text-muted-foreground">
-                          ประมาณจากยอดที่บันทึกเมื่อ{" "}
-                          {formatDate(toBangkokISODate(new Date(loaded.financialSettings.balanceAsOf)))}{" "}
-                          หักรายจ่ายและบวกรายรับที่บันทึกหลังจากนั้น
-                          แก้ให้ตรงกับยอดในบัญชีจริงได้
-                        </p>
-                      ) : null}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="safety-buffer">
-                        เงินสำรองขั้นต่ำ <span className="text-destructive">*</span>
-                      </Label>
-                      <Input
-                        id="safety-buffer"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        value={safetyBuffer}
-                        onChange={(event) => setSafetyBuffer(event.target.value)}
-                        aria-invalid={!!errors.safetyBuffer}
-                        aria-describedby={errors.safetyBuffer ? "safety-buffer-error" : undefined}
-                      />
-                      {errors.safetyBuffer ? (
-                        <p id="safety-buffer-error" className="text-xs text-destructive">
-                          {errors.safetyBuffer}
-                        </p>
-                      ) : null}
-                    </div>
-
-                    <div className="space-y-1.5 sm:col-span-2">
-                      <Label htmlFor="planned-savings">เงินออมตามแผน</Label>
-                      <Input
-                        id="planned-savings"
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        inputMode="decimal"
-                        placeholder="0.00 (ไม่บังคับ)"
-                        value={plannedSavings}
-                        onChange={(event) => setPlannedSavings(event.target.value)}
-                        aria-invalid={!!errors.plannedSavings}
-                        aria-describedby={errors.plannedSavings ? "planned-savings-error planned-savings-hint" : "planned-savings-hint"}
-                      />
-                      {errors.plannedSavings ? (
-                        <p id="planned-savings-error" className="text-xs text-destructive">
-                          {errors.plannedSavings}
-                        </p>
-                      ) : null}
-                      <p id="planned-savings-hint" className="text-xs text-muted-foreground">
-                        เงินที่ตั้งใจเก็บไว้ก่อนรับเงินครั้งถัดไป หักออกจากยอดที่ใช้ได้
-                      </p>
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between gap-2">
-                        <Label htmlFor={incomeMode === "monthly" ? "income-day" : "next-income-date"}>
-                          {incomeMode === "monthly"
-                            ? "รับเงินทุกเดือน วันที่"
-                            : "วันที่รายรับครั้งถัดไป"}
-                        </Label>
-                        <ToggleGroup
-                          aria-label="รอบรับเงิน"
-                          size="sm"
-                          spacing={1}
-                          value={[incomeMode]}
-                          onValueChange={(value) => {
-                            if (value[0]) setIncomeMode(value[0] as IncomeMode);
-                          }}
-                        >
-                          <ToggleGroupItem value="monthly">ทุกเดือน</ToggleGroupItem>
-                          <ToggleGroupItem value="once">ระบุวันที่</ToggleGroupItem>
-                        </ToggleGroup>
-                      </div>
-                      {incomeMode === "monthly" ? (
-                        <>
-                          <Input
-                            id="income-day"
-                            type="number"
-                            min="1"
-                            max="31"
-                            step="1"
-                            inputMode="numeric"
-                            placeholder="เช่น 25"
-                            value={incomeDay}
-                            onChange={(event) => setIncomeDay(event.target.value)}
-                            aria-invalid={!!errors.incomeDay}
-                            aria-describedby={errors.incomeDay ? "income-day-error income-day-hint" : "income-day-hint"}
-                          />
-                          {errors.incomeDay ? (
-                            <p id="income-day-error" className="text-xs text-destructive">{errors.incomeDay}</p>
-                          ) : null}
-                          <p id="income-day-hint" className="text-xs text-muted-foreground">
-                            {preview?.nextIncomeDate
-                              ? `ครั้งถัดไป ${formatDate(preview.nextIncomeDate)} · เลื่อนไปเดือนถัดไปเองเมื่อผ่านวันนั้นหรือบันทึกรายรับแล้ว`
-                              : "เลื่อนไปเดือนถัดไปเองทุกเดือน ไม่ต้องแก้มือ"}
-                          </p>
-                        </>
-                      ) : (
-                        <>
-                          <DatePicker
-                            id="next-income-date"
-                            value={nextIncomeDate}
-                            onChange={setNextIncomeDate}
-                            aria-invalid={!!errors.nextIncomeDate}
-                            aria-describedby={errors.nextIncomeDate ? "next-income-date-error" : undefined}
-                          />
-                          {errors.nextIncomeDate ? (
-                            <p id="next-income-date-error" className="text-xs text-destructive">
-                              {errors.nextIncomeDate}
-                            </p>
-                          ) : null}
-                        </>
-                      )}
-                    </div>
-
-                    <div className="space-y-1.5">
-                      <Label htmlFor="next-income-amount">
-                        จำนวนรายรับครั้งถัดไป
-                      </Label>
-                      <Input
-                        id="next-income-amount"
-                        type="number"
-                        step="0.01"
-                        min="0.01"
-                        inputMode="decimal"
-                        placeholder="0.00 (ไม่บังคับ)"
-                        value={nextIncomeAmount}
-                        onChange={(event) =>
-                          setNextIncomeAmount(event.target.value)
-                        }
-                        aria-invalid={!!errors.nextIncomeAmount}
-                        aria-describedby={errors.nextIncomeAmount ? "next-income-amount-error" : undefined}
-                      />
-                      {errors.nextIncomeAmount ? (
-                        <p id="next-income-amount-error" className="text-xs text-destructive">
-                          {errors.nextIncomeAmount}
-                        </p>
-                      ) : null}
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end">
-                    <Button type="submit" disabled={saving}>
-                      {saving ? "กำลังบันทึก…" : "บันทึก"}
-                    </Button>
-                  </div>
-                </form>
-              </CardContent>
-            </Card>
-
-            {/* Breakdown — from the shared pure function */}
-            <Card className="lg:sticky lg:top-8">
-              <CardHeader>
-                <CardTitle>ผลการคำนวณ</CardTitle>
-                <CardDescription>
-                  สูตร: เงินปัจจุบัน + รายรับที่คาดว่าจะเข้า − บิลที่กำลังจะถึง
-                  − เงินสำรอง − เงินออมตามแผน · เป็นค่าประมาณ ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                {preview ? (
-                  <div className="space-y-2">
-                    <Row label="ยอดเงินปัจจุบัน" amount={preview.currentBalance} />
-                    <Row
-                      label="รายรับที่คาดว่าจะเข้า"
-                      amount={preview.expectedIncome}
-                      sign="+"
-                      tone="text-success-strong"
-                    />
-                    <Row
-                      label="บิลที่กำลังจะถึง (ก่อนรายรับถัดไป/สิ้นเดือน)"
-                      amount={preview.upcomingBills}
-                      sign="−"
-                      tone="text-danger-strong"
-                    />
-                    <Row
-                      label="เงินสำรองขั้นต่ำ"
-                      amount={preview.safetyBuffer}
-                      sign="−"
-                      tone="text-danger-strong"
-                    />
-                    {preview.plannedSavings > 0 ? (
-                      <Row
-                        label="เงินออมตามแผน"
-                        amount={preview.plannedSavings}
-                        sign="−"
-                        tone="text-danger-strong"
-                      />
-                    ) : null}
-                    <div className="mt-2 flex items-center justify-between border-t pt-2">
-                      <span className="font-medium">ยอดใช้ได้อย่างปลอดภัย</span>
-                      <span
-                        className={`text-h6 tabular-nums ${
-                          preview.safeToSpend < 0 ? "text-danger-strong" : ""
-                        }`}
-                      >
-                        {formatCurrency(preview.safeToSpend)}
-                      </span>
-                    </div>
-                    {preview.safeToSpend < 0 ? (
-                      <p className="text-sm text-danger-strong">
-                        ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรองและเงินออมมากกว่าเงินที่มี
-                        และรายรับที่คาดว่าจะเข้า —{" "}
-                        <Link
-                          href="/expenses"
-                          className="underline"
-                        >
-                          ตรวจสอบรายจ่าย
-                        </Link>{" "}
-                        หรือแก้ไขข้อมูลในฟอร์ม
-                      </p>
-                    ) : null}
-                  </div>
-                ) : (
-                  <EmptyState
-                    icon={<PiggyBank className="size-8 text-muted-foreground/60" />}
-                    title="กรอกตัวเลขในฟอร์มเพื่อดูผลการคำนวณ"
-                    description="ยอดใช้ได้อย่างปลอดภัยจะแสดงที่นี่และบนแดชบอร์ด"
-                  />
-                )}
-              </CardContent>
-            </Card>
+            <div className="space-y-1.5">
+              <Label htmlFor="next-income-amount">
+                จำนวนรายรับครั้งถัดไป
+              </Label>
+              <Input
+                id="next-income-amount"
+                type="number"
+                step="0.01"
+                min="0.01"
+                inputMode="decimal"
+                placeholder="0.00 (ไม่บังคับ)"
+                value={nextIncomeAmount}
+                onChange={(event) =>
+                  setNextIncomeAmount(event.target.value)
+                }
+                aria-invalid={!!errors.nextIncomeAmount}
+                aria-describedby={errors.nextIncomeAmount ? "next-income-amount-error" : undefined}
+              />
+              {errors.nextIncomeAmount ? (
+                <p id="next-income-amount-error" className="text-xs text-destructive">
+                  {errors.nextIncomeAmount}
+                </p>
+              ) : null}
+            </div>
           </div>
+
+          <div className="flex justify-end">
+            <Button type="submit" disabled={saving}>
+              {saving ? "กำลังบันทึก…" : "บันทึก"}
+            </Button>
+          </div>
+        </form>
+      </SettingsSection>
+
+      {/* Breakdown — from the shared pure function */}
+      <section
+        aria-labelledby="safe-to-spend-breakdown-title"
+        className="space-y-4 rounded-lg bg-muted/50 p-4"
+      >
+        <div>
+          <h3 id="safe-to-spend-breakdown-title" className="text-label-md">
+            ผลการคำนวณ
+          </h3>
+          <p className="mt-1 text-sm text-muted-foreground">
+            สูตร: เงินปัจจุบัน + รายรับที่คาดว่าจะเข้า − บิลที่กำลังจะถึง
+            − เงินสำรอง − เงินออมตามแผน · เป็นค่าประมาณ ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
+          </p>
+        </div>
+        {preview ? (
+          <div className="space-y-2">
+            <Row label="ยอดเงินปัจจุบัน" amount={preview.currentBalance} />
+            <Row
+              label="รายรับที่คาดว่าจะเข้า"
+              amount={preview.expectedIncome}
+              sign="+"
+              tone="text-success-strong"
+            />
+            <Row
+              label="บิลที่กำลังจะถึง (ก่อนรายรับถัดไป/สิ้นเดือน)"
+              amount={preview.upcomingBills}
+              sign="−"
+              tone="text-danger-strong"
+            />
+            <Row
+              label="เงินสำรองขั้นต่ำ"
+              amount={preview.safetyBuffer}
+              sign="−"
+              tone="text-danger-strong"
+            />
+            {preview.plannedSavings > 0 ? (
+              <Row
+                label="เงินออมตามแผน"
+                amount={preview.plannedSavings}
+                sign="−"
+                tone="text-danger-strong"
+              />
+            ) : null}
+            <div className="mt-2 flex items-center justify-between border-t pt-2">
+              <span className="font-medium">ยอดใช้ได้อย่างปลอดภัย</span>
+              <span
+                className={`text-h6 tabular-nums ${
+                  preview.safeToSpend < 0 ? "text-danger-strong" : ""
+                }`}
+              >
+                {formatCurrency(preview.safeToSpend)}
+              </span>
+            </div>
+            {preview.safeToSpend < 0 ? (
+              <p className="text-sm text-danger-strong">
+                ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรองและเงินออมมากกว่าเงินที่มี
+                และรายรับที่คาดว่าจะเข้า —{" "}
+                <Link
+                  href="/expenses"
+                  className="underline"
+                >
+                  ตรวจสอบรายจ่าย
+                </Link>{" "}
+                หรือแก้ไขข้อมูลในฟอร์ม
+              </p>
+            ) : null}
+          </div>
+        ) : (
+          <EmptyState
+            icon={<PiggyBank className="size-8 text-muted-foreground/60" />}
+            title="กรอกตัวเลขในฟอร์มเพื่อดูผลการคำนวณ"
+            description="ยอดใช้ได้อย่างปลอดภัยจะแสดงที่นี่และบนแดชบอร์ด"
+          />
         )}
-      </div>
+      </section>
     </>
   );
 }
@@ -561,7 +545,7 @@ function Row({
   return (
     <div className="flex items-center justify-between text-sm">
       <span className="text-muted-foreground">{label}</span>
-      <span className={`font-medium tabular-nums ${tone}`}>
+      <span className={`shrink-0 font-medium whitespace-nowrap tabular-nums ${tone}`}>
         <SignedAmount sign={sign} amount={amount} />
       </span>
     </div>

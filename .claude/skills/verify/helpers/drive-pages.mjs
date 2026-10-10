@@ -10,7 +10,7 @@ import { chromium } from "playwright-core";
 
 const PORT = 9344;
 const BASE = process.argv[2] ?? "http://localhost:4000";
-const PAGES = ["/", "/expenses", "/incomes", "/bills", "/budgets", "/settings", "/settings/finance", "/settings/notifications", "/settings/integrations"];
+const PAGES = ["/", "/expenses", "/incomes", "/bills", "/budgets", "/settings", "/settings/security", "/settings/finance", "/settings/notifications", "/settings/integrations", "/settings/appearance", "/settings/about"];
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `vpages-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
 let failed = false;
 const problems = [];

@@ -1,13 +1,14 @@
 "use client";
 
-// Danger zone on /settings: permanently deletes the account and every
-// record in it. The confirm button stays disabled until the user types
-// their own email; the server checks the same thing again.
+// Danger zone on /settings/security: permanently deletes the account and
+// every record in it. The confirm button stays disabled until the user
+// types their own email; the server checks the same thing again.
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Trash2, TriangleAlert } from "lucide-react";
 
+import { SettingsSection } from "@/components/settings/settings-section";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -18,18 +19,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { deleteConfirmationMatches } from "@/lib/auth";
 
-export function DeleteAccountCard({ email }: { email: string }) {
+export function DeleteAccountSection({ email }: { email: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -72,20 +66,15 @@ export function DeleteAccountCard({ email }: { email: string }) {
   }
 
   return (
-    <Card className="border-destructive/40">
-      <CardHeader>
-        <CardTitle className="text-destructive">ลบบัญชี</CardTitle>
-        <CardDescription>
-          ลบบัญชีและข้อมูลทั้งหมดถาวร ทั้งรายจ่าย รายรับ บิล งบประมาณ
-          การตั้งค่า และการเชื่อม LINE/Discord · กู้คืนไม่ได้
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Button variant="destructive" onClick={() => changeOpen(true)}>
-          <Trash2 className="size-4" />
-          ลบบัญชีนี้
-        </Button>
-      </CardContent>
+    <SettingsSection
+      tone="danger"
+      title="ลบบัญชี"
+      description="ลบบัญชีและข้อมูลทั้งหมดถาวร ทั้งรายจ่าย รายรับ บิล งบประมาณ การตั้งค่า และการเชื่อม LINE/Discord · กู้คืนไม่ได้"
+    >
+      <Button variant="destructive" onClick={() => changeOpen(true)}>
+        <Trash2 className="size-4" />
+        ลบบัญชีนี้
+      </Button>
 
       <AlertDialog open={open} onOpenChange={changeOpen}>
         <AlertDialogContent>
@@ -125,6 +114,6 @@ export function DeleteAccountCard({ email }: { email: string }) {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </Card>
+    </SettingsSection>
   );
 }

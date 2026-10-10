@@ -9,16 +9,9 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Bot, Check, Link2, Link2Off, MessageCircle, TriangleAlert } from "lucide-react";
 
-import { PageHeader } from "@/components/layout/page-header";
+import { SettingsSection } from "@/components/settings/settings-section";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import type { DiscordConnectionStatus } from "@/lib/data/discord-connection";
 import type { LineLinkStatus } from "@/lib/data/line-link";
 
@@ -221,187 +214,167 @@ export function IntegrationsContent({
 
   return (
     <>
-      <PageHeader
-        title="การเชื่อมต่อ"
-        description="เชื่อมบัญชีภายนอกกับแดชบอร์ดของคุณ"
-      />
+      {banner ? <BannerView banner={banner} /> : null}
 
-      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-6 lg:grid-cols-2">
-        {banner ? (
-          <div className="lg:col-span-2">
-            <BannerView banner={banner} />
-          </div>
-        ) : null}
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <MessageCircle className="size-5" />
-              LINE
-            </CardTitle>
-            <CardDescription>
-              เชื่อมบัญชี LINE เพื่อบันทึกรายการและรับการแจ้งเตือนจากแชท —
-              หนึ่ง LINE เชื่อมได้กับหนึ่งบัญชีเท่านั้น
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {!signedIn ? (
-              <p className="text-sm text-muted-foreground">
-                กรุณาเข้าสู่ระบบก่อนเชื่อมต่อบัญชี
-              </p>
-            ) : (
-              <>
-                <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">สถานะการเชื่อมต่อ</p>
-                    {lineStatus.linked ? (
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                        LINE ID: {lineStatus.lineUserId}
-                      </p>
-                    ) : (
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        ยังไม่ได้เชื่อมต่อ — บันทึกผ่านแชทและการแจ้งเตือนยังใช้งานไม่ได้
-                      </p>
-                    )}
-                  </div>
-                  {lineStatus.linked ? (
-                    <StatusBadge tone="success">เชื่อมต่อแล้ว</StatusBadge>
-                  ) : (
-                    <StatusBadge tone="neutral">ยังไม่เชื่อมต่อ</StatusBadge>
-                  )}
-                </div>
-
-                {!lineStatus.linked ? (
-                  pairingCode ? (
-                    <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
-                      <p className="text-sm">
-                        ส่งข้อความนี้ไปยังบัญชี Official Account ใน LINE:
-                      </p>
-                      <p className="text-center font-mono text-h2 tracking-[0.3em]">
-                        /link {pairingCode}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        รหัสหมดอายุใน 10 นาที · ส่งจาก LINE ที่ต้องการเชื่อมเท่านั้น ·
-                        ลองใหม่ได้เสมอ
-                      </p>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={requestPairingCode}
-                        disabled={pairing}
-                      >
-                        {pairing ? "กำลังสร้าง…" : "สร้างรหัสใหม่"}
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      <p className="text-sm text-muted-foreground">
-                        กดรับรหัส 6 หลัก แล้วส่งรหัสนั้นจาก LINE ของคุณ —
-                        ใช้ได้ทั้งบันทึกข้อความ สลิป และรับการแจ้งเตือน
-                      </p>
-                      <Button onClick={requestPairingCode} disabled={pairing}>
-                        <Link2 className="size-4" />
-                        {pairing ? "กำลังสร้างรหัส…" : "รับรหัสเชื่อมต่อ LINE"}
-                      </Button>
-                    </div>
-                  )
+      <SettingsSection
+        title={
+          <>
+            <MessageCircle className="size-5" />
+            LINE
+          </>
+        }
+        description="เชื่อมบัญชี LINE เพื่อบันทึกรายการและรับการแจ้งเตือนจากแชท — หนึ่ง LINE เชื่อมได้กับหนึ่งบัญชีเท่านั้น"
+      >
+        {!signedIn ? (
+          <p className="text-sm text-muted-foreground">
+            กรุณาเข้าสู่ระบบก่อนเชื่อมต่อบัญชี
+          </p>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">สถานะการเชื่อมต่อ</p>
+                {lineStatus.linked ? (
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    LINE ID: {lineStatus.lineUserId}
+                  </p>
                 ) : (
-                  <div className="space-y-3">
-                    <p className="text-sm text-muted-foreground">
-                      ยกเลิกแล้ว LINE นี้จะบันทึกรายการและรับการแจ้งเตือนไม่ได้
-                      จนกว่าจะเชื่อมใหม่ด้วยรหัส · ข้อมูลที่บันทึกไว้ยังอยู่ครบ
-                    </p>
-                    <Button
-                      variant="destructive"
-                      onClick={unlinkLine}
-                      disabled={unlinkingLine}
-                    >
-                      <Link2Off className="size-4" />
-                      {unlinkingLine ? "กำลังยกเลิก…" : "ยกเลิกการเชื่อมต่อ LINE"}
-                    </Button>
-                  </div>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    ยังไม่ได้เชื่อมต่อ — บันทึกผ่านแชทและการแจ้งเตือนยังใช้งานไม่ได้
+                  </p>
                 )}
-              </>
-            )}
-          </CardContent>
-        </Card>
+              </div>
+              {lineStatus.linked ? (
+                <StatusBadge tone="success">เชื่อมต่อแล้ว</StatusBadge>
+              ) : (
+                <StatusBadge tone="neutral">ยังไม่เชื่อมต่อ</StatusBadge>
+              )}
+            </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Bot className="size-5" />
-              Discord
-            </CardTitle>
-            <CardDescription>
-              เชื่อมบัญชี Discord เพื่อใช้คำสั่ง /expense ของบอท —
-              ขอสิทธิ์เฉพาะการระบุตัวตน (identify) และหนึ่ง Discord
-              เชื่อมได้กับหนึ่งบัญชีเท่านั้น
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {!signedIn ? (
-              <p className="text-sm text-muted-foreground">
-                กรุณาเข้าสู่ระบบก่อนเชื่อมต่อบัญชี
-              </p>
+            {!lineStatus.linked ? (
+              pairingCode ? (
+                <div className="space-y-3 rounded-lg border border-primary/30 bg-primary/5 p-4">
+                  <p className="text-sm">
+                    ส่งข้อความนี้ไปยังบัญชี Official Account ใน LINE:
+                  </p>
+                  <p className="text-center font-mono text-h2 tracking-[0.3em]">
+                    /link {pairingCode}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    รหัสหมดอายุใน 10 นาที · ส่งจาก LINE ที่ต้องการเชื่อมเท่านั้น ·
+                    ลองใหม่ได้เสมอ
+                  </p>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={requestPairingCode}
+                    disabled={pairing}
+                  >
+                    {pairing ? "กำลังสร้าง…" : "สร้างรหัสใหม่"}
+                  </Button>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <p className="text-sm text-muted-foreground">
+                    กดรับรหัส 6 หลัก แล้วส่งรหัสนั้นจาก LINE ของคุณ —
+                    ใช้ได้ทั้งบันทึกข้อความ สลิป และรับการแจ้งเตือน
+                  </p>
+                  <Button onClick={requestPairingCode} disabled={pairing}>
+                    <Link2 className="size-4" />
+                    {pairing ? "กำลังสร้างรหัส…" : "รับรหัสเชื่อมต่อ LINE"}
+                  </Button>
+                </div>
+              )
             ) : (
-              <>
-                <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">สถานะการเชื่อมต่อ</p>
-                    {status.connected ? (
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                        Discord ID: {status.discordUserId}
-                      </p>
-                    ) : (
-                      <p className="mt-0.5 text-xs text-muted-foreground">
-                        ยังไม่ได้เชื่อมต่อ — บอทจะยังตอบว่าไม่พบ account link
-                      </p>
-                    )}
-                  </div>
-                  {status.connected ? (
-                    <StatusBadge tone="success">เชื่อมต่อแล้ว</StatusBadge>
-                  ) : (
-                    <StatusBadge tone="neutral">ยังไม่เชื่อมต่อ</StatusBadge>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  {status.connected ? (
-                    <>
-                      {/* Real anchors — the start route must be a full
-                          navigation because it redirects off-site to
-                          Discord (no client-side soft navigation). */}
-                      <a
-                        href="/api/integrations/discord/start"
-                        className={buttonVariants({ variant: "outline" })}
-                      >
-                        <Link2 className="size-4" />
-                        เปลี่ยนบัญชี Discord
-                      </a>
-                      <Button
-                        variant="destructive"
-                        onClick={unlink}
-                        disabled={unlinking}
-                      >
-                        <Link2Off className="size-4" />
-                        {unlinking ? "กำลังยกเลิก…" : "ยกเลิกการเชื่อมต่อ"}
-                      </Button>
-                    </>
-                  ) : (
-                    <a
-                      href="/api/integrations/discord/start"
-                      className={buttonVariants()}
-                    >
-                      <Link2 className="size-4" />
-                      เชื่อมต่อ Discord
-                    </a>
-                  )}
-                </div>
-              </>
+              <div className="space-y-3">
+                <p className="text-sm text-muted-foreground">
+                  ยกเลิกแล้ว LINE นี้จะบันทึกรายการและรับการแจ้งเตือนไม่ได้
+                  จนกว่าจะเชื่อมใหม่ด้วยรหัส · ข้อมูลที่บันทึกไว้ยังอยู่ครบ
+                </p>
+                <Button
+                  variant="destructive"
+                  onClick={unlinkLine}
+                  disabled={unlinkingLine}
+                >
+                  <Link2Off className="size-4" />
+                  {unlinkingLine ? "กำลังยกเลิก…" : "ยกเลิกการเชื่อมต่อ LINE"}
+                </Button>
+              </div>
             )}
-          </CardContent>
-        </Card>
-      </div>
+          </>
+        )}
+      </SettingsSection>
+
+      <SettingsSection
+        title={
+          <>
+            <Bot className="size-5" />
+            Discord
+          </>
+        }
+        description="เชื่อมบัญชี Discord เพื่อใช้คำสั่ง /expense ของบอท — ขอสิทธิ์เฉพาะการระบุตัวตน (identify) และหนึ่ง Discord เชื่อมได้กับหนึ่งบัญชีเท่านั้น"
+      >
+        {!signedIn ? (
+          <p className="text-sm text-muted-foreground">
+            กรุณาเข้าสู่ระบบก่อนเชื่อมต่อบัญชี
+          </p>
+        ) : (
+          <>
+            <div className="flex items-center justify-between gap-3 rounded-lg border p-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium">สถานะการเชื่อมต่อ</p>
+                {status.connected ? (
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    Discord ID: {status.discordUserId}
+                  </p>
+                ) : (
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    ยังไม่ได้เชื่อมต่อ — บอทจะยังตอบว่าไม่พบ account link
+                  </p>
+                )}
+              </div>
+              {status.connected ? (
+                <StatusBadge tone="success">เชื่อมต่อแล้ว</StatusBadge>
+              ) : (
+                <StatusBadge tone="neutral">ยังไม่เชื่อมต่อ</StatusBadge>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {status.connected ? (
+                <>
+                  {/* Real anchors — the start route must be a full
+                      navigation because it redirects off-site to
+                      Discord (no client-side soft navigation). */}
+                  <a
+                    href="/api/integrations/discord/start"
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    <Link2 className="size-4" />
+                    เปลี่ยนบัญชี Discord
+                  </a>
+                  <Button
+                    variant="destructive"
+                    onClick={unlink}
+                    disabled={unlinking}
+                  >
+                    <Link2Off className="size-4" />
+                    {unlinking ? "กำลังยกเลิก…" : "ยกเลิกการเชื่อมต่อ"}
+                  </Button>
+                </>
+              ) : (
+                <a
+                  href="/api/integrations/discord/start"
+                  className={buttonVariants()}
+                >
+                  <Link2 className="size-4" />
+                  เชื่อมต่อ Discord
+                </a>
+              )}
+            </div>
+          </>
+        )}
+      </SettingsSection>
     </>
   );
 }

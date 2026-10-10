@@ -1,6 +1,9 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // next dev prints every Server Function call with its arguments, which
+  // would put login and change-password passwords in the terminal.
+  logging: { serverFunctions: false },
   // Baseline security headers for every response. The LINE webhook
   // needs no CORS — LINE's platform is its only caller and it sends
   // no Origin that must be allowed through.
