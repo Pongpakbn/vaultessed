@@ -1,8 +1,13 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 import {
   authErrorMessage,
   deleteConfirmationMatches,
+  parseUsername,
   sanitizeNextPath,
+  USERNAME_PATTERN,
+  validateRegistration,
 } from "./auth";
 
 describe("authErrorMessage", () => {
@@ -10,6 +15,65 @@ describe("authErrorMessage", () => {
     expect(
       authErrorMessage(new Error("New password should be different from the old password."))
     ).toBe("รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม");
+  });
+
+  it("reports bad credentials in terms of username, not email", () => {
+    expect(authErrorMessage(new Error("Invalid login credentials"))).toBe(
+      "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"
+    );
+  });
+});
+
+describe("parseUsername", () => {
+  it.each([
+    ["verify.bot", "verify.bot"],
+    ["  Max_01 ", "max_01"],
+    ["abc", "abc"],
+    ["a".repeat(20), "a".repeat(20)],
+  ])("accepts %j as %j", (raw, username) => {
+    expect(parseUsername(raw)).toEqual({ ok: true, username });
+  });
+
+  it.each(["", "  ", "ab", "a".repeat(21), "max-b", "max b", "แม็กซ์", "me@example.com", "max+1"])(
+    "rejects %j",
+    (raw) => {
+      expect(parseUsername(raw).ok).toBe(false);
+    }
+  );
+
+  it("uses the same pattern as the database CHECK", () => {
+    const sql = readFileSync("supabase/migrations/030_profile_username.sql", "utf8");
+    const checks = [...sql.matchAll(/~ '([^']+)'/g)].map((match) => match[1]);
+    expect(checks.length).toBeGreaterThan(0);
+    expect(new Set(checks)).toEqual(new Set([USERNAME_PATTERN.source]));
+  });
+});
+
+describe("validateRegistration", () => {
+  const valid = {
+    username: "max.b",
+    displayName: "แม็กซ์",
+    email: "max@example.com",
+    password: "password1",
+    confirmPassword: "password1",
+  };
+
+  it("passes a complete form", () => {
+    expect(validateRegistration(valid)).toEqual({});
+  });
+
+  it("flags every bad field at once", () => {
+    expect(
+      Object.keys(
+        validateRegistration({
+          username: "x",
+          displayName: " ",
+          email: "nope",
+          password: "short",
+          confirmPassword: "other",
+        })
+      ).sort()
+    ).toEqual(["confirmPassword", "displayName", "email", "password", "username"]);
   });
 });
 
