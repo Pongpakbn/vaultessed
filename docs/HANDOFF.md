@@ -11,6 +11,8 @@
 - **LINE reply:** ทุกข้อความเป็น Flex card (`2e9a085`) · `LineMessage` ไม่มี type `text` แล้ว ข้อความสั้น/error ใช้ `noticeMessage` ใน `src/lib/line/messages.ts`
 - **CSP:** nonce ต่อ request ใน `src/proxy.ts` + `src/lib/csp.ts` · ทุกหน้าเป็น dynamic (`await connection()` ใน root layout) · เพิ่ม origin ใหม่ที่เบราว์เซอร์ต้องเรียก ต้องแก้ `buildCsp`
 - **Tests (vitest 5):** web 419 ผ่าน · RLS 52/52 บนฐานข้อมูลจริง (รวมเคส import รายจ่าย+รายรับ) · การ์ด LINE 44/44 · discord-bot 145 · typecheck/lint/build สะอาด
+- **รายการรอตรวจสอบ** ย้ายไปหน้า `/pending` แล้ว (ยืนยัน/แก้ไข/ยกเลิก) · เมนูมีตัวเลขจาก `PendingCountProvider` (count query แบบ head ทุกครั้งที่เปลี่ยนหน้า/กลับมาที่แท็บ) · บนมือถืออยู่ที่ไอคอนกล่องบนหัวจอ · แดชบอร์ดเหลือแค่แถบ "มี N รายการรอตรวจสอบ" · drive ด้วย `helpers/drive-pending.mjs`
+- **สีสถานะ** ทั้งหมดผ่าน `src/lib/status-tone.ts` + `StatusBadge` (ดู DESIGN.md)
 - **Push แล้วถึง `96c4da6`** (รวม merge `53970aa add design`) · ดู [devlog รอบเย็น](devlog/2026-10-08.md)
 
 ## งานที่เหลือ (Claude ทำต่อได้)

@@ -130,17 +130,6 @@ export function useDashboardSource() {
     setReloadKey((key) => key + 1);
   }
 
-  /**
-   * Applies a local patch to the loaded data (used after a confirmed
-   * write, e.g. reviewing a pending expense) without reloading every
-   * table. No-ops while nothing is loaded.
-   */
-  function applyLocalUpdate(
-    updater: (current: DashboardData) => DashboardData
-  ) {
-    setData((current) => (current ? updater(current) : current));
-  }
-
   function switchMonth(next: string) {
     setMonthStart(next);
     if (mode === "mock") {
@@ -171,7 +160,6 @@ export function useDashboardSource() {
     data,
     loadError,
     retryLoad,
-    applyLocalUpdate,
     switchToMock,
     switchToReal,
   };
