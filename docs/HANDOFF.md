@@ -5,7 +5,7 @@
 ## สถานะตอนนี้
 
 - **Production:** https://vaultessed.vercel.app (Vercel deploy อัตโนมัติเมื่อ push `master` ไปที่ remote `firstcommit`)
-- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–028** ครบ (local = remote) · **029_drop_csv_import.sql เขียนแล้วแต่ยังไม่ได้รัน** (ลบ RPC `import_transactions` + ตาราง `import_batches` + คอลัมน์ `import_batch_id`/`import_hash`; ทำลายข้อมูลย้อนกลับไม่ได้; รันหลัง deploy ตัวที่ถอดนำเข้า CSV แล้ว) · ฟีเจอร์นำเข้า CSV ถูกถอดออกจากแอปแล้ว (2026-10-10: statement ธนาคารจริงเป็น PDF ไม่มีเครื่องหมายบวกลบ ใช้ไม่คุ้ม)
+- **ฐานข้อมูล:** Supabase `pbgsukwzcnahgayedylw` รัน migration **001–029** ครบ (local = remote) · ถัดไปคือ `030_…` · 029 ลบ RPC `import_transactions` + ตาราง `import_batches` + คอลัมน์ `import_batch_id`/`import_hash` แล้ว (2026-10-10, ยืนยันจากฐานข้อมูลจริง) · ฟีเจอร์นำเข้า CSV ถูกถอดออกจากแอปแล้ว (2026-10-10: statement ธนาคารจริงเป็น PDF ไม่มีเครื่องหมายบวกลบ ใช้ไม่คุ้ม)
 - **Vercel functions:** region `sin1` (`vercel.json`) live แล้ว (`X-Vercel-Id: sin1::sin1::…`) · function ที่อุ่นแล้วตอบ median 173 ms (10 ครั้ง, 163–341) จากเดิม 370–510 ms ที่ `iad1` · `/login` ตอนนี้ ~180 ms (เดิม CDN cache 145 ms, เสียไปเพราะ CSP nonce)
 - **LINE:** webhook `https://vaultessed.vercel.app/api/line/webhook` · Rich Menu เดียวใน channel `richmenu-7b76ed82985f5a0cf05313da397ebf1e`
 - **LINE reply:** ทุกข้อความเป็น Flex card (`2e9a085`) · `LineMessage` ไม่มี type `text` แล้ว ข้อความสั้น/error ใช้ `noticeMessage` ใน `src/lib/line/messages.ts`
