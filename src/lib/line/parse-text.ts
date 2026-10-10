@@ -4,7 +4,6 @@
 // expense-input / pending-expense cores and is enforced there, once.
 //
 // Supported syntax (amounts may use commas: "1,200.50"):
-//   /expense <amount> <category> [merchant...]
 //   <category> <amount> [merchant...]
 //   /edit <expenseId> <amount> <category> [merchant...]
 
@@ -36,28 +35,16 @@ function merchantFrom(tokens: string[]): string | null {
 }
 
 /**
- * Parses an expense text message in either supported form. Returns
- * null when the syntax does not match — the caller then replies with
- * usage help.
+ * Parses "อาหาร 120 [ร้านกาแฟ]". Returns null when the syntax does not
+ * match, the caller then replies with usage help. A leading "/" is an
+ * unknown command, not a category, so it gets usage help too.
  */
 export function parseExpenseText(
   text: string
 ): ParsedExpenseMessage | null {
   const tokens = text.trim().split(/\s+/);
-  if (tokens.length < 2 || !tokens[0]) return null;
+  if (tokens.length < 2 || !tokens[0] || tokens[0].startsWith("/")) return null;
 
-  // "/expense 120 อาหาร ร้านกาแฟ"
-  if (tokens[0].toLowerCase() === "/expense") {
-    const amount = parseAmount(tokens[1] ?? "");
-    if (amount == null || !tokens[2]) return null;
-    return {
-      amount,
-      category: tokens[2],
-      merchant: merchantFrom(tokens.slice(3)),
-    };
-  }
-
-  // "อาหาร 120 [ร้านกาแฟ]"
   const amount = parseAmount(tokens[1] ?? "");
   if (amount == null) return null;
   return {

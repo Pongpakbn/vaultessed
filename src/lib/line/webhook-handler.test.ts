@@ -159,7 +159,7 @@ function makeSupabaseStub(
         };
       }
       if (table === "incomes") {
-        // Snapshot reads are empty; the /income write path records
+        // Snapshot reads are empty; the รายรับ write path records
         // inserts and echoes a stored row.
         return {
           select: () => ({
@@ -512,7 +512,7 @@ describe("processLineEvents — text messages", () => {
       supabaseConfig: { profile: LINKED_PROFILE },
     });
 
-    await processLineEvents([textEvent("/expense 120 อาหาร ร้านกาแฟ")], deps);
+    await processLineEvents([textEvent("อาหาร 120 ร้านกาแฟ")], deps);
 
     expect(supabaseCalls.inserts).toHaveLength(1);
     expect(supabaseCalls.inserts[0]).toMatchObject({
@@ -535,6 +535,19 @@ describe("processLineEvents — text messages", () => {
 
     expect(supabaseCalls.inserts).toHaveLength(0);
     expect(firstReplyText(log)).toContain("รูปแบบที่รองรับ");
+  });
+
+  it("the removed /expense and /income forms save nothing and get usage help", async () => {
+    for (const text of ["/expense 120 อาหาร ร้านกาแฟ", "/income 45000 เงินเดือน"]) {
+      const { deps, log, supabaseCalls } = makeDeps({
+        supabaseConfig: { profile: LINKED_PROFILE },
+      });
+
+      await processLineEvents([textEvent(text)], deps);
+
+      expect(supabaseCalls.inserts).toHaveLength(0);
+      expect(firstReplyText(log)).toContain("รูปแบบที่รองรับ");
+    }
   });
 
   it("replies the validation message for a bad category", async () => {
@@ -1000,13 +1013,13 @@ describe("processLineEvents — Rich Menu actions", () => {
   it("replies the expense format prompt for menu:add_expense", async () => {
     const { deps, log } = makeDeps();
     await processLineEvents([postbackEvent("menu:add_expense")], deps);
-    expect(firstReplyText(log)).toContain("/expense <ยอด> <หมวด> [ร้าน]");
+    expect(firstReplyText(log)).toContain("<หมวด> <ยอด> [ร้าน]");
   });
 
   it("replies the income format prompt for menu:add_income", async () => {
     const { deps, log } = makeDeps();
     await processLineEvents([postbackEvent("menu:add_income")], deps);
-    expect(firstReplyText(log)).toContain("/income <ยอด> <ประเภท>");
+    expect(firstReplyText(log)).toContain("รายรับ <ยอด> <ประเภท>");
   });
 
   it("replies the summary EMPTY STATE when the month has no data (no fake numbers)", async () => {
@@ -1057,11 +1070,11 @@ describe("processLineEvents — text commands", () => {
     expect(firstReplyText(log)).toContain("ไม่มีบิลที่กำลังจะถึงกำหนด");
   });
 
-  it("creates an income from /income and replies the saved card", async () => {
+  it("creates an income from รายรับ and replies the saved card", async () => {
     const { deps, log, supabaseCalls } = makeDeps({
       supabaseConfig: { profile: LINKED_PROFILE },
     });
-    await processLineEvents([textEvent("/income 45000 เงินเดือน")], deps);
+    await processLineEvents([textEvent("รายรับ 45000 เงินเดือน")], deps);
 
     expect(supabaseCalls.inserts).toHaveLength(1);
     expect(supabaseCalls.inserts[0]).toMatchObject({
@@ -1073,15 +1086,16 @@ describe("processLineEvents — text commands", () => {
     expect(firstReplyText(log)).toContain("บันทึกรายรับแล้ว");
   });
 
-  it("replies income usage for a malformed /income", async () => {
-    const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
-    await processLineEvents([textEvent("/income 45000")], deps);
+  it("replies income usage for a malformed รายรับ, never an expense", async () => {
+    const { deps, log, supabaseCalls } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
+    await processLineEvents([textEvent("รายรับ 45000")], deps);
+    expect(supabaseCalls.inserts).toHaveLength(0);
     expect(firstReplyText(log)).toContain("รูปแบบรายรับไม่ถูกต้อง");
   });
 
   it("surfaces the validation message for a bad income type", async () => {
     const { deps, log } = makeDeps({ supabaseConfig: { profile: LINKED_PROFILE } });
-    await processLineEvents([textEvent("/income 100 ไม่มีประเภทนี้")], deps);
+    await processLineEvents([textEvent("รายรับ 100 ไม่มีประเภทนี้")], deps);
     expect(firstReplyText(log)).toContain("ประเภทรายรับไม่ถูกต้อง");
   });
 

@@ -71,6 +71,7 @@ import {
   isBillsCommand,
   isPendingCommand,
   isHelpCommand,
+  isIncomeText,
   isSummaryCommand,
   parseIncomeText,
   parseLinkCommand,
@@ -639,7 +640,9 @@ async function handleTextMessage(
     await replyPendingList(deps, replyToken, userId);
     return;
   }
-  if (trimmed.toLowerCase().startsWith("/income")) {
+  // Checked before the expense parse: "รายรับ 45000 เงินเดือน" also
+  // reads as <category> <amount>.
+  if (isIncomeText(trimmed)) {
     const parsedIncome = parseIncomeText(trimmed);
     if (!parsedIncome) {
       await safeReply(deps, replyToken, incomeUsageMessage());
@@ -674,7 +677,7 @@ async function handleTextMessage(
     return;
   }
 
-  // "/expense 120 อาหาร ร้านกาแฟ" or "อาหาร 120"
+  // "อาหาร 120 [ร้านกาแฟ]"
   const parsed = parseExpenseText(trimmed);
   if (!parsed) {
     await safeReply(deps, replyToken, usageMessage());

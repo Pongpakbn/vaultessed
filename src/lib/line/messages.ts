@@ -288,14 +288,16 @@ export function usageMessage(): LineMessage {
         spacing: "8px",
         contents: [
           { type: "text", text: "บันทึกรายจ่ายด้วยข้อความ:", size: "sm", color: FLEX.slate },
-          { type: "text", text: "• /expense 120 อาหาร ร้านกาแฟ\n• อาหาร 120", size: "sm", color: FLEX.ink, wrap: true },
+          { type: "text", text: "• อาหาร 120\n• อาหาร 120 ร้านกาแฟ", size: "sm", color: FLEX.ink, wrap: true },
+          { type: "text", text: "บันทึกรายรับ:", size: "sm", color: FLEX.slate },
+          { type: "text", text: "• รายรับ 45000 เงินเดือน", size: "sm", color: FLEX.ink, wrap: true },
           flexDivider(),
           { type: "text", text: "หรือส่งรูปใบเสร็จ/สลิปมาได้เลย ระบบจะอ่านแล้วให้ยืนยัน", size: "sm", color: FLEX.slate, wrap: true },
         ],
       },
       footer: flexButtons([
         { type: "message", label: "ลองเลย: อาหาร 120", text: "อาหาร 120" },
-        { type: "message", label: "แบบเต็ม: /expense 120 อาหาร ร้านกาแฟ", text: "/expense 120 อาหาร ร้านกาแฟ" },
+        { type: "message", label: "ลองเลย: อาหาร 120 ร้านกาแฟ", text: "อาหาร 120 ร้านกาแฟ" },
       ]),
     },
   };
@@ -529,11 +531,11 @@ export function amountUnreadableMessage(): LineMessage {
         contents: [
           { type: "text", text: "ระบบยังไม่ได้บันทึกรายการ (ไม่ใช้ยอด 0 แทน)", size: "sm", color: FLEX.ink, wrap: true },
           flexDivider(),
-          { type: "text", text: "พิมพ์ยอดเองด้วยรูปแบบ /expense <ยอด> <หมวด> [ร้าน]", size: "sm", color: FLEX.slate, wrap: true },
+          { type: "text", text: "พิมพ์ยอดเองด้วยรูปแบบ <หมวด> <ยอด> [ร้าน]", size: "sm", color: FLEX.slate, wrap: true },
         ],
       },
       footer: flexButtons([
-        { type: "message", label: "พิมพ์เองเลย: /expense 185 อาหาร ร้านกาแฟ", text: "/expense 185 อาหาร ร้านกาแฟ" },
+        { type: "message", label: "พิมพ์เองเลย: อาหาร 185 ร้านกาแฟ", text: "อาหาร 185 ร้านกาแฟ" },
       ]),
     },
   };
@@ -790,16 +792,16 @@ export function helpMessage(appUrl: string): LineMessage {
       contents: [
         card(
           "📖 วิธีใช้งาน (1/4)",
-          ["บันทึกรายจ่ายด้วยข้อความ ยืนยันทันที:", "• /expense 120 อาหาร ร้านกาแฟ", "• อาหาร 120"],
+          ["บันทึกรายจ่ายด้วยข้อความ ยืนยันทันที:", "• อาหาร 120", "• อาหาร 120 ร้านกาแฟ"],
           [
             { type: "message", label: "ลองเลย: อาหาร 120", text: "อาหาร 120" },
-            { type: "message", label: "ลองเลย: /expense 120 อาหาร ร้านกาแฟ", text: "/expense 120 อาหาร ร้านกาแฟ" },
+            { type: "message", label: "ลองเลย: อาหาร 120 ร้านกาแฟ", text: "อาหาร 120 ร้านกาแฟ" },
           ]
         ),
         card(
           "💰 รายรับ และสลิป (2/4)",
-          ["บันทึกรายรับ:", "• /income 45000 เงินเดือน", "", "ส่งรูปใบเสร็จ/สลิปมาได้เลย — ระบบอ่านแล้วให้กดยืนยัน"],
-          [{ type: "message", label: "ลองเลย: /income 45000 เงินเดือน", text: "/income 45000 เงินเดือน" }]
+          ["บันทึกรายรับ:", "• รายรับ 45000 เงินเดือน", "", "ส่งรูปใบเสร็จ/สลิปมาได้เลย — ระบบอ่านแล้วให้กดยืนยัน"],
+          [{ type: "message", label: "ลองเลย: รายรับ 45000 เงินเดือน", text: "รายรับ 45000 เงินเดือน" }]
         ),
         card(
           "⚡ คำสั่งอื่น ๆ (3/4)",
@@ -841,15 +843,15 @@ export function addExpensePromptMessage(): LineMessage {
         layout: "vertical",
         spacing: "10px",
         contents: [
-          { type: "text", text: "/expense <ยอด> <หมวด> [ร้าน]", size: "sm", color: FLEX.ink, wrap: true },
-          { type: "text", text: "หรือแบบสั้น: อาหาร 120", size: "sm", color: FLEX.slate, wrap: true },
+          { type: "text", text: "<หมวด> <ยอด> [ร้าน]", size: "sm", color: FLEX.ink, wrap: true },
+          { type: "text", text: "เช่น อาหาร 120 ร้านกาแฟ", size: "sm", color: FLEX.slate, wrap: true },
           flexDivider(),
           flexNote("ส่งรูปสลิปมาก็ได้ ระบบจะอ่านให้แล้วรอคุณยืนยัน"),
         ],
       },
       footer: flexButtons([
         { type: "message", label: "ลองเลย: อาหาร 120", text: "อาหาร 120" },
-        { type: "message", label: "ลองเลย: /expense 120 อาหาร ร้านกาแฟ", text: "/expense 120 อาหาร ร้านกาแฟ" },
+        { type: "message", label: "ลองเลย: อาหาร 120 ร้านกาแฟ", text: "อาหาร 120 ร้านกาแฟ" },
       ]),
     },
   };
@@ -868,13 +870,13 @@ export function addIncomePromptMessage(): LineMessage {
         layout: "vertical",
         spacing: "10px",
         contents: [
-          { type: "text", text: "/income <ยอด> <ประเภท> [โน้ต]", size: "sm", color: FLEX.ink, wrap: true },
+          { type: "text", text: "รายรับ <ยอด> <ประเภท> [โน้ต]", size: "sm", color: FLEX.ink, wrap: true },
           flexDivider(),
           flexNote("ประเภทที่รองรับ: เงินเดือน, โบนัส, ฟรีแลนซ์, ขายของ, ดอกเบี้ย/เงินปันผล, อื่น ๆ"),
         ],
       },
       footer: flexButtons([
-        { type: "message", label: "ลองเลย: /income 45000 เงินเดือน", text: "/income 45000 เงินเดือน" },
+        { type: "message", label: "ลองเลย: รายรับ 45000 เงินเดือน", text: "รายรับ 45000 เงินเดือน" },
       ]),
     },
   };
@@ -1040,7 +1042,7 @@ export function incomeSavedMessage(income: Income, appUrl?: string): LineMessage
   };
 }
 
-/** Malformed /income. */
+/** Malformed รายรับ message. */
 export function incomeUsageMessage(): LineMessage {
   return {
     type: "flex",
@@ -1053,12 +1055,12 @@ export function incomeUsageMessage(): LineMessage {
         layout: "vertical",
         spacing: "10px",
         contents: [
-          { type: "text", text: "ใช้ /income <ยอด> <ประเภท> [โน้ต]", size: "sm", color: FLEX.ink, wrap: true },
+          { type: "text", text: "ใช้ รายรับ <ยอด> <ประเภท> [โน้ต]", size: "sm", color: FLEX.ink, wrap: true },
           flexNote("ประเภท: เงินเดือน, โบนัส, ฟรีแลนซ์, ขายของ, ดอกเบี้ย/เงินปันผล, อื่น ๆ"),
         ],
       },
       footer: flexButtons([
-        { type: "message", label: "ลองเลย: /income 45000 เงินเดือน", text: "/income 45000 เงินเดือน" },
+        { type: "message", label: "ลองเลย: รายรับ 45000 เงินเดือน", text: "รายรับ 45000 เงินเดือน" },
       ]),
     },
   };

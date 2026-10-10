@@ -239,7 +239,7 @@ export async function createExpenseFromLine(
 // cover every write path (invalid_input / account_not_linked /
 // / database), income included.
 
-/** Raw fields parsed from a LINE /income text message. */
+/** Raw fields parsed from a LINE "รายรับ ..." text message. */
 export type LineIncomeInput = {
   amount: number;
   incomeType: string;

@@ -1,5 +1,5 @@
 // Parsers for the UX-round commands: Rich Menu postbacks (/menu:*),
-// /income, /summary, /bills, /help and /notify. Syntax only — every
+// รายรับ, /summary, /bills, /help and /notify. Syntax only — every
 // business rule stays in the shared cores, exactly like parse-text.
 //
 // Rich Menu postback data is short and carries NOTHING sensitive:
@@ -42,7 +42,9 @@ export function parseMenuPostbackData(
     : null;
 }
 
-// ---------- /income ----------
+// ---------- รายรับ ----------
+
+const INCOME_KEYWORD = "รายรับ";
 
 /** Parsed income fields, before validation. */
 export type ParsedIncomeMessage = {
@@ -51,14 +53,20 @@ export type ParsedIncomeMessage = {
   note: string | null;
 };
 
+/** The message starts with the word รายรับ, so it is an income entry
+ *  (well-formed or not) and never an expense. */
+export function isIncomeText(text: string): boolean {
+  return text.trim().split(/\s+/)[0] === INCOME_KEYWORD;
+}
+
 /**
- * Parses "/income <amount> <type> [note...]" — e.g.
- * "/income 45000 เงินเดือน". Returns null when the syntax does not
+ * Parses "รายรับ <amount> <type> [note...]", e.g.
+ * "รายรับ 45000 เงินเดือน". Returns null when the syntax does not
  * match (the caller replies with income usage).
  */
 export function parseIncomeText(text: string): ParsedIncomeMessage | null {
   const tokens = text.trim().split(/\s+/);
-  if (tokens[0]?.toLowerCase() !== "/income") return null;
+  if (tokens[0] !== INCOME_KEYWORD) return null;
 
   const amount = parseAmount(tokens[1] ?? "");
   const incomeType = tokens[2];

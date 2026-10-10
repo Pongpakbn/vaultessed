@@ -8,19 +8,11 @@ import { parseAmount, parseEditText, parseExpenseText } from "./parse-text";
 const EXPENSE_ID = "22222222-2222-2222-2222-222222222222";
 
 describe("parseExpenseText", () => {
-  it('parses "/expense 120 อาหาร ร้านกาแฟ"', () => {
-    expect(parseExpenseText("/expense 120 อาหาร ร้านกาแฟ")).toEqual({
+  it('parses "อาหาร 120 ร้านกาแฟ"', () => {
+    expect(parseExpenseText("อาหาร 120 ร้านกาแฟ")).toEqual({
       amount: 120,
       category: "อาหาร",
       merchant: "ร้านกาแฟ",
-    });
-  });
-
-  it("parses /expense without a merchant", () => {
-    expect(parseExpenseText("/expense 45.50 เดินทาง")).toEqual({
-      amount: 45.5,
-      category: "เดินทาง",
-      merchant: null,
     });
   });
 
@@ -41,17 +33,9 @@ describe("parseExpenseText", () => {
   });
 
   it("accepts comma thousands separators in amounts", () => {
-    expect(parseExpenseText("/expense 1,250 ช้อปปิ้ง")).toEqual({
+    expect(parseExpenseText("ช้อปปิ้ง 1,250")).toEqual({
       amount: 1250,
       category: "ช้อปปิ้ง",
-      merchant: null,
-    });
-  });
-
-  it("is case-insensitive for the /expense command", () => {
-    expect(parseExpenseText("/Expense 99 บิล")).toEqual({
-      amount: 99,
-      category: "บิล",
       merchant: null,
     });
   });
@@ -68,13 +52,12 @@ describe("parseExpenseText", () => {
     for (const text of [
       "hello",
       "อาหาร",
-      "/expense",
-      "/expense 120", // missing category
       "อาหาร abc", // amount not a number
-      "/expense abc อาหาร", // amount not a number
       "อาหาร -5", // negative
       "อาหาร 0", // zero
-      "/expense 12.345 อาหาร", // three decimal places
+      "อาหาร 12.345", // three decimal places
+      "/expense 120 อาหาร", // the removed slash form
+      "/อาหาร 120", // a slash is a command, never a category
     ]) {
       expect(parseExpenseText(text)).toBeNull();
     }

@@ -6,7 +6,11 @@ import type { LineMessage } from "./messages";
 
 import {
   accountNotLinkedMessage,
+  addExpensePromptMessage,
+  addIncomePromptMessage,
   amountUnreadableMessage,
+  helpMessage,
+  incomeUsageMessage,
   expenseCancelledMessage,
   expenseConfirmedMessage,
   expenseEditedMessage,
@@ -101,7 +105,23 @@ describe("message builders", () => {
   it("amount unreadable: says nothing was saved and never mentions 0 as an amount", () => {
     const text = flat(amountUnreadableMessage());
     expect(text).toContain("ยังไม่ได้บันทึกรายการ");
-    expect(text).toContain("/expense");
+    expect(text).toContain("อาหาร 185 ร้านกาแฟ");
+  });
+
+  it("no card teaches or offers the removed /expense and /income forms", () => {
+    for (const message of [
+      usageMessage(),
+      helpMessage("https://app.test"),
+      addExpensePromptMessage(),
+      addIncomePromptMessage(),
+      incomeUsageMessage(),
+      amountUnreadableMessage(),
+      ocrFailedMessage(),
+    ]) {
+      expect(flat(message)).not.toMatch(/\/(expense|income)\b/);
+    }
+    expect(flat(addIncomePromptMessage())).toContain("รายรับ 45000 เงินเดือน");
+    expect(flat(incomeUsageMessage())).toContain("รายรับ <ยอด> <ประเภท>");
   });
 
   it("covers the remaining required responses", () => {
@@ -113,7 +133,7 @@ describe("message builders", () => {
     expect(flat(expenseEditedMessage(EXPENSE))).toContain("ยังรอตรวจสอบ");
     expect(flat(expenseNotFoundMessage())).toContain("ไม่พบรายการนี้");
     expect(flat(invalidEditUsageMessage())).toContain("/edit");
-    expect(flat(usageMessage())).toContain("/expense 120 อาหาร ร้านกาแฟ");
+    expect(flat(usageMessage())).toContain("อาหาร 120 ร้านกาแฟ");
   });
 
   it("link errors link to the pairing-code page, or drop the button without an app URL", () => {

@@ -1,4 +1,4 @@
-// Command parser tests — Rich Menu postbacks, /income, /notify and
+// Command parser tests — Rich Menu postbacks, รายรับ, /notify and
 // the simple command probes. Syntax only; rules live in the cores.
 
 import { describe, expect, it } from "vitest";
@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   isPendingCommand,
   isBillsCommand,
+  isIncomeText,
   parseLinkCommand,
   isHelpCommand,
   isSummaryCommand,
@@ -37,8 +38,8 @@ describe("parseMenuPostbackData", () => {
 });
 
 describe("parseIncomeText", () => {
-  it('parses "/income 45000 เงินเดือน"', () => {
-    expect(parseIncomeText("/income 45000 เงินเดือน")).toEqual({
+  it('parses "รายรับ 45000 เงินเดือน"', () => {
+    expect(parseIncomeText("รายรับ 45000 เงินเดือน")).toEqual({
       amount: 45000,
       incomeType: "เงินเดือน",
       note: null,
@@ -46,7 +47,7 @@ describe("parseIncomeText", () => {
   });
 
   it("keeps the optional note and accepts commas", () => {
-    expect(parseIncomeText("/income 1,200 ฟรีแลนซ์ งาน logo")).toEqual({
+    expect(parseIncomeText("  รายรับ 1,200 ฟรีแลนซ์ งาน logo ")).toEqual({
       amount: 1200,
       incomeType: "ฟรีแลนซ์",
       note: "งาน logo",
@@ -55,14 +56,23 @@ describe("parseIncomeText", () => {
 
   it("returns null for malformed input", () => {
     for (const text of [
-      "/income",
-      "/income abc เงินเดือน",
-      "/income 45000", // missing type
-      "income 45000 เงินเดือน",
+      "รายรับ",
+      "รายรับ abc เงินเดือน",
+      "รายรับ 45000", // missing type
+      "/income 45000 เงินเดือน", // the removed slash form
       "เงินเดือน 45000",
     ]) {
       expect(parseIncomeText(text)).toBeNull();
     }
+  });
+
+  it("isIncomeText claims every message whose first word is รายรับ, well-formed or not", () => {
+    expect(isIncomeText("รายรับ 45000 เงินเดือน")).toBe(true);
+    expect(isIncomeText("รายรับ 45000")).toBe(true);
+    expect(isIncomeText("รายรับ")).toBe(true);
+    expect(isIncomeText("อาหาร 120")).toBe(false);
+    expect(isIncomeText("/income 45000 เงินเดือน")).toBe(false);
+    expect(isIncomeText("รายรับเสริม 500 อื่น ๆ")).toBe(false);
   });
 });
 

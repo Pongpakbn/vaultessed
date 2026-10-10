@@ -228,7 +228,7 @@ node scripts/line-setup-richmenu.mjs --dry  # วาดภาพอย่าง�
 ลับ ใช้ `NEXT_PUBLIC_APP_URL` เป็นลิงก์ Dashboard
 
 คำสั่งที่รองรับทางข้อความเพิ่ม: `/summary` `/bills` `/help` (หรือ
-"ช่วยเหลือ"/"สรุปเดือนนี้") · `/income <ยอด> <ประเภท> [โน้ต]` · `/notify`
+"ช่วยเหลือ"/"สรุปเดือนนี้") · `รายรับ <ยอด> <ประเภท> [โน้ต]` · `/notify`
 (+ `/notify bills|pending on|off`) — ทุกคำสั่งเช็ค account link เหมือนเดิม
 
 ### Scheduled notifications (migration 011 + CRON_SECRET)
