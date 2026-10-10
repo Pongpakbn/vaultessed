@@ -14,7 +14,12 @@ import { AuthCard } from "@/components/auth/AuthCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { authErrorMessage } from "@/lib/auth";
+import {
+  authErrorMessage,
+  MIN_PASSWORD_LENGTH,
+  PASSWORD_MISMATCH_MESSAGE,
+  PASSWORD_TOO_SHORT_MESSAGE,
+} from "@/lib/auth";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 type SessionState = "checking" | "ready" | "missing";
@@ -44,12 +49,12 @@ export function ResetPasswordForm() {
     if (submitting || !supabase) return;
     setError(null);
 
-    if (password.length < 8) {
-      setError("รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร");
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      setError(PASSWORD_TOO_SHORT_MESSAGE);
       return;
     }
     if (password !== confirm) {
-      setError("รหัสผ่านทั้งสองช่องไม่ตรงกัน");
+      setError(PASSWORD_MISMATCH_MESSAGE);
       return;
     }
 

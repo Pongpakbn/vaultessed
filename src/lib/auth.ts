@@ -7,6 +7,16 @@ export const INVALID_LOGIN_MESSAGE = "ชื่อผู้ใช้หรือ
 
 export const USERNAME_TAKEN_MESSAGE = "ชื่อผู้ใช้นี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น";
 
+export const WRONG_CURRENT_PASSWORD_MESSAGE = "รหัสผ่านปัจจุบันไม่ถูกต้อง";
+
+export const SAME_PASSWORD_MESSAGE = "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม";
+
+export const MIN_PASSWORD_LENGTH = 8;
+
+export const PASSWORD_TOO_SHORT_MESSAGE = `รหัสผ่านต้องมีความยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`;
+
+export const PASSWORD_MISMATCH_MESSAGE = "รหัสผ่านทั้งสองช่องไม่ตรงกัน";
+
 /** Must stay identical to the CHECK in 030_profile_username.sql. */
 export const USERNAME_PATTERN = /^[a-z0-9_.]{3,20}$/;
 
@@ -53,11 +63,36 @@ export function validateRegistration(input: RegistrationInput): RegistrationErro
   if (!input.email.trim() || !input.email.includes("@")) {
     errors.email = "กรุณากรอกอีเมลที่ถูกต้อง";
   }
-  if (input.password.length < 8) {
-    errors.password = "รหัสผ่านต้องมีความยาวอย่างน้อย 8 ตัวอักษร";
+  if (input.password.length < MIN_PASSWORD_LENGTH) {
+    errors.password = PASSWORD_TOO_SHORT_MESSAGE;
   }
   if (input.confirmPassword !== input.password || !input.confirmPassword) {
-    errors.confirmPassword = "รหัสผ่านทั้งสองช่องไม่ตรงกัน";
+    errors.confirmPassword = PASSWORD_MISMATCH_MESSAGE;
+  }
+  return errors;
+}
+
+export type PasswordChangeInput = {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+};
+
+export type PasswordChangeErrors = Partial<Record<keyof PasswordChangeInput, string>>;
+
+/** Field errors for the change-password form; empty when it can be submitted. */
+export function validatePasswordChange(input: PasswordChangeInput): PasswordChangeErrors {
+  const errors: PasswordChangeErrors = {};
+  if (!input.currentPassword) {
+    errors.currentPassword = "กรุณากรอกรหัสผ่านปัจจุบัน";
+  }
+  if (input.newPassword.length < MIN_PASSWORD_LENGTH) {
+    errors.newPassword = PASSWORD_TOO_SHORT_MESSAGE;
+  } else if (input.newPassword === input.currentPassword) {
+    errors.newPassword = SAME_PASSWORD_MESSAGE;
+  }
+  if (input.confirmPassword !== input.newPassword || !input.confirmPassword) {
+    errors.confirmPassword = PASSWORD_MISMATCH_MESSAGE;
   }
   return errors;
 }
@@ -76,10 +111,16 @@ export function authErrorMessage(error: unknown): string {
     return "อีเมลนี้ถูกใช้สมัครสมาชิกแล้ว ลองเข้าสู่ระบบแทน";
   }
   if (/should be different from the old password/i.test(message)) {
-    return "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม";
+    return SAME_PASSWORD_MESSAGE;
   }
   if (/password should be at least/i.test(message)) {
-    return "รหัสผ่านสั้นเกินไป (ต้องมีอย่างน้อย 8 ตัวอักษร)";
+    return `รหัสผ่านสั้นเกินไป (ต้องมีอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร)`;
+  }
+  if (/known to be weak|easy to guess|password should contain/i.test(message)) {
+    return "รหัสผ่านนี้คาดเดาง่ายเกินไป กรุณาใช้รหัสผ่านที่ยาวขึ้นหรือผสมตัวอักษร ตัวเลข และสัญลักษณ์";
+  }
+  if (/reauthenticat/i.test(message)) {
+    return "เพื่อความปลอดภัย กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ก่อนเปลี่ยนรหัสผ่าน";
   }
   if (/unable to validate email/i.test(message)) {
     return "รูปแบบอีเมลไม่ถูกต้อง";

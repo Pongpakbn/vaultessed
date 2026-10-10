@@ -1,8 +1,9 @@
 "use server";
 
-// Username login and registration. Supabase Auth signs in by email, so
-// the server maps username -> email with the service role and signs in
-// through the cookie-bound client; the email never reaches the browser.
+// Username login, registration, and password change. Supabase Auth signs
+// in by email, so the server maps username -> email with the service role
+// (or reads it from the session) and signs in through the cookie-bound
+// client; the email never reaches the browser.
 
 import { randomUUID } from "node:crypto";
 
@@ -12,7 +13,11 @@ import {
   parseUsername,
   sanitizeNextPath,
   USERNAME_TAKEN_MESSAGE,
+  validatePasswordChange,
   validateRegistration,
+  WRONG_CURRENT_PASSWORD_MESSAGE,
+  type PasswordChangeErrors,
+  type PasswordChangeInput,
   type RegistrationErrors,
   type RegistrationInput,
 } from "@/lib/auth";
@@ -34,6 +39,11 @@ export type RegisterResult =
   | { status: "signed_in" }
   | { status: "confirm_email" }
   | { status: "invalid"; fieldErrors: RegistrationErrors }
+  | { status: "error"; message: string };
+
+export type PasswordChangeResult =
+  | { status: "changed" }
+  | { status: "invalid"; fieldErrors: PasswordChangeErrors }
   | { status: "error"; message: string };
 
 const SERVICE_UNAVAILABLE = "ระบบสมาชิกขัดข้องชั่วคราว กรุณาลองใหม่อีกครั้ง";
@@ -128,4 +138,36 @@ export async function registerAccount(input: RegistrationInput): Promise<Registe
   }
 
   return data.session ? { status: "signed_in" } : { status: "confirm_email" };
+}
+
+export async function changePassword(input: PasswordChangeInput): Promise<PasswordChangeResult> {
+  const form: PasswordChangeInput = {
+    currentPassword: text(input?.currentPassword),
+    newPassword: text(input?.newPassword),
+    confirmPassword: text(input?.confirmPassword),
+  };
+  const fieldErrors = validatePasswordChange(form);
+  if (Object.keys(fieldErrors).length > 0) return { status: "invalid", fieldErrors };
+
+  const supabase = await createSupabaseServerClient();
+  const { data } = await supabase.auth.getUser();
+  const email = data.user?.email;
+  if (!email) return { status: "error", message: "กรุณาเข้าสู่ระบบก่อนเปลี่ยนรหัสผ่าน" };
+
+  const verified = await supabase.auth.signInWithPassword({
+    email,
+    password: form.currentPassword,
+  });
+  if (verified.error) {
+    const message = authErrorMessage(verified.error);
+    return message === INVALID_LOGIN_MESSAGE
+      ? { status: "invalid", fieldErrors: { currentPassword: WRONG_CURRENT_PASSWORD_MESSAGE } }
+      : { status: "error", message };
+  }
+
+  const { error } = await supabase.auth.updateUser({ password: form.newPassword });
+  if (!error) return { status: "changed" };
+  return error.code === "same_password" || error.code === "weak_password"
+    ? { status: "invalid", fieldErrors: { newPassword: authErrorMessage(error) } }
+    : { status: "error", message: authErrorMessage(error) };
 }
