@@ -14,12 +14,9 @@ import { usePendingCount } from "@/components/providers/pending-count-provider";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import {
-  ActionErrorAlert,
   DemoBanner,
   ListErrorCard,
   ListLoadingCard,
-  SuccessBanner,
-  useAutoHideMessage,
 } from "@/components/shared/list-page";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { Badge } from "@/components/ui/badge";
@@ -32,6 +29,7 @@ import {
 } from "@/hooks/use-expenses-source";
 import { updateExpense } from "@/lib/data/expenses";
 import { expenseListTotal, sortExpensesByDateDesc } from "@/lib/finance-calc";
+import { notify } from "@/lib/notify";
 import {
   formatCategory,
   formatCurrency,
@@ -55,8 +53,6 @@ export function PendingReviewContent() {
     switchToReal,
   } = useExpensesSource("pending");
   const { refresh: refreshPendingCount } = usePendingCount();
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useAutoHideMessage();
   /** Item whose confirm or cancel is in flight; its buttons wait. */
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<Expense | null>(null);
@@ -86,17 +82,16 @@ export function PendingReviewContent() {
 
   async function review(expense: Expense, next: "confirmed" | "cancelled") {
     if (busyId) return;
-    setActionError(null);
     setBusyId(expense.id);
     try {
       await save(expense, { status: next });
-      setSuccessMessage(
+      notify.success(
         next === "confirmed"
           ? `ยืนยัน "${merchantOf(expense)}" แล้ว · นับในยอดรายจ่ายแล้ว`
           : `ยกเลิก "${merchantOf(expense)}" แล้ว`
       );
     } catch (error) {
-      setActionError(expensesErrorMessage(error));
+      notify.error(expensesErrorMessage(error));
     } finally {
       setBusyId(null);
     }
@@ -104,12 +99,11 @@ export function PendingReviewContent() {
 
   async function handleEditSubmit(values: ExpenseInput) {
     if (!editing) return;
-    setActionError(null);
     try {
       await save(editing, values);
-      setSuccessMessage("บันทึกการแก้ไขเรียบร้อย");
+      notify.success("บันทึกการแก้ไขเรียบร้อย");
     } catch (error) {
-      setActionError(expensesErrorMessage(error));
+      notify.error(expensesErrorMessage(error));
       throw error; // the form keeps the entered values
     }
   }
@@ -127,12 +121,6 @@ export function PendingReviewContent() {
           onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
         />
       ) : null}
-
-      {actionError ? (
-        <ActionErrorAlert message={actionError} onDismiss={() => setActionError(null)} />
-      ) : null}
-
-      {successMessage ? <SuccessBanner message={successMessage} /> : null}
 
       {status === "loading" ? (
         <ListLoadingCard rows={4} />

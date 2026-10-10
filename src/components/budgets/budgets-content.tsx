@@ -19,12 +19,9 @@ import { BudgetForm } from "@/components/budgets/budget-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
-  ActionErrorAlert,
   DemoBanner,
   ListErrorCard,
   newId,
-  SuccessBanner,
-  useAutoHideMessage,
 } from "@/components/shared/list-page";
 import {
   budgetsErrorMessage,
@@ -52,6 +49,7 @@ import { recentMonthOptions } from "@/lib/finance-calc";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
+import { notify } from "@/lib/notify";
 import type { Budget, BudgetInput } from "@/types/finance";
 
 export function BudgetsContent() {
@@ -70,8 +68,6 @@ export function BudgetsContent() {
     switchToMock,
     switchToReal,
   } = useBudgetsSource();
-  const [actionError, setActionError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useAutoHideMessage();
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Budget | null>(null);
@@ -90,16 +86,6 @@ export function BudgetsContent() {
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
 
-  function handleSwitchToMock() {
-    setActionError(null);
-    switchToMock();
-  }
-
-  function handleSwitchToReal() {
-    setActionError(null);
-    switchToReal();
-  }
-
   function openAddForm() {
     setEditing(null);
     setFormOpen(true);
@@ -111,8 +97,6 @@ export function BudgetsContent() {
   }
 
   async function handleSubmit(values: BudgetInput) {
-    setActionError(null);
-
     if (mode === "mock") {
       const next = editing
         ? budgets.map((b) =>
@@ -124,7 +108,7 @@ export function BudgetsContent() {
           ];
       setBudgets(next);
       setSummaries(mockBudgetSummaries(monthStart, next));
-      setSuccessMessage(
+      notify.success(
         editing ? "แก้ไขงบแล้ว (โหมดตัวอย่าง)" : "เพิ่มงบแล้ว (โหมดตัวอย่าง)"
       );
       return;
@@ -133,40 +117,39 @@ export function BudgetsContent() {
     try {
       if (editing) {
         await updateBudget(editing.id, values);
-        setSuccessMessage("บันทึกการแก้ไขเรียบร้อย");
+        notify.success("บันทึกการแก้ไขเรียบร้อย");
       } else {
         await createBudget(values);
-        setSuccessMessage("เพิ่มงบประมาณเรียบร้อย");
+        notify.success("เพิ่มงบประมาณเรียบร้อย");
       }
       reload(); // refetch after the database confirmed
     } catch (error) {
       // A duplicate category surfaces from the DB UNIQUE as the
       // "duplicate" error kind with its own Thai message.
-      setActionError(budgetsErrorMessage(error));
+      notify.error(budgetsErrorMessage(error));
       throw error;
     }
   }
 
   async function confirmDelete() {
     if (!deleting) return;
-    setActionError(null);
 
     if (mode === "mock") {
       const next = budgets.filter((b) => b.id !== deleting.id);
       setBudgets(next);
       setSummaries(mockBudgetSummaries(monthStart, next));
       setDeleting(null);
-      setSuccessMessage("ลบงบแล้ว (โหมดตัวอย่าง)");
+      notify.success("ลบงบแล้ว (โหมดตัวอย่าง)");
       return;
     }
 
     try {
       await deleteBudget(deleting.id);
       setDeleting(null);
-      setSuccessMessage("ลบงบประมาณเรียบร้อย");
+      notify.success("ลบงบประมาณเรียบร้อย");
       reload();
     } catch (error) {
-      setActionError(budgetsErrorMessage(error));
+      notify.error(budgetsErrorMessage(error));
       throw error; // dialog stays open on failure
     }
   }
@@ -189,18 +172,9 @@ export function BudgetsContent() {
       {mode === "mock" ? (
         <DemoBanner
           message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
-          onSwitchToReal={isSupabaseConfigured ? handleSwitchToReal : undefined}
+          onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
         />
       ) : null}
-
-      {actionError ? (
-        <ActionErrorAlert
-          message={actionError}
-          onDismiss={() => setActionError(null)}
-        />
-      ) : null}
-
-      {successMessage ? <SuccessBanner message={successMessage} /> : null}
 
       {/* Month selector */}
       <div className="mb-4 flex justify-end">
@@ -242,7 +216,7 @@ export function BudgetsContent() {
           title="โหลดงบประมาณไม่สำเร็จ"
           description={loadError}
           onRetry={retryLoad}
-          onUseMock={CAN_FALLBACK_TO_BUDGET_MOCK ? handleSwitchToMock : undefined}
+          onUseMock={CAN_FALLBACK_TO_BUDGET_MOCK ? switchToMock : undefined}
         />
       ) : budgets.length > 0 ? (
         <>

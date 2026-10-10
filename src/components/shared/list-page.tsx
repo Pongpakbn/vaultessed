@@ -1,12 +1,11 @@
 "use client";
 
 // Shared scaffolding for the list screens (expenses, incomes, bills,
-// budgets). Each screen used to carry its own copy of these banners,
+// budgets). Each screen used to carry its own copy of these cards,
 // skeletons and helpers — byte-identical except for one string — so a
 // visual tweak had to be made four times. One home now.
 
-import { useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, TriangleAlert } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
@@ -16,24 +15,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 /** Short unique id for rows added in mock mode. */
 export function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-}
-
-/**
- * A transient success message that clears itself after `timeoutMs`.
- * Pass `null` to hide.
- */
-export function useAutoHideMessage(
-  timeoutMs = 2500
-): readonly [string | null, (message: string | null) => void] {
-  const [message, setMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (message === null) return;
-    const timer = setTimeout(() => setMessage(null), timeoutMs);
-    return () => clearTimeout(timer);
-  }, [message, timeoutMs]);
-
-  return [message, setMessage] as const;
 }
 
 /** The "ตัวอย่างข้อมูล (Demo)" banner shown while on the mock source. */
@@ -55,46 +36,6 @@ export function DemoBanner({
           เชื่อมต่อฐานข้อมูลจริง
         </Button>
       ) : null}
-    </div>
-  );
-}
-
-/** Dismissible banner for a failed write (create/edit/delete). */
-export function ActionErrorAlert({
-  message,
-  onDismiss,
-}: {
-  message: string;
-  onDismiss: () => void;
-}) {
-  return (
-    <div
-      role="alert"
-      className="mb-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
-    >
-      <TriangleAlert className="mt-0.5 size-4 shrink-0" />
-      <p className="flex-1">{message}</p>
-      <Button
-        variant="ghost"
-        size="sm"
-        onClick={onDismiss}
-        aria-label="ปิดข้อความแจ้งเตือน"
-      >
-        ปิด
-      </Button>
-    </div>
-  );
-}
-
-/** Transient banner confirming a successful write. */
-export function SuccessBanner({ message }: { message: string }) {
-  return (
-    <div
-      role="status"
-      className="mb-4 flex items-center gap-2 rounded-lg border border-success/40 bg-success/10 px-4 py-3 text-sm text-success-strong"
-    >
-      <CheckCircle2 className="size-4 shrink-0" />
-      <p className="flex-1">{message}</p>
     </div>
   );
 }
