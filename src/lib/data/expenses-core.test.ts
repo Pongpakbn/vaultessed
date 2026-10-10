@@ -216,7 +216,7 @@ describe("assertValidExpenseInput", () => {
     ).not.toThrow();
     expect(() =>
       assertValidExpenseInput({ ...VALID, merchantName: "ก".repeat(101) })
-    ).toThrowError(/ชื่อร้านค้ายาวเกินไป/);
+    ).toThrowError(/ไปยังยาวเกินไป/);
     expect(() =>
       assertValidExpenseInput({ ...VALID, note: "ข".repeat(201) })
     ).toThrowError(/โน้ตยาวเกินไป/);

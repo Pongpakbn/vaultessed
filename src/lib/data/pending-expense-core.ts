@@ -251,7 +251,7 @@ export function toEditPayload(
   if (merchantName && merchantName.length > MAX_MERCHANT_LENGTH) {
     throw new PendingExpenseError(
       "invalid_input",
-      `ชื่อร้านค้ายาวเกินไป (สูงสุด ${MAX_MERCHANT_LENGTH} ตัวอักษร)`
+      `ไปยังยาวเกินไป (สูงสุด ${MAX_MERCHANT_LENGTH} ตัวอักษร)`
     );
   }
 

@@ -326,7 +326,7 @@ export default function DesignSystemPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="ds-input">ร้านค้า</Label>
+                <Label htmlFor="ds-input">ไปยัง</Label>
                 <Input id="ds-input" placeholder="เช่น ข้าวมันไก่" />
               </div>
               <div className="space-y-1.5">

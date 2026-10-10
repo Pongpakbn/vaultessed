@@ -445,7 +445,7 @@ export function expenseSavedMessage(expense: Expense, appUrl?: string): LineMess
         contents: [
           flexAmount(`−${baht(expense.amount)}`, FLEX.coral),
           flexDivider(),
-          flexRow("ร้านค้า", expense.merchantName ?? "-"),
+          flexRow("ไปยัง", expense.merchantName ?? "-"),
           flexRow("หมวดหมู่", expense.category),
           ...(expense.paymentMethod ? [flexRow("วิธีชำระเงิน", expense.paymentMethod)] : []),
           flexRow("สถานะ", "ยืนยันแล้ว", FLEX.emeraldInk),
@@ -480,7 +480,7 @@ export function pendingReviewMessage(
         contents: [
           flexAmount(baht(expense.amount), FLEX.ink),
           flexDivider(),
-          flexRow("ร้านค้า", expense.merchantName ?? "-"),
+          flexRow("ไปยัง", expense.merchantName ?? "-"),
           flexRow("หมวดหมู่", expense.category),
           flexRow("วิธีชำระเงิน", expense.paymentMethod ?? "-"),
           flexRow("ความมั่นใจ (AI)", percent(expense.aiConfidence), FLEX.slate),
@@ -510,7 +510,7 @@ export function resentReceiptMessage(expense: Expense): LineMessage {
     body: [
       flexAmount(baht(expense.amount), FLEX.ink),
       flexDivider(),
-      flexRow("ร้านค้า", expense.merchantName ?? expense.category),
+      flexRow("ไปยัง", expense.merchantName ?? expense.category),
       flexRow("วันที่", formatThaiDate(expense.expenseDate)),
       flexNote("ระบบไม่ได้บันทึกซ้ำ"),
     ],
@@ -532,7 +532,7 @@ export function amountUnreadableMessage(): LineMessage {
         contents: [
           { type: "text", text: "ระบบยังไม่ได้บันทึกรายการ (ไม่ใช้ยอด 0 แทน)", size: "sm", color: FLEX.ink, wrap: true },
           flexDivider(),
-          { type: "text", text: "พิมพ์ยอดเองด้วยรูปแบบ <หมวด> <ยอด> [ร้าน]", size: "sm", color: FLEX.slate, wrap: true },
+          { type: "text", text: "พิมพ์ยอดเองด้วยรูปแบบ <หมวด> <ยอด> [ไปยัง]", size: "sm", color: FLEX.slate, wrap: true },
         ],
       },
       footer: flexButtons([
@@ -596,7 +596,7 @@ export function expenseConfirmedMessage(expense: Expense): LineMessage {
         contents: [
           flexAmount(`−${baht(expense.amount)}`, FLEX.coral),
           flexDivider(),
-          flexRow("ร้านค้า", expense.merchantName ?? "-"),
+          flexRow("ไปยัง", expense.merchantName ?? "-"),
           flexRow("หมวดหมู่", expense.category),
           flexRow("สถานะ", "ยืนยันแล้ว", FLEX.emeraldInk),
         ],
@@ -620,7 +620,7 @@ export function expenseCancelledMessage(expense: Expense): LineMessage {
         contents: [
           flexAmount(baht(expense.amount), FLEX.slate),
           flexDivider(),
-          flexRow("ร้านค้า", expense.merchantName ?? "-"),
+          flexRow("ไปยัง", expense.merchantName ?? "-"),
           flexRow("สถานะ", "ยกเลิก (ประวัติยังถูกเก็บไว้)", FLEX.slate),
         ],
       },
@@ -643,7 +643,7 @@ export function expenseEditedMessage(expense: Expense): LineMessage {
         contents: [
           flexAmount(baht(expense.amount), FLEX.ink),
           flexDivider(),
-          flexRow("ร้านค้า", expense.merchantName ?? "-"),
+          flexRow("ไปยัง", expense.merchantName ?? "-"),
           flexRow("หมวดหมู่", expense.category),
           flexRow("สถานะ", "รอตรวจสอบ", FLEX.amber),
           { type: "text", text: "กดปุ่มด้านล่างเพื่อยืนยันหรือยกเลิกรายการนี้", size: "xs", color: FLEX.slate, wrap: true, margin: "md" },
@@ -689,7 +689,7 @@ export function pendingListMessage(expenses: Expense[]): LineMessage {
       contents: [
         flexAmount(baht(expense.amount), FLEX.ink),
         flexDivider(),
-        flexRow("ร้านค้า", expense.merchantName ?? "-"),
+        flexRow("ไปยัง", expense.merchantName ?? "-"),
         flexRow("หมวดหมู่", expense.category),
         ...(expense.paymentMethod ? [flexRow("วิธีชำระเงิน", expense.paymentMethod)] : []),
         ...(expense.source === "line_receipt" && expense.aiConfidence != null
@@ -725,12 +725,12 @@ export function editPromptMessage(expense: Expense): LineMessage {
         layout: "vertical",
         spacing: "10px",
         contents: [
-          { type: "text", text: `/edit ${expense.id} <ยอด> <หมวด> [ร้าน]`, size: "sm", color: FLEX.ink, wrap: true },
+          { type: "text", text: `/edit ${expense.id} <ยอด> <หมวด> [ไปยัง]`, size: "sm", color: FLEX.ink, wrap: true },
           flexDivider(),
           flexRow("ยอดปัจจุบัน", baht(expense.amount)),
           flexRow("หมวดปัจจุบัน", expense.category),
-          flexRow("ร้านปัจจุบัน", expense.merchantName ?? "-"),
-          flexNote("แก้ได้เฉพาะ ยอด · หมวด · ร้าน (แก้แล้วยังรอตรวจสอบเหมือนเดิม)"),
+          flexRow("ไปยังปัจจุบัน", expense.merchantName ?? "-"),
+          flexNote("แก้ได้เฉพาะ ยอด · หมวด · ไปยัง (แก้แล้วยังรอตรวจสอบเหมือนเดิม)"),
         ],
       },
       footer: flexButtons([
@@ -747,7 +747,7 @@ export function invalidEditUsageMessage(): LineMessage {
     icon: "💬",
     title: "รูปแบบแก้ไขไม่ถูกต้อง",
     body: [
-      flexLine("ใช้ /edit <id> <ยอด> <หมวด> [ร้าน]"),
+      flexLine("ใช้ /edit <id> <ยอด> <หมวด> [ไปยัง]"),
       flexNote("ง่ายกว่า: กดปุ่ม ✎ แก้ไข บนการ์ดรายการ ระบบจะเตรียมคำสั่งพร้อม id ให้"),
     ],
     buttons: [PENDING_BUTTON],
@@ -823,7 +823,7 @@ export function helpMessage(appUrl: string): LineMessage {
             "• /summary — สรุปเดือนนี้",
             "• /bills — บิลใกล้ถึงกำหนด",
             "• /pending — สลิป/รายการที่รอตรวจสอบ",
-            "• /edit <id> <ยอด> <หมวด> [ร้าน] — แก้ไขรายการที่รอตรวจสอบ",
+            "• /edit <id> <ยอด> <หมวด> [ไปยัง] — แก้ไขรายการที่รอตรวจสอบ",
             "• /notify — ดู/ตั้งค่าการแจ้งเตือน",
             "• /link <รหัส> — เชื่อมบัญชีกับเว็บ",
           ],
@@ -857,7 +857,7 @@ export function addExpensePromptMessage(): LineMessage {
         layout: "vertical",
         spacing: "10px",
         contents: [
-          { type: "text", text: "<หมวด> <ยอด> [ร้าน]", size: "sm", color: FLEX.ink, wrap: true },
+          { type: "text", text: "<หมวด> <ยอด> [ไปยัง]", size: "sm", color: FLEX.ink, wrap: true },
           { type: "text", text: "เช่น อาหาร 120 ร้านกาแฟ", size: "sm", color: FLEX.slate, wrap: true },
           flexDivider(),
           flexNote("ส่งรูปสลิปมาก็ได้ ระบบจะอ่านให้แล้วรอคุณยืนยัน"),

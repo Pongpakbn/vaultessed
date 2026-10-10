@@ -1102,7 +1102,7 @@ describe("processLineEvents — Rich Menu actions", () => {
   it("replies the expense format prompt for menu:add_expense", async () => {
     const { deps, log } = makeDeps();
     await processLineEvents([postbackEvent("menu:add_expense")], deps);
-    expect(firstReplyText(log)).toContain("<หมวด> <ยอด> [ร้าน]");
+    expect(firstReplyText(log)).toContain("<หมวด> <ยอด> [ไปยัง]");
   });
 
   it("replies the income format prompt for menu:add_income", async () => {

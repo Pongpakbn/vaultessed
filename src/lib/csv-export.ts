@@ -8,7 +8,7 @@ export function expensesCsv(expenses: Expense[]): string {
   return toCsv(
     [
       "วันที่",
-      "ร้านค้า/รายการ",
+      "ไปยัง/รายการ",
       "หมวดหมู่",
       "จำนวนเงิน",
       "วิธีชำระเงิน",

@@ -73,7 +73,7 @@ export function toValidatedExpenseInput(
   if (merchantName && merchantName.length > MAX_MERCHANT_LENGTH) {
     throw new ExpensesError(
       "invalid_input",
-      `ชื่อร้านค้ายาวเกินไป (สูงสุด ${MAX_MERCHANT_LENGTH} ตัวอักษร)`
+      `ไปยังยาวเกินไป (สูงสุด ${MAX_MERCHANT_LENGTH} ตัวอักษร)`
     );
   }
 

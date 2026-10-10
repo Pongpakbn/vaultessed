@@ -166,7 +166,7 @@ export function assertValidExpenseInput(
   if ((fields.merchantName?.length ?? 0) > MAX_MERCHANT_LENGTH) {
     throw new ExpensesError(
       "invalid_input",
-      `ชื่อร้านค้ายาวเกินไป (สูงสุด ${MAX_MERCHANT_LENGTH} ตัวอักษร)`
+      `ไปยังยาวเกินไป (สูงสุด ${MAX_MERCHANT_LENGTH} ตัวอักษร)`
     );
   }
   if ((fields.note?.length ?? 0) > MAX_NOTE_LENGTH) {

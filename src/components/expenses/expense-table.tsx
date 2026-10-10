@@ -41,7 +41,7 @@ export function ExpenseTable({
           <TableHeader>
             <TableRow>
               <TableHead>วันที่</TableHead>
-              <TableHead>ชื่อร้านค้า</TableHead>
+              <TableHead>ไปยัง</TableHead>
               <TableHead>หมวดหมู่</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
               <TableHead className="hidden xl:table-cell">วิธีชำระเงิน</TableHead>

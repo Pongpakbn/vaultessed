@@ -136,6 +136,21 @@ describe("message builders", () => {
     expect(flat(usageMessage())).toContain("อาหาร 120 ร้านกาแฟ");
   });
 
+  it("expense cards label the merchant field ไปยัง", () => {
+    for (const message of [
+      expenseSavedMessage(EXPENSE),
+      expenseConfirmedMessage(EXPENSE),
+      expenseCancelledMessage(EXPENSE),
+      expenseEditedMessage(EXPENSE),
+      pendingReviewMessage(EXPENSE),
+      resentReceiptMessage({ ...EXPENSE, status: "confirmed" }),
+    ]) {
+      const texts = textsOf(message);
+      expect(texts).toContain("ไปยัง");
+      expect(texts.join(" ")).not.toContain("ร้านค้า");
+    }
+  });
+
   it("link errors link to the pairing-code page, or drop the button without an app URL", () => {
     expect(flat(linkInvalidCodeMessage("https://app.test/"))).toContain(
       "https://app.test/settings/integrations"

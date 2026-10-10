@@ -167,7 +167,7 @@ export function ExpenseForm({
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="expense-merchant">ชื่อร้านค้า</Label>
+              <Label htmlFor="expense-merchant">ไปยัง</Label>
               <Input
                 id="expense-merchant"
                 value={merchantName}
