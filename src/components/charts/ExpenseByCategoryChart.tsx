@@ -14,6 +14,7 @@ import {
 import {
   CHART_CATEGORICAL,
   CHART_SURFACE,
+  CHART_TOOLTIP_ITEM,
   CHART_TOOLTIP_LABEL,
   CHART_TOOLTIP_STYLE,
 } from "@/lib/chart-theme";
@@ -82,6 +83,7 @@ export function ExpenseByCategoryChart({
                   <Tooltip
                     contentStyle={CHART_TOOLTIP_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL}
+                    itemStyle={CHART_TOOLTIP_ITEM}
                     formatter={(value) => formatCurrency(Number(value))}
                   />
                 </PieChart>

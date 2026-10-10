@@ -50,6 +50,8 @@
   --neutral-700: #3c4a63;
   --neutral-800: #1f3350;
   --neutral-900: #0a2540;
+  /* Dark-mode canvas, one OKLCH step below the navy ink. */
+  --neutral-950: #05172a;
 
   /* Danger and expense. 100 = LINE coralSoft, 500 = LINE coral,
      700 = LINE coralInk. */
@@ -93,6 +95,9 @@
      surface (cards). Text on a filled brand color is neutral inverse. */
   --bg-neutral-canvas-default: var(--neutral-50);
   --bg-neutral-surface-default: var(--neutral-0);
+  /* Popovers, dialogs, and menus: equal to the surface in light, a step
+     lighter in dark so they lift off the cards beneath them. */
+  --bg-neutral-raised-default: var(--neutral-0);
   --bg-neutral-weak-default: var(--neutral-100);
   --bg-neutral-weak-hover: var(--neutral-200);
   --bg-neutral-weak-disabled: var(--neutral-100);
@@ -127,4 +132,58 @@
   --border-neutral-weak-default: var(--neutral-100);
   --border-neutral-medium-default: var(--neutral-200);
   --border-brand-strong-default: var(--indigo-500);
+}
+
+/* Dark mode re-points the same aliases; the ramps do not change. The
+   `dark` variant (globals.css) matches html.dark, and the OS dark setting
+   when no explicit light or dark class is set.
+
+   Navy, not black: canvas 950, cards 900, popovers and muted fills 800.
+   No indigo step carries 4.5:1 both against white text and against the
+   navy card, so the brand fill turns light (400) with navy text on it,
+   and hover and press step lighter instead of darker. Status marks step
+   up to 400, soft fills down to 900, text up to 300. Danger stays at 500:
+   coral-400 next to green-400 collapses for deuteranopes (income and
+   expense bars sit side by side). */
+:root {
+  @variant dark {
+    color-scheme: dark;
+
+    --bg-neutral-canvas-default: var(--neutral-950);
+    --bg-neutral-surface-default: var(--neutral-900);
+    --bg-neutral-raised-default: var(--neutral-800);
+    --bg-neutral-weak-default: var(--neutral-800);
+    --bg-neutral-weak-hover: var(--neutral-700);
+    --bg-neutral-weak-disabled: var(--neutral-800);
+
+    --bg-brand-strong-default: var(--indigo-400);
+    --bg-brand-strong-hover: var(--indigo-300);
+    --bg-brand-strong-press: var(--indigo-200);
+    --bg-brand-weak-default: var(--indigo-900);
+
+    --bg-success-strong-default: var(--green-400);
+    --bg-success-weak-default: var(--green-900);
+    --bg-warning-strong-default: var(--amber-400);
+    --bg-warning-weak-default: var(--amber-900);
+    --bg-danger-strong-default: var(--coral-500);
+    --bg-danger-weak-default: var(--coral-900);
+    --bg-info-strong-default: var(--blue-400);
+    --bg-info-weak-default: var(--blue-900);
+
+    --text-neutral-strong-default: var(--neutral-50);
+    --text-neutral-medium-default: var(--neutral-200);
+    /* 400 misses 4.5:1 on the 800 muted fill. */
+    --text-neutral-weak-default: var(--neutral-300);
+    --text-neutral-weak-disabled: var(--neutral-500);
+    --text-neutral-inverse-default: var(--neutral-900);
+    --text-brand-strong-default: var(--indigo-200);
+    --text-success-strong-default: var(--green-300);
+    --text-warning-strong-default: var(--amber-300);
+    --text-danger-strong-default: var(--coral-300);
+    --text-info-strong-default: var(--blue-300);
+
+    --border-neutral-weak-default: var(--neutral-800);
+    --border-neutral-medium-default: var(--neutral-700);
+    --border-brand-strong-default: var(--indigo-400);
+  }
 }

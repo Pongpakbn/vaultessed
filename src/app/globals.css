@@ -5,9 +5,18 @@
 @import "../styles/tokens/typography.css";
 @import "../styles/tokens/spacing.css";
 
-/* Class-based dark variant keeps the ui primitives' `dark:` styles
-   dormant while the app is light-only (theme toggle is "เร็ว ๆ นี้"). */
-@custom-variant dark (&:is(.dark *));
+/* The root layout puts `dark` or `light` on <html> for an explicit choice
+   and neither for "system", which then follows the OS setting live. */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not(.light), :root:not(.light) *) {
+      @slot;
+    }
+  }
+}
 
 /* Layer 3: Tailwind utilities and shadcn slots, resolved from the semantic
    aliases in tokens/colors.css. Components use only these names. */
@@ -62,7 +71,7 @@
   --foreground: var(--text-neutral-strong-default);
   --card: var(--bg-neutral-surface-default);
   --card-foreground: var(--text-neutral-strong-default);
-  --popover: var(--bg-neutral-surface-default);
+  --popover: var(--bg-neutral-raised-default);
   --popover-foreground: var(--text-neutral-strong-default);
   --primary: var(--bg-brand-strong-default);
   --primary-foreground: var(--text-neutral-inverse-default);
@@ -78,6 +87,26 @@
   --input: var(--border-neutral-medium-default);
   --ring: var(--border-brand-strong-default);
   --grid-line: color-mix(in oklab, var(--border) 55%, transparent);
+
+  /* Categorical chart palette in its fixed order (src/lib/chart-theme.ts).
+     The dark set is its own steps of the same hues, chosen with the dataviz
+     palette validator against the dark card: every adjacent pair, and every
+     slot against slot 1 (a donut's last slice touches its first). */
+  --chart-1: #635bff;
+  --chart-2: #c2410c;
+  --chart-3: #0369a1;
+  --chart-4: #a16207;
+  --chart-5: #0f766e;
+  --chart-6: #be185d;
+
+  @variant dark {
+    --chart-1: #6660d9;
+    --chart-2: #c64200;
+    --chart-3: #009eeb;
+    --chart-4: #9d6800;
+    --chart-5: #00ab9c;
+    --chart-6: #c03978;
+  }
 }
 
 /* Faint grid for the app background, masked with a vertical fade so it
