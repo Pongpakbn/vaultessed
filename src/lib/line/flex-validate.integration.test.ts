@@ -95,7 +95,7 @@ const CASES: Record<string, LineMessage> = {
   amountUnreadable: messages.amountUnreadableMessage(),
   ocrFailed: messages.ocrFailedMessage(),
   invalidImageType: messages.invalidImageTypeMessage(),
-  expenseConfirmed: messages.expenseConfirmedMessage(EXPENSE, APP),
+  expenseConfirmed: messages.expenseConfirmedMessage(EXPENSE),
   expenseCancelled: messages.expenseCancelledMessage(EXPENSE),
   expenseEdited: messages.expenseEditedMessage(EXPENSE),
   pendingListEmpty: messages.pendingListMessage([]),

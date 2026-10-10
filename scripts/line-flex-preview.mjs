@@ -82,4 +82,4 @@ if (!response.ok) {
   console.error("push failed:", response.status, await response.text());
   process.exit(1);
 }
-console.log("✅ pushed hero-card preview (saved expense with illustration)");
+console.log("✅ pushed saved-expense card preview");
