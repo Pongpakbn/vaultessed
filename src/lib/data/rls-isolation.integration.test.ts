@@ -1,6 +1,7 @@
 // Row-level security, proven against the real database: user B must not
 // read, change, delete or create rows that belong to user A, and nobody
-// may set their own LINE/Discord identity. Creates two throwaway users
+// may set their own LINE/Discord identity or username, or look up the
+// email behind a username. Creates two throwaway users
 // with the service key and deletes them (cascading their rows) after.
 //
 // Opt-in because it needs the network and real keys:
@@ -133,6 +134,32 @@ describe.skipIf(!enabled)("RLS isolation (live database)", () => {
       expect((data as unknown as Record<string, unknown>)[column]).toBeNull();
     }
   );
+
+  it("A cannot change their own username", async () => {
+    const before = await admin.from("profiles").select("username").eq("id", a.id).single();
+    expect(before.data?.username).toMatch(/^[a-z0-9_.]{3,20}$/);
+    const { error } = await a.client
+      .from("profiles")
+      .update({ username: "taken.over" })
+      .eq("id", a.id);
+    expect(error?.code).toBe("42501");
+    const after = await admin.from("profiles").select("username").eq("id", a.id).single();
+    expect(after.data?.username).toBe(before.data?.username);
+  });
+
+  it("signed-in and anonymous callers cannot map a username to an email", async () => {
+    const { data: profile } = await admin.from("profiles").select("username").eq("id", a.id).single();
+    const anon = createClient(url, anonKey, noSession);
+    for (const client of [b.client, anon]) {
+      const { data, error } = await client.rpc("login_email_for_username", {
+        p_username: profile?.username,
+      });
+      expect(error?.code).toBe("42501");
+      expect(data).toBeNull();
+    }
+    const asService = await admin.rpc("login_email_for_username", { p_username: profile?.username });
+    expect(asService.data).toMatch(/@e2etest\.local$/);
+  });
 
   it.each(["line_link_codes", "line_link_attempts"])(
     "signed-in users have no access to %s",
