@@ -41,8 +41,8 @@ import {
   payRecurringBill,
 } from "@/lib/data/recurring-bills";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { summarizeMonth } from "@/lib/data/dashboard-core";
 import {
-  categoryTotals,
   cashFlowSeries,
   type UpcomingBill,
   dailyExpenseSeries,
@@ -50,7 +50,6 @@ import {
   monthOpeningBalance,
   recentExpensesInMonth,
   recentMonthOptions,
-  totalExpenses,
 } from "@/lib/finance-calc";
 import { formatCurrency, formatDate, formatMonthLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -201,25 +200,14 @@ export default function DashboardPage() {
           expense.id === id ? updated : expense
         );
       }
-      const monthKey = monthStart.slice(0, 7);
-      applyLocalUpdate((current) => {
-        const confirmedMonth = expenses.filter(
-          (expense) =>
-            expense.status === "confirmed" &&
-            expense.expenseDate.slice(0, 7) === monthKey
-        );
-        const monthlyExpense = totalExpenses(confirmedMonth);
-        return {
-          ...current,
-          expenses,
-          pendingExpenses: current.pendingExpenses.filter(
-            (expense) => expense.id !== id
-          ),
-          monthlyExpense,
-          monthlyBalance: current.monthlyIncome - monthlyExpense,
-          categoryExpense: categoryTotals(confirmedMonth),
-        };
-      });
+      applyLocalUpdate((current) => ({
+        ...current,
+        ...summarizeMonth(expenses, current.incomes, monthStart),
+        expenses,
+        pendingExpenses: current.pendingExpenses.filter(
+          (expense) => expense.id !== id
+        ),
+      }));
       if (mode === "real") {
         // Budget bars also depend on confirmed spend — refresh just
         // the summaries (one query); on failure the patched view stays
@@ -337,12 +325,10 @@ export default function DashboardPage() {
           monthIncome={data?.monthlyIncome ?? 0}
           monthExpense={data?.monthlyExpense ?? 0}
           monthBalance={data?.monthlyBalance ?? 0}
-          incomeMock={mockTag}
-          incomeLoading={loading}
-          expenseMock={mockTag}
-          expenseLoading={loading}
-          balanceMock={mockTag}
-          balanceLoading={loading}
+          incomeFlow={data?.incomeFlow ?? null}
+          expenseFlow={data?.expenseFlow ?? null}
+          mock={mockTag}
+          loading={loading}
         />
 
         {/* Row 1 — safe to spend (pre-computed in the data layer).

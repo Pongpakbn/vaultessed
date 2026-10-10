@@ -1,152 +1,147 @@
-import {
-  TrendingDown,
-  TrendingUp,
-  Wallet,
-  type LucideIcon,
-} from "lucide-react";
+import Image from "next/image";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatCurrency } from "@/lib/format";
+import type { MonthFlow } from "@/lib/data/dashboard-core";
+import { formatCurrency, formatMonthChange } from "@/lib/format";
+import { cn } from "@/lib/utils";
 
 /** Tiny tag marking a number computed from demo (mock) data. */
-function MockTag() {
+function MockTag({ hero }: { hero: boolean }) {
   return (
-    <span className="ml-1.5 rounded-xs bg-warning-soft px-1.5 py-0.5 align-middle text-label-xs text-warning-strong">
+    <span
+      className={cn(
+        "ml-1.5 rounded-xs px-1.5 py-0.5 align-middle text-label-xs",
+        hero
+          ? "bg-primary-foreground/15"
+          : "bg-warning-soft text-warning-strong"
+      )}
+    >
       ตัวอย่าง
     </span>
   );
 }
 
-type SummaryCard = {
-  label: string;
-  amount: number;
-  icon: LucideIcon;
-  iconClass: string;
-  /** True when the number comes from the demo dataset. */
-  mock?: boolean;
-  /** True while the real value is still being fetched. */
-  loading?: boolean;
-};
-
-/** Plain white stat card used for the secondary metrics. */
+/** The same anatomy for all three cards (illustration, label, figure,
+ *  one context line) so they line up; only the hero is filled. Loading
+ *  swaps text for skeletons inside the same lines, so nothing moves. */
 function StatCard({
+  className,
   label,
   amount,
-  icon: Icon,
-  iconClass,
+  subtitle,
+  icon,
+  hero = false,
   mock,
   loading,
-}: SummaryCard) {
+}: {
+  label: string;
+  amount: number;
+  subtitle: string;
+  icon: string;
+  className?: string;
+  hero?: boolean;
+  mock: boolean;
+  loading: boolean;
+}) {
+  const skeletonTone = hero ? "bg-primary-foreground/20" : undefined;
   return (
-    <Card>
-      <CardContent className="flex items-center gap-4">
+    <Card
+      className={cn(
+        "h-full",
+        className,
+        hero && "bg-primary text-primary-foreground shadow-emphasis ring-0"
+      )}
+    >
+      <CardContent className="flex items-start gap-4">
         <span
-          className={`flex size-10 shrink-0 items-center justify-center rounded-lg ${iconClass}`}
-        >
-          <Icon className="size-5" />
-        </span>
-        <div className="min-w-0">
-          <p className="truncate text-sm text-muted-foreground">
-            {label}
-            {mock && !loading ? <MockTag /> : null}
-          </p>
-          {loading ? (
-            <Skeleton className="mt-1.5 h-6 w-28" />
-          ) : (
-            <p className="truncate text-h5 tabular-nums">
-              {formatCurrency(amount)}
-            </p>
+          className={cn(
+            "flex size-12 shrink-0 items-center justify-center rounded-xl",
+            hero ? "bg-primary-foreground/15" : "bg-muted"
           )}
+        >
+          <Image src={icon} alt="" width={36} height={36} unoptimized />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className={cn("truncate text-sm", !hero && "text-muted-foreground")}>
+            {label}
+            {mock && !loading ? <MockTag hero={hero} /> : null}
+          </p>
+          <div className="text-h3 tabular-nums">
+            {loading ? (
+              <Skeleton className={cn("inline-block h-[0.8em] w-36 align-middle", skeletonTone)} />
+            ) : (
+              formatCurrency(amount)
+            )}
+          </div>
+          <div className={cn("text-xs", !hero && "text-muted-foreground")}>
+            {loading ? (
+              <Skeleton className={cn("inline-block h-[1em] w-44 align-middle", skeletonTone)} />
+            ) : (
+              subtitle
+            )}
+          </div>
         </div>
       </CardContent>
     </Card>
   );
 }
 
+const flowLine = (flow: MonthFlow | null) =>
+  flow
+    ? `${flow.entryCount.toLocaleString("en-US")} รายการ · ${formatMonthChange(flow.changeRatio)}`
+    : "";
+
 /**
- * Month overview: this month's income and expense (confirmed only),
- * plus the hero card "คงเหลือจากรายการที่บันทึก" = รายรับ − รายจ่าย
- * ของเดือนที่เลือก. This is deliberately NOT labelled as a real bank
- * balance — the full safe-to-spend system is a future round.
+ * Month overview: the hero "คงเหลือจากรายการที่บันทึก" (income −
+ * confirmed expense of the selected month, deliberately not called a
+ * bank balance), then the month's income and expense with their entry
+ * counts and change against the month before.
  */
 export function SummaryCards({
   monthIncome,
   monthExpense,
   monthBalance,
-  incomeMock = false,
-  incomeLoading = false,
-  expenseMock = false,
-  expenseLoading = false,
-  balanceMock = false,
-  balanceLoading = false,
+  incomeFlow,
+  expenseFlow,
+  mock = false,
+  loading = false,
 }: {
   monthIncome: number;
   monthExpense: number;
   monthBalance: number;
-  incomeMock?: boolean;
-  incomeLoading?: boolean;
-  expenseMock?: boolean;
-  expenseLoading?: boolean;
-  balanceMock?: boolean;
-  balanceLoading?: boolean;
+  incomeFlow: MonthFlow | null;
+  expenseFlow: MonthFlow | null;
+  mock?: boolean;
+  loading?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-      {/* 1 — คงเหลือจากรายการที่บันทึก (สูตรเบื้องต้น) — the hero
-          comes FIRST: it is the number the user came for. */}
-      <div className="relative overflow-hidden rounded-xl bg-primary p-5 text-primary-foreground shadow-emphasis">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-10 -right-10 size-36 rounded-full bg-primary-foreground/10"
-        />
-        <div className="relative flex items-center gap-4">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary-foreground/15">
-            <Wallet className="size-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-sm">
-              คงเหลือจากรายการที่บันทึก
-              {balanceMock && !balanceLoading ? (
-                <span className="ml-1.5 rounded-xs bg-primary-foreground/15 px-1.5 py-0.5 align-middle text-label-xs">
-                  ตัวอย่าง
-                </span>
-              ) : null}
-            </p>
-            {balanceLoading ? (
-              <Skeleton className="mt-1.5 h-9 w-32" />
-            ) : (
-              <p
-                className={`truncate text-h3 tabular-nums ${monthBalance < 0 ? "text-primary-foreground" : ""}`}
-              >
-                {formatCurrency(monthBalance)}
-              </p>
-            )}
-            <p className="mt-0.5 text-xs">
-              รายรับ − รายจ่ายของเดือนที่เลือก · ไม่ใช่ยอดเงินในบัญชีจริง
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* 2 — รายรับเดือนนี้ */}
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+      <StatCard
+        hero
+        className="sm:col-span-2 xl:col-span-1"
+        label="คงเหลือจากรายการที่บันทึก"
+        amount={monthBalance}
+        subtitle="รายรับ − รายจ่าย · ไม่ใช่ยอดในบัญชีจริง"
+        icon="/icons/money-bag.webp"
+        mock={mock}
+        loading={loading}
+      />
       <StatCard
         label="รายรับเดือนนี้"
         amount={monthIncome}
-        icon={TrendingUp}
-        iconClass="bg-success-soft text-success-strong"
-        mock={incomeMock}
-        loading={incomeLoading}
+        subtitle={flowLine(incomeFlow)}
+        icon="/icons/money.webp"
+        mock={mock}
+        loading={loading}
       />
-
-      {/* 3 — รายจ่ายเดือนนี้ (confirmed เท่านั้น) */}
       <StatCard
         label="รายจ่ายเดือนนี้"
         amount={monthExpense}
-        icon={TrendingDown}
-        iconClass="bg-danger-soft text-danger"
-        mock={expenseMock}
-        loading={expenseLoading}
+        subtitle={flowLine(expenseFlow)}
+        icon="/icons/money-wings.webp"
+        mock={mock}
+        loading={loading}
       />
     </div>
   );

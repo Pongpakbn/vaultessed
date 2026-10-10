@@ -174,6 +174,15 @@ export function formatDueIn(daysUntil: number): string {
   return `อีก ${daysUntil} วัน`;
 }
 
+/** A month total's change against the month before, e.g. 0.12 ->
+ *  "มากกว่าเดือนก่อน 12%"; null means the previous month had none. */
+export function formatMonthChange(changeRatio: number | null): string {
+  if (changeRatio === null) return "เดือนก่อนไม่มีรายการ";
+  const percent = Math.round(Math.abs(changeRatio) * 100);
+  if (percent === 0) return "ใกล้เคียงเดือนก่อน";
+  return `${changeRatio > 0 ? "มากกว่า" : "น้อยกว่า"}เดือนก่อน ${percent.toLocaleString("en-US")}%`;
+}
+
 /** "วันที่ 5 ของทุกเดือน" / "ทุกวันจันทร์" / "ทุกปี วันที่ 1 มกราคม". */
 export function formatBillSchedule(
   bill: Pick<RecurringBill, "frequency" | "dueDay" | "dueMonth">

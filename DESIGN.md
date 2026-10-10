@@ -117,7 +117,7 @@ The contrast floors are not prose rules. `src/styles/tokens.test.ts` resolves ev
 - Thai needs a larger floor than Latin: its stacked vowels and tone marks stop being legible small. Primary UI text (tables, rows, forms, buttons) is 16px, secondary text is 14px, and nothing goes below 12px. Tailwind's own `text-sm` and `text-xs` are raised to 16px and 14px in `typography.css`, because most components are written with them.
 - Weights are 400, 500, and 700. There is no semibold file; `font-semibold` renders bold.
 - The ramp lives in `src/styles/tokens/typography.css` as Tailwind theme utilities that set size, line height, and weight together: `text-display`, `text-h1` to `text-h6`, `text-body-lg/md/sm/xs`, `text-label-lg/md/sm/xs`, `text-overline`. Headings and labels are 700.
-- Page titles use `text-h4` on phones and `text-h3` from `sm`. `CardTitle` uses `text-h6`. The hero card figure uses `text-h3`; the safe-to-spend figure uses `text-h2`.
+- Page titles use `text-h4` on phones and `text-h3` from `sm`. `CardTitle` uses `text-h6`. The three stat card figures (the hero included) use `text-h3`; the safe-to-spend figure uses `text-h2`.
 - No negative letter-spacing on Thai and no tracking on Thai at all; it collides stacked vowels and tone marks. Only the Latin overline is tracked (0.08em, uppercase). Line heights stay at 1.25 or more for headings for the same reason.
 - `cn` (`src/lib/utils.ts`) registers the custom text and shadow names so class merging treats `text-h6` as a size. Add new names there; `src/lib/utils.test.ts` fails if you forget.
 
@@ -160,9 +160,10 @@ Fast and without bounce. Tailwind's default transition is 160ms with `cubic-bezi
 
 ## 4. Iconography
 
-- lucide-react only. Icons inherit `currentColor`, so they take the text color of their context.
+- lucide-react for every UI glyph. Icons inherit `currentColor`, so they take the text color of their context.
+- The one exception is the three dashboard stat cards, which carry 3D illustrations from [thiings.co](https://www.thiings.co/things) (`public/icons/money-bag.webp`, `money.webp`, `money-wings.webp`, 128px). Use thiings only for stat illustrations like these, never as UI glyphs.
 - Stroke 1.5 to 2px. Lucide's default is 2px; keep it unless an icon sits beside large display text.
-- Default size is 16px inside controls (`size-4`), 20px in stat tiles (`size-5`).
+- Default size is 16px inside controls (`size-4`), 20px in the mobile tab bar (`size-5`).
 - No emoji and no Unicode symbols as icons in the web UI.
 - Status icons pair with a label. The safe-to-spend badge shows its icon next to the status text.
 
