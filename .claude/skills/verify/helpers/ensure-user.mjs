@@ -1,11 +1,12 @@
 // Idempotent verify account: ensures the Supabase user exists with
-// the known password, is email-confirmed, has a profile name, and has
-// seed data for the current Bangkok month. Prints credentials JSON.
-// Never depends on hand-set passwords — it resets them via the admin
-// API when they drift.
+// the known password, is email-confirmed, has a profile name and the
+// login username, and has seed data for the current Bangkok month.
+// Prints credentials JSON. Never depends on hand-set passwords — it
+// resets them via the admin API when they drift.
 import { readFileSync } from "node:fs";
 
 const EMAIL = "verify.bot@e2etest.local";
+const USERNAME = "verify.bot";
 const PASSWORD = "VerifyBot1234!";
 const NAME = "ตัวตรวจสอบระบบ";
 
@@ -48,7 +49,7 @@ const signIn = await j(`${BASE}/auth/v1/token?grant_type=password`, {
 });
 if (signIn.res.ok) {
   await seed(signIn.body.user.id);
-  console.log(JSON.stringify({ email: EMAIL, password: PASSWORD, userId: signIn.body.user.id, repaired: false }));
+  console.log(JSON.stringify({ username: USERNAME, email: EMAIL, password: PASSWORD, userId: signIn.body.user.id, repaired: false }));
   process.exit(0);
 }
 
@@ -56,11 +57,11 @@ if (signIn.res.ok) {
 const create = await j(`${BASE}/auth/v1/admin/users`, {
   method: "POST",
   headers: adminHeaders,
-  body: JSON.stringify({ email: EMAIL, password: PASSWORD, email_confirm: true, user_metadata: { display_name: NAME } }),
+  body: JSON.stringify({ email: EMAIL, password: PASSWORD, email_confirm: true, user_metadata: { display_name: NAME, username: USERNAME } }),
 });
 if (create.res.status === 201) {
   await seed(create.body.id, create.res.ok);
-  console.log(JSON.stringify({ email: EMAIL, password: PASSWORD, userId: create.body.id, repaired: "created" }));
+  console.log(JSON.stringify({ username: USERNAME, email: EMAIL, password: PASSWORD, userId: create.body.id, repaired: "created" }));
   process.exit(0);
 }
 
@@ -81,7 +82,7 @@ if (!reset.res.ok) {
   process.exit(1);
 }
 await seed(found.id, true);
-console.log(JSON.stringify({ email: EMAIL, password: PASSWORD, userId: found.id, repaired: "password" }));
+console.log(JSON.stringify({ username: USERNAME, email: EMAIL, password: PASSWORD, userId: found.id, repaired: "password" }));
 
 // Older seeds left copies of the seed bills, and an old helper left
 // "verify bill…" rows; both inflate the bill totals every check reads.
@@ -118,11 +119,16 @@ async function dedupeBills(userId) {
 // Column names mirror the app's own data-layer row types
 // (expenses.merchant_name, incomes.income_type — NOT guessed).
 async function seed(userId) {
-  await fetch(`${BASE}/rest/v1/profiles?id=eq.${userId}`, {
+  const profile = await fetch(`${BASE}/rest/v1/profiles?id=eq.${userId}`, {
     method: "PATCH",
     headers: adminHeaders,
-    body: JSON.stringify({ display_name: NAME }),
+    body: JSON.stringify({ display_name: NAME, username: USERNAME }),
   });
+  if (!profile.ok) {
+    // PGRST204 "username column" means migration 030 is not applied yet.
+    console.error("profile repair failed:", profile.status, await profile.text());
+    process.exit(1);
+  }
   await dedupeBills(userId);
 
   const existing = await j(

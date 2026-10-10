@@ -35,7 +35,7 @@ Run before driving whenever anything looks off (all read-only):
 node .claude/skills/verify/helpers/ensure-user.mjs
 ```
 
-Exits 0 and prints `{"email":...,"password":...,"userId":...}` when
+Exits 0 and prints `{"username":...,"email":...,"password":...,"userId":...}` when
 the Supabase project answers, the verify account exists with the
 known password, and the account has seed data for the current month.
 It also CREATES or repairs all of that idempotently — stale test

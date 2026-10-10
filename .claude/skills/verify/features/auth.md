@@ -2,7 +2,7 @@
 
 ## Sub-features
 
-- เข้าสู่ระบบด้วยอีเมล+รหัสผ่าน (Supabase Auth, confirm-email ปิดอยู่)
+- เข้าสู่ระบบด้วยชื่อผู้ใช้+รหัสผ่าน (server action หาอีเมลด้วย service role แล้ว sign in กับ Supabase Auth, confirm-email ปิดอยู่) · บัญชี verify ใช้ชื่อผู้ใช้ `verify.bot` (ต้องรัน migration 030 ก่อน)
 - สมัครสมาชิกใหม่ (`/register`) — ได้ session ทันที
 - ไม่มี session → redirect ไป `/login` (proxy + layout guard)
 - Supabase ไม่ตั้งค่า → ฟอร์มแสดงข้อความอธิบาย ไม่แกล้งสำเร็จ
@@ -11,7 +11,7 @@
 
 ## How to get to it (user POV)
 
-เปิด `/login` → กรอกอีเมล/รหัส → เข้าสู่ระบบ → ไปหน้าแดชบอร์ด
+เปิด `/login` → กรอกชื่อผู้ใช้/รหัส → เข้าสู่ระบบ → ไปหน้าแดชบอร์ด
 
 ## Driving it with the harness
 

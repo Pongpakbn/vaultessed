@@ -18,6 +18,7 @@ const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: {
 const anon = () => createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
 
 const email = `account.drive.${randomUUID().slice(0, 8)}@e2etest.local`;
+const username = `drive.${randomUUID().slice(0, 8)}`;
 const password = randomBytes(12).toString("base64url");
 const newPassword = randomBytes(12).toString("base64url");
 let userId = null;
@@ -27,7 +28,7 @@ const assert = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) {
 
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `va-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
 try {
-  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { username } });
   if (error) throw new Error(`createUser: ${error.message}`);
   userId = data.user.id;
   await admin.from("profiles").update({ line_user_id: `Udrive${randomUUID().replace(/-/g, "")}` }).eq("id", userId);
@@ -42,7 +43,7 @@ try {
 
   await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
   assert((await page.locator("a[href='/forgot-password']").count()) === 1, "login links to forgot password");
-  await page.fill("#login-email", email);
+  await page.fill("#login-username", username);
   await page.fill("#login-password", password);
   await page.click("button[type=submit]");
   await page.waitForURL(`${BASE}/`, { timeout: 30_000 });

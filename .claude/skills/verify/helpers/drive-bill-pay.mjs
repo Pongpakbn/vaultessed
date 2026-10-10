@@ -24,7 +24,7 @@ try {
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) errors.push(m.text().slice(0, 160)); });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto("http://localhost:4000/login", { waitUntil: "networkidle" });
-  await page.fill("#login-email", "verify.bot@e2etest.local");
+  await page.fill("#login-username", "verify.bot");
   await page.fill("#login-password", "VerifyBot1234!");
   await page.click("button[type=submit]");
   await page.waitForURL("http://localhost:4000/", { timeout: 30_000 });
