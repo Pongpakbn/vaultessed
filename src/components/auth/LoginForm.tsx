@@ -1,10 +1,11 @@
 "use client";
 
-// Email + password sign-in. Never fakes a session: without Supabase
-// credentials the form explains that login is unavailable instead of
-// pretending to work.
+// Username + password sign-in through a server action (the email
+// lookup happens on the server). Never fakes a session: without
+// Supabase credentials the form explains that login is unavailable
+// instead of pretending to work.
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { TriangleAlert } from "lucide-react";
@@ -14,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authErrorMessage, sanitizeNextPath } from "@/lib/auth";
+import { signInWithUsername } from "@/lib/auth-actions";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 
 export function LoginForm() {
@@ -22,7 +24,7 @@ export function LoginForm() {
   const nextPath = sanitizeNextPath(searchParams.get("next"));
   const supabase = getSupabaseBrowserClient();
 
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(
     // /auth/callback sent us back with an unusable code.
@@ -30,7 +32,7 @@ export function LoginForm() {
       ? "ลิงก์ยืนยันหมดอายุหรือไม่ถูกต้อง กรุณาเข้าสู่ระบบอีกครั้ง"
       : null
   );
-  const [submitting, setSubmitting] = useState(false);
+  const [submitting, startSubmit] = useTransition();
 
   // Already signed in? Go straight to the app instead of the form.
   useEffect(() => {
@@ -46,7 +48,7 @@ export function LoginForm() {
     };
   }, [supabase, router, nextPath]);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
     setError(null);
@@ -57,31 +59,34 @@ export function LoginForm() {
       );
       return;
     }
-    if (!email.trim() || !password) {
-      setError("กรุณากรอกอีเมลและรหัสผ่าน");
+    if (!username.trim() || !password) {
+      setError("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน");
       return;
     }
 
-    setSubmitting(true);
-    const { error: authError } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
+    startSubmit(async () => {
+      try {
+        const result = await signInWithUsername({
+          username,
+          password,
+          next: searchParams.get("next"),
+        });
+        if (!result.ok) {
+          setError(result.error);
+          return;
+        }
+        router.replace(result.redirectTo);
+        router.refresh();
+      } catch (actionError) {
+        setError(authErrorMessage(actionError));
+      }
     });
-    setSubmitting(false);
-
-    if (authError) {
-      setError(authErrorMessage(authError));
-      return;
-    }
-
-    router.replace(nextPath ?? "/");
-    router.refresh();
   }
 
   return (
     <AuthCard
       title="เข้าสู่ระบบ"
-      description="กรอกอีเมลและรหัสผ่านเพื่อเข้าใช้งาน"
+      description="กรอกชื่อผู้ใช้และรหัสผ่านเพื่อเข้าใช้งาน"
       footer={
         <>
           ยังไม่มีบัญชี?{" "}
@@ -103,14 +108,15 @@ export function LoginForm() {
         ) : null}
 
         <div className="space-y-1.5">
-          <Label htmlFor="login-email">อีเมล</Label>
+          <Label htmlFor="login-username">ชื่อผู้ใช้</Label>
           <Input
-            id="login-email"
-            type="email"
-            autoComplete="email"
-            placeholder="you@example.com"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
+            id="login-username"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="เช่น max.b"
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
           />
         </div>
 

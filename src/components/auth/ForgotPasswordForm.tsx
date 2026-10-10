@@ -54,7 +54,7 @@ export function ForgotPasswordForm() {
   return (
     <AuthCard
       title="ลืมรหัสผ่าน"
-      description="กรอกอีเมลที่ใช้สมัคร ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่"
+      description="กรอกอีเมลที่ใช้สมัคร (ไม่ใช่ชื่อผู้ใช้) ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่"
       footer={
         <Link href="/login" className="font-medium text-primary hover:underline">
           กลับไปหน้าเข้าสู่ระบบ
@@ -84,7 +84,7 @@ export function ForgotPasswordForm() {
           ) : null}
 
           <div className="space-y-1.5">
-            <Label htmlFor="forgot-email">อีเมล</Label>
+            <Label htmlFor="forgot-email">อีเมลที่ใช้สมัคร</Label>
             <Input
               id="forgot-email"
               type="email"
