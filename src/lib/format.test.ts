@@ -3,24 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   formatBillSchedule,
   formatDueIn,
-  formatMonthChange,
   formatSourceLabel,
   spokenAmount,
 } from "./format";
-
-describe("formatMonthChange", () => {
-  it("says which way the total moved and by how many percent", () => {
-    expect(formatMonthChange(0.124)).toBe("มากกว่าเดือนก่อน 12%");
-    expect(formatMonthChange(-0.5)).toBe("น้อยกว่าเดือนก่อน 50%");
-    expect(formatMonthChange(14)).toBe("มากกว่าเดือนก่อน 1,400%");
-  });
-
-  it("never prints a 0% move or a percentage of nothing", () => {
-    expect(formatMonthChange(0)).toBe("ใกล้เคียงเดือนก่อน");
-    expect(formatMonthChange(0.004)).toBe("ใกล้เคียงเดือนก่อน");
-    expect(formatMonthChange(null)).toBe("เดือนก่อนไม่มีรายการ");
-  });
-});
 
 describe("formatSourceLabel", () => {
   it("labels known channels and shows an unknown one as stored", () => {

@@ -4,7 +4,7 @@ import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MonthFlow } from "@/lib/data/dashboard-core";
-import { formatCurrency, formatMonthChange } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 
@@ -79,14 +79,14 @@ function StatCard({
 
 const flowLine = (flow: MonthFlow | null) =>
   flow
-    ? `${flow.entryCount.toLocaleString("en-US")} รายการ · ${formatMonthChange(flow.changeRatio)}`
+    ? `${flow.entryCount.toLocaleString("en-US")} รายการ · เดือนที่แล้ว ${formatCurrency(flow.previousTotal)}`
     : "";
 
 /**
  * Month overview: the hero "คงเหลือจากรายการที่บันทึก" (income −
  * confirmed expense of the selected month, deliberately not called a
  * bank balance), then the month's income and expense with their entry
- * counts and change against the month before.
+ * counts and the month before's total.
  */
 export function SummaryCards({
   monthIncome,
