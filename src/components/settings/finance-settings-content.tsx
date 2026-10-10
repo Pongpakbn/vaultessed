@@ -240,7 +240,7 @@ export function FinanceSettingsContent() {
         description="ข้อมูลสำหรับคำนวณยอดที่ใช้ได้อย่างปลอดภัย (Safe to Spend) — กรอกเอง ไม่มีการเชื่อมต่อบัญชีธนาคาร"
       />
 
-      <div className="mx-auto w-full max-w-3xl space-y-6">
+      <div className="mx-auto w-full max-w-6xl space-y-6">
         {loadError ? (
           <Card>
             <CardContent>
@@ -263,7 +263,7 @@ export function FinanceSettingsContent() {
             </CardContent>
           </Card>
         ) : (
-          <>
+          <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <Card>
               <CardHeader>
                 <CardTitle>ข้อมูลการเงินของคุณ</CardTitle>
@@ -470,7 +470,7 @@ export function FinanceSettingsContent() {
             </Card>
 
             {/* Breakdown — from the shared pure function */}
-            <Card>
+            <Card className="lg:sticky lg:top-8">
               <CardHeader>
                 <CardTitle>ผลการคำนวณ</CardTitle>
                 <CardDescription>
@@ -528,7 +528,7 @@ export function FinanceSettingsContent() {
                         >
                           ตรวจสอบรายจ่าย
                         </Link>{" "}
-                        หรือแก้ไขข้อมูลด้านบน
+                        หรือแก้ไขข้อมูลในฟอร์ม
                       </p>
                     ) : null}
                   </div>
@@ -541,7 +541,7 @@ export function FinanceSettingsContent() {
                 )}
               </CardContent>
             </Card>
-          </>
+          </div>
         )}
       </div>
     </>
