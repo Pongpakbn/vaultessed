@@ -38,6 +38,10 @@ const WEEKDAY_OPTIONS = THAI_WEEKDAYS.map((name, index) => ({
   value: String(index + 1),
   label: `วัน${name}`,
 }));
+const DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => ({
+  value: String(index + 1),
+  label: String(index + 1),
+}));
 const MONTH_OPTIONS = THAI_MONTHS.map((name, index) => ({
   value: String(index + 1),
   label: name,
@@ -256,20 +260,24 @@ export function BillForm({
                 ) : null}
                 <div className="space-y-1.5">
                   <Label htmlFor="bill-due-day">
-                    วันที่ครบกำหนด (1–31) <span className="text-destructive">*</span>
+                    วันที่ครบกำหนด <span className="text-destructive">*</span>
                   </Label>
-                  <Input
-                    id="bill-due-day"
-                    type="number"
-                    min="1"
-                    max="31"
-                    step="1"
-                    inputMode="numeric"
+                  <Select
                     value={dueDay}
-                    onChange={(event) => setDueDay(event.target.value)}
-                    aria-invalid={!!errors.dueDay}
-                    aria-describedby={errors.dueDay ? "bill-due-day-error" : undefined}
-                  />
+                    onValueChange={(value) => setDueDay(String(value))}
+                    items={DAY_OPTIONS}
+                  >
+                    <SelectTrigger id="bill-due-day" className="w-full" aria-invalid={!!errors.dueDay} aria-describedby={errors.dueDay ? "bill-due-day-error" : undefined}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DAY_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   {errors.dueDay ? (
                     <p id="bill-due-day-error" className="text-xs text-destructive">{errors.dueDay}</p>
                   ) : null}

@@ -71,7 +71,8 @@ try {
   await addBill(page, `${TAG} yearly`, "รายปี", async () => {
     await page.click("#bill-due-month");
     await page.click("[role=option]:has-text('กุมภาพันธ์')");
-    await page.fill("#bill-due-day", "29");
+    await page.click("#bill-due-day");
+    await page.getByRole("option", { name: "29", exact: true }).click();
   });
   assert((await row(`${TAG} yearly`).innerText()).includes("ทุกปี วันที่ 29 กุมภาพันธ์"), "yearly bill created from the form");
   const { data: stored } = await db.from("recurring_bills").select("name, frequency, due_day, due_month").eq("user_id", USER_ID).in("name", [`${TAG} weekly`, `${TAG} yearly`]).order("name");
