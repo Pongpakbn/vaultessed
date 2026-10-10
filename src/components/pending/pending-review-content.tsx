@@ -41,7 +41,7 @@ import {
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import type { Expense, ExpenseInput } from "@/types/finance";
 
-const merchantOf = (expense: Expense) => expense.merchantName ?? "ไม่ระบุร้าน";
+const merchantOf = (expense: Expense) => expense.merchantName ?? "ไม่ระบุ";
 
 export function PendingReviewContent() {
   const {

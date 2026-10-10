@@ -18,6 +18,7 @@ import {
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
@@ -58,7 +59,7 @@ export function SafeToSpendCard({
         </span>
         <Link
           href="/settings/finance"
-          className="inline-flex items-center gap-1.5 rounded-md border bg-background px-3 py-1 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+          className={buttonVariants({ variant: "outline", size: "sm" })}
         >
           <Settings2 className="size-4" />
           ตั้งค่า
@@ -110,7 +111,7 @@ export function SafeToSpendCard({
             ) : null}
             <Link
               href="/settings/finance"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md border bg-background px-3 text-sm font-medium transition-colors hover:bg-accent"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
             >
               <Settings2 className="size-4" />
               แก้ไขข้อมูล

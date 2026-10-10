@@ -350,7 +350,7 @@ export function ExpensesContent({
         description={
           deleting
             ? `ต้องการลบรายการ "${
-                deleting.merchantName ?? "ไม่ระบุร้าน"
+                deleting.merchantName ?? "ไม่ระบุ"
               }" จำนวน ${formatCurrency(
                 deleting.amount
               )} หรือไม่? การลบไม่สามารถย้อนกลับได้`

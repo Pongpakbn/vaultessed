@@ -61,7 +61,7 @@ export function ExpenseTable({
                 </TableCell>
                 <TableCell className="max-w-50 truncate font-medium">
                   {expense.merchantName ?? (
-                    <span className="text-muted-foreground">ไม่ระบุร้าน</span>
+                    <span className="text-muted-foreground">ไม่ระบุ</span>
                   )}
                 </TableCell>
                 <TableCell>{formatCategory(expense.category)}</TableCell>
@@ -89,8 +89,8 @@ export function ExpenseTable({
                   <RowActions
                     onEdit={() => onEdit(expense)}
                     onDelete={() => onDelete(expense)}
-                    editLabel={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
-                    deleteLabel={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
+                    editLabel={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุ"}`}
+                    deleteLabel={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุ"}`}
                     className="justify-end"
                   />
                 </TableCell>
@@ -113,7 +113,7 @@ export function ExpenseTable({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
-                  {expense.merchantName ?? "ไม่ระบุร้าน"}
+                  {expense.merchantName ?? "ไม่ระบุ"}
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {formatDate(expense.expenseDate)} ·{" "}
@@ -140,8 +140,8 @@ export function ExpenseTable({
                 className="ml-auto"
                 onEdit={() => onEdit(expense)}
                 onDelete={() => onDelete(expense)}
-                editLabel={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
-                deleteLabel={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุร้าน"}`}
+                editLabel={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุ"}`}
+                deleteLabel={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุ"}`}
               />
             </div>
           </li>

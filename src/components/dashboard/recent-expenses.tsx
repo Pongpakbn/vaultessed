@@ -43,7 +43,7 @@ export function RecentExpenses({
               >
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">
-                    {expense.merchantName ?? "ไม่ระบุร้าน"}
+                    {expense.merchantName ?? "ไม่ระบุ"}
                   </p>
                   <p className="mt-0.5 truncate text-xs text-muted-foreground">
                     {formatDate(expense.expenseDate)} ·{" "}
