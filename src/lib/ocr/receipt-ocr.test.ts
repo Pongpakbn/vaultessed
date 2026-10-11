@@ -25,18 +25,22 @@ describe("a stalled OCR attempt under the LINE reply budget", () => {
     // The webhook leaves 12s of the budget for the insert and reply.
     const deadline = Date.now() + REPLY_BUDGET_MS - 12_000;
     let calls = 0;
+    // Like fetch: rejects with an AbortError when the attempt is cut off.
+    const answerAfter = (ms: number, signal: AbortSignal, reply?: string) =>
+      new Promise<string>((resolve, reject) => {
+        const timer = reply === undefined ? null : setTimeout(() => resolve(reply), ms);
+        signal.addEventListener("abort", () => {
+          if (timer) clearTimeout(timer);
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        });
+      });
     const provider = {
       name: "fake",
       extract: (_buffer: Uint8Array, _type: string, context: { signal: AbortSignal }) => {
         calls += 1;
-        if (calls === 1) {
-          return new Promise<string>((_resolve, reject) => {
-            context.signal.addEventListener("abort", () =>
-              reject(Object.assign(new Error("aborted"), { name: "AbortError" }))
-            );
-          });
-        }
-        return new Promise<string>((resolve) => setTimeout(() => resolve(GOOD_REPLY), 10_000));
+        return calls === 1
+          ? answerAfter(0, context.signal)
+          : answerAfter(10_000, context.signal, GOOD_REPLY);
       },
     };
 
