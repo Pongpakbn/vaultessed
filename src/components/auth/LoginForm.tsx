@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
 import { AuthCard } from "@/components/auth/AuthCard";
+import { FieldError } from "@/components/auth/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,6 +52,8 @@ export function LoginForm() {
     };
   }, [supabase, router, nextPath]);
 
+  const [errors, setErrors] = useState<{ username?: string; password?: string }>({});
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
@@ -61,10 +64,11 @@ export function LoginForm() {
       );
       return;
     }
-    if (!username.trim() || !password) {
-      notify.error("กรุณากรอกชื่อผู้ใช้และรหัสผ่าน");
-      return;
-    }
+    const nextErrors: { username?: string; password?: string } = {};
+    if (!username.trim()) nextErrors.username = "กรุณากรอกชื่อผู้ใช้";
+    if (!password) nextErrors.password = "กรุณากรอกรหัสผ่าน";
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
     startSubmit(async () => {
       try {
@@ -109,7 +113,10 @@ export function LoginForm() {
             placeholder="เช่น max.b"
             value={username}
             onChange={(event) => setUsername(event.target.value)}
+            aria-invalid={!!errors.username}
+            aria-describedby={errors.username ? "login-username-error" : undefined}
           />
+          <FieldError id="login-username-error" message={errors.username} />
         </div>
 
         <div className="space-y-1.5">
@@ -129,7 +136,10 @@ export function LoginForm() {
             placeholder="••••••••"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
+            aria-invalid={!!errors.password}
+            aria-describedby={errors.password ? "login-password-error" : undefined}
           />
+          <FieldError id="login-password-error" message={errors.password} />
         </div>
 
         <Button type="submit" className="w-full" disabled={submitting}>

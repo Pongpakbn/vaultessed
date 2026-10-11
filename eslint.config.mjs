@@ -12,6 +12,8 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Agent worktrees are full checkouts of this repo.
+    ".claude/worktrees/**",
     // Separate workspace with its own toolchain (discord-bot/).
     "discord-bot/**",
   ]),

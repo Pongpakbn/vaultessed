@@ -175,7 +175,7 @@ export function BillTable({
               </span>
             </div>
 
-            <div className="mt-2 flex items-center justify-between">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Switch
                   checked={bill.isActive}
@@ -185,7 +185,7 @@ export function BillTable({
                   }
                   aria-label={`${bill.isActive ? "ปิด" : "เปิด"}ใช้งานบิล ${bill.name}`}
                 />
-                <span className="text-xs text-muted-foreground">
+                <span className="text-xs whitespace-nowrap text-muted-foreground">
                   {bill.isActive ? "เปิดใช้งาน" : "ปิดใช้งาน"}
                 </span>
               </div>

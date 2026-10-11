@@ -61,7 +61,7 @@ try {
   await page.fill("#reset-password", newPassword);
   await page.fill("#reset-password-confirm", newPassword + "x");
   await page.click("button[type=submit]");
-  await page.waitForSelector("li[data-sonner-toast]:has-text('รหัสผ่านทั้งสองช่องไม่ตรงกัน')");
+  await page.waitForSelector("#reset-password-confirm-error:has-text('รหัสผ่านทั้งสองช่องไม่ตรงกัน')");
   await page.fill("#reset-password-confirm", newPassword);
   await page.click("button[type=submit]");
   await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
@@ -89,7 +89,7 @@ try {
   assert(true, "reset page without a session points to a new link");
   await out.goto(`${BASE}/forgot-password`, { waitUntil: "networkidle" });
   await out.click("button[type=submit]");
-  await out.waitForSelector("li[data-sonner-toast]:has-text('กรุณากรอกอีเมล')");
+  await out.waitForSelector("#forgot-email-error:has-text('กรุณากรอกอีเมล')");
   assert(true, "forgot password page renders and validates (no email sent)");
   await fresh.close();
 

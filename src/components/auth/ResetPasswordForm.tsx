@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { AuthCard } from "@/components/auth/AuthCard";
+import { FieldError } from "@/components/auth/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,6 +32,7 @@ export function ResetPasswordForm() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState<{ password?: string; confirm?: string }>({});
 
   useEffect(() => {
     if (!supabase) return;
@@ -47,14 +49,11 @@ export function ResetPasswordForm() {
     event.preventDefault();
     if (submitting || !supabase) return;
 
-    if (password.length < MIN_PASSWORD_LENGTH) {
-      notify.error(PASSWORD_TOO_SHORT_MESSAGE);
-      return;
-    }
-    if (password !== confirm) {
-      notify.error(PASSWORD_MISMATCH_MESSAGE);
-      return;
-    }
+    const nextErrors: { password?: string; confirm?: string } = {};
+    if (password.length < MIN_PASSWORD_LENGTH) nextErrors.password = PASSWORD_TOO_SHORT_MESSAGE;
+    if (password !== confirm) nextErrors.confirm = PASSWORD_MISMATCH_MESSAGE;
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
 
     setSubmitting(true);
     const { error: updateError } = await supabase.auth.updateUser({ password });
@@ -96,7 +95,10 @@ export function ResetPasswordForm() {
             autoComplete="new-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
+            aria-invalid={!!errors.password}
+            aria-describedby={errors.password ? "reset-password-error" : undefined}
           />
+          <FieldError id="reset-password-error" message={errors.password} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="reset-password-confirm">ยืนยันรหัสผ่านใหม่</Label>
@@ -106,7 +108,10 @@ export function ResetPasswordForm() {
             autoComplete="new-password"
             value={confirm}
             onChange={(event) => setConfirm(event.target.value)}
+            aria-invalid={!!errors.confirm}
+            aria-describedby={errors.confirm ? "reset-password-confirm-error" : undefined}
           />
+          <FieldError id="reset-password-confirm-error" message={errors.confirm} />
         </div>
 
         <Button

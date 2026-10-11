@@ -10,6 +10,7 @@ import Link from "next/link";
 import { MailCheck } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
+import { FieldError } from "@/components/auth/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +23,7 @@ export function ForgotPasswordForm() {
   const [email, setEmail] = useState("");
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [emailError, setEmailError] = useState<string | undefined>();
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -33,9 +35,10 @@ export function ForgotPasswordForm() {
     }
     const address = email.trim();
     if (!address) {
-      notify.error("กรุณากรอกอีเมล");
+      setEmailError("กรุณากรอกอีเมล");
       return;
     }
+    setEmailError(undefined);
 
     setSubmitting(true);
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(address, {
@@ -81,7 +84,10 @@ export function ForgotPasswordForm() {
               placeholder="you@example.com"
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              aria-invalid={!!emailError}
+              aria-describedby={emailError ? "forgot-email-error" : undefined}
             />
+            <FieldError id="forgot-email-error" message={emailError} />
           </div>
 
           <Button type="submit" className="w-full" disabled={submitting}>
