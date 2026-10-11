@@ -33,7 +33,7 @@
 | 3 | Supabase access token ใหม่ (ตัวใน `.env.local` หมดราว **2026-10-14**) | ไม่มี token รัน migration ไม่ได้ · สิทธิ์: API Keys / API Key Secrets = Read, Migrations = Read-write, Database pooling config = Read (เพิ่ม Auth config = Read แล้ว Claude จะเช็ค Redirect URLs เองได้) |
 | 4 | ตั้งค่าการเงินในบัญชีจริงที่ `/settings/finance` | มีแค่บัญชี verify ที่ตั้งไว้ การ์ด Safe to Spend จึงยังไม่ขึ้นในบัญชีจริง |
 | 5 | ทดสอบบน production สิ่งที่ Claude ทดสอบเองไม่ได้ | ส่งสลิปจริง (จุด "กำลังพิมพ์" + การ์ดรอตรวจ) · ส่งสลิปเดิมซ้ำ ("สลิปนี้ส่งมาแล้ว") · `/bills` แล้วกด "✓ บันทึกจ่าย" (LINE ตอบการ์ด) · "ลืมรหัสผ่าน" ด้วยอีเมลตัวเอง · Rich Menu ใหม่ในแอป LINE |
-| 6 | ตัดสินเรื่อง `verify-drive-extra.mjs` / `verify-reg-probe.mjs` / `img/` (13 MB) ที่ commit ใน `2b5bd81` | สองไฟล์ verify มีรหัสผ่านบัญชีทดสอบ · `img/` เพิ่มขนาด repo |
+| 6 | ตัดสินเรื่อง `img/` (13 MB, ภาพต้นฉบับของ Rich Menu 6 ไฟล์) ว่าจะเก็บใน repo ต่อหรือย้ายออก | `verify-drive-extra.mjs` กับ `verify-reg-probe.mjs` ถูกลบแล้ว (2026-10-11, ใช้ selector อีเมลเก่า) · ไฟล์ใน git history ยังอยู่ |
 | 7 | (ถ้าต้องการ) ใส่ RLS test ใน CI | ผู้ใช้เลือกไม่ใส่ไว้ก่อน · ต้องเพิ่ม secret 3 ตัวใน GitHub |
 
 ## วิธีทำงานกับ repo นี้
