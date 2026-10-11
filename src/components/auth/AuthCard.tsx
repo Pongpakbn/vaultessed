@@ -1,5 +1,3 @@
-import Link from "next/link";
-
 import { BrandMark } from "@/components/layout/brand-mark";
 import { Card, CardContent } from "@/components/ui/card";
 import { APP_NAME } from "@/lib/navigation";
@@ -39,12 +37,6 @@ export function AuthCard({
           ) : null}
         </CardContent>
       </Card>
-
-      <p className="mt-6 text-center text-xs text-muted-foreground">
-        <Link href="/" className="hover:underline">
-          ← กลับหน้าแดชบอร์ด
-        </Link>
-      </p>
     </div>
   );
 }
