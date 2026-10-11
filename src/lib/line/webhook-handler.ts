@@ -238,6 +238,10 @@ export async function claimWebhookEvents(
 export const REPLY_BUDGET_MS = 50_000;
 /** Kept free at the end of the budget for the insert and the reply. */
 const REPLY_RESERVE_MS = 12_000;
+/** One OCR attempt for a slip. Gemini answers in a few seconds, so an
+ *  attempt that is still silent after this long is a stall: cutting it
+ *  short leaves the retry real time inside the shared reply budget. */
+export const OCR_ATTEMPT_TIMEOUT_MS = 15_000;
 /** A receipt image is small; longer than this means LINE is struggling. */
 const IMAGE_DOWNLOAD_TIMEOUT_MS = 10_000;
 /** Typing animation length while a receipt is read: the whole reply
@@ -808,6 +812,7 @@ async function handleImageMessage(
     logEvent("ocr_failed", {
       ocrErrorKind: kind,
       durationMs: Date.now() - ocrStartedAt,
+      ...(isReceiptOcrError(error) ? { reason: error.message } : {}), // status or timeout only, never a body
     });
     await safeReply(deps, replyToken, ocrFailedMessage());
     return;

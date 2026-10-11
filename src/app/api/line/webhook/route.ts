@@ -20,6 +20,7 @@ import { after } from "next/server";
 import {
   LINE_SIGNATURE_HEADER,
   LOADING_SECONDS,
+  OCR_ATTEMPT_TIMEOUT_MS,
   REPLY_BUDGET_MS,
   claimWebhookEvents,
   processLineEvents,
@@ -56,7 +57,10 @@ function buildWebhookDeps(receivedAt: number): LineWebhookDeps {
     downloadContent: (messageId, timeoutMs) =>
       downloadMessageContent(messageId, { timeoutMs }),
     extractImage: (bytes, contentType, deadline) =>
-      extractReceiptData(bytes, contentType, { deadline }),
+      extractReceiptData(bytes, contentType, {
+        deadline,
+        timeoutMs: OCR_ATTEMPT_TIMEOUT_MS,
+      }),
     supabase,
     appUrl: process.env.NEXT_PUBLIC_APP_URL?.trim() ?? "",
     now: () => new Date(),
