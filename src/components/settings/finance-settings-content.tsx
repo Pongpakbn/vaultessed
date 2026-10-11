@@ -331,26 +331,28 @@ export function FinanceSettingsContent() {
               </p>
             </div>
 
+            <div className="flex items-center justify-between gap-2 sm:col-span-2">
+              <span className="text-label-md">รอบรับเงิน</span>
+              <ToggleGroup
+                aria-label="รอบรับเงิน"
+                size="sm"
+                spacing={1}
+                value={[incomeMode]}
+                onValueChange={(value) => {
+                  if (value[0]) setIncomeMode(value[0] as IncomeMode);
+                }}
+              >
+                <ToggleGroupItem value="monthly">ทุกเดือน</ToggleGroupItem>
+                <ToggleGroupItem value="once">ระบุวันที่</ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <Label htmlFor={incomeMode === "monthly" ? "income-day" : "next-income-date"}>
-                  {incomeMode === "monthly"
-                    ? "รับเงินทุกเดือน วันที่"
-                    : "วันที่รายรับครั้งถัดไป"}
-                </Label>
-                <ToggleGroup
-                  aria-label="รอบรับเงิน"
-                  size="sm"
-                  spacing={1}
-                  value={[incomeMode]}
-                  onValueChange={(value) => {
-                    if (value[0]) setIncomeMode(value[0] as IncomeMode);
-                  }}
-                >
-                  <ToggleGroupItem value="monthly">ทุกเดือน</ToggleGroupItem>
-                  <ToggleGroupItem value="once">ระบุวันที่</ToggleGroupItem>
-                </ToggleGroup>
-              </div>
+              <Label htmlFor={incomeMode === "monthly" ? "income-day" : "next-income-date"}>
+                {incomeMode === "monthly"
+                  ? "รับเงินทุกเดือน วันที่"
+                  : "วันที่รายรับครั้งถัดไป"}
+              </Label>
               {incomeMode === "monthly" ? (
                 <>
                   <Input
