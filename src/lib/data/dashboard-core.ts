@@ -80,6 +80,9 @@ export type CategoryExpenseSummary = { category: string; total: number };
 export type MonthFlow = {
   entryCount: number;
   previousTotal: number;
+  /** (total − previousTotal) / previousTotal; null when the previous
+   *  month had nothing to compare against. */
+  changeRatio: number | null;
 };
 
 /** The selected month's totals, all derived from the same rows. */
@@ -141,6 +144,7 @@ function monthFlow(total: number, entryCount: number, previousTotal: number): Mo
   return {
     entryCount,
     previousTotal,
+    changeRatio: previousTotal === 0 ? null : (total - previousTotal) / previousTotal,
   };
 }
 

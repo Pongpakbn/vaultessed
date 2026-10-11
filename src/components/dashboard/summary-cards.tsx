@@ -1,12 +1,44 @@
+import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 import Image from "next/image";
 
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MonthFlow } from "@/lib/data/dashboard-core";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatMonthChange, monthChangeDirection } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+
+/** The context line of an income or expense card: the percent change
+ *  against the month before, with an arrow so color is never the only
+ *  signal. goodWhen says which direction is good news for this figure. */
+function MonthChange({
+  flow,
+  goodWhen,
+}: {
+  flow: MonthFlow | null;
+  goodWhen: "up" | "down";
+}) {
+  const ratio = flow?.changeRatio ?? null;
+  const direction = monthChangeDirection(ratio);
+  const Icon =
+    direction === "up" ? TrendingUp : direction === "down" ? TrendingDown : Minus;
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 tabular-nums",
+        direction === null || direction === "flat"
+          ? "text-muted-foreground"
+          : direction === goodWhen
+            ? "text-success-strong"
+            : "text-danger-strong"
+      )}
+    >
+      <Icon className="size-3.5 shrink-0" aria-hidden="true" />
+      {formatMonthChange(ratio)}
+    </span>
+  );
+}
 
 /** The same anatomy for all three cards (illustration, label, figure,
  *  one context line) so they line up; only the hero is filled. Loading
@@ -23,7 +55,7 @@ function StatCard({
 }: {
   label: string;
   amount: number;
-  subtitle: string;
+  subtitle: React.ReactNode;
   icon: string;
   className?: string;
   hero?: boolean;
@@ -77,16 +109,11 @@ function StatCard({
   );
 }
 
-const flowLine = (flow: MonthFlow | null) =>
-  flow
-    ? `${flow.entryCount.toLocaleString("en-US")} รายการ · เดือนที่แล้ว ${formatCurrency(flow.previousTotal)}`
-    : "";
-
 /**
  * Month overview: the hero "คงเหลือจากรายการที่บันทึก" (income −
  * confirmed expense of the selected month, deliberately not called a
- * bank balance), then the month's income and expense with their entry
- * counts and the month before's total.
+ * bank balance), then the month's income and expense with their percent change
+ * against the month before.
  */
 export function SummaryCards({
   monthIncome,
@@ -120,7 +147,7 @@ export function SummaryCards({
       <StatCard
         label="รายรับเดือนนี้"
         amount={monthIncome}
-        subtitle={flowLine(incomeFlow)}
+        subtitle={<MonthChange flow={incomeFlow} goodWhen="up" />}
         icon="/icons/money.webp"
         mock={mock}
         loading={loading}
@@ -128,7 +155,7 @@ export function SummaryCards({
       <StatCard
         label="รายจ่ายเดือนนี้"
         amount={monthExpense}
-        subtitle={flowLine(expenseFlow)}
+        subtitle={<MonthChange flow={expenseFlow} goodWhen="down" />}
         icon="/icons/money-wings.webp"
         mock={mock}
         loading={loading}

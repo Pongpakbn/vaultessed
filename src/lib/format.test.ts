@@ -3,9 +3,34 @@ import { describe, expect, it } from "vitest";
 import {
   formatBillSchedule,
   formatDueIn,
+  formatMonthChange,
+  monthChangeDirection,
   formatSourceLabel,
   spokenAmount,
 } from "./format";
+
+describe("formatMonthChange", () => {
+  it("prints a signed whole percent against the month before", () => {
+    expect(formatMonthChange(0.124)).toBe("+12% เทียบกับเดือนที่แล้ว");
+    expect(formatMonthChange(-0.5)).toBe("−50% เทียบกับเดือนที่แล้ว");
+    expect(formatMonthChange(14)).toBe("+1,400% เทียบกับเดือนที่แล้ว");
+  });
+
+  it("never prints 0% or a percentage of nothing", () => {
+    expect(formatMonthChange(0)).toBe("เท่ากับเดือนที่แล้ว");
+    expect(formatMonthChange(0.004)).toBe("เท่ากับเดือนที่แล้ว");
+    expect(formatMonthChange(null)).toBe("เดือนที่แล้วไม่มียอดให้เทียบ");
+  });
+});
+
+describe("monthChangeDirection", () => {
+  it("follows the rounded percent", () => {
+    expect(monthChangeDirection(0.3)).toBe("up");
+    expect(monthChangeDirection(-0.3)).toBe("down");
+    expect(monthChangeDirection(0.004)).toBe("flat");
+    expect(monthChangeDirection(null)).toBeNull();
+  });
+});
 
 describe("formatSourceLabel", () => {
   it("labels known channels and shows an unknown one as stored", () => {

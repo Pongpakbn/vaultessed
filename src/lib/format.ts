@@ -162,6 +162,29 @@ export function formatDueIn(daysUntil: number): string {
   return `อีก ${daysUntil} วัน`;
 }
 
+export type MonthChangeDirection = "up" | "down" | "flat";
+
+/** Which way a month total moved against the month before, after
+ *  rounding to a whole percent; null when there was nothing to compare. */
+export function monthChangeDirection(
+  changeRatio: number | null
+): MonthChangeDirection | null {
+  if (changeRatio === null) return null;
+  const percent = Math.round(Math.abs(changeRatio) * 100);
+  if (percent === 0) return "flat";
+  return changeRatio > 0 ? "up" : "down";
+}
+
+/** A month total's change against the month before, e.g. 0.124 ->
+ *  "+12% เทียบกับเดือนที่แล้ว"; null means the month before had no total. */
+export function formatMonthChange(changeRatio: number | null): string {
+  const direction = monthChangeDirection(changeRatio);
+  if (direction === null || changeRatio === null) return "เดือนที่แล้วไม่มียอดให้เทียบ";
+  if (direction === "flat") return "เท่ากับเดือนที่แล้ว";
+  const percent = Math.round(Math.abs(changeRatio) * 100).toLocaleString("en-US");
+  return `${direction === "up" ? "+" : "−"}${percent}% เทียบกับเดือนที่แล้ว`;
+}
+
 /** "วันที่ 5 ของทุกเดือน" / "ทุกวันจันทร์" / "ทุกปี วันที่ 1 มกราคม". */
 export function formatBillSchedule(
   bill: Pick<RecurringBill, "frequency" | "dueDay" | "dueMonth">

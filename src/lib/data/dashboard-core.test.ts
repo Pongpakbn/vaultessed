@@ -273,8 +273,8 @@ describe("loadFinanceSnapshot", () => {
     expect(snap.monthlyBalance).toBe(0);
     expect(snap.pendingExpenses).toEqual([]);
     expect(snap.categoryExpense).toEqual([]);
-    expect(snap.incomeFlow).toEqual({ entryCount: 0, previousTotal: 0 });
-    expect(snap.expenseFlow).toEqual({ entryCount: 0, previousTotal: 0 });
+    expect(snap.incomeFlow).toEqual({ entryCount: 0, previousTotal: 0, changeRatio: null });
+    expect(snap.expenseFlow).toEqual({ entryCount: 0, previousTotal: 0, changeRatio: null });
   });
 
   it("counts the month's entries and compares each total with the month before", async () => {
@@ -283,9 +283,9 @@ describe("loadFinanceSnapshot", () => {
     const snap = await loadFinanceSnapshot(supabase, USER_ID, "2026-10-01", NOW);
 
     // October: income 45000 (1 row) vs September 3000.
-    expect(snap.incomeFlow).toEqual({ entryCount: 1, previousTotal: 3000 });
+    expect(snap.incomeFlow).toEqual({ entryCount: 1, previousTotal: 3000, changeRatio: 14 });
     // October confirmed: 120 (1 row; pending e2 and cancelled e3 excluded) vs September 80.
-    expect(snap.expenseFlow).toEqual({ entryCount: 1, previousTotal: 80 });
+    expect(snap.expenseFlow).toEqual({ entryCount: 1, previousTotal: 80, changeRatio: 0.5 });
   });
 
   it("reads the month before the oldest selectable month so its comparison is real", async () => {
@@ -304,7 +304,7 @@ describe("loadFinanceSnapshot", () => {
     const snap = await loadFinanceSnapshot(supabase, USER_ID, "2025-11-01", NOW);
 
     expect(snap.monthlyExpense).toBe(100);
-    expect(snap.expenseFlow).toEqual({ entryCount: 1, previousTotal: 200 });
+    expect(snap.expenseFlow).toEqual({ entryCount: 1, previousTotal: 200, changeRatio: -0.5 });
   });
 
   it("rejects a malformed monthStart", async () => {
@@ -333,7 +333,7 @@ describe("summarizeMonth", () => {
       "2026-01-01"
     );
 
-    expect(summary.expenseFlow).toEqual({ entryCount: 2, previousTotal: 400 });
-    expect(summary.incomeFlow).toEqual({ entryCount: 1, previousTotal: 1000 });
+    expect(summary.expenseFlow).toEqual({ entryCount: 2, previousTotal: 400, changeRatio: -0.25 });
+    expect(summary.incomeFlow).toEqual({ entryCount: 1, previousTotal: 1000, changeRatio: 0 });
   });
 });
