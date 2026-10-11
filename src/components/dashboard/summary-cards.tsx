@@ -39,15 +39,15 @@ function StatCard({
         hero && "bg-primary text-primary-foreground shadow-emphasis ring-0"
       )}
     >
-      <CardContent className="flex items-start gap-4">
-        <span
-          className={cn(
-            "flex size-12 shrink-0 items-center justify-center rounded-xl",
-            hero ? "bg-primary-foreground/15" : "bg-muted"
-          )}
-        >
-          <Image src={icon} alt="" width={36} height={36} unoptimized />
-        </span>
+      <CardContent className="flex items-center gap-4">
+        <Image
+          src={icon}
+          alt=""
+          width={72}
+          height={72}
+          unoptimized
+          className="size-[72px] shrink-0"
+        />
         <div className="min-w-0 flex-1">
           <p className={cn("truncate text-sm", !hero && "text-muted-foreground")}>
             {label}

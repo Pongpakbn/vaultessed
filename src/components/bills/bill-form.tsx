@@ -309,7 +309,7 @@ export function BillForm({
 
             <div className="space-y-1.5">
               <Label htmlFor="bill-active">สถานะเปิดใช้งาน</Label>
-              <div className="flex h-8 items-center gap-2">
+              <div className="flex h-9 items-center gap-2">
                 <Switch
                   id="bill-active"
                   checked={isActive}
