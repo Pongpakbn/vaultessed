@@ -81,9 +81,9 @@ export const SPACING_STEPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16] as const;
 export const RADII = [
   { token: "xs", className: "rounded-xs", use: "Small tags" },
   { token: "md", className: "rounded-md", use: "Buttons, inputs, selects, textareas" },
-  { token: "lg", className: "rounded-lg", use: "Icon tiles, inline banners" },
+  { token: "lg", className: "rounded-lg", use: "Badges, popovers, icon tiles" },
   { token: "xl", className: "rounded-xl", use: "Cards, dialogs" },
-  { token: "full", className: "rounded-full", use: "Badges, switches, progress" },
+  { token: "full", className: "rounded-full", use: "Switches, progress" },
 ] as const;
 
 export const SHADOWS = [

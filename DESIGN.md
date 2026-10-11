@@ -47,9 +47,9 @@ typography:
 rounded:
   tag: 4px
   control: 8px    # buttons at every size, inputs, textareas, select triggers and their lists
-  popover: 12px   # date picker
+  popover: 12px   # date picker, badges
   card: 16px
-  pill: pill      # badges, switches, progress
+  pill: pill      # switches, progress
 
 spacing:
   base: 4px
@@ -110,7 +110,7 @@ The ramps are OKLCH interpolations around the pinned values listed in the front 
 - Success is green, a ramp of its own now that the brand is indigo. Income, within budget, and confirmed all read as green, as they do in LINE. `green-500` is a mark color (3.49:1 on white); success text uses `green-700`.
 - Coral is danger and expense. `coral-500` is a mark color (bars, icons, borders; 4.11:1 on white). Text in a danger color uses `coral-700` (`text-danger-strong`, `text-destructive`).
 - Each status tone has three utilities. Base (`bg-success`) is for marks and must clear 3:1 on white. Soft (`bg-success-soft`, the 50 step) is a badge or tinted background. Strong (`text-success-strong`) is text and must clear 4.5:1 on white and on soft.
-- Every status maps to one of five tones in `src/lib/status-tone.ts`: expense pending is warning, confirmed success, cancelled neutral; budget ok/near/over and safe-to-spend safe/caution/at-risk are success/warning/danger; a bill is danger when overdue, warning within 3 days, neutral after. `StatusBadge` (`src/components/shared/status-badge.tsx`) is the only way a tone is drawn: soft fill, strong text, a hairline in the text color, and a leading dot or icon so color is never the only signal. Bars (budget progress) key their fill by the same tone.
+- Every status maps to one of five tones in `src/lib/status-tone.ts`: expense pending is warning, confirmed success, cancelled neutral; budget ok/near/over and safe-to-spend safe/caution/at-risk are success/warning/danger; a bill is danger when overdue, warning within 3 days, neutral after. `StatusBadge` (`src/components/shared/status-badge.tsx`) is the only way a tone is drawn: soft fill, strong text, no outline, and a leading dot or icon so color is never the only signal. Bars (budget progress) key their fill by the same tone.
 - Neutrals are cool slate with a navy ink, the way Stripe's are, so gray sits next to the indigo. The canvas is `neutral-50`, cards are white, muted fills and hairlines are `neutral-100`. Muted text is `neutral-600`, because `neutral-500` (the LINE slate) clears 4.5:1 on white but not on the muted fill.
 
 The contrast floors are not prose rules. `src/styles/tokens.test.ts` resolves every pair in both light and dark and fails below 4.5:1 for text and 3:1 for marks.
@@ -141,7 +141,7 @@ Dark mode re-points the semantic aliases in a `@variant dark` block in `colors.c
 ### Spacing, radius, and layout
 
 - Spacing is Tailwind's 4px scale (`--spacing: 0.25rem`).
-- Radius: small tags 4px (`rounded-xs`). Buttons at every size, inputs, textareas, select triggers, and the select list are 8px (`rounded-md`), so a button sitting next to a field has the same corner. Popovers such as the date picker are 12px (`rounded-lg`), cards and dialogs 16px (`rounded-xl`). Badges, chips, switches, and progress bars stay pills (`rounded-full`).
+- Radius: small tags 4px (`rounded-xs`). Buttons at every size, inputs, textareas, select triggers, and the select list are 8px (`rounded-md`), so a button sitting next to a field has the same corner. Popovers such as the date picker and badges are 12px (`rounded-lg`), cards and dialogs 16px (`rounded-xl`). Switches and progress bars stay pills (`rounded-full`).
 - Controls grow to 44px on coarse pointers (`pointer-coarse:h-11`).
 - The content container is fluid up to 1440px (`max-w-page`).
 

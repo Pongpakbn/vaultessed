@@ -18,6 +18,13 @@ import { SignedAmount } from "@/components/shared/signed-amount";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
@@ -37,6 +44,11 @@ import {
   getSupabaseBrowserClient,
   isSupabaseConfigured,
 } from "@/lib/supabase/client";
+
+const DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => ({
+  value: String(index + 1),
+  label: String(index + 1),
+}));
 
 type FormErrors = {
   currentBalance?: string;
@@ -355,19 +367,27 @@ export function FinanceSettingsContent() {
               </Label>
               {incomeMode === "monthly" ? (
                 <>
-                  <Input
-                    id="income-day"
-                    type="number"
-                    min="1"
-                    max="31"
-                    step="1"
-                    inputMode="numeric"
-                    placeholder="เช่น 25"
-                    value={incomeDay}
-                    onChange={(event) => setIncomeDay(event.target.value)}
-                    aria-invalid={!!errors.incomeDay}
-                    aria-describedby={errors.incomeDay ? "income-day-error income-day-hint" : "income-day-hint"}
-                  />
+                  <Select
+                    value={incomeDay === "" ? null : incomeDay}
+                    onValueChange={(value) => setIncomeDay(value === null ? "" : String(value))}
+                    items={DAY_OPTIONS}
+                  >
+                    <SelectTrigger
+                      id="income-day"
+                      className="w-full"
+                      aria-invalid={!!errors.incomeDay}
+                      aria-describedby={errors.incomeDay ? "income-day-error income-day-hint" : "income-day-hint"}
+                    >
+                      <SelectValue placeholder="เลือกวันที่" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {DAY_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   {errors.incomeDay ? (
                     <p id="income-day-error" className="text-xs text-destructive">{errors.incomeDay}</p>
                   ) : null}

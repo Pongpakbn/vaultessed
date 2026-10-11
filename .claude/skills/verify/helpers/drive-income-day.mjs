@@ -30,7 +30,8 @@ try {
   await page.goto(`${BASE}/settings/finance`, { waitUntil: "networkidle" });
   await page.waitForFunction(() => document.querySelector("#current-balance")?.value !== "", null, { timeout: 30_000 });
   await page.click("button[aria-pressed]:has-text('ทุกเดือน')");
-  await page.fill("#income-day", "5");
+  await page.click("#income-day");
+  await page.getByRole("option", { name: "5", exact: true }).click();
   await page.fill("#next-income-amount", "20000");
   const hint = await page.locator("#income-day-hint").innerText();
   assert(hint.includes("ครั้งถัดไป 05/11/2569") || hint.includes("ครั้งถัดไป 5 พ.ย."), `payday 5 already passed in Oct → next is 5 Nov (${hint})`);

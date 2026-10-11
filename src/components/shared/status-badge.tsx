@@ -9,7 +9,7 @@ const TONE_CLASS: Record<StatusTone, { badge: string; mark: string }> = {
   warning: { badge: "bg-warning-soft text-warning-strong", mark: "bg-warning" },
   danger: { badge: "bg-danger-soft text-danger-strong", mark: "bg-danger" },
   info: { badge: "bg-info-soft text-info-strong", mark: "bg-info" },
-  neutral: { badge: "bg-background text-muted-foreground", mark: "bg-current" },
+  neutral: { badge: "bg-muted text-muted-foreground", mark: "bg-current" },
 };
 
 /** A count in a tone, e.g. the pending number beside a nav label. The
@@ -32,7 +32,7 @@ export function CountBadge({
       aria-label={label}
       aria-hidden={label ? undefined : true}
       className={cn(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-label-xs tabular-nums ring-1 ring-current/20 ring-inset",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-label-xs tabular-nums",
         TONE_CLASS[tone].badge,
         className
       )}
@@ -43,9 +43,8 @@ export function CountBadge({
 }
 
 /**
- * The one status pill: soft tint, strong text, a hairline in the text
- * color, and a leading dot (or icon) so the label never relies on
- * color alone.
+ * The one status badge: soft tint, strong text, no outline, and a
+ * leading dot (or icon) so the label never relies on color alone.
  */
 export function StatusBadge({
   tone,
@@ -61,7 +60,7 @@ export function StatusBadge({
   return (
     <Badge
       className={cn(
-        "h-6 gap-1.5 px-2.5 ring-1 ring-current/20 ring-inset",
+        "h-7 gap-1.5 px-3",
         TONE_CLASS[tone].badge,
         className
       )}
