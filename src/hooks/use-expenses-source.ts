@@ -32,7 +32,7 @@ export function expensesErrorMessage(error: unknown): string {
       case "not_configured":
         return "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — กรอก NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ใน .env.local";
       case "not_authenticated":
-        return "การใช้ข้อมูลจริงต้องเข้าสู่ระบบก่อน แต่แอปยังไม่มีระบบ Login (ฐานข้อมูลอนุญาตเฉพาะผู้ใช้ที่ยืนยันตัวตนแล้ว)";
+        return "เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้งเพื่อดูรายจ่าย";
       case "not_found":
         return "ไม่พบรายการ หรือรายการนี้ไม่ได้เป็นของผู้ใช้ปัจจุบัน";
       case "invalid_input":

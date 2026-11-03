@@ -27,6 +27,7 @@ export function LoginForm() {
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [submitError, setSubmitError] = useState("");
   const [submitting, startSubmit] = useTransition();
   const callbackFailed = searchParams.get("error") === "callback";
 
@@ -57,8 +58,10 @@ export function LoginForm() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting) return;
+    setSubmitError("");
 
     if (!supabase) {
+      setSubmitError("เว็บนี้ยังไม่ได้ตั้งค่าการเชื่อมต่อฐานข้อมูล จึงยังเข้าสู่ระบบไม่ได้ กรุณาใช้เว็บ production ที่ตั้งค่าแล้ว");
       notify.error(
         "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — กรุณากรอก NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ใน .env.local ก่อนใช้ระบบสมาชิก"
       );
@@ -78,12 +81,15 @@ export function LoginForm() {
           next: searchParams.get("next"),
         });
         if (!result.ok) {
+          setSubmitError(result.error);
           notify.error(result.error);
           return;
         }
+        notify.success("เข้าสู่ระบบสำเร็จ กำลังเปิดรายการของคุณ");
         router.replace(result.redirectTo);
         router.refresh();
       } catch (actionError) {
+        setSubmitError(authErrorMessage(actionError));
         notify.error(authErrorMessage(actionError));
       }
     });
@@ -103,6 +109,8 @@ export function LoginForm() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {!supabase && <p role="alert" className="rounded-lg bg-warning-soft p-3 text-sm text-warning-strong">ยังไม่ได้ตั้งค่าฐานข้อมูลสำหรับเว็บนี้ จึงยังเข้าสู่ระบบไม่ได้</p>}
+        {submitError && <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger-strong">{submitError}</p>}
         <div className="space-y-1.5">
           <Label htmlFor="login-username">ชื่อผู้ใช้</Label>
           <Input
@@ -142,7 +150,7 @@ export function LoginForm() {
           <FieldError id="login-password-error" message={errors.password} />
         </div>
 
-        <Button type="submit" className="w-full" disabled={submitting}>
+        <Button type="submit" className="w-full" disabled={submitting || !supabase}>
           {submitting ? "กำลังเข้าสู่ระบบ…" : "เข้าสู่ระบบ"}
         </Button>
       </form>

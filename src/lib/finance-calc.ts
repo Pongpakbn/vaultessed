@@ -70,9 +70,10 @@ export function reportDateForMonth(monthStart: string, now: Date): Date {
 
 /** Which expenses the /expenses list loads: one month ("YYYY-MM-01"),
  *  or every pending row whatever its date. */
-export type ExpenseScope = "pending" | `${number}-${number}-01`;
+export type ExpenseScope = "all" | "pending" | `${number}-${number}-01`;
 
 export function expenseInScope(expense: Expense, scope: ExpenseScope): boolean {
+  if (scope === "all") return true;
   return scope === "pending"
     ? expense.status === "pending"
     : expense.expenseDate.slice(0, 7) === scope.slice(0, 7);

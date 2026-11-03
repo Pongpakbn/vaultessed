@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { relationToBalance } from "./transaction-analysis";
 import { calculateSafeToSpend, type SafeToSpendInput } from "./finance/safe-to-spend";
-import { cashFlowSeries, expenseListTotal, monthOpeningBalance, monthlySeries } from "./finance-calc";
+import { cashFlowSeries, expenseInScope, expenseListTotal, monthOpeningBalance, monthlySeries } from "./finance-calc";
 import { summarizeMonth } from "./data/dashboard-core";
 import { computeBudgetSummaries } from "./data/budgets";
 import type { Expense, Income, TransactionAnalysis } from "../types/finance";
@@ -14,6 +14,11 @@ const income = (patch: Partial<Income> = {}): Income => ({ id: "i1", userId: "u"
 const base: SafeToSpendInput = { currentBalance: 10000, balanceAsOf: anchor, safetyBuffer: 0, plannedSavings: 0, incomeDay: null, nextIncomeDate: null, nextIncomeAmount: null, bills: [], expenses: [], incomes: [], now };
 
 describe("statement analysis and reconciliation", () => {
+  it("keeps older entries visible in the default all-month ledger", () => {
+    const old = expense({ expenseDate: "2024-01-01" });
+    expect(expenseInScope(old, "all")).toBe(true);
+    expect(expenseInScope(old, "2026-11-01")).toBe(false);
+  });
   it("requires review for same-day imports without actual time regardless of import time", () => {
     const e = expense({ expenseDate: "2026-10-01" });
     expect(relationToBalance(e, e.expenseDate, anchor, "2026-10-01")).toBe("review");

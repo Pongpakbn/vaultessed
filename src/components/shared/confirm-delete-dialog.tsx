@@ -4,7 +4,7 @@
 // onConfirm may be async (database delete) — the dialog closes only
 // after it resolves, with a busy state while the request is in flight.
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 import {
   AlertDialog,
@@ -36,27 +36,33 @@ export function ConfirmDeleteDialog({
   onConfirm: () => void | Promise<void>;
 }) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
 
   async function handleConfirm() {
-    if (busy) return;
+    if (lock.current) return;
+    lock.current = true;
     setBusy(true);
+    setError("");
     try {
       await onConfirm();
       onOpenChange(false); // close only after the delete succeeded
     } catch {
-      // Failed delete — keep the dialog open; the page shows the error.
+      setError("ดำเนินการไม่สำเร็จ กรุณาตรวจข้อความแจ้งเตือนแล้วลองอีกครั้ง");
     } finally {
+      lock.current = false;
       setBusy(false);
     }
   }
 
   return (
-    <AlertDialog open={open} onOpenChange={(next) => onOpenChange(next)}>
+    <AlertDialog open={open} onOpenChange={(next) => { if (!lock.current) { setError(""); onOpenChange(next); } }}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>ยกเลิก</AlertDialogCancel>
           <AlertDialogAction onClick={handleConfirm} disabled={busy}>

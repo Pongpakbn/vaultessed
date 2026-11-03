@@ -12,6 +12,7 @@ function Toaster() {
   return (
     <Sonner
       position="top-right"
+      style={{ zIndex: 1000 }}
       containerAriaLabel="การแจ้งเตือน"
       icons={{
         success: <CircleCheck className="size-5 text-success-strong" />,

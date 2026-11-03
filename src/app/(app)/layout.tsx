@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 
 import { AuthProvider } from "@/components/providers/auth-provider";
+import { AuthReadyGate } from "@/components/providers/auth-ready-gate";
 import { AppShell } from "@/components/layout/app-shell";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -34,7 +35,7 @@ export default async function AppGroupLayout({
 
   return (
     <AuthProvider>
-      <AppShell>{children}</AppShell>
+      <AuthReadyGate><AppShell>{children}</AppShell></AuthReadyGate>
     </AuthProvider>
   );
 }

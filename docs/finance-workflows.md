@@ -59,6 +59,6 @@ npm test -- src/lib/finance/cash-safety-regression.test.ts src/lib/finance/safe-
 ```
 
 SQL tests ใช้ PostgreSQL จำลองผ่าน PGlite ไม่แตะ Supabase จริง
-ติดตั้ง migrations 001–033 ในโปรเจกต์ `dibwawbtjebzsxpkcxiz` และตรวจโครงสร้างจริงแล้ว
-ดู [บันทึกการติดตั้งวันที่ 3 พฤศจิกายน 2569](deployments/2026-11-03-supabase.md)
-ยังต้องทดสอบผ่านเว็บหลังตั้งค่าการเชื่อมต่อให้ชี้มายังโปรเจกต์นี้
+ฐานที่เว็บ production ใช้จริงคือ `pbgsukwzcnahgayedylw` ติดตั้งส่วนที่ขาด `031`–`033` และตรวจโครงสร้างจริงแล้ว
+ดู [บันทึกแก้ production วันที่ 3 พฤศจิกายน 2569](deployments/2026-11-03-production-repair.md)
+โปรเจกต์ตามลิงก์ก่อนหน้านี้ `dibwawbtjebzsxpkcxiz` เก็บบันทึกการติดตั้งแยกไว้

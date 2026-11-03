@@ -11,6 +11,11 @@ export async function attachTransactionAnalysis(supabase: SupabaseClient, userId
     let query = supabase.from("transaction_analysis").select("*");
     if (userId) query = query.eq("user_id", userId);
     return query.order("id", { ascending: true }).range(from, to);
+  }).catch(error => {
+    const code = (error as { code?: string } | null)?.code;
+    throw new Error(code === "PGRST205" || code === "42P01"
+      ? "ฐานข้อมูลของเว็บนี้ยังไม่ได้อัปเดตข้อมูลวิเคราะห์ กรุณาติดต่อผู้ดูแลระบบ"
+      : "โหลดข้อมูลวิเคราะห์รายการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
   });
   const byExpense = new Map(rows.filter(r => r.expense_id).map(r => [r.expense_id, r]));
   const byIncome = new Map(rows.filter(r => r.income_id).map(r => [r.income_id, r]));

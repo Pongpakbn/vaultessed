@@ -35,5 +35,6 @@ export const SUPABASE_NOT_CONFIGURED_MESSAGE =
 /** Human-readable message from an unknown thrown error. */
 export function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
-  return String(error);
+  if (error && typeof error === "object" && "message" in error && typeof error.message === "string") return error.message;
+  return "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง";
 }

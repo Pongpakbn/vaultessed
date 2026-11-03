@@ -9,8 +9,10 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ActionFeedback } from "@/components/shared/action-feedback";
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
 import { expenseCategory } from "@/lib/transaction-analysis";
 import { isStatementRecord } from "@/lib/statement-record";
@@ -63,11 +65,12 @@ export function ExpensesContent({
   /** Set by /expenses?add=1 (the mobile quick-add FAB). */
   initialAddOpen?: boolean;
 }) {
+  const router = useRouter();
   const months = useMemo(
     () => recentMonthOptions(new Date(), { back: 11, ahead: 0 }),
     []
   );
-  const [month, setMonth] = useState(months[0]);
+  const [month, setMonth] = useState("all");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("all");
   const [statusFilter, setStatusFilter] = useState<ExpenseStatus | "all">("all");
@@ -85,16 +88,28 @@ export function ExpensesContent({
     switchToReal,
   } = useExpensesSource(scope);
 
+  const [feedback, setFeedback] = useState("");
+  const [savedId, setSavedId] = useState("");
   const [formOpen, setFormOpen] = useState(initialAddOpen);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [analyzing, setAnalyzing] = useState<Expense | null>(null);
   const [deleting, setDeleting] = useState<Expense | null>(null);
 
+  // A quick-add URL is an external navigation event, including repeated visits
+  // to this same page. Consume it so closing/reloading does not reopen the form.
+  useEffect(() => {
+    if (!initialAddOpen) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEditing(null);
+    setFormOpen(true);
+    router.replace("/expenses", { scroll: false });
+  }, [initialAddOpen, router]);
+
   const hasActiveFilters =
     search.trim() !== "" ||
     category !== "all" ||
     statusFilter !== "all" ||
-    month !== months[0];
+    month !== "all";
 
   // ---------- Filtering (view only — same rules as before) ----------
 
@@ -116,14 +131,15 @@ export function ExpensesContent({
 
   const pagination = usePagination(
     filtered,
-    [scope, search, category, statusFilter].join("|")
+    [scope, search, category, statusFilter, savedId].join("|"),
+    filtered.findIndex(row => row.id === savedId)
   );
 
   function resetFilters() {
     setSearch("");
     setCategory("all");
     setStatusFilter("all");
-    setMonth(months[0]);
+    setMonth("all");
   }
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
@@ -132,7 +148,7 @@ export function ExpensesContent({
   // row) narrowed by any active search/category/status filter.
   function exportCsv() {
     downloadCsv(
-      `expenses-${scope === "pending" ? "pending" : scope.slice(0, 7)}.csv`,
+      `expenses-${scope === "pending" || scope === "all" ? scope : scope.slice(0, 7)}.csv`,
       expensesCsv(filtered)
     );
   }
@@ -148,21 +164,27 @@ export function ExpensesContent({
     setFormOpen(true);
   }
 
+  function revealSaved(id: string) {
+    resetFilters(); setSavedId(id); setFeedback("บันทึกรายจ่ายแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
+  }
+
   async function handleSubmit(values: ExpenseInput) {
     if (mode === "mock") {
+      const mockId = editing?.id ?? newId("exp");
       setExpenses((prev) =>
         editing
           ? prev.map((e) => (e.id === editing.id ? { ...e, ...values } : e))
           : [
               {
                 ...values,
-                id: newId("exp"),
+                id: mockId,
                 userId: MOCK_USER_ID,
                 createdAt: new Date().toISOString(),
               },
               ...prev,
             ]
       );
+      revealSaved(mockId);
       notify.success(
         editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)"
       );
@@ -177,15 +199,16 @@ export function ExpensesContent({
             prev.map((e) => (e.id === updated.id ? { ...updated, analysis: e.analysis } : e))
           );
         }
+        revealSaved(editing.id);
         notify.success("บันทึกการแก้ไขเรียบร้อย");
       } else {
         const created = await createExpense(values);
         setExpenses((prev) => [created, ...prev]);
+        revealSaved(created.id);
         notify.success("เพิ่มรายจ่ายเรียบร้อย");
       }
     } catch (error) {
-      notify.error(expensesErrorMessage(error));
-      throw error; // let the form keep its entered values
+      throw new Error(expensesErrorMessage(error)); // confirmation keeps values and shows inline error
     }
   }
 
@@ -195,6 +218,7 @@ export function ExpensesContent({
     if (mode === "mock") {
       setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
       setDeleting(null);
+      setFeedback("ลบรายการแล้ว · รายการและยอดรวมอัปเดตแล้ว");
       notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
@@ -203,6 +227,7 @@ export function ExpensesContent({
       await deleteExpense(deleting.id);
       setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
       setDeleting(null);
+      setFeedback("ลบรายการแล้ว · รายการและยอดรวมอัปเดตแล้ว");
       notify.success("ลบรายจ่ายเรียบร้อย");
     } catch (error) {
       notify.error(expensesErrorMessage(error));
@@ -243,6 +268,9 @@ export function ExpensesContent({
           onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
         />
       ) : null}
+
+      <ActionFeedback message={feedback} />
+      {feedback.includes("เงินคืน") && <p className="mb-4 text-sm"><Link href="/incomes" className="text-link underline">ดูเงินคืนในหน้ารายรับ</Link></p>}
 
       <ExpenseFilters
         search={search}
@@ -320,15 +348,15 @@ export function ExpensesContent({
         </Card>
       )}
 
-      <ExpenseForm
+      {formOpen && <ExpenseForm
         key={editing?.id ?? "new"}
         open={formOpen}
         onOpenChange={setFormOpen}
         expense={editing}
         onSubmit={handleSubmit}
-      />
+      />}
 
-      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={retryLoad} />}
+      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setFeedback(message); retryLoad(); }} />}
 
       <ConfirmDeleteDialog
         open={deleting !== null}

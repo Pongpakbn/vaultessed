@@ -11,6 +11,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { ActionFeedback } from "@/components/shared/action-feedback";
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
 import { incomeCategory } from "@/lib/transaction-analysis";
 import { isStatementRecord } from "@/lib/statement-record";
@@ -68,6 +69,8 @@ export function IncomesContent() {
 
   const [typeFilter, setTypeFilter] = useState("all");
   const [monthFilter, setMonthFilter] = useState("all");
+  const [feedback, setFeedback] = useState("");
+  const [savedId, setSavedId] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Income | null>(null);
   const [analyzing, setAnalyzing] = useState<Income | null>(null);
@@ -94,7 +97,7 @@ export function IncomesContent() {
   );
 
   const filteredTotal = filtered.reduce((sum, income) => sum + income.amount, 0);
-  const pagination = usePagination(filtered, `${typeFilter}|${monthFilter}`);
+  const pagination = usePagination(filtered, `${typeFilter}|${monthFilter}|${savedId}`, filtered.findIndex(row => row.id === savedId));
 
   function resetFilters() {
     setTypeFilter("all");
@@ -114,8 +117,13 @@ export function IncomesContent() {
     setFormOpen(true);
   }
 
+  function revealSaved(id: string) {
+    resetFilters(); setSavedId(id); setFeedback("บันทึกรายรับแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
+  }
+
   async function handleSubmit(values: IncomeInput) {
     if (mode === "mock") {
+      const mockId = editing?.id ?? newId("inc");
       setIncomes((prev) =>
         editing
           ? prev.map((i) => (i.id === editing.id ? { ...i, ...values } : i))
@@ -123,13 +131,14 @@ export function IncomesContent() {
               {
                 ...values,
                 source: "web",
-                id: newId("inc"),
+                id: mockId,
                 userId: MOCK_USER_ID,
                 createdAt: new Date().toISOString(),
               },
               ...prev,
             ]
       );
+      revealSaved(mockId);
       notify.success(editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
@@ -142,15 +151,16 @@ export function IncomesContent() {
             prev.map((i) => (i.id === updated.id ? { ...updated, analysis: i.analysis } : i))
           );
         }
+        revealSaved(editing.id);
         notify.success("บันทึกการแก้ไขเรียบร้อย");
       } else {
         const created = await createIncome(values);
         setIncomes((prev) => [created, ...prev]);
+        revealSaved(created.id);
         notify.success("เพิ่มรายรับเรียบร้อย");
       }
     } catch (error) {
-      notify.error(incomesErrorMessage(error));
-      throw error; // let the form keep its entered values
+      throw new Error(incomesErrorMessage(error)); // confirmation keeps values and shows inline error
     }
   }
 
@@ -160,6 +170,7 @@ export function IncomesContent() {
     if (mode === "mock") {
       setIncomes((prev) => prev.filter((i) => i.id !== deleting.id));
       setDeleting(null);
+      setFeedback("ลบรายการแล้ว · รายการและยอดรวมอัปเดตแล้ว");
       notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
@@ -168,6 +179,7 @@ export function IncomesContent() {
       await deleteIncome(deleting.id);
       setIncomes((prev) => prev.filter((i) => i.id !== deleting.id));
       setDeleting(null);
+      setFeedback("ลบรายการแล้ว · รายการและยอดรวมอัปเดตแล้ว");
       notify.success("ลบรายรับเรียบร้อย");
     } catch (error) {
       notify.error(incomesErrorMessage(error));
@@ -213,6 +225,8 @@ export function IncomesContent() {
           onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
         />
       ) : null}
+
+      <ActionFeedback message={feedback} />
 
       <IncomeFilters
         incomeType={typeFilter}
@@ -285,15 +299,15 @@ export function IncomesContent() {
         </Card>
       )}
 
-      <IncomeForm
+      {formOpen && <IncomeForm
         key={editing?.id ?? "new"}
         open={formOpen}
         onOpenChange={setFormOpen}
         income={editing}
         onSubmit={handleSubmit}
-      />
+      />}
 
-      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="income" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={retryLoad} />}
+      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="income" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setFeedback(message); retryLoad(); }} />}
 
       <ConfirmDeleteDialog
         open={deleting !== null}

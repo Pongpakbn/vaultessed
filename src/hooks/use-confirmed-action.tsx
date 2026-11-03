@@ -1,0 +1,52 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
+import { notify } from "@/lib/notify";
+
+type Action = {
+  title: string;
+  description: string;
+  confirmLabel?: string;
+  successMessage?: string;
+  action: () => void | Promise<void>;
+};
+
+/** Capture the reviewed values when requesting confirmation, before any write. */
+export function useConfirmedAction() {
+  const [pending, setPending] = useState<Action | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const lock = useRef(false);
+  function request(action: Action) {
+    if (lock.current) return;
+    setError("");
+    setPending(action);
+  }
+  async function confirm() {
+    if (!pending || lock.current) return;
+    lock.current = true; setBusy(true); setError("");
+    try {
+      await pending.action();
+      if (pending.successMessage) notify.success(pending.successMessage);
+      setPending(null);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่";
+      setError(message);
+      notify.error(message, { id: "confirmed-action-error" });
+    } finally { lock.current = false; setBusy(false); }
+  }
+  return {
+    request,
+    busy,
+    confirmation: <AlertDialog open={pending !== null} onOpenChange={open => { if (!open && !lock.current) { setPending(null); setError(""); } }}>
+      <AlertDialogContent><AlertDialogHeader>
+        <AlertDialogTitle>{pending?.title}</AlertDialogTitle>
+        <AlertDialogDescription className="whitespace-pre-line">{pending?.description}</AlertDialogDescription>
+      </AlertDialogHeader>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <AlertDialogFooter><AlertDialogCancel disabled={busy}>กลับไปแก้ไข</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={() => void confirm()}>{busy ? "กำลังดำเนินการ…" : pending?.confirmLabel ?? "ยืนยันบันทึก"}</AlertDialogAction></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>,
+  };
+}

@@ -28,6 +28,9 @@ const PROTECTED_PREFIXES = [
   "/pending",
   "/settings",
   "/design-system",
+  "/statements",
+  "/accounts",
+  "/balance-review",
 ];
 
 /** Pages meant only for signed-out users. */
@@ -45,7 +48,7 @@ function redirectToLogin(request: NextRequest, pathname: string): NextResponse {
   const loginUrl = request.nextUrl.clone();
   loginUrl.pathname = "/login";
   loginUrl.search = "";
-  if (pathname !== "/") loginUrl.searchParams.set("next", pathname);
+  if (pathname !== "/" || request.nextUrl.search) loginUrl.searchParams.set("next", pathname + request.nextUrl.search);
   return NextResponse.redirect(loginUrl);
 }
 

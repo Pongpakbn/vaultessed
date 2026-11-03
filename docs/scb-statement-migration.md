@@ -73,3 +73,5 @@ SQL tests ใช้ PostgreSQL จำลองในเครื่องผ่�
 - migration และการล็อกผ่าน tests ในฐานข้อมูลจำลองแล้ว
 - ติดตั้ง migrations 001–033 ในโปรเจกต์ `dibwawbtjebzsxpkcxiz` และตรวจโครงสร้างจริงแล้วเมื่อ 3 พฤศจิกายน 2569
   ดู [บันทึกการติดตั้ง](deployments/2026-11-03-supabase.md) ยังไม่ได้ทดสอบนำเข้า PDF จริงผ่านเว็บกับโปรเจกต์นี้
+- ฐานที่เว็บ Vercel production ใช้จริงคือ `pbgsukwzcnahgayedylw` ติดตั้งส่วนที่ขาด `031`–`033` และตรวจผ่าน 16/16 เงื่อนไขแล้ว
+  ดู [บันทึกแก้ production](deployments/2026-11-03-production-repair.md)

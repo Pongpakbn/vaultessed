@@ -6,6 +6,8 @@
 
 import { useState, type FormEvent } from "react";
 
+import { useConfirmedAction } from "@/hooks/use-confirmed-action";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -59,6 +61,15 @@ export function IncomeForm({
   const [time, setTime] = useState(() => income?.occurredAt ? new Date(Date.parse(income.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : income ? "" : new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 19));
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const confirmation = useConfirmedAction();
+  const draft = JSON.stringify({ amount, incomeDate, incomeType, note, time });
+  const [initialDraft] = useState(draft);
+  function changeOpen(next: boolean) {
+    if (submitting || confirmation.busy) return;
+    if (!next && draft !== initialDraft) {
+      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
+    } else onOpenChange(next);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -77,29 +88,37 @@ export function IncomeForm({
       nextErrors.incomeDate = "กรุณาเลือกวันที่";
     }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      requestAnimationFrame(() => {
+        const field = document.getElementById(nextErrors.amount ? "income-amount" : "income-date");
+        field?.focus();
+        field?.scrollIntoView({ block: "nearest" });
+      });
+      return;
+    }
 
-    setSubmitting(true);
-    try {
-      await onSubmit({
+    const values: IncomeInput = {
         amount: amountNumber,
         incomeDate,
         occurredAt: time ? new Date(`${incomeDate}T${time}+07:00`).toISOString() : null,
         incomeType,
         note: note.trim() || null,
-      });
-      onOpenChange(false); // close only after the write succeeded
-    } catch {
-      // Failed write — keep the dialog open with the entered values;
-      // the page shows the readable error.
-    } finally {
-      setSubmitting(false);
-    }
+    };
+    confirmation.request({
+      title: income ? "ยืนยันแก้ไขรายรับ" : "ยืนยันเพิ่มรายรับ",
+      description: formatCurrency(values.amount) + " · " + formatDate(values.incomeDate) + "\n" + values.incomeType,
+      action: async () => {
+        setSubmitting(true);
+        try { await onSubmit(values); onOpenChange(false); }
+        finally { setSubmitting(false); }
+      },
+    });
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+    <>
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg" showCloseButton={!submitting}>
         <DialogHeader>
           <DialogTitle>{income ? "แก้ไขรายรับ" : "เพิ่มรายรับ"}</DialogTitle>
           <DialogDescription>
@@ -110,6 +129,7 @@ export function IncomeForm({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <p role="alert" aria-atomic="true" className="sr-only">{Object.values(errors).join(" · ")}</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="income-amount">
@@ -187,7 +207,7 @@ export function IncomeForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => changeOpen(false)}
               disabled={submitting}
             >
               ยกเลิก
@@ -203,5 +223,7 @@ export function IncomeForm({
         </form>
       </DialogContent>
     </Dialog>
+    {confirmation.confirmation}
+    </>
   );
 }

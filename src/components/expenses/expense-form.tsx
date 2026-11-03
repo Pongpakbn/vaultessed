@@ -6,6 +6,8 @@
 
 import { useState, type FormEvent } from "react";
 
+import { useConfirmedAction } from "@/hooks/use-confirmed-action";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -73,6 +75,15 @@ export function ExpenseForm({
   const [time, setTime] = useState(() => expense?.occurredAt ? new Date(Date.parse(expense.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : expense ? "" : new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 19));
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const confirmation = useConfirmedAction();
+  const draft = JSON.stringify({ amount, expenseDate, merchantName, category, paymentMethod, status, note, time });
+  const [initialDraft] = useState(draft);
+  function changeOpen(next: boolean) {
+    if (submitting || confirmation.busy) return;
+    if (!next && draft !== initialDraft) {
+      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
+    } else onOpenChange(next);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -101,9 +112,7 @@ export function ExpenseForm({
       return;
     }
 
-    setSubmitting(true);
-    try {
-      await onSubmit({
+    const values: ExpenseInput = {
         amount: amountNumber,
         merchantName: merchantName.trim() || null,
         expenseDate,
@@ -115,19 +124,22 @@ export function ExpenseForm({
         source: expense?.source ?? "web",
         status,
         note: note.trim() || null,
-      });
-      onOpenChange(false); // close only after the write succeeded
-    } catch {
-      // Failed write — keep the dialog open with the entered values;
-      // the page shows the readable error.
-    } finally {
-      setSubmitting(false);
-    }
+    };
+    confirmation.request({
+      title: expense ? "ยืนยันแก้ไขรายจ่าย" : "ยืนยันเพิ่มรายจ่าย",
+      description: formatCurrency(values.amount) + " · " + formatDate(values.expenseDate) + "\n" + (values.merchantName || values.category) + " · " + getStatusLabel(values.status),
+      action: async () => {
+        setSubmitting(true);
+        try { await onSubmit(values); onOpenChange(false); }
+        finally { setSubmitting(false); }
+      },
+    });
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+    <>
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg" showCloseButton={!submitting}>
         <DialogHeader>
           <DialogTitle>{expense ? "แก้ไขรายจ่าย" : "เพิ่มรายจ่าย"}</DialogTitle>
           <DialogDescription>
@@ -279,7 +291,7 @@ export function ExpenseForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => changeOpen(false)}
               disabled={submitting}
             >
               ยกเลิก
@@ -295,5 +307,7 @@ export function ExpenseForm({
         </form>
       </DialogContent>
     </Dialog>
+    {confirmation.confirmation}
+    </>
   );
 }

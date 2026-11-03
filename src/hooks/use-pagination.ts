@@ -9,12 +9,12 @@ import { pageWindow, type PageSize } from "@/lib/pagination";
  * whenever `resetKey` changes (filters, month) and clamps when rows are
  * removed from under it.
  */
-export function usePagination<T>(rows: readonly T[], resetKey: string) {
+export function usePagination<T>(rows: readonly T[], resetKey: string, focusIndex = 0) {
   const [requested, setRequested] = useState({ key: resetKey, page: 1 });
   const [pageSize, setPageSize] = useState<PageSize>(10);
   const view = pageWindow(
     rows.length,
-    requested.key === resetKey ? requested.page : 1,
+    requested.key === resetKey ? requested.page : Math.floor(Math.max(0, focusIndex) / pageSize) + 1,
     pageSize
   );
 

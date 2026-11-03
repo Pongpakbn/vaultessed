@@ -67,16 +67,17 @@ export function ExpenseFilters({
           disabled={allMonths}
           items={[
             { value: "all", label: "ทุกเดือน" },
-            ...monthOptions.map((m) => ({ value: m, label: formatMonthLabel(m.slice(0, 7)) })),
+            ...monthOptions.map((m) => ({ value: m, label: m === "all" ? "ทุกเดือน" : formatMonthLabel(m.slice(0, 7)) })),
           ]}
         >
           <SelectTrigger className="w-full sm:w-36" aria-label="เลือกเดือน">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
+            <SelectItem value="all">ทุกเดือน</SelectItem>
             {monthOptions.map((m) => (
               <SelectItem key={m} value={m}>
-                {formatMonthLabel(m.slice(0, 7))}
+                {m === "all" ? "ทุกเดือน" : formatMonthLabel(m.slice(0, 7))}
               </SelectItem>
             ))}
           </SelectContent>
