@@ -34,6 +34,8 @@ import {
 import {
   isFinancialSettingsError,
   upsertFinancialSettings,
+  updateFinancialPreferences,
+  updateActualBalance,
 } from "@/lib/data/financial-settings";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
@@ -86,6 +88,8 @@ export function FinanceSettingsContent() {
   const [errors, setErrors] = useState<FormErrors>({});
 
   const [currentBalance, setCurrentBalance] = useState("");
+  const [actualBalance, setActualBalance] = useState("");
+  const [savingBalance, setSavingBalance] = useState(false);
   const [safetyBuffer, setSafetyBuffer] = useState("");
   const [plannedSavings, setPlannedSavings] = useState("");
   const [incomeMode, setIncomeMode] = useState<IncomeMode>("monthly");
@@ -146,8 +150,8 @@ export function FinanceSettingsContent() {
     if (Number.isNaN(balance) || Number.isNaN(buffer)) return null;
     const now = new Date();
     return calculateSafeToSpend({
-      currentBalance: balance,
-      balanceAsOf: now.toISOString(),
+      currentBalance: loaded.financialSettings?.currentBalance ?? balance,
+      balanceAsOf: loaded.financialSettings?.balanceAsOf ?? now.toISOString(),
       safetyBuffer: Number.isNaN(buffer) ? 0 : buffer,
       plannedSavings: Number.isNaN(savings) ? 0 : savings,
       incomeDay: validDay ? day : null,
@@ -163,7 +167,7 @@ export function FinanceSettingsContent() {
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving) return;
+    if (saving || savingBalance) return;
 
     const balance = Number(currentBalance);
     const buffer = Number(safetyBuffer);
@@ -174,7 +178,7 @@ export function FinanceSettingsContent() {
     const day = incomeDay.trim() ? Number(incomeDay) : null;
 
     const nextErrors: FormErrors = {};
-    if (!currentBalance.trim() || Number.isNaN(balance)) {
+    if (!loaded?.financialSettings && (!currentBalance.trim() || Number.isNaN(balance))) {
       nextErrors.currentBalance = "กรุณาระบุยอดเงินปัจจุบันเป็นตัวเลข";
     }
     if (!safetyBuffer.trim() || Number.isNaN(buffer) || buffer < 0) {
@@ -214,14 +218,16 @@ export function FinanceSettingsContent() {
 
     setSaving(true);
     try {
-      const settings = await upsertFinancialSettings({
-        currentBalance: balance,
+      const preferences = {
         safetyBuffer: buffer,
         plannedSavings: savings,
         incomeDay: incomeMode === "monthly" ? day : null,
         nextIncomeDate: incomeMode === "once" ? nextIncomeDate || null : null,
         nextIncomeAmount: incomeAmount,
-      });
+      };
+      const settings = loaded?.financialSettings
+        ? await updateFinancialPreferences(preferences)
+        : await upsertFinancialSettings({ ...preferences, currentBalance: balance });
       setLoaded((prev) => (prev ? { ...prev, financialSettings: settings } : prev));
       notify.success("บันทึกข้อมูลการเงินเรียบร้อย");
     } catch (error) {
@@ -229,6 +235,26 @@ export function FinanceSettingsContent() {
     } finally {
       setSaving(false);
     }
+  }
+
+  async function handleBalanceSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (savingBalance || saving || !actualBalance.trim()) return;
+    setSavingBalance(true);
+    try {
+      const settings = await updateActualBalance(Number(actualBalance));
+      setLoaded(prev => prev ? { ...prev, financialSettings: settings } : prev);
+      setActualBalance("");
+      notify.success("อัปเดตยอดเงินจริงแล้ว");
+      const client = getSupabaseBrowserClient();
+      if (client) {
+        try {
+          const now = new Date();
+          setLoaded(await loadFinanceSnapshot(client, null, `${toBangkokISODate(now).slice(0, 7)}-01`, now));
+        } catch { notify.info("บันทึกยอดแล้ว แต่โหลดภาพรวมใหม่ไม่สำเร็จ กรุณารีเฟรชหน้า"); }
+      }
+    } catch (error) { notify.error(settingsErrorMessage(error)); }
+    finally { setSavingBalance(false); }
   }
 
   if (loadError) {
@@ -256,6 +282,13 @@ export function FinanceSettingsContent() {
 
   return (
     <>
+      {loaded.financialSettings ? <SettingsSection title="อัปเดตยอดเงินจริง" description="กรอกยอดรวมที่ตรวจสอบจากบัญชีของคุณ ณ ตอนนี้ การบันทึกส่วนนี้จะตั้งยอดและเวลาอ้างอิงใหม่">
+        <form onSubmit={handleBalanceSave} className="space-y-3">
+          <Label htmlFor="actual-balance">ยอดเงินจริง ณ ตอนนี้</Label>
+          <Input id="actual-balance" type="number" step="0.01" inputMode="decimal" value={actualBalance} onChange={e => setActualBalance(e.target.value)} placeholder="กรอกยอดที่ตรวจสอบแล้ว" disabled={savingBalance || saving} required />
+          <Button type="submit" disabled={savingBalance || saving || !actualBalance.trim()}>{savingBalance ? "กำลังบันทึก…" : "อัปเดตยอดเงินจริง"}</Button>
+        </form>
+      </SettingsSection> : null}
       <SettingsSection
         title="ข้อมูลการเงินของคุณ"
         description={
@@ -266,7 +299,7 @@ export function FinanceSettingsContent() {
       >
         <form onSubmit={handleSave} className="space-y-4" noValidate>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+            {!loaded.financialSettings ? <div className="space-y-1.5">
               <Label htmlFor="current-balance">
                 ยอดเงินปัจจุบัน <span className="text-destructive">*</span>
               </Label>
@@ -286,15 +319,8 @@ export function FinanceSettingsContent() {
                   {errors.currentBalance}
                 </p>
               ) : null}
-              {loaded.financialSettings ? (
-                <p id="current-balance-hint" className="text-xs text-muted-foreground">
-                  ประมาณจากยอดที่บันทึกเมื่อ{" "}
-                  {formatDate(toBangkokISODate(new Date(loaded.financialSettings.balanceAsOf)))}{" "}
-                  หักรายจ่ายและบวกรายรับที่บันทึกหลังจากนั้น
-                  แก้ให้ตรงกับยอดในบัญชีจริงได้
-                </p>
-              ) : null}
-            </div>
+              <p id="current-balance-hint" className="text-xs text-muted-foreground">กรอกยอดเงินจริงที่ตรวจสอบแล้ว ณ ตอนตั้งค่าครั้งแรก</p>
+            </div> : null}
 
             <div className="space-y-1.5">
               <Label htmlFor="safety-buffer">
@@ -393,7 +419,7 @@ export function FinanceSettingsContent() {
                   ) : null}
                   <p id="income-day-hint" className="text-xs text-muted-foreground">
                     {preview?.nextIncomeDate
-                      ? `ครั้งถัดไป ${formatDate(preview.nextIncomeDate)} · เลื่อนไปเดือนถัดไปเองเมื่อผ่านวันนั้นหรือบันทึกรายรับแล้ว`
+                      ? `ครั้งถัดไป ${formatDate(preview.nextIncomeDate)} · ตรวจเงินเข้าจากรายการประเภทเงินเดือนที่รวมครบยอดในช่วง 7 วันก่อน–หลังวันรับเงินเท่านั้น`
                       : "เลื่อนไปเดือนถัดไปเองทุกเดือน ไม่ต้องแก้มือ"}
                   </p>
                 </>
@@ -442,7 +468,7 @@ export function FinanceSettingsContent() {
           </div>
 
           <div className="flex justify-end">
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving || savingBalance}>
               {saving ? "กำลังบันทึก…" : "บันทึก"}
             </Button>
           </div>
@@ -459,21 +485,15 @@ export function FinanceSettingsContent() {
             ผลการคำนวณ
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            สูตร: เงินปัจจุบัน + รายรับที่คาดว่าจะเข้า − บิลที่กำลังจะถึง
+            สูตร: เงินปัจจุบัน − บิลค้างและบิลที่กำลังจะถึง
             − เงินสำรอง − เงินออมตามแผน · เป็นค่าประมาณ ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
           </p>
         </div>
-        {preview ? (
+        {preview?.balanceReviewCount ? <p className="text-sm text-warning-strong">มี {preview.balanceReviewCount} รายการต้องตรวจจุดตัดยอด <Link href="/balance-review" className="underline">ตรวจรายการก่อนคำนวณยอดใช้ได้</Link></p> : preview ? (
           <div className="space-y-2">
-            <Row label="ยอดเงินปัจจุบัน" amount={preview.currentBalance} />
+            <Row label="ยอดเงินโดยประมาณตอนนี้" amount={preview.liveBalance} />
             <Row
-              label="รายรับที่คาดว่าจะเข้า"
-              amount={preview.expectedIncome}
-              sign="+"
-              tone="text-success-strong"
-            />
-            <Row
-              label="บิลที่กำลังจะถึง (ก่อนรายรับถัดไป/สิ้นเดือน)"
+              label="บิลค้างและบิลถึงรอบรับเงินถัดไป/สิ้นเดือน"
               amount={preview.upcomingBills}
               sign="−"
               tone="text-danger-strong"
@@ -502,10 +522,11 @@ export function FinanceSettingsContent() {
                 {formatCurrency(preview.safeToSpend)}
               </span>
             </div>
+            {preview.expectedIncome > 0 ? <p className="text-sm text-muted-foreground">คาดการณ์หลังรายรับเข้า {formatCurrency(preview.projectedAfterIncome ?? preview.safeToSpend + preview.expectedIncome)} · รายรับที่คาดไว้ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
             {preview.safeToSpend < 0 ? (
               <p className="text-sm text-danger-strong">
                 ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรองและเงินออมมากกว่าเงินที่มี
-                และรายรับที่คาดว่าจะเข้า —{" "}
+                ตอนนี้ —{" "}
                 <Link
                   href="/expenses"
                   className="underline"

@@ -36,9 +36,11 @@ import { cn } from "@/lib/utils";
 export function DailyExpenseTrendChart({
   data,
   className,
+  periodLabel,
 }: {
   data: DailyExpensePoint[];
   className?: string;
+  periodLabel?: string;
 }) {
   // All-zero days still count as "no data" — show the empty state
   // instead of a flat zero line.
@@ -49,9 +51,9 @@ export function DailyExpenseTrendChart({
   return (
     <Card className={cn("h-full", className)}>
       <CardHeader>
-        <CardTitle>แนวโน้มรายจ่ายรายวัน</CardTitle>
+        <CardTitle>แนวโน้มรายจ่ายรายวัน{periodLabel ? ` · ${periodLabel}` : ""}</CardTitle>
         <CardDescription>
-          ยอดรายจ่ายที่ยืนยันแล้วของแต่ละวัน
+          ยอดรายจ่ายที่ยืนยันแล้วก่อนหักเงินคืนของแต่ละวัน
           {hasData
             ? ` · ใช้จริง ${activeDays} วัน รวม ${formatCurrency(total)}`
             : ""}
@@ -116,7 +118,7 @@ export function DailyExpenseTrendChart({
             </div>
             {/* Text summary for screen readers / no-chart contexts. */}
             <p className="sr-only">
-              รายจ่ายรายวันของเดือนปัจจุบัน รวม {formatCurrency(total)}
+              รายจ่ายรายวัน{periodLabel ? ` · ${periodLabel}` : "ของเดือนปัจจุบัน"} รวม {formatCurrency(total)}
               {data
                 .filter((point) => point.amount > 0)
                 .map(

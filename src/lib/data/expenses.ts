@@ -18,6 +18,8 @@
 // never unfiltered.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readAllRows } from "./read-all";
+import { attachTransactionAnalysis } from "./transaction-analysis";
 
 import {
   assertValidExpenseInput,
@@ -32,6 +34,7 @@ import { resolveAuthContext } from "@/lib/data/auth-context";
 import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
 import { nextMonthStart, type ExpenseScope } from "@/lib/finance-calc";
 import type { Expense, ExpenseInput } from "@/types/finance";
+import { isStatementRecord } from "@/lib/statement-record";
 
 // ---------- Errors (single source in expenses-core, re-exported) ----------
 
@@ -54,6 +57,7 @@ function toUpdatePayload(changes: Partial<ExpenseInput>): ExpensePayload {
   if ("source" in changes) payload.source = changes.source;
   if ("status" in changes) payload.status = changes.status;
   if ("note" in changes) payload.note = changes.note;
+  if ("occurredAt" in changes) payload.occurred_at = changes.occurredAt;
   return payload;
 }
 
@@ -91,18 +95,17 @@ async function requireAuthContext(): Promise<{
 
 /** Own expenses in `scope` (one month, or every pending row), newest
  *  first. Requires a signed-in user. */
-export async function getExpenses(scope: ExpenseScope): Promise<Expense[]> {
+export async function getExpenses(scope: ExpenseScope | "all"): Promise<Expense[]> {
   const { supabase } = await requireAuthContext();
-  const base = supabase.from("expenses").select("*");
-  const scoped =
-    scope === "pending"
+  const rows = await readAllRows<ExpenseRow>((from, to) => {
+    const base = supabase.from("expenses").select("*");
+    const scoped =
+    scope === "all" ? base : scope === "pending"
       ? base.eq("status", "pending")
       : base.gte("expense_date", scope).lt("expense_date", nextMonthStart(scope));
-  const { data, error } = await scoped
-    .order("expense_date", { ascending: false })
-    .order("created_at", { ascending: false });
-  if (error) throw toExpensesError(error);
-  return (data as ExpenseRow[]).map(mapRow);
+    return scoped.order("expense_date", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to);
+  }).catch(error => { throw toExpensesError(error); });
+  return (await attachTransactionAnalysis(supabase, null, rows.map(mapRow), [])).expenses;
 }
 
 /** How many of the signed-in user's expenses wait for review. A
@@ -142,6 +145,9 @@ export async function updateExpense(
   if (Object.keys(payload).length === 0) return null;
 
   const { supabase, userId } = await requireAuthContext();
+  const current = await supabase.from("expenses").select("*").eq("id", id).eq("user_id", userId).single();
+  if (current.error) throw toExpensesError(current.error);
+  if (isStatementRecord(mapRow(current.data as ExpenseRow))) throw new ExpensesError("invalid_input", "รายการจาก Statement แก้ไขไม่ได้");
   const { data, error } = await supabase
     .from("expenses")
     .update(payload)

@@ -10,6 +10,10 @@
 // readable Thai error; successes show a brief confirmation toast.
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
+import { incomeCategory } from "@/lib/transaction-analysis";
+import { isStatementRecord } from "@/lib/statement-record";
 import { Download, Plus, SearchX, TrendingUp } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
@@ -35,7 +39,7 @@ import {
   useIncomesSource,
 } from "@/hooks/use-incomes-source";
 import { usePagination } from "@/hooks/use-pagination";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createIncome,
@@ -66,6 +70,7 @@ export function IncomesContent() {
   const [monthFilter, setMonthFilter] = useState("all");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Income | null>(null);
+  const [analyzing, setAnalyzing] = useState<Income | null>(null);
   const [deleting, setDeleting] = useState<Income | null>(null);
 
   const hasActiveFilters = typeFilter !== "all" || monthFilter !== "all";
@@ -76,7 +81,7 @@ export function IncomesContent() {
     return sortIncomesByDateDesc(
       incomes.filter(
         (income) =>
-          (typeFilter === "all" || income.incomeType === typeFilter) &&
+          (typeFilter === "all" || incomeCategory(income) === typeFilter) &&
           (monthFilter === "all" ||
             income.incomeDate.slice(0, 7) === monthFilter)
       )
@@ -104,6 +109,7 @@ export function IncomesContent() {
   }
 
   function openEditForm(income: Income) {
+    if (isStatementRecord(income)) return;
     setEditing(income);
     setFormOpen(true);
   }
@@ -133,7 +139,7 @@ export function IncomesContent() {
         const updated = await updateIncome(editing.id, values);
         if (updated) {
           setIncomes((prev) =>
-            prev.map((i) => (i.id === updated.id ? updated : i))
+            prev.map((i) => (i.id === updated.id ? { ...updated, analysis: i.analysis } : i))
           );
         }
         notify.success("บันทึกการแก้ไขเรียบร้อย");
@@ -178,6 +184,8 @@ export function IncomesContent() {
         description="ดู เพิ่ม และแก้ไขรายการรายรับทั้งหมด"
         action={
           <div className="flex flex-wrap gap-2">
+            <Link href="/accounts" className={buttonVariants({ variant: "outline" })}>บัญชีและเงินโอน</Link>
+            <Link href="/statements" className={buttonVariants({ variant: "outline" })}>นำเข้า Statement</Link>
             <Button
               variant="outline"
               onClick={() =>
@@ -229,7 +237,7 @@ export function IncomesContent() {
         <DataTableCard
           summary={
             <>
-              พบ {filtered.length} รายการ · ยอดรวม{" "}
+              พบ {filtered.length} รายการ · เงินเข้ารวมตามรายการ{" "}
               <span className="font-bold text-success-strong">
                 {formatCurrency(filteredTotal)}
               </span>
@@ -240,6 +248,7 @@ export function IncomesContent() {
             incomes={pagination.rows}
             onEdit={openEditForm}
             onDelete={setDeleting}
+            onAnalyze={setAnalyzing}
           />
           <TablePagination pagination={pagination} />
         </DataTableCard>
@@ -283,6 +292,8 @@ export function IncomesContent() {
         income={editing}
         onSubmit={handleSubmit}
       />
+
+      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="income" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={retryLoad} />}
 
       <ConfirmDeleteDialog
         open={deleting !== null}

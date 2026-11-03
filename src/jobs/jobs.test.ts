@@ -194,38 +194,10 @@ function makeDeps(
           }),
         };
       }
-      // Snapshot reads add a date window (.or / .gte); every fixture is
-      // inside it, so the stub ignores it.
-      if (table === "expenses") {
-        const order = async () => ({
-          data: config.expenses.map(expenseRow),
-          error: null,
-        });
-        return {
-          select: () => ({ eq: () => ({ or: () => ({ order }) }) }),
-        };
-      }
-      if (table === "incomes") {
-        const order = async () => ({
-          data: config.incomes.map(incomeRow),
-          error: null,
-        });
-        return {
-          select: () => ({ eq: () => ({ gte: () => ({ order }) }) }),
-        };
-      }
-      if (table === "recurring_bills") {
-        return {
-          select: () => ({
-            eq: () => ({
-              order: async () => ({
-                data: config.bills.map(billRow),
-                error: null,
-              }),
-            }),
-          }),
-        };
-      }
+      if (table === "expenses") return { select: () => pageQuery(config.expenses.map(expenseRow)) };
+      if (table === "incomes") return { select: () => pageQuery(config.incomes.map(incomeRow)) };
+      if (table === "recurring_bills") return { select: () => pageQuery(config.bills.map(billRow)) };
+      if (table === "transaction_analysis") return { select: () => pageQuery([]) };
       if (table === "budgets") {
         return {
           select: () => ({
@@ -657,3 +629,11 @@ describe("runPendingReceiptReminder", () => {
     expect(state.log).toHaveLength(0);
   });
 });
+
+function pageQuery(rows: unknown[]) {
+  const q = {
+    eq: () => q, gte: () => q, or: () => q, order: () => q,
+    range: async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null }),
+  };
+  return q;
+}

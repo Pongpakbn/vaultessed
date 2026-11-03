@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Inbox, Plus } from "lucide-react";
+import { Inbox, PiggyBank, Plus } from "lucide-react";
 
 import { BrandMark } from "@/components/layout/brand-mark";
 import { useFinance } from "@/components/providers/finance-provider";
@@ -40,11 +40,24 @@ export function MobileNavigation() {
     <>
       {/* Header */}
       <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b bg-card/95 px-4 backdrop-blur lg:hidden">
-        <Link href="/" className="flex items-center gap-2.5">
+        <Link href="/" aria-label={APP_NAME} className="flex items-center gap-2.5">
           <BrandMark size={32} />
-          <span className="text-sm font-semibold">{APP_NAME}</span>
+          <span className="hidden text-sm font-semibold sm:inline">{APP_NAME}</span>
         </Link>
         <div className="flex items-center gap-2">
+          <Link
+            href="/budgets"
+            aria-current={isActivePath(pathname, "/budgets") ? "page" : undefined}
+            className={cn(
+              "flex min-h-11 items-center gap-1.5 rounded-md px-2 text-xs",
+              isActivePath(pathname, "/budgets")
+                ? "bg-primary-soft text-brand-strong"
+                : "text-muted-foreground hover:bg-accent"
+            )}
+          >
+            <PiggyBank className="size-5" aria-hidden="true" />
+            งบประมาณ
+          </Link>
           <Link
             href={PENDING_HREF}
             prefetch
@@ -55,7 +68,7 @@ export function MobileNavigation() {
             }
             aria-current={inboxActive ? "page" : undefined}
             className={cn(
-              "relative flex size-9 items-center justify-center rounded-full transition-colors",
+              "relative flex size-11 items-center justify-center rounded-full transition-colors",
               inboxActive
                 ? "bg-primary-soft text-brand-strong"
                 : "text-muted-foreground hover:bg-accent"
@@ -73,7 +86,7 @@ export function MobileNavigation() {
           <Link
             href="/settings"
             aria-label="ตั้งค่าโปรไฟล์"
-            className="flex size-9 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
+            className="flex size-11 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
           >
             {profile.displayName.trim().charAt(0) || "U"}
           </Link>

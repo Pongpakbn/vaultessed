@@ -38,6 +38,8 @@ export type { CategoryExpenseSummary } from "@/lib/data/dashboard-core";
 
 /** Everything the dashboard renders, from a single per-table fetch. */
 export type DashboardData = {
+  monthlyGrossExpense?: number;
+  monthlyRefund?: number;
   monthStart: string;
   /** Metric 1 — sum of the month's incomes. */
   monthlyIncome: number;
@@ -109,13 +111,15 @@ export async function getDashboardData(
     monthStart: month,
     monthlyIncome: snapshot.monthlyIncome,
     monthlyExpense: snapshot.monthlyExpense,
+    monthlyGrossExpense: snapshot.monthlyGrossExpense,
+    monthlyRefund: snapshot.monthlyRefund,
     monthlyBalance: snapshot.monthlyBalance,
     categoryExpense: snapshot.categoryExpense,
     incomeFlow: snapshot.incomeFlow,
     expenseFlow: snapshot.expenseFlow,
     pendingExpenses: snapshot.pendingExpenses,
     upcomingBills: snapshot.upcomingBills,
-    budgetSummary: computeBudgetSummaries(budgets, snapshot.expenses, month),
+    budgetSummary: computeBudgetSummaries(budgets, snapshot.expenses, month, snapshot.incomes),
     expenses: snapshot.expenses,
     incomes: snapshot.incomes,
     financialSettings: snapshot.financialSettings,

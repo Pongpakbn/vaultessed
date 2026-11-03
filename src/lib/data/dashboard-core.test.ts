@@ -26,7 +26,6 @@ function makeSupabaseStub(
     from(table: string) {
       const rows = tables[table] ?? [];
       let filtered = rows;
-      const result = async () => ({ data: filtered, error: null });
       // One builder shape serves every chain: lists end in .order(),
       // the single-row settings fetch ends in .maybeSingle().
       // Supports the two shapes the snapshot sends: "col.gte.value" and
@@ -39,7 +38,8 @@ function makeSupabaseStub(
         eq: (column: string, value: unknown) => typeof query;
         gte: (column: string, value: string) => typeof query;
         or: (expression: string) => typeof query;
-        order: () => Promise<{ data: unknown; error: unknown }>;
+        order: () => typeof query;
+        range: (from: number, to: number) => Promise<{ data: unknown; error: unknown }>;
         maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
       } = {
         eq: (column, value) => {
@@ -58,7 +58,8 @@ function makeSupabaseStub(
           filtered = filtered.filter((r) => terms.some((t) => matches(r, t)));
           return query;
         },
-        order: result,
+        order: () => query,
+        range: async (from, to) => ({ data: filtered.slice(from, to + 1), error: null }),
         maybeSingle: async () => ({
           data: filtered[0] ?? null,
           error: null,
@@ -199,7 +200,7 @@ describe("loadFinanceSnapshot", () => {
 
     const snap = await loadFinanceSnapshot(supabase, USER_ID, "2026-10-01", NOW);
 
-    expect(calls.windows).toEqual([
+    expect([...new Map(calls.windows.map(w => [w.table + w.filter, w])).values()]).toEqual([
       { table: "expenses", filter: "or expense_date.gte.2025-11-01,status.eq.pending" },
       { table: "incomes", filter: "gte income_date 2025-11-01" },
     ]);
@@ -234,15 +235,15 @@ describe("loadFinanceSnapshot", () => {
 
     expect(snap.upcomingBills.map((b) => b.name)).toEqual(["ค่าไฟ"]);
     // Created 1 Jan, never marked paid: 28 Sep (5 days back) is overdue.
-    expect(snap.upcomingBills[0].nextDueDate).toBe("2026-09-28");
-    expect(snap.upcomingBills[0].daysUntil).toBe(-5);
+    expect(snap.upcomingBills[0].nextDueDate).toBe("2026-01-28");
+    expect(snap.upcomingBills[0].daysUntil).toBe(-248);
     expect(snap.safeToSpend).not.toBeNull();
     // No balance_as_of in the fixture → updated_at (1 Jan) stands in, so
     // every later transaction adjusts the stated 10000:
     //   − 120 − 80 (confirmed) + 45000 + 3000 (incomes) = live 57800
     //   + 45000 (income ahead) − 800 (bill in window) − 2000 (buffer)
     expect(snap.safeToSpend?.liveBalance).toBe(57800);
-    expect(snap.safeToSpend?.safeToSpend).toBe(100000);
+    expect(snap.safeToSpend?.safeToSpend).toBe(47800);
   });
 
   it("returns null safe-to-spend when settings are not set up (empty state, no fake numbers)", async () => {

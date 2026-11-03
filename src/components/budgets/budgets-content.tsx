@@ -41,6 +41,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   createBudget,
+  getBudgets,
+  copyPreviousMonthBudgets,
   deleteBudget,
   updateBudget,
 } from "@/lib/data/budgets";
@@ -48,7 +50,7 @@ import { CATEGORIES } from "@/lib/constants";
 import { recentMonthOptions } from "@/lib/finance-calc";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
-import { MOCK_USER_ID } from "@/lib/mock-data";
+import { MOCK_USER_ID, mockBudgets } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { Budget, BudgetInput } from "@/types/finance";
 
@@ -72,6 +74,8 @@ export function BudgetsContent() {
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Budget | null>(null);
   const [deleting, setDeleting] = useState<Budget | null>(null);
+  const [copyRows, setCopyRows] = useState<Budget[] | null>(null);
+  const [copyLoading, setCopyLoading] = useState(false);
 
   const months = useMemo(() => recentMonthOptions(), []);
   const monthLabel = formatMonthLabel(monthStart.slice(0, 7));
@@ -83,6 +87,33 @@ export function BudgetsContent() {
 
   const takenCategories = budgets.map((b) => b.category);
   const allCategoriesTaken = takenCategories.length >= CATEGORIES.length;
+  const previousMonth = new Date(Date.UTC(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)) - 2, 1)).toISOString().slice(0, 10);
+
+  async function previewCopy() {
+    if (copyLoading || status !== "ready") return;
+    setCopyLoading(true);
+    try {
+      const source = mode === "mock" ? mockBudgets.filter(b => b.monthStart === previousMonth) : await getBudgets(previousMonth);
+      const missing = source.filter(b => !takenCategories.includes(b.category));
+      if (!missing.length) notify.info(source.length ? "มีงบของหมวดเหล่านี้ในเดือนนี้แล้ว ไม่ต้องคัดลอกเพิ่ม" : "เดือนก่อนไม่มีงบประมาณให้คัดลอก");
+      else setCopyRows(missing);
+    } catch (error) { notify.error(budgetsErrorMessage(error)); }
+    finally { setCopyLoading(false); }
+  }
+
+  async function confirmCopy() {
+    if (!copyRows) return;
+    try {
+      if (mode === "mock") {
+        const next = [...budgets, ...copyRows.filter(b => !takenCategories.includes(b.category)).map(b => ({ ...b, id: newId("budget"), monthStart }))];
+        setBudgets(next); setSummaries(mockBudgetSummaries(monthStart, next));
+        notify.success(`คัดลอกงบ ${copyRows.length} หมวดแล้ว (โหมดตัวอย่าง)`);
+      } else {
+        const inserted = await copyPreviousMonthBudgets(monthStart);
+        notify.success(`คัดลอกงบ ${inserted} หมวดแล้ว โดยไม่ทับงบเดิม`); reload();
+      }
+    } catch (error) { notify.error(budgetsErrorMessage(error)); throw error; }
+  }
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
 
@@ -162,10 +193,10 @@ export function BudgetsContent() {
         title="งบประมาณ"
         description="วงเงินต่อเดือนแยกตามหมวดหมู่ — ยอดใช้ไปคำนวณจากรายจ่ายที่ยืนยันแล้วของเดือนที่เลือก"
         action={
-          <Button onClick={openAddForm} disabled={allCategoriesTaken}>
+          <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={previewCopy} disabled={copyLoading || status !== "ready" || allCategoriesTaken}>{copyLoading ? "กำลังโหลด…" : "คัดลอกจากเดือนก่อน"}</Button><Button onClick={openAddForm} disabled={allCategoriesTaken}>
             <Plus className="size-4" />
             เพิ่มงบประมาณ
-          </Button>
+          </Button></div>
         }
       />
 
@@ -179,6 +210,7 @@ export function BudgetsContent() {
       {/* Month selector */}
       <div className="mb-4 flex justify-end">
         <Select
+          disabled={copyLoading || copyRows !== null}
           value={monthStart}
           onValueChange={(value) => switchMonth(String(value))}
           items={months.map((m) => ({
@@ -272,6 +304,7 @@ export function BudgetsContent() {
 
       {/* The full-category lock applies to ADDING only — editing an
           existing budget must always open. */}
+      <ConfirmDeleteDialog open={copyRows !== null} onOpenChange={open => { if (!open) setCopyRows(null); }} title="คัดลอกงบจากเดือนก่อน" description={`คัดลอก ${copyRows?.length ?? 0} หมวดจาก ${formatMonthLabel(previousMonth.slice(0, 7))} มา ${monthLabel}: ${copyRows?.map(b => `${b.category} ${formatCurrency(b.amount)}`).join(" · ") ?? ""} โดยไม่ทับงบที่ตั้งไว้แล้ว`} confirmLabel="คัดลอกงบ" busyLabel="กำลังคัดลอก…" onConfirm={confirmCopy} />
       <BudgetForm
         key={editing?.id ?? "new"}
         open={formOpen && (!allCategoriesTaken || editing !== null)}

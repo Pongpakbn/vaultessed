@@ -56,6 +56,7 @@ export function IncomeForm({
     income?.incomeType ?? INCOME_TYPES[0]
   );
   const [note, setNote] = useState(income?.note ?? "");
+  const [time, setTime] = useState(() => income?.occurredAt ? new Date(Date.parse(income.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : income ? "" : new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 19));
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -83,6 +84,7 @@ export function IncomeForm({
       await onSubmit({
         amount: amountNumber,
         incomeDate,
+        occurredAt: time ? new Date(`${incomeDate}T${time}+07:00`).toISOString() : null,
         incomeType,
         note: note.trim() || null,
       });
@@ -180,6 +182,7 @@ export function IncomeForm({
             </div>
           </div>
 
+          <div className="space-y-1.5"><Label htmlFor="income-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><Input id="income-time" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} /><p className="text-xs text-muted-foreground">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ไม่ใช้เวลาที่เพิ่มข้อมูลแทนเวลาทำธุรกรรม</p></div>
           <DialogFooter>
             <Button
               type="button"

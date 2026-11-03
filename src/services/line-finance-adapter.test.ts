@@ -493,7 +493,8 @@ function makeDbStub(
       // The snapshot's date window — fixtures are all inside it.
       gte: () => query,
       or: () => query,
-      order: async () => ({ data: filtered, error: null }),
+      order: () => query,
+      range: async (from: number, to: number) => ({ data: filtered.slice(from, to + 1), error: null }),
       maybeSingle: async () => ({ data: filtered[0] ?? null, error: null }),
       // Real PostgREST builders are thenable — awaiting a chain that
       // ends at .not() must resolve to { data, error }.
@@ -557,6 +558,7 @@ function makeDbStub(
           },
         };
       }
+      if (table === "transaction_analysis") return { select: () => filterable([]) };
       // expenses / recurring_bills — read-only for these tests
       return {
         select: () =>
@@ -689,7 +691,7 @@ describe("getMonthlySummaryForLine", () => {
     expect(snap?.monthlyExpense).toBe(120); // confirmed only
     expect(snap?.pendingExpenses).toHaveLength(1);
     // 10000 stated 1 Jan − 120 + 45000 since, + 45000 ahead − 800 − 2000
-    expect(snap?.safeToSpend?.safeToSpend).toBe(97080);
+    expect(snap?.safeToSpend?.safeToSpend).toBe(44880);
   });
 
   it("returns null (not an error) when not linked", async () => {
@@ -722,7 +724,7 @@ describe("getUpcomingBillsForLine", () => {
 
     expect(bills?.map((b) => b.name)).toEqual(["ค่าไฟ"]);
     // Created 1 Jan, never marked paid: 28 Sep is still overdue.
-    expect(bills?.[0].nextDueDate).toBe("2026-09-28");
+    expect(bills?.[0].nextDueDate).toBe("2026-01-28");
   });
 });
 

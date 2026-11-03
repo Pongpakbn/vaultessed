@@ -73,6 +73,8 @@ export type ExpenseRow = {
   ai_confidence: number | string | null;
   created_at: string;
   updated_at: string;
+  statement_origin?: Expense["statementOrigin"];
+  occurred_at?: string | null;
 };
 
 /** Insert/update payload (subset of columns). */
@@ -88,6 +90,7 @@ export type ExpensePayload = {
   note?: string | null;
   ai_confidence?: number | null;
   receipt_hash?: string | null;
+  occurred_at?: string | null;
 };
 
 export function mapRow(row: ExpenseRow): Expense {
@@ -100,6 +103,8 @@ export function mapRow(row: ExpenseRow): Expense {
     category: row.category,
     paymentMethod: row.payment_method,
     source: row.source,
+    ...(row.statement_origin ? { statementOrigin: row.statement_origin } : {}),
+    ...(row.occurred_at ? { occurredAt: row.occurred_at } : {}),
     status: row.status,
     note: row.note,
     aiConfidence:
@@ -118,6 +123,7 @@ const VALID_SOURCES: readonly ExpenseSource[] = [
   "line_text",
   "line_receipt",
   "import_csv",
+  "import_scb",
 ];
 const VALID_STATUSES: readonly ExpenseStatus[] = [
   "pending",
@@ -207,6 +213,10 @@ export function assertValidExpenseInput(
 
 /** Wraps a PostgREST error as a database (or not-found) ExpensesError. */
 export function toExpensesError(error: unknown): ExpensesError {
+  const message = (error as { message?: string } | null)?.message ?? "";
+  if (/linked_transfer/.test(message)) return new ExpensesError("invalid_input", "รายการนี้เชื่อมเป็นเงินโอนอยู่ กรุณายกเลิกการเชื่อมก่อนเปลี่ยนยอด วันที่ หรือสถานะ");
+  if (/linked_refunds|transaction_annotations_refund_expense_id_fkey/.test(message)) return new ExpensesError("invalid_input", "รายการนี้มีเงินคืนที่เชื่อมอยู่ กรุณาตรวจหรือยกเลิกการเชื่อมก่อนเปลี่ยนยอด วันที่ สถานะ หรือลบรายการ");
+  if (/invalid_occurrence_time/.test(message)) return new ExpensesError("invalid_input", "เวลาเกิดรายการต้องตรงกับวันที่รายการในประเทศไทย");
   const code = (error as { code?: string } | null)?.code;
   if (code === "PGRST116") {
     return new ExpensesError(
@@ -250,6 +260,7 @@ export async function insertExpenseRow(
       status: input.status,
       note: input.note,
       ai_confidence: input.aiConfidence ?? null,
+      ...(input.occurredAt !== undefined ? { occurred_at: input.occurredAt } : {}),
       ...(options.receiptHash ? { receipt_hash: options.receiptHash } : {}),
     })
     .select("*")

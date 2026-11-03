@@ -118,17 +118,23 @@ function StatCard({
 export function SummaryCards({
   monthIncome,
   monthExpense,
+  monthGrossExpense,
+  monthRefund = 0,
   monthBalance,
   incomeFlow,
   expenseFlow,
+  periodLabel,
   mock = false,
   loading = false,
 }: {
   monthIncome: number;
   monthExpense: number;
+  monthGrossExpense?: number;
+  monthRefund?: number;
   monthBalance: number;
   incomeFlow: MonthFlow | null;
   expenseFlow: MonthFlow | null;
+  periodLabel?: string;
   mock?: boolean;
   loading?: boolean;
 }) {
@@ -145,7 +151,7 @@ export function SummaryCards({
         loading={loading}
       />
       <StatCard
-        label="รายรับเดือนนี้"
+        label={periodLabel ? `รายรับ · ${periodLabel}` : "รายรับเดือนนี้"}
         amount={monthIncome}
         subtitle={<MonthChange flow={incomeFlow} goodWhen="up" />}
         icon="/icons/money.webp"
@@ -153,9 +159,9 @@ export function SummaryCards({
         loading={loading}
       />
       <StatCard
-        label="รายจ่ายเดือนนี้"
+        label={monthRefund > 0 ? `รายจ่ายสุทธิ${periodLabel ? ` · ${periodLabel}` : "เดือนนี้"}` : periodLabel ? `รายจ่าย · ${periodLabel}` : "รายจ่ายเดือนนี้"}
         amount={monthExpense}
-        subtitle={<MonthChange flow={expenseFlow} goodWhen="down" />}
+        subtitle={monthRefund > 0 ? `จ่ายจริง ${formatCurrency(monthGrossExpense ?? monthExpense + monthRefund)} − เงินคืน ${formatCurrency(monthRefund)}` : <MonthChange flow={expenseFlow} goodWhen="down" />}
         icon="/icons/money-wings.webp"
         mock={mock}
         loading={loading}

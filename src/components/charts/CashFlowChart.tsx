@@ -42,12 +42,14 @@ export function CashFlowChart({
   data,
   anchored,
   className,
+  periodLabel,
 }: {
   data: CashFlowPoint[];
   /** True when the walk starts from the real (live) balance; false =
    *  it starts from 0 on the 1st and shows only this month's net flow. */
   anchored: boolean;
   className?: string;
+  periodLabel?: string;
 }) {
   const hasData = data.length > 0;
   const latest = data[data.length - 1];
@@ -56,12 +58,13 @@ export function CashFlowChart({
     <Card className={cn("h-full", className)}>
       <CardHeader>
         <CardTitle>
-          {anchored ? "กระแสเงินสด (ยอดคงเหลือปลายวัน)" : "กระแสเงินสดสะสมเดือนนี้"}
+          {anchored ? "กระแสเงินสด (ยอดคงเหลือปลายวัน)" : "กระแสเงินสดสุทธิสะสม"}
+          {periodLabel ? ` · ${periodLabel}` : ""}
         </CardTitle>
         <CardDescription>
           {anchored
             ? "วางเมาส์เพื่อดูยอดต้นวัน รายรับ รายจ่าย และยอดคงเหลือของแต่ละวัน"
-            : "เริ่มจาก 0 ณ วันที่ 1 · ตั้งยอดเงินที่ ตั้งค่า → การเงิน เพื่อดูยอดคงเหลือจริง"}
+            : "เริ่มจาก 0 ณ วันที่ 1 ของเดือนที่แสดง · รายรับ − รายจ่าย ไม่ใช่ยอดเงินในบัญชี"}
           {latest ? ` · ล่าสุด ${formatCurrency(latest.endBalance)}` : ""}
         </CardDescription>
       </CardHeader>
@@ -70,7 +73,7 @@ export function CashFlowChart({
           <>
             <div
               role="img"
-              aria-label={`กราฟพื้นที่แสดงยอดเงินคงเหลือปลายวัน ปัจจุบัน ${formatCurrency(
+              aria-label={`กราฟพื้นที่แสดง${anchored ? "ยอดเงินคงเหลือปลายวัน" : "กระแสเงินสดสุทธิสะสม"}${periodLabel ? ` เดือน${periodLabel}` : ""} ล่าสุด ${formatCurrency(
                 latest.endBalance
               )}`}
             >
@@ -141,7 +144,7 @@ export function CashFlowChart({
                   <Line
                     type="monotone"
                     dataKey="income"
-                    name="รายรับ"
+                    name="เงินเข้า (รวมเงินคืน)"
                     stroke="transparent"
                     strokeWidth={0}
                     dot={false}

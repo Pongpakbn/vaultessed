@@ -10,6 +10,10 @@
 // readable Thai error; successes show a brief confirmation toast.
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
+import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
+import { expenseCategory } from "@/lib/transaction-analysis";
+import { isStatementRecord } from "@/lib/statement-record";
 import { Download, Plus, Receipt, SearchX } from "lucide-react";
 
 import { ExpenseFilters } from "@/components/expenses/expense-filters";
@@ -32,7 +36,7 @@ import {
   useExpensesSource,
 } from "@/hooks/use-expenses-source";
 import { usePagination } from "@/hooks/use-pagination";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createExpense,
@@ -83,6 +87,7 @@ export function ExpensesContent({
 
   const [formOpen, setFormOpen] = useState(initialAddOpen);
   const [editing, setEditing] = useState<Expense | null>(null);
+  const [analyzing, setAnalyzing] = useState<Expense | null>(null);
   const [deleting, setDeleting] = useState<Expense | null>(null);
 
   const hasActiveFilters =
@@ -99,7 +104,7 @@ export function ExpensesContent({
       expenses.filter(
         (expense) =>
           expenseInScope(expense, scope) &&
-          (category === "all" || expense.category === category) &&
+          (category === "all" || expenseCategory(expense) === category) &&
           (statusFilter === "all" || expense.status === statusFilter) &&
           (!query ||
             (expense.merchantName ?? "").toLowerCase().includes(query))
@@ -138,6 +143,7 @@ export function ExpensesContent({
   }
 
   function openEditForm(expense: Expense) {
+    if (isStatementRecord(expense)) return;
     setEditing(expense);
     setFormOpen(true);
   }
@@ -168,7 +174,7 @@ export function ExpensesContent({
         const updated = await updateExpense(editing.id, values);
         if (updated) {
           setExpenses((prev) =>
-            prev.map((e) => (e.id === updated.id ? updated : e))
+            prev.map((e) => (e.id === updated.id ? { ...updated, analysis: e.analysis } : e))
           );
         }
         notify.success("บันทึกการแก้ไขเรียบร้อย");
@@ -213,6 +219,8 @@ export function ExpensesContent({
         description="ดู เพิ่ม และแก้ไขรายการรายจ่ายทั้งหมด"
         action={
           <div className="flex flex-wrap gap-2">
+            <Link href="/accounts" className={buttonVariants({ variant: "outline" })}>บัญชีและเงินโอน</Link>
+            <Link href="/statements" className={buttonVariants({ variant: "outline" })}>นำเข้า Statement</Link>
             <Button
               variant="outline"
               onClick={exportCsv}
@@ -263,7 +271,7 @@ export function ExpensesContent({
         <DataTableCard
           summary={
             <>
-              พบ {filtered.length} รายการ · ยอดรวม (
+              พบ {filtered.length} รายการ · เงินออกรวมตามรายการ (
               {getStatusLabel(listTotal.status)}){" "}
               <span className="font-medium text-foreground">
                 {formatCurrency(listTotal.total)}
@@ -275,6 +283,7 @@ export function ExpensesContent({
             expenses={pagination.rows}
             onEdit={openEditForm}
             onDelete={setDeleting}
+            onAnalyze={setAnalyzing}
           />
           <TablePagination pagination={pagination} />
         </DataTableCard>
@@ -318,6 +327,8 @@ export function ExpensesContent({
         expense={editing}
         onSubmit={handleSubmit}
       />
+
+      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={retryLoad} />}
 
       <ConfirmDeleteDialog
         open={deleting !== null}

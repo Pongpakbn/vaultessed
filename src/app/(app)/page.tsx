@@ -2,9 +2,8 @@
 
 // Dashboard — 100% real data for the signed-in user via
 // @/lib/data/dashboard (one fetch per table, RLS-scoped). A month
-// selector drives this month's metrics (income, expense, balance,
-// category share, budget summary); the daily-trend and cash-flow
-// charts describe the CURRENT month by nature. While a source runs on
+// selector drives monthly reports, including daily trend and cash flow.
+// Safe to Spend and upcoming bills describe today. While a source runs on
 // the demo dataset (no credentials / dev fallback) the banner says so
 // — real and mock are never silently blended.
 
@@ -18,12 +17,11 @@ import { SafeToSpendCard } from "@/components/dashboard/safe-to-spend-card";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
 import { UpcomingBills } from "@/components/dashboard/upcoming-bills";
 import { PageHeader } from "@/components/layout/page-header";
-import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
+import { BillPaymentDialog } from "@/components/bills/bill-payment-dialog";
 import {
   CAN_FALLBACK_TO_DASHBOARD_MOCK,
   useDashboardSource,
 } from "@/hooks/use-dashboard-source";
-import { expensesErrorMessage } from "@/hooks/use-expenses-source";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -34,21 +32,19 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  isRecurringBillsError,
-  payRecurringBill,
-} from "@/lib/data/recurring-bills";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   cashFlowSeries,
   type UpcomingBill,
   dailyExpenseSeries,
   monthlySeries,
+  monthKeyOf,
+  reportDateForMonth,
   monthOpeningBalance,
   recentExpensesInMonth,
   recentMonthOptions,
 } from "@/lib/finance-calc";
-import { formatCurrency, formatDate, formatMonthLabel } from "@/lib/format";
+import { formatDate, formatMonthLabel } from "@/lib/format";
 import { PENDING_HREF } from "@/lib/navigation";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
@@ -107,11 +103,12 @@ function WidgetSkeleton({ className }: { className?: string }) {
 
 /** Slim note shown instead of a chart whose data is not there yet —
  *  an honest hint beats an empty plot area. */
-function SparseChartNote({ className, text }: { className?: string; text: string }) {
+function SparseChartNote({ className, text, action }: { className?: string; text: string; action?: React.ReactNode }) {
   return (
     <Card className={cn("flex items-center justify-center", className)}>
       <CardContent className="px-6 py-8 text-center">
         <p className="text-sm text-muted-foreground">{text}</p>
+        {action ? <div className="mt-3">{action}</div> : null}
       </CardContent>
     </Card>
   );
@@ -146,24 +143,29 @@ export default function DashboardPage() {
     [data?.expenses, monthStart]
   );
 
-  // Current-month chart series (independent of the month selector —
-  // they describe "this month" by nature).
+  // Historical reports include the whole month; current reports stop today.
+  const isCurrentMonth = monthStart.slice(0, 7) === monthKeyOf(now);
+  const reportDate = useMemo(
+    () => reportDateForMonth(monthStart, now),
+    [monthStart, now]
+  );
+  const monthLabel = formatMonthLabel(monthStart.slice(0, 7));
   const dailyData = useMemo(
-    () => dailyExpenseSeries(data?.expenses ?? [], now),
-    [data?.expenses, now]
+    () => dailyExpenseSeries(data?.expenses ?? [], reportDate),
+    [data?.expenses, reportDate]
   );
   // Anchored to the live balance when Safe to Spend is set up, so the
   // last point is the real balance; otherwise the month starts at 0.
-  const liveBalance = data?.safeToSpend?.liveBalance ?? null;
+  const liveBalance = isCurrentMonth && !data?.safeToSpend?.balanceReviewCount ? data?.safeToSpend?.liveBalance ?? null : null;
   const cashFlowData = useMemo(() => {
     const incomes = data?.incomes ?? [];
     const expenses = data?.expenses ?? [];
     const opening =
       liveBalance === null
         ? 0
-        : monthOpeningBalance(liveBalance, incomes, expenses, now);
-    return cashFlowSeries(opening, incomes, expenses, now);
-  }, [data?.incomes, data?.expenses, liveBalance, now]);
+        : monthOpeningBalance(liveBalance, incomes, expenses, reportDate);
+    return cashFlowSeries(opening, incomes, expenses, reportDate);
+  }, [data?.incomes, data?.expenses, liveBalance, reportDate]);
   const monthlyData = useMemo(
     () => monthlySeries(data?.incomes ?? [], data?.expenses ?? []),
     [data?.incomes, data?.expenses]
@@ -187,7 +189,7 @@ export default function DashboardPage() {
               label: formatMonthLabel(m.slice(0, 7)),
             }))}
           >
-            <SelectTrigger className="w-36" aria-label="เลือกเดือน">
+            <SelectTrigger className="w-36" aria-label="เลือกเดือนสำหรับรายงาน">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -242,186 +244,148 @@ export default function DashboardPage() {
         </div>
       ) : null}
 
-      <div className="space-y-6">
-        {/* The review queue lives on /pending; the dashboard only says
-            when it has something in it. */}
-        {!loading && pendingCount > 0 ? (
-          <div className="flex flex-col gap-3 rounded-xl bg-warning-soft px-4 py-3 text-warning-strong ring-1 ring-current/20 ring-inset sm:flex-row sm:items-center sm:justify-between">
-            <p className="flex items-start gap-3">
-              <Inbox className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
-              <span>
-                <span className="block font-medium">
-                  มี {pendingCount} รายการรอตรวจสอบ
+      {status !== "error" ? (
+        <div className="space-y-6">
+          {/* The review queue lives on /pending; the dashboard only says
+              when it has something in it. */}
+          {!loading && pendingCount > 0 ? (
+            <div className="flex flex-col gap-3 rounded-xl bg-warning-soft px-4 py-3 text-warning-strong ring-1 ring-current/20 ring-inset sm:flex-row sm:items-center sm:justify-between">
+              <p className="flex items-start gap-3">
+                <Inbox className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="block font-medium">
+                    มี {pendingCount} รายการรอตรวจสอบ
+                  </span>
+                  <span className="block text-xs">
+                    ยังไม่นับในยอดรายจ่ายจนกว่าจะยืนยัน
+                  </span>
                 </span>
-                <span className="block text-xs">
-                  ยังไม่นับในยอดรายจ่ายจนกว่าจะยืนยัน
-                </span>
-              </span>
-            </p>
-            <Link
-              href={PENDING_HREF}
-              prefetch
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0 self-start sm:self-auto")}
-            >
-              ตรวจสอบรายการ
-              <ArrowRight className="size-4" />
-            </Link>
+              </p>
+              <Link
+                href={PENDING_HREF}
+                prefetch
+                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "shrink-0 self-start sm:self-auto")}
+              >
+                ตรวจสอบรายการ
+                <ArrowRight className="size-4" />
+              </Link>
+            </div>
+          ) : null}
+
+          <section aria-labelledby="live-summary-title" className="space-y-4">
+            <h2 id="live-summary-title" className="text-h6">
+              สถานะ ณ วันนี้ · {formatDate(now)}
+            </h2>
+            <SafeToSpendCard result={data?.safeToSpend ?? null} calculatedAt={now} loading={loading} />
+            {loading ? <WidgetSkeleton /> : (
+              <UpcomingBills bills={data?.upcomingBills ?? []} onPay={mode === "real" ? setPayingBill : undefined} />
+            )}
+          </section>
+
+          <h2 className="text-h6">รายงานเดือน{monthLabel}</h2>
+          <SummaryCards
+            monthIncome={data?.monthlyIncome ?? 0}
+            monthExpense={data?.monthlyExpense ?? 0}
+            monthGrossExpense={data?.monthlyGrossExpense}
+            monthRefund={data?.monthlyRefund}
+            monthBalance={data?.monthlyBalance ?? 0}
+            incomeFlow={data?.incomeFlow ?? null}
+            expenseFlow={data?.expenseFlow ?? null}
+            periodLabel={monthLabel}
+            mock={mockTag}
+            loading={loading}
+          />
+          {loading ? <WidgetSkeleton /> : <RecentExpenses expenses={recentExpenses} />}
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
+            {/* Row 2 — monthly comparison + category share */}
+            {loading ? (
+              <WidgetSkeleton className="md:col-span-2 lg:col-span-8" />
+            ) : monthlyData.length < 2 ? (
+              <SparseChartNote
+                className="md:col-span-2 lg:col-span-8"
+                text="กราฟเปรียบเทียบรายเดือนจะเริ่มแสดงเมื่อมีข้อมูลตั้งแต่ 2 เดือนขึ้นไป"
+              />
+            ) : (
+              <MonthlyIncomeExpenseChart
+                data={monthlyData}
+                className="md:col-span-2 lg:col-span-8"
+              />
+            )}
+            {loading ? (
+              <WidgetSkeleton className="md:col-span-2 lg:col-span-4" />
+            ) : (data?.categoryExpense ?? []).length === 0 ? (
+              <SparseChartNote
+                className="md:col-span-2 lg:col-span-4"
+                text="ยังไม่มีค่าใช้จ่ายในหมวดไหนเลยในเดือนนี้"
+              />
+            ) : (
+              <ExpenseByCategoryChart
+                data={(data?.categoryExpense ?? []).map(
+                  ({ category, total }) => ({ category, amount: total })
+                )}
+                className="md:col-span-2 lg:col-span-4"
+              />
+            )}
+
+            {/* Daily trend (selected month), full width */}
+            {loading ? (
+              <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
+            ) : dailyData.every((point) => point.amount === 0) ? (
+              <SparseChartNote
+                className="md:col-span-2 lg:col-span-12"
+                text="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้ — เริ่มบันทึกแล้วกราฟจะขึ้นที่นี่"
+              />
+            ) : (
+              <DailyExpenseTrendChart
+                data={dailyData}
+                periodLabel={monthLabel}
+                className="md:col-span-2 lg:col-span-12"
+              />
+            )}
+
+            {/* Cash flow (selected month), full width */}
+            {loading ? (
+              <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
+            ) : cashFlowData.length === 0 ? (
+              <SparseChartNote
+                className="md:col-span-2 lg:col-span-12"
+                text="ยังไม่มีรายรับหรือรายจ่ายที่ยืนยันแล้วในเดือนนี้ — กราฟกระแสเงินสดจะขึ้นเองเมื่อเริ่มบันทึก"
+              />
+            ) : (
+              <CashFlowChart
+                data={cashFlowData}
+                periodLabel={monthLabel}
+                anchored={liveBalance !== null}
+                className="md:col-span-2 lg:col-span-12"
+              />
+            )}
+
+            {/* Row 6 — budget summary for the selected month */}
+            {loading ? (
+              <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
+            ) : (data?.budgetSummary ?? []).length === 0 ? (
+              <SparseChartNote
+                className="md:col-span-2 lg:col-span-12"
+                text="ยังไม่ได้ตั้งงบประมาณสำหรับเดือนนี้"
+                action={<Link href="/budgets" className={buttonVariants({ variant: "outline", size: "sm" })}>ตั้งงบประมาณ</Link>}
+              />
+            ) : (
+              <BudgetUsageChart
+                data={(data?.budgetSummary ?? []).map((summary) => ({
+                  category: summary.category,
+                  budget: summary.budgetAmount,
+                  used: summary.spentAmount,
+                }))}
+                className="md:col-span-2 lg:col-span-12"
+              />
+            )}
           </div>
-        ) : null}
-
-        {/* Row 0 — month metrics. Numbers first; the safe-to-spend
-            setup nudge follows and stays out of the way. */}
-        <SummaryCards
-          monthIncome={data?.monthlyIncome ?? 0}
-          monthExpense={data?.monthlyExpense ?? 0}
-          monthBalance={data?.monthlyBalance ?? 0}
-          incomeFlow={data?.incomeFlow ?? null}
-          expenseFlow={data?.expenseFlow ?? null}
-          mock={mockTag}
-          loading={loading}
-        />
-
-        {/* Row 1 — safe to spend (pre-computed in the data layer).
-            Unconfigured, it renders a slim invitation line. */}
-        <SafeToSpendCard
-          result={data?.safeToSpend ?? null}
-          calculatedAt={now}
-          loading={loading}
-        />
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
-          {/* Row 2 — monthly comparison + category share */}
-          {loading ? (
-            <WidgetSkeleton className="md:col-span-2 lg:col-span-8" />
-          ) : monthlyData.length < 2 ? (
-            <SparseChartNote
-              className="md:col-span-2 lg:col-span-8"
-              text="กราฟเปรียบเทียบรายเดือนจะเริ่มแสดงเมื่อมีข้อมูลตั้งแต่ 2 เดือนขึ้นไป"
-            />
-          ) : (
-            <MonthlyIncomeExpenseChart
-              data={monthlyData}
-              className="md:col-span-2 lg:col-span-8"
-            />
-          )}
-          {loading ? (
-            <WidgetSkeleton className="md:col-span-2 lg:col-span-4" />
-          ) : (data?.categoryExpense ?? []).length === 0 ? (
-            <SparseChartNote
-              className="md:col-span-2 lg:col-span-4"
-              text="ยังไม่มีค่าใช้จ่ายในหมวดไหนเลยในเดือนนี้"
-            />
-          ) : (
-            <ExpenseByCategoryChart
-              data={(data?.categoryExpense ?? []).map(
-                ({ category, total }) => ({ category, amount: total })
-              )}
-              className="md:col-span-2 lg:col-span-4"
-            />
-          )}
-
-          {/* Row 3 — daily trend (current month), full width */}
-          {loading ? (
-            <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
-          ) : dailyData.every((point) => point.amount === 0) ? (
-            <SparseChartNote
-              className="md:col-span-2 lg:col-span-12"
-              text="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้ — เริ่มบันทึกแล้วกราฟจะขึ้นที่นี่"
-            />
-          ) : (
-            <DailyExpenseTrendChart
-              data={dailyData}
-              className="md:col-span-2 lg:col-span-12"
-            />
-          )}
-
-          {/* Row 4 — recent expenses + upcoming bills */}
-          {loading ? (
-            <WidgetSkeleton className="lg:col-span-6" />
-          ) : (
-            <RecentExpenses
-              expenses={recentExpenses}
-              className="lg:col-span-6"
-            />
-          )}
-          {loading ? (
-            <WidgetSkeleton className="lg:col-span-6" />
-          ) : (
-            <UpcomingBills
-              bills={data?.upcomingBills ?? []}
-              onPay={mode === "real" ? setPayingBill : undefined}
-              className="lg:col-span-6"
-            />
-          )}
-
-          {/* Row 5 — cash flow (current month), full width */}
-          {loading ? (
-            <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
-          ) : cashFlowData.length === 0 ? (
-            <SparseChartNote
-              className="md:col-span-2 lg:col-span-12"
-              text="ยังไม่มีรายรับหรือรายจ่ายที่ยืนยันแล้วในเดือนนี้ — กราฟกระแสเงินสดจะขึ้นเองเมื่อเริ่มบันทึก"
-            />
-          ) : (
-            <CashFlowChart
-              data={cashFlowData}
-              anchored={liveBalance !== null}
-              className="md:col-span-2 lg:col-span-12"
-            />
-          )}
-
-          {/* Row 6 — budget summary for the selected month */}
-          {loading ? (
-            <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
-          ) : (data?.budgetSummary ?? []).length === 0 ? (
-            <SparseChartNote
-              className="md:col-span-2 lg:col-span-12"
-              text="ยังไม่ได้ตั้งงบประมาณสำหรับเดือนนี้ — ตั้งได้ที่หน้างบประมาณ"
-            />
-          ) : (
-            <BudgetUsageChart
-              data={(data?.budgetSummary ?? []).map((summary) => ({
-                category: summary.category,
-                budget: summary.budgetAmount,
-                used: summary.spentAmount,
-              }))}
-              className="md:col-span-2 lg:col-span-12"
-            />
-          )}
         </div>
-      </div>
-      {/* Paying records a confirmed expense dated today and marks the
-          occurrence paid; the full reload then shows the lower balance
-          and the bill's next due date. */}
-      <ConfirmDeleteDialog
-        open={payingBill !== null}
-        onOpenChange={(next) => {
-          if (!next) setPayingBill(null);
-        }}
-        title="บันทึกว่าจ่ายบิลแล้ว"
-        description={
-          payingBill
-            ? `บันทึกการจ่าย "${payingBill.name}" งวดวันที่ ${formatDate(
-                payingBill.nextDueDate
-              )} จำนวน ${formatCurrency(payingBill.amount)} เป็นรายจ่ายของวันนี้ แล้วบิลงวดนี้จะไม่ถูกนับเป็นบิลที่กำลังจะถึงอีก`
-            : ""
-        }
-        confirmLabel="บันทึกว่าจ่ายแล้ว"
-        busyLabel="กำลังบันทึก…"
-        onConfirm={async () => {
-          if (!payingBill) return;
-          try {
-            await payRecurringBill(payingBill.id, payingBill.nextDueDate);
-          } catch (error) {
-            notify.error(
-              isRecurringBillsError(error) ? error.message : expensesErrorMessage(error)
-            );
-            throw error; // keep the dialog open
-          }
-          notify.success(`บันทึกจ่าย "${payingBill.name}" แล้ว`);
-          retryLoad();
-        }}
-      />
+      ) : null}
+      {payingBill ? <BillPaymentDialog key={payingBill.id + payingBill.nextDueDate}
+        bill={payingBill} dueDate={payingBill.nextDueDate} demo={mode === "mock"}
+        onClose={() => setPayingBill(null)} onSaved={() => { notify.success("บันทึกจ่ายแล้ว"); retryLoad(); }} /> : null}
     </>
   );
 }

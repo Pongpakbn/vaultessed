@@ -11,6 +11,9 @@ function directive(csp: string, name: string): string {
 const SUPABASE = "https://pbgsukwzcnahgayedylw.supabase.co";
 
 describe("buildCsp", () => {
+  it("allows local PDF workers without allowing blob or external workers", () => {
+    expect(directive(buildCsp({ nonce: "n", supabaseUrl: null, isDev: false }), "worker-src")).toBe("worker-src 'self'");
+  });
   it("lets the browser reach Supabase over https and realtime wss", () => {
     const csp = buildCsp({ nonce: "n", supabaseUrl: SUPABASE, isDev: false });
     expect(directive(csp, "connect-src")).toBe(

@@ -936,7 +936,9 @@ export function summaryMessage(snap: FinanceSnapshot, appUrl?: string): LineMess
     rows.push(flexDivider(), flexRow("รอตรวจสอบ", `${snap.pendingExpenses.length} รายการ`, FLEX.amber));
   }
 
-  if (snap.safeToSpend) {
+  if (snap.safeToSpend?.balanceReviewCount) {
+    rows.push(flexDivider(), flexNote(`มี ${snap.safeToSpend.balanceReviewCount} รายการต้องตรวจจุดตัดยอดบนเว็บ ก่อนแสดงยอดใช้ได้`));
+  } else if (snap.safeToSpend) {
     const status =
       snap.safeToSpend.status === "safe"
         ? "ปลอดภัย"

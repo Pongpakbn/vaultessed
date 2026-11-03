@@ -1,0 +1,31 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/hooks/use-dashboard-source", () => ({
+  CAN_FALLBACK_TO_DASHBOARD_MOCK: false,
+  useDashboardSource: () => ({
+    mode: "real",
+    status: "error",
+    monthStart: "2026-09-01",
+    data: null,
+    loadError: "เชื่อมต่อไม่สำเร็จ",
+    switchMonth: vi.fn(),
+    retryLoad: vi.fn(),
+    switchToMock: vi.fn(),
+    switchToReal: vi.fn(),
+  }),
+}));
+
+import DashboardPage from "@/app/(app)/page";
+
+describe("dashboard load failure", () => {
+  it("offers retry without reporting zero money or requesting financial setup", () => {
+    const html = renderToStaticMarkup(createElement(DashboardPage));
+    expect(html).toContain("โหลดข้อมูลแดชบอร์ดไม่สำเร็จ");
+    expect(html).toContain("ลองใหม่");
+    expect(html).not.toContain("฿0.00");
+    expect(html).not.toContain("ยังไม่ได้ตั้งค่าข้อมูลการเงิน");
+    expect(html).not.toContain("ยังไม่มีรายจ่าย");
+  });
+});

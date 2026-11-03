@@ -1,0 +1,186 @@
+"use client";
+
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
+import { FileLock2, Upload } from "lucide-react";
+import { useAuth } from "@/components/providers/auth-provider";
+import { PageHeader } from "@/components/layout/page-header";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SignedAmount } from "@/components/shared/signed-amount";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { TablePagination } from "@/components/shared/table-pagination";
+import { usePagination } from "@/hooks/use-pagination";
+import { importStatementRows, type ImportableStatementRow } from "@/lib/data/statement-import";
+import { formatCurrency, formatDate } from "@/lib/format";
+import { MAX_STATEMENT_BYTES, readStatementPdf, StatementPasswordError } from "@/lib/statements/read-pdf";
+import type { StatementPreview } from "@/lib/statements/scb";
+
+type ReviewRow = Readonly<ImportableStatementRow> & { selected: boolean; outcome?: "saved" | "duplicate" };
+type Preview = StatementPreview & { fingerprint: string };
+
+export function StatementImport() {
+  const { user, ready } = useAuth();
+  const [file, setFile] = useState<File | null>(null);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState(false);
+  const [error, setError] = useState("");
+  const [reading, setReading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [progress, setProgress] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [rows, setRows] = useState<ReviewRow[]>([]);
+  const [confirmed, setConfirmed] = useState(false);
+  const controller = useRef<AbortController | null>(null);
+  const busyRef = useRef(false);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const reviewRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => () => { controller.current?.abort(); }, []);
+  const pagination = usePagination(rows, preview?.fingerprint ?? "");
+  const selected = rows.filter(r => r.selected && !r.outcome);
+  const saved = rows.filter(r => r.outcome === "saved").length;
+  const duplicates = rows.filter(r => r.outcome === "duplicate").length;
+  const canImport = preview?.validation?.canImport ?? false;
+  const eligible = canImport ? rows.filter(r => r.direction !== "unknown" && !r.outcome) : [];
+
+  function selectRow(key: string, selected: boolean) {
+    setConfirmed(false);
+    setRows(current => current.map(r => r.key === key && !r.outcome && r.direction !== "unknown" ? { ...r, selected } : r));
+  }
+
+  async function read(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!file || busyRef.current) return;
+    if (file.size > MAX_STATEMENT_BYTES) { setError("ไฟล์ใหญ่เกิน 20 MB"); return; }
+    busyRef.current = true;
+    setReading(true); setError(""); setPasswordError(false); setPreview(null); setRows([]); setConfirmed(false);
+    setProgress("กำลังเปิด PDF…");
+    const abort = new AbortController();
+    controller.current = abort;
+    const submittedPassword = password;
+    setPassword(""); setShowPassword(false);
+    try {
+      const result = await readStatementPdf(file, submittedPassword, abort.signal, (n, total) => setProgress(`อ่านหน้า ${n} จาก ${total}`));
+      if (abort.signal.aborted) return;
+      setPreview(result);
+      setRows(result.rows.map(r => ({ ...r, selected: false, category: "อื่น ๆ" })));
+      setProgress(`อ่านแล้ว ${result.pages} หน้า พบ ${result.rows.length} รายการ`);
+      requestAnimationFrame(() => reviewRef.current?.focus());
+    } catch (cause) {
+      if (abort.signal.aborted) { setProgress("ยกเลิกการอ่านแล้ว"); return; }
+      const locked = cause instanceof StatementPasswordError;
+      setPasswordError(locked);
+      setError(locked ? cause.message : cause instanceof Error && !/PDF|Worker|fetch|Font/i.test(cause.message) ? cause.message : "อ่าน PDF ไม่สำเร็จ ไฟล์อาจเสียหายหรือไม่รองรับ กรุณาตรวจสอบแล้วลองใหม่");
+      setProgress("");
+      if (locked) requestAnimationFrame(() => passwordRef.current?.focus());
+    } finally {
+      busyRef.current = false; setReading(false); controller.current = null;
+    }
+  }
+
+  async function save() {
+    if (!preview || !canImport || !user || !confirmed || busyRef.current || selected.length === 0) return;
+    busyRef.current = true; setSaving(true); setError("");
+    try {
+      await importStatementRows(preview.fingerprint, selected, (key, outcome) => {
+        setRows(current => current.map(r => r.key === key ? { ...r, outcome, selected: false } : r));
+      });
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); }
+    finally { busyRef.current = false; setSaving(false); setConfirmed(false); }
+  }
+
+  return (
+    <>
+      <PageHeader title="นำเข้า SCB Statement" description="เลือก PDF จาก SCB EASY กรอกรหัสเปิดไฟล์ แล้วตรวจสอบรายการก่อนบันทึก" />
+      <div className="space-y-6">
+        <Card>
+          <CardHeader><CardTitle className="flex items-center gap-2"><FileLock2 className="size-5" aria-hidden="true" /> เปิด Statement</CardTitle></CardHeader>
+          <CardContent>
+            <form onSubmit={read} className="space-y-4">
+              <p className="text-sm text-muted-foreground">ไฟล์และรหัสผ่านใช้เปิด PDF ในเบราว์เซอร์เท่านั้น เมื่อกดบันทึก ระบบจะส่งเฉพาะรายการที่เลือกไปยังบัญชีของคุณ</p>
+              <div className="space-y-1.5">
+                <Label htmlFor="statement-file">ไฟล์ PDF จาก SCB EASY (ไม่เกิน 20 MB / 100 หน้า)</Label>
+                <Input id="statement-file" type="file" accept=".pdf,application/pdf" disabled={reading || saving} onChange={e => {
+                  setFile(e.target.files?.[0] ?? null); setPassword(""); setShowPassword(false); setPasswordError(false);
+                  setPreview(null); setRows([]); setError(""); setProgress(""); setConfirmed(false);
+                }} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="statement-password">รหัสเปิดไฟล์ PDF</Label>
+                <Input ref={passwordRef} id="statement-password" type={showPassword ? "text" : "password"} autoComplete="off" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} disabled={reading || saving} aria-invalid={passwordError} aria-describedby={passwordError ? "statement-error" : "statement-password-help"} />
+                <p id="statement-password-help" className="text-xs text-muted-foreground">เว้นว่างได้ถ้าไฟล์ไม่ติดรหัส ใช้รหัสเปิดเอกสารที่ธนาคารแจ้ง ไม่ใช่ PIN เข้าแอป SCB EASY</p>
+                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} disabled={reading || saving} className="size-4 accent-primary" />แสดงรหัสผ่าน</label>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <Button type="submit" disabled={!file || reading || saving}><Upload className="size-4" aria-hidden="true" />{reading ? "กำลังอ่าน…" : "อ่าน Statement"}</Button>
+                {reading ? <Button type="button" variant="outline" onClick={() => controller.current?.abort()}>ยกเลิกการอ่าน</Button> : null}
+              </div>
+            </form>
+          </CardContent>
+        </Card>
+        <p role="status" className="text-sm text-muted-foreground">{progress}</p>
+        {error ? <p id="statement-error" role="alert" className="rounded-lg bg-danger-soft p-4 text-sm text-danger-strong">{error}</p> : null}
+        {preview ? (
+          <>
+            <div className="space-y-3">
+              <h2 ref={reviewRef} tabIndex={-1} className="text-h6 outline-none">ตรวจสอบรายการ ({rows.length})</h2>
+              <p className="text-sm text-muted-foreground">รายการแสดงตามข้อมูลจาก Statement และแก้ไขไม่ได้ เลือกเฉพาะรายการที่ต้องการนำเข้า เงินโอนระหว่างบัญชีของคุณอาจไม่ใช่รายรับหรือรายจ่าย</p>
+              {preview.warnings.map(w => <p key={w} className="rounded-lg bg-warning-soft p-3 text-sm text-warning-strong">{w}</p>)}
+            </div>
+            {preview.validation ? <Card><CardContent className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-h6">ผลตรวจรายการ</h3>
+                <StatusBadge tone={preview.validation.status === "matched" ? "success" : preview.validation.status === "mismatch" ? "danger" : "warning"}>{preview.validation.status === "matched" ? "ยอดที่ตรวจได้ตรงกัน" : preview.validation.status === "mismatch" ? "พบข้อมูลไม่ตรงกัน" : "ยังตรวจยอดได้ไม่ครบ"}</StatusBadge>
+              </div>
+              <p className="text-sm">พบแถวรายการ {preview.validation.detectedRows} แถว · อ่านได้ {rows.length} แถว · อ่านไม่ได้ {preview.validation.unreadRows} แถว</p>
+              <p className="text-sm">ตรวจยอดคงเหลือรายแถวได้ {preview.validation.checkedBalances} แถว · ยอดไม่ตรง {preview.validation.mismatchedBalances} จุด · ยังแยกเงินเข้า–ออกไม่ได้ {preview.validation.unknownRows} แถว</p>
+              <div className="grid gap-3 text-sm tabular-nums sm:grid-cols-2">
+                <p>เงินเข้ารวมที่อ่านได้ {formatCurrency(preview.validation.incomeTotal)}</p>
+                <p>เงินออกรวมที่อ่านได้ {formatCurrency(preview.validation.expenseTotal)}</p>
+                <p>ยอดยกมา {preview.validation.openingBalance === null ? "ไม่พบในไฟล์" : formatCurrency(preview.validation.openingBalance)}</p>
+                <p>ยอดยกไปตามไฟล์ {preview.validation.closingBalance === null ? "ไม่พบในไฟล์" : formatCurrency(preview.validation.closingBalance)}</p>
+                <p>ยอดปลายงวดที่คำนวณได้ {preview.validation.expectedClosingBalance === null ? "ยังคำนวณไม่ได้" : formatCurrency(preview.validation.expectedClosingBalance)}</p>
+              </div>
+              <p className="text-xs text-muted-foreground">ผลตรวจครอบคลุมข้อความและรูปแบบตารางที่ตัวอ่านรองรับ ยังต้องตรวจเทียบกับ PDF ต้นฉบับ โดยเฉพาะเมื่อไม่พบยอดยกมาหรือยอดยกไป</p>
+            </CardContent></Card> : null}
+            {rows.length ? <Card className="gap-0 py-0">
+              <div className="border-b p-4">
+                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected)} onChange={e => {
+                  const checked = e.target.checked;
+                  setConfirmed(false); setRows(current => current.map(r => !r.outcome && r.direction !== "unknown" ? { ...r, selected: checked } : r));
+                }} />เลือกทั้งหมดที่แยกเงินเข้า–ออกได้ ({eligible.length})</label>
+              </div>
+              <ul className="divide-y">{pagination.rows.map(row => (
+                <li key={row.key} className="space-y-3 p-4">
+                  <div className="flex items-start gap-3">
+                    <label className="flex min-h-11 min-w-11 items-start justify-center pt-1"><input type="checkbox" className="size-4 accent-primary" aria-label={`เลือกรายการ ${formatDate(row.date)} ${row.description}`} checked={row.selected} disabled={!canImport || saving || !!row.outcome || row.direction === "unknown"} onChange={e => selectRow(row.key, e.target.checked)} /></label>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{row.description}</p><p className="text-xs text-muted-foreground">{formatDate(row.date)} · หน้า {row.page}</p></div>
+                    <p className={`shrink-0 text-sm font-bold tabular-nums ${row.direction === "income" ? "text-success-strong" : row.direction === "expense" ? "text-danger-strong" : "text-muted-foreground"}`}><SignedAmount sign={row.direction === "income" ? "+" : row.direction === "expense" ? "−" : ""} amount={row.amount} /></p>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <StatusBadge tone={row.direction === "income" ? "success" : row.direction === "expense" ? "danger" : "warning"}>{row.direction === "income" ? "เงินเข้า" : row.direction === "expense" ? "เงินออก" : "ยังแยกเงินเข้า–ออกไม่ได้"}</StatusBadge>
+                    {row.balance !== null ? <p className="text-xs text-muted-foreground tabular-nums">ยอดคงเหลือ {formatCurrency(row.balance)}</p> : null}
+                  </div>
+                  {row.outcome ? <p className="text-sm text-success-strong">{row.outcome === "saved" ? "บันทึกสำเร็จ" : "ข้ามรายการที่เคยนำเข้าจากไฟล์นี้แล้ว"}</p> : null}
+                </li>
+              ))}</ul>
+              <TablePagination pagination={pagination} />
+            </Card> : null}
+            <details className="rounded-xl border bg-card p-4"><summary className="cursor-pointer text-sm font-medium">ดูข้อความต้นฉบับที่อ่านได้ ({preview.pages} หน้า)</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{preview.text}</pre></details>
+            {rows.length ? <Card><CardContent className="space-y-3">
+              {!user && ready ? <p className="text-sm text-muted-foreground">อ่านตัวอย่างได้โดยไม่เข้าสู่ระบบ หากต้องการบันทึกให้ <Link href="/login?next=/statements" className="text-link underline">เข้าสู่ระบบ</Link> แล้วเลือกไฟล์อีกครั้ง</p> : null}
+              <p role="status" className="text-sm">บันทึกสำเร็จ {saved} รายการ · ข้ามรายการเดิม {duplicates} รายการ · เลือกไว้ {selected.length} รายการ</p>
+              <p className="text-sm tabular-nums">รายรับที่เลือก {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · รายจ่ายที่เลือก {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={confirmed} disabled={saving || !selected.length} onChange={e => setConfirmed(e.target.checked)} />ตรวจสอบวันที่ จำนวนเงิน และเงินเข้า–ออกเทียบกับ PDF แล้ว</label>
+              <p className="text-xs text-muted-foreground">นำเข้าไฟล์เดิมซ้ำจะข้ามรายการที่บันทึกแล้ว แต่รายการจากสลิป การกรอกเอง หรือ PDF คนละไฟล์ยังต้องตรวจซ้ำด้วยตัวเอง หากบันทึกสะดุด รายการที่สำเร็จแล้วจะแสดงด้านบนและลองต่อได้</p>
+              <div className="flex flex-wrap gap-2"><Button disabled={!canImport || !user || !ready || !confirmed || !selected.length || saving || selected.some(r => r.direction === "unknown")} onClick={save}>{saving ? "กำลังบันทึก…" : `บันทึก ${selected.length} รายการ`}</Button><Link href="/expenses" className={buttonVariants({ variant: "outline" })}>ดูรายจ่าย</Link><Link href="/incomes" className={buttonVariants({ variant: "outline" })}>ดูรายรับ</Link></div>
+            </CardContent></Card> : null}
+          </>
+        ) : null}
+      </div>
+    </>
+  );
+}

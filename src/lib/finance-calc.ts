@@ -15,6 +15,7 @@ import type {
 } from "@/types/finance";
 import { todayInBangkok } from "@/lib/dates";
 import { formatDayMonth, formatMonthLabel } from "@/lib/format";
+import { expenseCategory, isInternalTransfer, isRefund } from "./transaction-analysis";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
 
@@ -59,6 +60,14 @@ export function nextMonthStart(monthStart: string): string {
   return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
 }
 
+/** Current reports stop today; other months include their final Bangkok day. */
+export function reportDateForMonth(monthStart: string, now: Date): Date {
+  if (monthStart.slice(0, 7) === monthKeyOf(now)) return now;
+  return new Date(
+    new Date(`${nextMonthStart(monthStart)}T12:00:00Z`).getTime() - 86_400_000
+  );
+}
+
 /** Which expenses the /expenses list loads: one month ("YYYY-MM-01"),
  *  or every pending row whatever its date. */
 export type ExpenseScope = "pending" | `${number}-${number}-01`;
@@ -80,12 +89,12 @@ export function countableExpensesInMonth(
   now: Date
 ): Expense[] {
   return expenses.filter(
-    (e) => isSameMonth(e.expenseDate, now) && e.status === "confirmed"
+    (e) => isSameMonth(e.expenseDate, now) && e.status === "confirmed" && !isInternalTransfer(e)
   );
 }
 
 export function totalExpenses(expenses: Expense[]): number {
-  return expenses.reduce((sum, e) => sum + e.amount, 0);
+  return expenses.filter(e => !isInternalTransfer(e)).reduce((sum, e) => sum + Math.round(e.amount * 100), 0) / 100;
 }
 
 /**
@@ -100,7 +109,9 @@ export function expenseListTotal(
   const status = statusFilter === "all" ? "confirmed" : statusFilter;
   return {
     status,
-    total: totalExpenses(expenses.filter((e) => e.status === status)),
+    // The ledger lists original money-out rows, including internal transfers.
+    // Analytical reports use totalExpenses instead.
+    total: expenses.filter((e) => e.status === status).reduce((sum, e) => sum + Math.round(e.amount * 100), 0) / 100,
   };
 }
 
@@ -109,19 +120,25 @@ export function incomesInMonth(incomes: Income[], now: Date): Income[] {
 }
 
 export function totalIncomes(incomes: Income[]): number {
-  return incomes.reduce((sum, i) => sum + i.amount, 0);
+  return incomes.filter(i => !isInternalTransfer(i) && !isRefund(i)).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100;
 }
 
 /** Spending per category, highest first. */
 export function categoryTotals(
-  expenses: Expense[]
+  expenses: Expense[], refunds: Income[] = []
 ): { category: string; total: number }[] {
   const totals = new Map<string, number>();
   for (const e of expenses) {
-    totals.set(e.category, (totals.get(e.category) ?? 0) + e.amount);
+    if (isInternalTransfer(e)) continue;
+    const category = expenseCategory(e);
+    totals.set(category, (totals.get(category) ?? 0) + Math.round(e.amount * 100));
+  }
+  for (const refund of refunds.filter(isRefund)) {
+    const category = refund.analysis?.refundCategory ?? "อื่น ๆ";
+    totals.set(category, (totals.get(category) ?? 0) - Math.round(refund.amount * 100));
   }
   return [...totals.entries()]
-    .map(([category, total]) => ({ category, total }))
+    .map(([category, total]) => ({ category, total: total / 100 }))
     .sort((a, b) => b.total - a.total);
 }
 
@@ -148,9 +165,6 @@ export function bangkokEndOfMonthISO(now: Date): string {
 /** What the date math needs from a bill. frequency defaults to monthly. */
 type BillSchedule = Pick<RecurringBill, "dueDay"> &
   Partial<Pick<RecurringBill, "frequency" | "dueMonth" | "lastPaidDueDate" | "createdAt">>;
-
-/** Unpaid occurrences up to this many days back count as overdue. */
-export const OVERDUE_LOOKBACK_DAYS = 30;
 
 /** The bill's due date in a month; dueDay is clamped to the month length. */
 function dueDateInMonth(year: number, monthIndex: number, dueDay: number): string {
@@ -232,26 +246,27 @@ export function billMonthlyEquivalent(
 
 const EARLY_PAY_DAYS = 7;
 
-/**
- * Whether the income expected on `payday` is already recorded: any
- * income dated on/after it, or one of at least half the expected amount
- * dated up to EARLY_PAY_DAYS before it (a salary paid before a weekend
- * or holiday). A small early income, like a refund, does not stand in
- * for the salary.
- */
+/** Only salary entries totalling the expected amount within ±7 days count.
+ * Future-dated entries and other income categories never stand in for salary. */
 export function paydayReceived(
   payday: string,
   expectedAmount: number | null,
-  incomes: Pick<Income, "incomeDate" | "amount">[]
+  incomes: (Pick<Income, "incomeDate" | "amount"> & Partial<Pick<Income, "incomeType" | "analysis">>)[],
+  asOf: string = toBangkokISODate(new Date())
 ): boolean {
+  const received = receivedSalaryForPayday(payday, incomes, asOf);
+  return expectedAmount != null && expectedAmount > 0 ? received >= expectedAmount : received > 0;
+}
+
+export function receivedSalaryForPayday(
+  payday: string,
+  incomes: (Pick<Income, "incomeDate" | "amount"> & Partial<Pick<Income, "incomeType" | "analysis">>)[],
+  asOf: string
+): number {
   const earliest = addDaysISO(payday, -EARLY_PAY_DAYS);
-  return incomes.some(
-    (income) =>
-      income.incomeDate >= payday ||
-      (expectedAmount != null &&
-        income.incomeDate >= earliest &&
-        income.amount >= expectedAmount / 2)
-  );
+  const latest = addDaysISO(payday, EARLY_PAY_DAYS);
+  const salary = incomes.filter(income => !isInternalTransfer(income) && !isRefund(income) && (income.analysis?.category ?? income.incomeType) === "เงินเดือน" && income.incomeDate >= earliest && income.incomeDate <= latest && income.incomeDate <= asOf);
+  return salary.reduce((sum, income) => sum + Math.round(income.amount * 100), 0) / 100;
 }
 
 /**
@@ -262,34 +277,34 @@ export function paydayReceived(
 export function nextPaydayISO(
   day: number,
   expectedAmount: number | null,
-  incomes: Pick<Income, "incomeDate" | "amount">[],
+  incomes: (Pick<Income, "incomeDate" | "amount"> & Partial<Pick<Income, "incomeType" | "analysis">>)[],
   now: Date
 ): string {
   const { year, monthIndex } = bkkParts(now);
   const today = toBangkokISODate(now);
   for (let offset = 0; ; offset++) {
     const payday = dueDateInMonth(year, monthIndex + offset, day);
-    if (payday >= today && !paydayReceived(payday, expectedAmount, incomes)) {
+    if (payday >= today && !paydayReceived(payday, expectedAmount, incomes, today)) {
       return payday;
     }
   }
 }
 
-/**
- * The bill's oldest unpaid occurrence (Bangkok calendar): an overdue one
- * when an occurrence since the bill was created is still unpaid, looking
- * back at most OVERDUE_LOOKBACK_DAYS; otherwise the next one on/after
- * today. Bills without a creation time (demo rows) are never overdue.
- */
+/** Oldest unpaid occurrence since creation, with no expiry for overdue bills. */
 export function nextDueDateISO(bill: BillSchedule, now: Date): string {
   const today = toBangkokISODate(now);
-  const created = bill.createdAt ? toBangkokISODate(new Date(bill.createdAt)) : today;
-  const lookback = addDaysISO(today, -OVERDUE_LOOKBACK_DAYS);
-  const from = created > lookback ? created : lookback;
+  const from = unpaidBillStartISO(bill, today);
   for (const due of occurrencesFrom(bill, from)) {
     if (!isPaid(bill, due)) return due;
   }
   throw new Error("unreachable: occurrences never end");
+}
+
+/** Never silently drop an unpaid bill just because it is more than 30 days old. */
+export function unpaidBillStartISO(bill: BillSchedule, today: string): string {
+  const created = bill.createdAt ? toBangkokISODate(new Date(bill.createdAt)) : today;
+  const afterPaid = bill.lastPaidDueDate ? addDaysISO(bill.lastPaidDueDate, 1) : created;
+  return created > afterPaid ? created : afterPaid;
 }
 
 export function daysBetweenISO(fromISO: string, toISO: string): number {
@@ -385,10 +400,12 @@ export function monthlySeries(
     months.set(key, month);
   };
   for (const income of incomes) {
-    add(income.incomeDate.slice(0, 7), income.amount, 0);
+    if (isInternalTransfer(income)) continue;
+    if (isRefund(income)) add(income.incomeDate.slice(0, 7), 0, -income.amount);
+    else add(income.incomeDate.slice(0, 7), income.amount, 0);
   }
   for (const expense of expenses) {
-    if (expense.status === "confirmed") {
+    if (expense.status === "confirmed" && !isInternalTransfer(expense)) {
       add(expense.expenseDate.slice(0, 7), 0, expense.amount);
     }
   }
@@ -443,7 +460,7 @@ export type CashFlowPoint = {
 /** This month's recorded net flow: incomes minus confirmed expenses. */
 function monthNetFlow(incomes: Income[], expenses: Expense[], monthKey: string): number {
   return (
-    totalIncomes(incomes.filter((i) => i.incomeDate.slice(0, 7) === monthKey)) -
+    incomes.filter(i => !isInternalTransfer(i) && i.incomeDate.slice(0, 7) === monthKey).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100 -
     totalExpenses(
       expenses.filter(
         (e) => e.status === "confirmed" && e.expenseDate.slice(0, 7) === monthKey
@@ -463,7 +480,8 @@ export function monthOpeningBalance(
   expenses: Expense[],
   now: Date
 ): number {
-  return liveBalance - monthNetFlow(incomes, expenses, monthKeyOf(now));
+  const through = toBangkokISODate(now);
+  return liveBalance - monthNetFlow(incomes.filter(i => i.incomeDate <= through), expenses.filter(e => e.expenseDate <= through), monthKeyOf(now));
 }
 
 /**
@@ -491,13 +509,15 @@ export function cashFlowSeries(
     events.set(date, event);
   };
   for (const income of incomes) {
-    if (income.incomeDate.slice(0, 7) === monthKey) {
+    if (!isInternalTransfer(income) && income.incomeDate.slice(0, 7) === monthKey && income.incomeDate <= toBangkokISODate(now)) {
       addEvent(income.incomeDate, income.amount, 0);
     }
   }
   for (const expense of expenses) {
     if (
       expense.status === "confirmed" &&
+      !isInternalTransfer(expense) &&
+      expense.expenseDate <= toBangkokISODate(now) &&
       expense.expenseDate.slice(0, 7) === monthKey
     ) {
       addEvent(expense.expenseDate, 0, expense.amount);

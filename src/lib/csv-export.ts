@@ -1,5 +1,6 @@
 // The export column layout for each list page, and the browser download.
 
+import { expenseCategory, incomeCategory } from "@/lib/transaction-analysis";
 import { toCsv } from "@/lib/csv";
 import { getStatusLabel, formatSource, formatSourceLabel } from "@/lib/format";
 import type { Expense, Income } from "@/types/finance";
@@ -15,6 +16,7 @@ export function expensesCsv(expenses: Expense[]): string {
       "สถานะ",
       "แหล่งที่มา",
       "หมายเหตุ",
+      "หมวดวิเคราะห์", "ประเภทวิเคราะห์", "บัญชี", "อ้างอิงเงินคืน", "อ้างอิงเงินโอน",
     ],
     expenses.map((e) => [
       e.expenseDate,
@@ -25,14 +27,15 @@ export function expensesCsv(expenses: Expense[]): string {
       getStatusLabel(e.status),
       formatSource(e.source),
       e.note ?? "",
+      expenseCategory(e), e.analysis?.kind ?? "normal", e.analysis?.accountName ?? "", e.analysis?.refundExpenseId ?? "", e.analysis?.transferId ?? "",
     ])
   );
 }
 
 export function incomesCsv(incomes: Income[]): string {
   return toCsv(
-    ["วันที่", "ประเภทรายรับ", "จำนวนเงิน", "ช่องทางบันทึก", "หมายเหตุ"],
-    incomes.map((i) => [i.incomeDate, i.incomeType, i.amount, formatSourceLabel(i.source), i.note ?? ""])
+    ["วันที่", "ประเภทรายรับ", "จำนวนเงิน", "ช่องทางบันทึก", "หมายเหตุ", "หมวดวิเคราะห์", "ประเภทวิเคราะห์", "บัญชี", "อ้างอิงเงินคืน", "อ้างอิงเงินโอน"],
+    incomes.map((i) => [i.incomeDate, i.incomeType, i.amount, formatSourceLabel(i.source), i.note ?? "", incomeCategory(i), i.analysis?.kind ?? "normal", i.analysis?.accountName ?? "", i.analysis?.refundExpenseId ?? "", i.analysis?.transferId ?? ""])
   );
 }
 

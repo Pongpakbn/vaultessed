@@ -164,9 +164,7 @@ function makeSupabaseStub(
         return {
           select: () => ({
             eq: () => ({
-              gte: () => ({
-                order: async () => ({ data: [], error: null }),
-              }),
+              gte: () => pageQuery([]),
             }),
           }),
           insert: (payload: Record<string, unknown>) => {
@@ -188,7 +186,8 @@ function makeSupabaseStub(
           },
         };
       }
-      if (table === "recurring_bills" || table === "financial_settings") {
+      if (table === "transaction_analysis" || table === "recurring_bills") return { select: () => pageQuery([]) };
+      if (table === "financial_settings") {
         // Snapshot reads — empty by default (empty-state paths); the
         // numbers themselves are covered by dashboard-core tests.
         if (table === "financial_settings") {
@@ -253,12 +252,7 @@ function makeSupabaseStub(
                 }),
               }),
               // dashboard-core selectAll chain (date window via .or)
-              or: () => ({
-                order: async () => ({
-                  data: config.expenseRows ?? [],
-                  error: null,
-                }),
-              }),
+              or: () => pageQuery(config.expenseRows ?? []),
             }),
           }),
           update: (payload: Record<string, unknown>) => {
@@ -1572,3 +1566,11 @@ describe("processLineEvents — loading animation", () => {
     expect(log.replies).toHaveLength(1);
   });
 });
+
+function pageQuery(rows: unknown[]) {
+  const q = {
+    eq: () => q, gte: () => q, or: () => q, order: () => q,
+    range: async (from: number, to: number) => ({ data: rows.slice(from, to + 1), error: null }),
+  };
+  return q;
+}

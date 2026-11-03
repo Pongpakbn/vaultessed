@@ -241,3 +241,28 @@ export async function upsertFinancialSettings(
   if (error) throw toError(error);
   return mapRow(data as FinancialSettingsRow);
 }
+
+/** Saving preferences must never silently restate the user's balance. */
+export async function updateFinancialPreferences(input: Omit<FinancialSettingsInput, "currentBalance">): Promise<FinancialSettings> {
+  assertValid({ ...input, currentBalance: 0 });
+  const { supabase, userId } = await requireAuthContext();
+  const { data, error } = await supabase.from("financial_settings").update({
+    safety_buffer: input.safetyBuffer, planned_savings: input.plannedSavings,
+    income_day: input.incomeDay ?? null,
+    next_income_date: input.incomeDay != null ? null : input.nextIncomeDate ?? null,
+    next_income_amount: input.nextIncomeAmount ?? null,
+  }).eq("user_id", userId).select("*").single();
+  if (error) throw toError(error);
+  return mapRow(data as FinancialSettingsRow);
+}
+
+/** Explicit balance reconciliation; leaves all preferences untouched. */
+export async function updateActualBalance(currentBalance: number): Promise<FinancialSettings> {
+  assertValid({ currentBalance, safetyBuffer: 0, plannedSavings: 0 });
+  const { supabase, userId } = await requireAuthContext();
+  const { data, error } = await supabase.from("financial_settings").update({
+    current_balance: currentBalance, balance_as_of: new Date().toISOString(),
+  }).eq("user_id", userId).select("*").single();
+  if (error) throw toError(error);
+  return mapRow(data as FinancialSettingsRow);
+}

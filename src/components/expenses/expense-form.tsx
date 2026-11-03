@@ -70,6 +70,7 @@ export function ExpenseForm({
     expense?.status ?? "confirmed"
   );
   const [note, setNote] = useState(expense?.note ?? "");
+  const [time, setTime] = useState(() => expense?.occurredAt ? new Date(Date.parse(expense.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : expense ? "" : new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 19));
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -90,7 +91,15 @@ export function ExpenseForm({
       nextErrors.expenseDate = "กรุณาเลือกวันที่";
     }
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      const fieldId = nextErrors.amount ? "expense-amount" : "expense-date";
+      requestAnimationFrame(() => {
+        const field = document.getElementById(fieldId);
+        field?.focus();
+        field?.scrollIntoView({ block: "nearest" });
+      });
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -98,6 +107,7 @@ export function ExpenseForm({
         amount: amountNumber,
         merchantName: merchantName.trim() || null,
         expenseDate,
+        occurredAt: time ? new Date(`${expenseDate}T${time}+07:00`).toISOString() : null,
         category,
         paymentMethod: paymentMethod === "none" ? null : paymentMethod,
         // The recording channel is a fact, not a choice: new rows from
@@ -128,6 +138,11 @@ export function ExpenseForm({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          <p role="alert" aria-atomic="true" className="sr-only">
+            {Object.values(errors).length > 0
+              ? `กรุณาตรวจสอบข้อมูล: ${Object.values(errors).join(" · ")}`
+              : ""}
+          </p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="expense-amount">
@@ -166,6 +181,7 @@ export function ExpenseForm({
               ) : null}
             </div>
 
+            <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="expense-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><Input id="expense-time" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} /><p className="text-xs text-muted-foreground">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ใช้ตรวจว่ารายการรวมอยู่ในยอดเงินจริงที่ตั้งไว้แล้วหรือยัง</p></div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="expense-merchant">ไปยัง</Label>
               <Input

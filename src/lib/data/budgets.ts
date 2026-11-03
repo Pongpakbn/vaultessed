@@ -14,10 +14,12 @@
 // CONFIRMED expenses of the same month (pending/cancelled excluded).
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { getExpenses } from "./expenses";
+import { getIncomes } from "./incomes";
+import { expenseCategory, isInternalTransfer, isRefund } from "../transaction-analysis";
 
 import { resolveAuthContext } from "@/lib/data/auth-context";
 import { MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
-import { nextMonthStart } from "@/lib/finance-calc";
 import {
   describeError,
   SUPABASE_NOT_CONFIGURED_MESSAGE,
@@ -27,6 +29,7 @@ import type {
   BudgetInput,
   BudgetSummary,
   Expense,
+  Income,
 } from "@/types/finance";
 
 // ---------- Errors ----------
@@ -262,6 +265,15 @@ export async function createBudget(input: BudgetInput): Promise<Budget> {
   return mapRow(data as BudgetRow);
 }
 
+/** Copy missing categories only; the RPC writes the whole copy atomically. */
+export async function copyPreviousMonthBudgets(monthStart: string): Promise<number> {
+  if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(monthStart)) throw new BudgetsError("invalid_input", "เดือนปลายทางไม่ถูกต้อง");
+  const { supabase } = await requireAuthContext();
+  const { data, error } = await supabase.rpc("copy_previous_month_budgets", { p_month: monthStart });
+  if (error) throw toBudgetsError(error);
+  return Number(data);
+}
+
 /**
  * Updates a budget with only the changed fields, filtered by BOTH id
  * and user ownership. Returns the updated row, or null when there was
@@ -311,7 +323,7 @@ export async function deleteBudget(id: string): Promise<void> {
 // ---------- Aggregates ----------
 
 /** Minimal expense shape the summary math reads. */
-type SpendRow = Pick<Expense, "category" | "amount" | "status" | "expenseDate">;
+type SpendRow = Pick<Expense, "category" | "amount" | "status" | "expenseDate"> & Partial<Pick<Expense, "analysis">>;
 
 /**
  * Pure per-category budget health for the month of `monthStart`:
@@ -323,24 +335,30 @@ type SpendRow = Pick<Expense, "category" | "amount" | "status" | "expenseDate">;
 export function computeBudgetSummaries(
   budgets: Budget[],
   expenses: SpendRow[],
-  monthStart: string
+  monthStart: string,
+  incomes: Income[] = []
 ): BudgetSummary[] {
   const monthKey = monthStart.slice(0, 7);
   const spentByCategory = new Map<string, number>();
   for (const expense of expenses) {
     if (
       expense.status === "confirmed" &&
+      !isInternalTransfer(expense) &&
       expense.expenseDate.slice(0, 7) === monthKey
     ) {
       spentByCategory.set(
-        expense.category,
-        (spentByCategory.get(expense.category) ?? 0) + expense.amount
+        expenseCategory(expense),
+        (spentByCategory.get(expenseCategory(expense)) ?? 0) + Math.round(expense.amount * 100)
       );
     }
   }
+  for (const refund of incomes.filter(i => isRefund(i) && i.incomeDate.slice(0, 7) === monthKey)) {
+    const category = refund.analysis?.refundCategory ?? "อื่น ๆ";
+    spentByCategory.set(category, (spentByCategory.get(category) ?? 0) - Math.round(refund.amount * 100));
+  }
 
   return budgets.map((budget) => {
-    const spentAmount = spentByCategory.get(budget.category) ?? 0;
+    const spentAmount = (spentByCategory.get(budget.category) ?? 0) / 100;
     const percentageUsed =
       budget.amount > 0 ? (spentAmount / budget.amount) * 100 : 0;
     return {
@@ -359,32 +377,6 @@ export function computeBudgetSummaries(
  * summary math reads. Replaces the old full-history getExpenses()
  * pull whose cost grew with the account.
  */
-async function fetchConfirmedMonthSpend(
-  monthStart: string
-): Promise<SpendRow[]> {
-  const { supabase } = await requireAuthContext();
-  const from = `${monthStart.slice(0, 7)}-01`;
-  const { data, error } = await supabase
-    .from("expenses")
-    .select("category, amount, status, expense_date")
-    .eq("status", "confirmed")
-    .gte("expense_date", from)
-    .lt("expense_date", nextMonthStart(from));
-  if (error) throw toBudgetsError(error);
-  const rows = (data ?? []) as {
-    category: string;
-    amount: number | string;
-    status: string;
-    expense_date: string;
-  }[];
-  return rows.map((row) => ({
-    category: row.category,
-    amount: Number(row.amount),
-    status: row.status as Expense["status"],
-    expenseDate: row.expense_date,
-  }));
-}
-
 /**
  * Per-category budget health for the month of `monthStart`
  * (see computeBudgetSummaries): one budgets fetch + one month-scoped
@@ -405,13 +397,10 @@ export async function getBudgetsWithSummaries(
   monthStart: string
 ): Promise<{ budgets: Budget[]; summaries: BudgetSummary[] }> {
   const budgets = await getBudgets(monthStart);
-  const summaries =
-    budgets.length === 0
-      ? []
-      : computeBudgetSummaries(
-          budgets,
-          await fetchConfirmedMonthSpend(monthStart),
-          monthStart
-        );
+  let summaries: BudgetSummary[] = [];
+  if (budgets.length) {
+    const [expenses, incomes] = await Promise.all([getExpenses(monthStart as `${number}-${number}-01`), getIncomes(monthStart)]);
+    summaries = computeBudgetSummaries(budgets, expenses, monthStart, incomes);
+  }
   return { budgets, summaries };
 }

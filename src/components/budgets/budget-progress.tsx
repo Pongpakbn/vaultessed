@@ -28,7 +28,7 @@ export function BudgetProgress({
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between text-xs text-muted-foreground">
-        <span>ใช้ไปแล้ว</span>
+        <span>{percent < 0 ? "เงินคืนสุทธิ" : "ใช้ไปแล้ว"}</span>
         <span className="font-medium tabular-nums text-foreground">
           {Math.round(percent)}%
         </span>

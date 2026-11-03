@@ -31,6 +31,8 @@ export function buildCsp({
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' blob: data:",
     "font-src 'self'",
+    // PDF.js decrypts/parses locally in a same-origin module worker.
+    "worker-src 'self'",
     `connect-src 'self'${connect}`,
     "object-src 'none'",
     "base-uri 'self'",

@@ -52,7 +52,7 @@ export function MonthlyIncomeExpenseChart({
       <CardHeader>
         <CardTitle>รายรับ–รายจ่ายรายเดือน</CardTitle>
         <CardDescription>
-          เปรียบเทียบรายรับและรายจ่ายของแต่ละเดือน (บาท)
+          เปรียบเทียบรายรับกับรายจ่ายสุทธิหลังหักเงินคืน ไม่รวมเงินโอนระหว่างบัญชี (บาท)
         </CardDescription>
       </CardHeader>
       <CardContent className="relative">
@@ -111,7 +111,7 @@ export function MonthlyIncomeExpenseChart({
                   />
                   <Bar
                     dataKey="expense"
-                    name="รายจ่าย"
+                    name="รายจ่ายสุทธิ"
                     fill={CHART_EXPENSE}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={28}

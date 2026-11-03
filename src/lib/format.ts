@@ -115,6 +115,7 @@ const SOURCE_LABELS: Record<ExpenseSource, string> = {
   line_text: "LINE (ข้อความ)",
   line_receipt: "LINE (สลิป)",
   import_csv: "นำเข้า CSV",
+  import_scb: "SCB Statement",
 };
 
 /** Thai label for where an expense was recorded from. */

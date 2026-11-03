@@ -2,15 +2,49 @@
 
 export type ExpenseStatus = "pending" | "confirmed" | "cancelled";
 
+export type TransactionAnalysis = {
+  category: string | null;
+  kind: "normal" | "transfer" | "refund";
+  accountId: string | null;
+  accountName: string | null;
+  transferId: string | null;
+  refundExpenseId: string | null;
+  refundCategory: string | null;
+  balanceTreatment: "auto" | "included" | "after";
+  balanceAnchor: string | null;
+};
+export type FinancialAccount = { id: string; name: string };
+export type AccountTransfer = { id: string; fromAccountId: string; toAccountId: string; amount: number; date: string; expenseId: string | null; incomeId: string | null };
+
 export type ExpenseSource =
   | "web"
   | "discord_text"
   | "discord_receipt"
   | "line_text"
   | "line_receipt"
-  | "import_csv";
+  | "import_csv"
+  | "import_scb";
+
+/** Original row retained with the transaction; no PDF bytes or password. */
+export type StatementOrigin = {
+  version: 1;
+  bank: "SCB";
+  fingerprint?: string;
+  row_key?: string;
+  page?: number;
+  date: string;
+  description: string;
+  amount: number;
+  direction: "income" | "expense";
+  balance?: number | null;
+  raw_text?: string;
+  occurred_at?: string;
+  legacy?: boolean;
+};
 
 export type Expense = {
+  analysis?: TransactionAnalysis;
+  occurredAt?: string | null;
   id: string;
   userId: string;
   amount: number;
@@ -20,6 +54,7 @@ export type Expense = {
   category: string;
   paymentMethod: string | null;
   source: ExpenseSource;
+  statementOrigin?: StatementOrigin | null;
   status: ExpenseStatus;
   note: string | null;
   /** OCR/vision extraction confidence 0–1; null for non-receipt rows. */
@@ -31,6 +66,8 @@ export type Expense = {
 };
 
 export type Income = {
+  analysis?: TransactionAnalysis;
+  occurredAt?: string | null;
   id: string;
   userId: string;
   amount: number;
@@ -38,6 +75,7 @@ export type Income = {
   incomeDate: string;
   incomeType: string;
   source: string;
+  statementOrigin?: StatementOrigin | null;
   note: string | null;
   /** ISO datetime */
   createdAt: string;
@@ -124,6 +162,11 @@ export type FinancialSettings = {
 
 /** Breakdown of the safe-to-spend computation (all in THB). */
 export type SafeToSpendResult = {
+  balanceReviewCount?: number;
+  /** Forecast only; expected income is excluded from safeToSpend itself. */
+  projectedAfterIncome?: number;
+  overdueBills?: number;
+  windowEnd?: string;
   /** The stated balance and when it was stated. */
   currentBalance: number;
   balanceAsOf: string;
@@ -144,13 +187,13 @@ export type SafeToSpendResult = {
 };
 
 /** Payload for creating/updating an expense — id/userId/createdAt are generated. */
-export type ExpenseInput = Omit<Expense, "id" | "userId" | "createdAt">;
+export type ExpenseInput = Omit<Expense, "id" | "userId" | "createdAt" | "statementOrigin" | "analysis">;
 
 /** Payload for creating/updating an income. `source` (recording
  *  channel) is set by the data layer — forms never supply it. */
 export type IncomeInput = Omit<
   Income,
-  "id" | "userId" | "createdAt" | "source"
+  "id" | "userId" | "createdAt" | "source" | "statementOrigin" | "analysis"
 > & { source?: string };
 
 /** Payload for creating/updating a recurring bill. */

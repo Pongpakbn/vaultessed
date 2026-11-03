@@ -1,4 +1,7 @@
 "use client";
+import { expenseCategory } from "@/lib/transaction-analysis";
+import { AnalysisBadges } from "@/components/shared/analysis-badges";
+
 
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +22,8 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Expense } from "@/types/finance";
+import { isStatementRecord } from "@/lib/statement-record";
+import { StatementOriginDetails } from "@/components/shared/statement-origin-details";
 
 /**
  * Expense list — a full table on desktop and stacked cards on mobile,
@@ -28,10 +33,12 @@ export function ExpenseTable({
   expenses,
   onEdit,
   onDelete,
+  onAnalyze,
 }: {
   expenses: Expense[];
   onEdit: (expense: Expense) => void;
   onDelete: (expense: Expense) => void;
+  onAnalyze?: (expense: Expense) => void;
 }) {
   return (
     <>
@@ -63,8 +70,9 @@ export function ExpenseTable({
                   {expense.merchantName ?? (
                     <span className="text-muted-foreground">ไม่ระบุ</span>
                   )}
+                  <AnalysisBadges analysis={expense.analysis} /><StatementOriginDetails record={expense} />
                 </TableCell>
-                <TableCell>{formatCategory(expense.category)}</TableCell>
+                <TableCell>{formatCategory(expenseCategory(expense))}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-danger-strong">
                   <span
                     className={cn(
@@ -87,6 +95,8 @@ export function ExpenseTable({
                 </TableCell>
                 <TableCell className="text-right">
                   <RowActions
+                    readOnly={isStatementRecord(expense)}
+                    onAnalyze={onAnalyze ? () => onAnalyze(expense) : undefined}
                     onEdit={() => onEdit(expense)}
                     onDelete={() => onDelete(expense)}
                     editLabel={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุ"}`}
@@ -117,7 +127,7 @@ export function ExpenseTable({
                 </p>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {formatDate(expense.expenseDate)} ·{" "}
-                  {formatCategory(expense.category)}
+                  {formatCategory(expenseCategory(expense))}
                 </p>
               </div>
               <span
@@ -137,6 +147,8 @@ export function ExpenseTable({
                 <Badge variant="secondary">{expense.paymentMethod}</Badge>
               ) : null}
               <RowActions
+                readOnly={isStatementRecord(expense)}
+                    onAnalyze={onAnalyze ? () => onAnalyze(expense) : undefined}
                 className="ml-auto"
                 onEdit={() => onEdit(expense)}
                 onDelete={() => onDelete(expense)}
@@ -144,6 +156,7 @@ export function ExpenseTable({
                 deleteLabel={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุ"}`}
               />
             </div>
+            <AnalysisBadges analysis={expense.analysis} /><StatementOriginDetails record={expense} />
           </li>
         ))}
       </ul>

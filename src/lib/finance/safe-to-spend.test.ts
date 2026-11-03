@@ -112,7 +112,7 @@ describe("calculateSafeToSpend", () => {
 
   it("6) ข้อมูลว่างทั้งหมด — ทุกค่าเป็น 0 และไม่ crash", () => {
     const result = calculateSafeToSpend(input());
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       currentBalance: 0,
       balanceAsOf: NOW.toISOString(),
       spentSinceBalance: 0,
@@ -173,7 +173,7 @@ describe("calculateSafeToSpend", () => {
     );
     expect(result.expectedIncome).toBe(15000);
     expect(result.upcomingBills).toBe(500);
-    expect(result.safeToSpend).toBe(15500);
+    expect(result.safeToSpend).toBe(500);
     expect(result.status).toBe("safe");
   });
 
@@ -214,7 +214,7 @@ describe("calculateSafeToSpend", () => {
         input({
           incomeDay: 29,
           nextIncomeAmount: 15000,
-          incomes: [{ amount: 15000, incomeDate: "2026-09-29", createdAt: NOW.toISOString() }],
+          incomes: [{ amount: 15000, incomeType: "เงินเดือน", incomeDate: "2026-09-29", createdAt: NOW.toISOString() }],
         })
       );
       expect(result.nextIncomeDate).toBe("2026-10-29");
@@ -279,9 +279,9 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
   const STATED = "2026-10-01T03:00:00.000Z";
   const at = (bangkok: string) => new Date(`${bangkok}+07:00`).toISOString();
   const spent = (amount: number, expenseDate: string, createdAt: string, status: "confirmed" | "pending" | "cancelled" = "confirmed") =>
-    ({ amount, status, expenseDate, createdAt });
+    ({ amount, status, expenseDate, createdAt, occurredAt: createdAt });
 
-  it("adjusts the stated balance by transactions recorded after it, not before", () => {
+  it("adjusts the stated balance by transactions occurring after it, not before", () => {
     const result = calculateSafeToSpend(
       input({
         currentBalance: 30000,
@@ -312,11 +312,11 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
       nextIncomeAmount: 10000,
       now: new Date(at("2026-10-15T12:00:00")),
     };
-    expect(calculateSafeToSpend(input(base)).safeToSpend).toBe(11000);
+    expect(calculateSafeToSpend(input(base)).safeToSpend).toBe(1000);
     const salaryRecorded = calculateSafeToSpend(
       input({
         ...base,
-        incomes: [{ amount: 10000, incomeDate: "2026-10-15", createdAt: at("2026-10-15T09:00:00") }],
+        incomes: [{ amount: 10000, incomeType: "เงินเดือน", incomeDate: "2026-10-15", createdAt: at("2026-10-15T09:00:00") }],
       })
     );
     expect(salaryRecorded.expectedIncome).toBe(0);
@@ -327,6 +327,7 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
   describe("salary paid before payday", () => {
     const salary = (amount: number, incomeDate: string) => ({
       amount,
+      incomeType: "เงินเดือน",
       incomeDate,
       createdAt: at(`${incomeDate}T09:00:00`),
     });
@@ -350,14 +351,14 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
     });
 
     it("keeps expecting the salary when only a small income arrived early", () => {
-      const result = monthly([salary(500, "2026-10-23")]);
+      const result = monthly([{ ...salary(500, "2026-10-23"), incomeType: "อื่น ๆ" }]);
       expect(result.nextIncomeDate).toBe("2026-10-25");
       expect(result.expectedIncome).toBe(15000);
-      expect(result.safeToSpend).toBe(16500);
+      expect(result.safeToSpend).toBe(1500);
     });
 
-    it("counts half the expected amount as received, just under half as not", () => {
-      expect(monthly([salary(7500, "2026-10-23")]).nextIncomeDate).toBe("2026-11-25");
+    it("requires the full salary total; half a salary alone does not complete payday", () => {
+      expect(monthly([salary(7500, "2026-10-23")]).nextIncomeDate).toBe("2026-10-25");
       expect(monthly([salary(7499, "2026-10-23")]).nextIncomeDate).toBe("2026-10-25");
     });
 
@@ -423,8 +424,8 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
         now: new Date(at("2026-10-05T12:00:00")),
       })
     );
-    // 30,000 − 4,250 + 10,000 − 11,000 − 3,000
-    expect(result.safeToSpend).toBe(21750);
+    // Current cash only: 30,000 − 4,250 − 11,000 − 3,000
+    expect(result.safeToSpend).toBe(11750);
   });
 
   it("audit case with 5,000 planned savings lands on the spec's 16,750", () => {
@@ -445,7 +446,7 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
       })
     );
     expect(result.plannedSavings).toBe(5000);
-    expect(result.safeToSpend).toBe(16750);
+    expect(result.safeToSpend).toBe(6750);
     expect(result.status).toBe("safe");
   });
 

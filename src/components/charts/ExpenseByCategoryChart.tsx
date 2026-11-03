@@ -39,6 +39,8 @@ export function ExpenseByCategoryChart({
   className?: string;
 }) {
   const hasData = data.length > 0;
+  const positive = data.filter(point => point.amount > 0);
+  const positiveTotal = positive.reduce((sum, point) => sum + point.amount, 0);
   const total = data.reduce((sum, point) => sum + point.amount, 0);
 
   return (
@@ -46,7 +48,7 @@ export function ExpenseByCategoryChart({
       <CardHeader>
         <CardTitle>รายจ่ายแยกตามหมวดหมู่</CardTitle>
         <CardDescription>
-          สัดส่วนรายจ่ายเดือนนี้แยกตามหมวด {hasData ? `· รวม ${formatCurrency(total)}` : ""}
+          ยอดสุทธิหลังหักเงินคืน · วงแหวนแสดงเฉพาะหมวดที่ยอดเป็นบวก {hasData ? `· รวม ${formatCurrency(total)}` : ""}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -59,7 +61,7 @@ export function ExpenseByCategoryChart({
               <ResponsiveContainer width="100%" height={280}>
                 <PieChart>
                   <Pie
-                    data={data}
+                    data={positive}
                     dataKey="amount"
                     nameKey="category"
                     innerRadius="58%"
@@ -69,12 +71,12 @@ export function ExpenseByCategoryChart({
                     stroke={CHART_SURFACE}
                     strokeWidth={2}
                   >
-                    {data.map((entry, index) => (
+                    {positive.map((entry) => (
                       <Cell
                         key={entry.category}
                         fill={
                           CHART_CATEGORICAL[
-                            index % CHART_CATEGORICAL.length
+                            Math.max(0, positive.findIndex(p => p.category === entry.category)) % CHART_CATEGORICAL.length
                           ] as string
                         }
                       />
@@ -93,9 +95,9 @@ export function ExpenseByCategoryChart({
             {/* Visible text summary — doubles as the legend and the
                 non-color encoding for accessibility. */}
             <ul className="mt-4 space-y-2">
-              {data.map((entry, index) => {
+              {data.map((entry) => {
                 const percent =
-                  total > 0 ? Math.round((entry.amount / total) * 100) : 0;
+                  positiveTotal > 0 ? Math.round((entry.amount / positiveTotal) * 100) : 0;
                 return (
                   <li
                     key={entry.category}
@@ -107,7 +109,7 @@ export function ExpenseByCategoryChart({
                       style={{
                         backgroundColor:
                           CHART_CATEGORICAL[
-                            index % CHART_CATEGORICAL.length
+                            Math.max(0, positive.findIndex(p => p.category === entry.category)) % CHART_CATEGORICAL.length
                           ] as string,
                       }}
                     />
@@ -117,8 +119,8 @@ export function ExpenseByCategoryChart({
                     <span className="ml-auto shrink-0 font-medium tabular-nums">
                       {formatCurrency(entry.amount)}
                     </span>
-                    <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
-                      {percent}%
+                    <span className="w-14 shrink-0 text-right text-xs tabular-nums text-muted-foreground">
+                      {entry.amount < 0 ? "เงินคืน" : `${percent}%`}
                     </span>
                   </li>
                 );

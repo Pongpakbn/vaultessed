@@ -60,6 +60,8 @@ export type IncomeRow = {
   note: string | null;
   created_at: string;
   updated_at: string;
+  statement_origin?: Income["statementOrigin"];
+  occurred_at?: string | null;
 };
 
 /** Insert payload (subset of columns). */
@@ -70,6 +72,7 @@ export type IncomePayload = {
   income_type?: string;
   source?: string;
   note?: string | null;
+  occurred_at?: string | null;
 };
 
 export function mapRow(row: IncomeRow): Income {
@@ -80,6 +83,8 @@ export function mapRow(row: IncomeRow): Income {
     incomeDate: row.income_date,
     incomeType: row.income_type,
     source: row.source,
+    ...(row.statement_origin ? { statementOrigin: row.statement_origin } : {}),
+    ...(row.occurred_at ? { occurredAt: row.occurred_at } : {}),
     note: row.note,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -132,6 +137,10 @@ export function assertValidIncomeInput(fields: Partial<IncomeInput>): void {
 
 /** Wraps a PostgREST error as a database (or not-found) IncomesError. */
 export function toIncomesError(error: unknown): IncomesError {
+  const message = (error as { message?: string } | null)?.message ?? "";
+  if (/linked_transfer/.test(message)) return new IncomesError("invalid_input", "รายการนี้เชื่อมเป็นเงินโอนอยู่ กรุณายกเลิกการเชื่อมก่อนเปลี่ยนยอดหรือวันที่");
+  if (/refund_exceeds_expense/.test(message)) return new IncomesError("invalid_input", "ยอดเงินคืนรวมต้องไม่เกินรายจ่ายเดิม และวันที่คืนต้องไม่ก่อนวันซื้อหรือเกินวันนี้");
+  if (/invalid_occurrence_time/.test(message)) return new IncomesError("invalid_input", "เวลาเกิดรายการต้องตรงกับวันที่รายการในประเทศไทย");
   const code = (error as { code?: string } | null)?.code;
   if (code === "PGRST116") {
     return new IncomesError(
@@ -170,6 +179,7 @@ export async function insertIncomeRow(
       income_type: input.incomeType,
       source: input.source,
       note: input.note,
+      ...(input.occurredAt !== undefined ? { occurred_at: input.occurredAt } : {}),
     })
     .select("*")
     .single();

@@ -16,6 +16,8 @@ export function RowActions({
   editLabel,
   deleteLabel,
   className,
+  readOnly = false,
+  onAnalyze,
 }: {
   onEdit: () => void;
   onDelete: () => void;
@@ -24,17 +26,20 @@ export function RowActions({
   /** Accessible label for the delete button. */
   deleteLabel: string;
   className?: string;
+  readOnly?: boolean;
+  onAnalyze?: () => void;
 }) {
   return (
-    <div className={cn("flex gap-1", className)}>
-      <Button
+    <div className={cn("flex flex-wrap items-center gap-1", className)}>
+      {onAnalyze && <Button variant="outline" size="sm" onClick={onAnalyze}>จัดหมวด/เชื่อม</Button>}
+      {readOnly ? <span className="text-xs text-muted-foreground">Statement · อ่านอย่างเดียว</span> : <Button
         variant="ghost"
         size="icon"
         onClick={onEdit}
         aria-label={editLabel}
       >
         <Pencil className="size-4" />
-      </Button>
+      </Button>}
       <Button
         variant="ghost"
         size="icon"

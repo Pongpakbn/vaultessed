@@ -17,6 +17,9 @@
 //   • anything else       → IncomesError "database"
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readAllRows } from "./read-all";
+import { attachTransactionAnalysis } from "./transaction-analysis";
+import { nextMonthStart } from "@/lib/finance-calc";
 
 import {
   assertValidIncomeInput,
@@ -31,6 +34,7 @@ import {
 import { resolveAuthContext } from "@/lib/data/auth-context";
 import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
 import type { Income, IncomeInput } from "@/types/finance";
+import { isStatementRecord } from "@/lib/statement-record";
 
 // The error type is shared with the bot through incomes-core —
 // re-exported so existing consumers keep their imports.
@@ -46,6 +50,7 @@ function toUpdatePayload(changes: Partial<IncomeInput>): IncomePayload {
   if ("incomeType" in changes) payload.income_type = changes.incomeType;
   if ("source" in changes) payload.source = changes.source;
   if ("note" in changes) payload.note = changes.note;
+  if ("occurredAt" in changes) payload.occurred_at = changes.occurredAt;
   return payload;
 }
 
@@ -75,15 +80,15 @@ async function requireAuthContext(): Promise<{
 // ---------- Public API ----------
 
 /** All own incomes, newest first. Requires a signed-in user. */
-export async function getIncomes(): Promise<Income[]> {
+export async function getIncomes(monthStart?: string): Promise<Income[]> {
   const { supabase } = await requireAuthContext();
-  const { data, error } = await supabase
-    .from("incomes")
-    .select("*")
-    .order("income_date", { ascending: false })
-    .order("created_at", { ascending: false });
-  if (error) throw toIncomesError(error);
-  return (data as IncomeRow[]).map(mapRow);
+  const rows = await readAllRows<IncomeRow>((from, to) => {
+    let query = supabase.from("incomes").select("*");
+    if (monthStart) query = query.gte("income_date", monthStart).lt("income_date", nextMonthStart(monthStart));
+    return query.order("income_date", { ascending: false })
+    .order("created_at", { ascending: false }).order("id", { ascending: true }).range(from, to)
+  }).catch(error => { throw toIncomesError(error); });
+  return (await attachTransactionAnalysis(supabase, null, [], rows.map(mapRow))).incomes;
 }
 
 /**
@@ -109,6 +114,9 @@ export async function updateIncome(
   if (Object.keys(payload).length === 0) return null;
 
   const { supabase, userId } = await requireAuthContext();
+  const current = await supabase.from("incomes").select("*").eq("id", id).eq("user_id", userId).single();
+  if (current.error) throw toIncomesError(current.error);
+  if (isStatementRecord(mapRow(current.data as IncomeRow))) throw new IncomesError("invalid_input", "รายการจาก Statement แก้ไขไม่ได้");
   const { data, error } = await supabase
     .from("incomes")
     .update(payload)

@@ -14,6 +14,9 @@
 // never drift apart. Row mapping reuses expenses-core/incomes-core.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { readAllRows } from "./read-all";
+import { attachTransactionAnalysis } from "./transaction-analysis";
+import { isInternalTransfer, isRefund } from "../transaction-analysis";
 
 import { mapRow as mapExpenseRow, type ExpenseRow } from "./expenses-core";
 import { mapRow as mapIncomeRow, type IncomeRow } from "./incomes-core";
@@ -87,6 +90,8 @@ export type MonthFlow = {
 
 /** The selected month's totals, all derived from the same rows. */
 export type MonthSummary = {
+  monthlyGrossExpense?: number;
+  monthlyRefund?: number;
   /** Sum of the month's incomes. */
   monthlyIncome: number;
   /** Sum of the month's CONFIRMED expenses. */
@@ -160,26 +165,31 @@ export function summarizeMonth(
 ): MonthSummary {
   const month = normalizeMonthStart(monthStart);
   const previous = previousMonthStart(month);
-  const confirmed = expenses.filter((e) => e.status === "confirmed");
+  const confirmed = expenses.filter((e) => e.status === "confirmed" && !isInternalTransfer(e));
   const monthExpenses = confirmed.filter((e) => isSameMonth(e.expenseDate, month));
   const monthIncomes = incomes.filter((i) => isSameMonth(i.incomeDate, month));
   const monthlyIncome = totalIncomes(monthIncomes);
-  const monthlyExpense = totalExpenses(monthExpenses);
+  const monthlyGrossExpense = totalExpenses(monthExpenses);
+  const monthlyRefund = monthIncomes.filter(isRefund).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100;
+  const monthlyExpense = (Math.round(monthlyGrossExpense * 100) - Math.round(monthlyRefund * 100)) / 100;
+  const previousRefund = incomes.filter(i => isSameMonth(i.incomeDate, previous) && isRefund(i)).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100;
 
   return {
     monthlyIncome,
     monthlyExpense,
+    monthlyGrossExpense,
+    monthlyRefund,
     monthlyBalance: monthlyIncome - monthlyExpense,
-    categoryExpense: categoryTotals(monthExpenses),
+    categoryExpense: categoryTotals(monthExpenses, monthIncomes.filter(isRefund)),
     incomeFlow: monthFlow(
       monthlyIncome,
-      monthIncomes.length,
+      monthIncomes.filter(i => !isInternalTransfer(i) && !isRefund(i)).length,
       totalIncomes(incomes.filter((i) => isSameMonth(i.incomeDate, previous)))
     ),
     expenseFlow: monthFlow(
       monthlyExpense,
       monthExpenses.length,
-      totalExpenses(confirmed.filter((e) => isSameMonth(e.expenseDate, previous)))
+      totalExpenses(confirmed.filter((e) => isSameMonth(e.expenseDate, previous))) - previousRefund
     ),
   };
 }
@@ -221,14 +231,11 @@ async function selectAll<T>(
   userId: string | null,
   narrow: (query: TableQuery) => TableQuery = (query) => query
 ): Promise<T[]> {
-  let query = supabase.from(table).select("*");
-  if (userId) query = query.eq("user_id", userId);
-  query = narrow(query);
-  const { data, error } = await query.order("created_at", {
-    ascending: true,
+  return readAllRows<T>((from, to) => {
+    let query = supabase.from(table).select("*");
+    if (userId) query = query.eq("user_id", userId);
+    return narrow(query).order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to);
   });
-  if (error) throw new Error(`${table} lookup failed: ${error.message}`);
-  return (data ?? []) as T[];
 }
 
 /**
@@ -265,8 +272,7 @@ export async function loadFinanceSnapshot(
     selectAll<RecurringBillRow>(supabase, "recurring_bills", userId),
   ]);
 
-  const expenses = expenseRows.map(mapExpenseRow);
-  const incomes = incomeRows.map(mapIncomeRow);
+  const { expenses, incomes } = await attachTransactionAnalysis(supabase, userId, expenseRows.map(mapExpenseRow), incomeRows.map(mapIncomeRow));
   const bills: RecurringBill[] = billRows.map((row) => ({
     id: row.id,
     userId: row.user_id,

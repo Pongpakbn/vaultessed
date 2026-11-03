@@ -1,4 +1,7 @@
 "use client";
+import { incomeCategory } from "@/lib/transaction-analysis";
+import { AnalysisBadges } from "@/components/shared/analysis-badges";
+
 
 import { RowActions } from "@/components/shared/row-actions";
 import {
@@ -12,6 +15,8 @@ import {
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { formatDate } from "@/lib/format";
 import type { Income } from "@/types/finance";
+import { isStatementRecord } from "@/lib/statement-record";
+import { StatementOriginDetails } from "@/components/shared/statement-origin-details";
 
 /**
  * Income list — a full table on desktop and stacked cards on mobile,
@@ -21,10 +26,12 @@ export function IncomeTable({
   incomes,
   onEdit,
   onDelete,
+  onAnalyze,
 }: {
   incomes: Income[];
   onEdit: (income: Income) => void;
   onDelete: (income: Income) => void;
+  onAnalyze?: (income: Income) => void;
 }) {
   return (
     <>
@@ -46,7 +53,7 @@ export function IncomeTable({
                 <TableCell className="whitespace-nowrap text-muted-foreground">
                   {formatDate(income.incomeDate)}
                 </TableCell>
-                <TableCell className="font-medium">{income.incomeType}</TableCell>
+                <TableCell className="font-medium">{incomeCategory(income)}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-success-strong">
                   <SignedAmount sign="+" amount={income.amount} />
                 </TableCell>
@@ -54,13 +61,16 @@ export function IncomeTable({
                   {income.note ?? (
                     <span className="text-muted-foreground/60">—</span>
                   )}
+                  <AnalysisBadges analysis={income.analysis} /><StatementOriginDetails record={income} />
                 </TableCell>
                 <TableCell className="text-right">
                   <RowActions
+                    readOnly={isStatementRecord(income)}
+                    onAnalyze={onAnalyze ? () => onAnalyze(income) : undefined}
                     onEdit={() => onEdit(income)}
                     onDelete={() => onDelete(income)}
-                    editLabel={`แก้ไขรายรับ ${income.incomeType}`}
-                    deleteLabel={`ลบรายรับ ${income.incomeType}`}
+                    editLabel={`แก้ไขรายรับ ${incomeCategory(income)}`}
+                    deleteLabel={`ลบรายรับ ${incomeCategory(income)}`}
                     className="justify-end"
                   />
                 </TableCell>
@@ -77,7 +87,7 @@ export function IncomeTable({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
-                  {income.incomeType}
+                  {incomeCategory(income)}
                 </p>
                 <p className="mt-0.5 truncate text-xs text-muted-foreground">
                   {formatDate(income.incomeDate)}
@@ -95,12 +105,15 @@ export function IncomeTable({
             ) : null}
 
             <RowActions
+              readOnly={isStatementRecord(income)}
+                    onAnalyze={onAnalyze ? () => onAnalyze(income) : undefined}
               className="mt-2 justify-end"
               onEdit={() => onEdit(income)}
               onDelete={() => onDelete(income)}
-              editLabel={`แก้ไขรายรับ ${income.incomeType}`}
-              deleteLabel={`ลบรายรับ ${income.incomeType}`}
+              editLabel={`แก้ไขรายรับ ${incomeCategory(income)}`}
+              deleteLabel={`ลบรายรับ ${incomeCategory(income)}`}
             />
+            <AnalysisBadges analysis={income.analysis} /><StatementOriginDetails record={income} />
           </li>
         ))}
       </ul>

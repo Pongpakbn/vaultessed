@@ -13,6 +13,7 @@
 //   • anything else       → RecurringBillsError "database"
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { toBangkokISODate } from "@/lib/finance-calc";
 
 import { resolveAuthContext } from "@/lib/data/auth-context";
 import {
@@ -346,6 +347,45 @@ export async function payRecurringBill(
   return mapExpenseRow(data as ExpenseRow);
 }
 
+export type BillPaymentInput =
+  | { kind: "existing"; expenseId: string }
+  | { kind: "new"; amount: number; paidOn: string };
+
+export async function recordBillPayment(id: string, dueDate: string, input: BillPaymentInput): Promise<Expense> {
+  if (input.kind === "new" && (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > 10_000_000 || Math.round(input.amount * 100) / 100 !== input.amount || !/^\d{4}-\d{2}-\d{2}$/.test(input.paidOn))) throw new RecurringBillsError("invalid_input", "กรุณาตรวจสอบยอดและวันที่จ่ายจริง");
+  const { supabase } = await requireAuthContext();
+  const { data, error } = await supabase.rpc("record_bill_payment", {
+    p_bill_id: id, p_due_date: dueDate,
+    p_amount: input.kind === "new" ? input.amount : null,
+    p_paid_on: input.kind === "new" ? input.paidOn : null,
+    p_expense_id: input.kind === "existing" ? input.expenseId : null,
+  });
+  if (error) {
+    const message = error.message.includes("already_paid") ? "บิลงวดนี้บันทึกว่าจ่ายแล้ว"
+      : /expense_already_linked|expense_not_available|23505/.test(error.message + error.code) ? "รายจ่ายนี้ถูกใช้กับบิลแล้ว หรือไม่ใช่รายการยืนยันของคุณ"
+      : error.message.includes("invalid_payment") ? "กรุณาตรวจสอบยอดและวันที่จ่ายจริง"
+      : "บันทึกการจ่ายไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อและ migration 032";
+    throw new RecurringBillsError("invalid_input", message);
+  }
+  return mapExpenseRow(data as ExpenseRow);
+}
+
+export async function getBillPaymentCandidates(billId: string, dueDate: string): Promise<Expense[]> {
+  if (!/^[a-f0-9-]{36}$/i.test(billId)) throw new RecurringBillsError("invalid_input", "ไม่พบบิลนี้");
+  const { supabase } = await requireAuthContext();
+  const from = new Date(Date.parse(`${dueDate}T00:00:00Z`) - 31 * 86_400_000).toISOString().slice(0, 10);
+  const to = new Date(Date.parse(`${dueDate}T00:00:00Z`) + 31 * 86_400_000).toISOString().slice(0, 10);
+  const today = toBangkokISODate(new Date());
+  const { data, error } = await supabase.from("expenses").select("*").eq("status", "confirmed").or(`recurring_bill_id.is.null,recurring_bill_id.eq.${billId}`).gte("expense_date", from).lte("expense_date", to < today ? to : today).order("expense_date", { ascending: false }).limit(200);
+  if (error) throw toRecurringBillsError(error);
+  const rows = data as ExpenseRow[];
+  if (!rows.length) return [];
+  const linked = await supabase.from("bill_payments").select("expense_id").in("expense_id", rows.map(r => r.id));
+  if (linked.error) throw toRecurringBillsError(linked.error);
+  const used = new Set((linked.data as { expense_id: string }[]).map(r => r.expense_id));
+  return rows.filter(r => !used.has(r.id)).map(mapExpenseRow);
+}
+
 // ---------- Payment history ----------
 
 /** One recorded payment of a bill (an expense linked by migration 025). */
@@ -371,20 +411,18 @@ export async function getBillPayments(
   limit = 24
 ): Promise<BillPayment[]> {
   const { supabase } = await requireAuthContext();
-  const { data, error } = await supabase
-    .from("expenses")
-    .select("id, expense_date, note, amount, source, status")
-    .eq("recurring_bill_id", billId)
-    .order("expense_date", { ascending: false })
-    .order("created_at", { ascending: false })
-    .limit(limit);
+  const { data: links, error: linkError } = await supabase.from("bill_payments").select("expense_id,due_date").eq("bill_id", billId).order("due_date", { ascending: false }).limit(limit);
+  if (linkError) throw toRecurringBillsError(linkError);
+  const payments = links as { expense_id: string; due_date: string }[];
+  if (!payments.length) return [];
+  const { data, error } = await supabase.from("expenses").select("id,expense_date,note,amount,source,status").in("id", payments.map(p => p.expense_id)).order("expense_date", { ascending: false });
   if (error) throw toRecurringBillsError(error);
   return (
     data as Pick<ExpenseRow, "id" | "expense_date" | "note" | "amount" | "source" | "status">[]
   ).map((row) => ({
     expenseId: row.id,
     paidOn: row.expense_date,
-    dueDate: billPaymentDueDate(row.note),
+      dueDate: payments.find(p => p.expense_id === row.id)?.due_date ?? null,
     amount: Number(row.amount),
     source: row.source,
     status: row.status,

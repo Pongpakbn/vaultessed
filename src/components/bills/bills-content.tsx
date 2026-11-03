@@ -13,6 +13,7 @@
 import { useMemo, useState } from "react";
 import { CalendarClock, Plus } from "lucide-react";
 
+import { BillPaymentDialog } from "@/components/bills/bill-payment-dialog";
 import { BillForm } from "@/components/bills/bill-form";
 import { BillHistoryDialog } from "@/components/bills/bill-history-dialog";
 import { BillTable } from "@/components/bills/bill-table";
@@ -38,14 +39,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import {
   createRecurringBill,
   deleteRecurringBill,
-  isRecurringBillsError,
-  payRecurringBill,
   toggleRecurringBill,
   updateRecurringBill,
 } from "@/lib/data/recurring-bills";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { billMonthlyEquivalent } from "@/lib/finance-calc";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { BillInput, RecurringBill } from "@/types/finance";
@@ -240,44 +239,12 @@ export function BillsContent() {
         </Card>
       )}
 
-      <ConfirmDeleteDialog
-        open={paying !== null}
-        onOpenChange={(next) => {
-          if (!next) setPaying(null);
-        }}
-        title="บันทึกว่าจ่ายบิลแล้ว"
-        description={
-          paying
-            ? `บันทึกการจ่าย "${paying.bill.name}" งวดวันที่ ${formatDate(
-                paying.dueDate
-              )} จำนวน ${formatCurrency(paying.bill.amount)} เป็นรายจ่ายของวันนี้`
-            : ""
-        }
-        confirmLabel="บันทึกว่าจ่ายแล้ว"
-        busyLabel="กำลังบันทึก…"
-        onConfirm={async () => {
-          if (!paying) return;
-          const { bill, dueDate } = paying;
-          if (mode === "real") {
-            try {
-              await payRecurringBill(bill.id, dueDate);
-            } catch (error) {
-              notify.error(
-                isRecurringBillsError(error) ? error.message : billsErrorMessage(error)
-              );
-              throw error; // keep the dialog open
-            }
-          }
-          setBills((prev) =>
-            prev.map((b) => (b.id === bill.id ? { ...b, lastPaidDueDate: dueDate } : b))
-          );
-          notify.success(
-            mode === "real"
-              ? `บันทึกจ่าย "${bill.name}" แล้ว`
-              : `บันทึกจ่าย "${bill.name}" แล้ว (โหมดตัวอย่าง)`
-          );
-        }}
-      />
+      {paying ? <BillPaymentDialog key={paying.bill.id + paying.dueDate}
+        bill={paying.bill} dueDate={paying.dueDate} demo={mode === "mock"}
+        onClose={() => setPaying(null)} onSaved={() => {
+          setBills(prev => prev.map(b => b.id === paying.bill.id ? { ...b, lastPaidDueDate: paying.dueDate } : b));
+          notify.success(mode === "mock" ? "บันทึกจ่ายแล้ว (โหมดตัวอย่าง)" : "บันทึกจ่ายแล้ว");
+        }} /> : null}
 
       {historyFor ? (
         <BillHistoryDialog

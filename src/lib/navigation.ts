@@ -6,6 +6,7 @@ import {
   Receipt,
   Settings,
   TrendingUp,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 
@@ -38,6 +39,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/incomes", label: "รายรับ", icon: TrendingUp, mobileTab: true },
   { href: "/bills", label: "บิลประจำ", icon: CalendarClock, mobileTab: true },
   { href: "/budgets", label: "งบประมาณ", icon: PiggyBank, mobileTab: false },
+  { href: "/accounts", label: "บัญชีและเงินโอน", icon: Wallet, mobileTab: false },
   { href: "/settings", label: "ตั้งค่า", icon: Settings, mobileTab: false },
 ];
 

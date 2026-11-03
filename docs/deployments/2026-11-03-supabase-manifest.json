@@ -1,0 +1,147 @@
+{
+  "project_ref": "dibwawbtjebzsxpkcxiz",
+  "project_name": "supabase-cyclamen-branch",
+  "branch": "main",
+  "installed_via": "Supabase Dashboard SQL Editor",
+  "recorded_at_utc": "2026-11-03T12:32:20.259Z",
+  "cli_history_recorded": false,
+  "verification": {
+    "file": "supabase/verify/deployment-schema.sql",
+    "passed": 16,
+    "total": 16
+  },
+  "migrations": [
+    {
+      "file": "supabase/migrations/001_create_expenses.sql",
+      "sha256": "3628478d1ba95990f7c66ff044fccb8133a5a016c7d134e35a2fcc82c6130965"
+    },
+    {
+      "file": "supabase/migrations/002_expenses_rls_policies.sql",
+      "sha256": "d9b2646c3eadead1440a02831fef408647a5646f7415c94e8f0a8c857a31af33"
+    },
+    {
+      "file": "supabase/migrations/003_profiles_for_auth.sql",
+      "sha256": "ec0d64cad552d80e5e9be42680ee9d4d76a09bc5957307c3e7c4d833eeb1030a"
+    },
+    {
+      "file": "supabase/migrations/004_create_incomes.sql",
+      "sha256": "23501594dd41960ba7db9294ef317aa26f7f6689947669f50ebe825ebfb1baca"
+    },
+    {
+      "file": "supabase/migrations/005_create_recurring_bills.sql",
+      "sha256": "784f12acef70afa2b78afdbd6aa109329d255555441a8b89c4a7a3837744627d"
+    },
+    {
+      "file": "supabase/migrations/006_create_budgets.sql",
+      "sha256": "81d87a2bba5ac9febd41d420cd71629788396eef5accfd434cad86fbafc30039"
+    },
+    {
+      "file": "supabase/migrations/007_create_financial_settings.sql",
+      "sha256": "cc4cc373373d2765efa6f141d011ed83308652de0f2ca6a628f8f94abb5e683d"
+    },
+    {
+      "file": "supabase/migrations/008_add_ai_confidence.sql",
+      "sha256": "b89c1fa2c96c9006be4844aec5f976dd9a60d4fac1253573e4635380f4ba709d"
+    },
+    {
+      "file": "supabase/migrations/009_add_line_integration.sql",
+      "sha256": "c7dff9879679e740735a532ebf5cd1ed3a700ad248dcba1636e19157accbcb30"
+    },
+    {
+      "file": "supabase/migrations/010_line_notifications.sql",
+      "sha256": "db16cbd92f4590c0417c048dfc2268a07cbb3566436d760a40d53c5031e16bbc"
+    },
+    {
+      "file": "supabase/migrations/011_create_notifications.sql",
+      "sha256": "bd3770992120c8bc60de692ca116e95bb3dff232fac3a1fb85df57b420c0688b"
+    },
+    {
+      "file": "supabase/migrations/012_protect_identity_links.sql",
+      "sha256": "6a2635b578a8aecf3c712e91ad0349e140234fa9fcaaa89df168e053cbeed34e"
+    },
+    {
+      "file": "supabase/migrations/013_webhook_event_log.sql",
+      "sha256": "e420721574c5de0a41cbf64b177c3be3b2d932b6981cfb8ebd085514953700ae"
+    },
+    {
+      "file": "supabase/migrations/014_line_link_codes.sql",
+      "sha256": "9408615140c5e237f63d98bb8140f358316cd5eea0e19f87e32a0e2af4d556b3"
+    },
+    {
+      "file": "supabase/migrations/015_fix_identity_column_grants.sql",
+      "sha256": "9c5ca68ebfbd0e527974ba8d7a342861b03f408cbb063ce481580c8af8fc654d"
+    },
+    {
+      "file": "supabase/migrations/016_server_issued_link_codes.sql",
+      "sha256": "20462a4f4ce1c498d4df413d9f6047f19a6291a87310df55ae385dbe76d50c5f"
+    },
+    {
+      "file": "supabase/migrations/017_live_balance_and_bill_payments.sql",
+      "sha256": "4c314c98785181d2f510f97e89b2a8e4f99931e5cea9c3eee914922bda7d91f5"
+    },
+    {
+      "file": "supabase/migrations/018_line_link_attempts.sql",
+      "sha256": "5d4678ff66835e4f2df4a88cbb0c631d9c64e8afe435e1a804aaee89d696e2f5"
+    },
+    {
+      "file": "supabase/migrations/019_receipt_hash.sql",
+      "sha256": "d82d6ff536d7d913bbf0747aa29b79937c2b7eb6ba16849be299fc0c7daf3f41"
+    },
+    {
+      "file": "supabase/migrations/020_drop_profile_balance_currency.sql",
+      "sha256": "f7dbc05b18454993d6c0ec4226c98887f375b0dec50edea4be1fb92ba54bb1ba"
+    },
+    {
+      "file": "supabase/migrations/021_planned_savings.sql",
+      "sha256": "6eff259d9f0d110df92349a5fa7f5154f98d7dc6aec10c2ae60a76cafad9aae9"
+    },
+    {
+      "file": "supabase/migrations/022_pay_bill_for_user.sql",
+      "sha256": "c640c4ac5e31e1851ae0170116ac89d7abbfb2d0fed93917f98fec30e96d1a08"
+    },
+    {
+      "file": "supabase/migrations/023_income_day.sql",
+      "sha256": "5653634cf92079144e6fed50f838717638e533953b1f27c793220e5e36b99c98"
+    },
+    {
+      "file": "supabase/migrations/024_bill_frequency.sql",
+      "sha256": "79c56c06ff71014dfa2493962a206d9422ac3aa940eb0bc5df16620841f348c7"
+    },
+    {
+      "file": "supabase/migrations/025_bill_payment_history.sql",
+      "sha256": "a7a690eb8b2507a74de6a606f18c17245a99915a5c75fd4556d149a6e8f95a51"
+    },
+    {
+      "file": "supabase/migrations/026_csv_import.sql",
+      "sha256": "1ebd43f4dd565a87b8246d6744934ed9a2692a0894eec49b98fe7a0ccac6099d"
+    },
+    {
+      "file": "supabase/migrations/027_csv_import_incomes.sql",
+      "sha256": "0eb2ea3463302de5dbbec3ede369000a946a1d8dde0d85b16fa8b6dfae800f0a"
+    },
+    {
+      "file": "supabase/migrations/028_drop_import_expenses.sql",
+      "sha256": "45af3ece659efeb0ed03d015ee6769571b181bfe7c5405227ab32802eb7e5a41"
+    },
+    {
+      "file": "supabase/migrations/029_drop_csv_import.sql",
+      "sha256": "14dcc595b9194c92563feee9b743e597b529ac81ad12281130fcd7ae7a7effed"
+    },
+    {
+      "file": "supabase/migrations/030_profile_username.sql",
+      "sha256": "3c1bc7dbe2ba8d2ff8f09f4baf4dce511fc48c2a7b7776d9743df70ee0452042"
+    },
+    {
+      "file": "supabase/migrations/031_statement_provenance.sql",
+      "sha256": "ec6f888b13ffb161e0ef1a7a8c649ffa3be9e720c1f2714e194e68a878eba8f6"
+    },
+    {
+      "file": "supabase/migrations/032_finance_workflows.sql",
+      "sha256": "b6656dcc21269eeecf57b62319af96bd9d640c7dc399851649aee165a831dec1"
+    },
+    {
+      "file": "supabase/migrations/033_transaction_analysis.sql",
+      "sha256": "6ea145a7ae7de734f8e38998e1ae2ad754ab2f083d9acb5ff0ad8b0e8610a124"
+    }
+  ]
+}

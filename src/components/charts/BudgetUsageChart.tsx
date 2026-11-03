@@ -47,6 +47,7 @@ export type BudgetUsagePoint = {
 };
 
 type BudgetRow = BudgetUsagePoint & {
+  visualUsed: number;
   remaining: number;
   percent: number;
   percentLabel: string;
@@ -97,9 +98,10 @@ export function BudgetUsageChart({
       point.budget > 0 ? (point.used / point.budget) * 100 : 0;
     return {
       ...point,
+      visualUsed: Math.max(0, point.used),
       remaining,
       percent,
-      percentLabel: `${Math.round(percent)}%`,
+      percentLabel: point.used < 0 ? "เงินคืนสุทธิ" : `${Math.round(percent)}%`,
       status: getBudgetStatus(percent),
     };
   });
@@ -109,7 +111,7 @@ export function BudgetUsageChart({
       <CardHeader>
         <CardTitle>การใช้งบประมาณของแต่ละหมวด</CardTitle>
         <CardDescription>
-          แถบคือยอดที่ใช้ไปเทียบกับงบเต็ม — เขียว ต่ำกว่า {BUDGET_WARNING_PERCENT}% · เหลือง
+          แถบคือยอดสุทธิหลังหักเงินคืนเทียบกับงบเต็ม (เงินคืนเกินยอดจ่ายแสดงแถบ 0) — เขียว ต่ำกว่า {BUDGET_WARNING_PERCENT}% · เหลือง
           {BUDGET_WARNING_PERCENT}–100% · แดง เกินงบ
         </CardDescription>
       </CardHeader>
@@ -147,7 +149,7 @@ export function BudgetUsageChart({
                     content={BudgetTooltip}
                   />
                   <Bar
-                    dataKey="used"
+                    dataKey="visualUsed"
                     name="ยอดใช้ไป"
                     radius={[0, 4, 4, 0]}
                     maxBarSize={16}

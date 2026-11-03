@@ -16,10 +16,12 @@ import {
   incomesInMonth,
   isSameMonth,
   cashFlowSeries,
+  dailyExpenseSeries,
   monthKeyOf,
   monthOpeningBalance,
   nextDueDateISO,
   nextMonthStart,
+  reportDateForMonth,
   recentExpensesInMonth,
   recentMonthOptions,
   sortExpensesByDateDesc,
@@ -79,6 +81,28 @@ function bill(overrides: Partial<RecurringBill>): RecurringBill {
 }
 
 describe("month helpers", () => {
+  it("historical daily reports include the last day, including leap years", () => {
+    const now = new Date("2026-11-02T03:00:00Z");
+    const rows = [
+      expense({ expenseDate: "2024-02-29", amount: 250 }),
+      expense({ expenseDate: "2026-11-01", amount: 900 }),
+      expense({ expenseDate: "2024-02-28", status: "pending", amount: 50 }),
+    ];
+    const reportDate = reportDateForMonth("2024-02-01", now);
+    const series = dailyExpenseSeries(rows, reportDate);
+    expect(series).toHaveLength(29);
+    expect(series.at(-1)).toEqual({ day: 29, date: "2024-02-29", amount: 250 });
+    expect(series.reduce((sum, point) => sum + point.amount, 0)).toBe(250);
+    expect(cashFlowSeries(0, [], rows, reportDate).at(-1)?.endBalance).toBe(-250);
+  });
+
+  it("current reports stop on today's Bangkok date across the UTC boundary", () => {
+    const now = new Date("2026-10-31T18:00:00Z");
+    expect(reportDateForMonth("2026-11-01", now)).toBe(now);
+    expect(dailyExpenseSeries([], reportDateForMonth("2026-11-01", now))).toHaveLength(1);
+    expect(toBangkokISODate(reportDateForMonth("2025-12-01", now))).toBe("2025-12-31");
+  });
+
   it("monthKeyOf formats year-month with zero padding", () => {
     expect(monthKeyOf(new Date(2026, 0, 15))).toBe("2026-01");
     expect(monthKeyOf(new Date(2026, 11, 31))).toBe("2026-12");
@@ -252,8 +276,8 @@ describe("overdue bills", () => {
 
   it("an unpaid occurrence since the bill was created is overdue", () => {
     const b = bill({ dueDay: 5, createdAt: "2026-09-01T00:00:00Z" });
-    expect(nextDueDateISO(b, now)).toBe("2026-10-05");
-    expect(upcomingBills([b], now)[0].daysUntil).toBe(-2);
+    expect(nextDueDateISO(b, now)).toBe("2026-09-05");
+    expect(upcomingBills([b], now)[0].daysUntil).toBe(-32);
   });
 
   it("paying it moves on to the next occurrence", () => {
@@ -266,10 +290,10 @@ describe("overdue bills", () => {
     expect(nextDueDateISO(b, now)).toBe("2026-11-05");
   });
 
-  it("looks back at most 30 days", () => {
+  it("keeps older unpaid occurrences instead of losing them after 30 days", () => {
     const b = bill({ dueDay: 1, createdAt: "2026-01-01T00:00:00Z" });
-    // Sep 1 is 36 days back; Oct 1 is the oldest unpaid within 30 days.
-    expect(nextDueDateISO(b, now)).toBe("2026-10-01");
+    // The original January occurrence is still unpaid.
+    expect(nextDueDateISO(b, now)).toBe("2026-01-01");
   });
 
   it("a bill without a creation time (demo data) is never overdue", () => {
