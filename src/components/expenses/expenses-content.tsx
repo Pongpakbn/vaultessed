@@ -90,6 +90,7 @@ export function ExpensesContent({
 
   const [feedback, setFeedback] = useState("");
   const [savedId, setSavedId] = useState("");
+  const [savedRevision, setSavedRevision] = useState(0);
   const [formOpen, setFormOpen] = useState(initialAddOpen);
   const [editing, setEditing] = useState<Expense | null>(null);
   const [analyzing, setAnalyzing] = useState<Expense | null>(null);
@@ -131,7 +132,7 @@ export function ExpensesContent({
 
   const pagination = usePagination(
     filtered,
-    [scope, search, category, statusFilter, savedId].join("|"),
+    [scope, search, category, statusFilter, savedId, savedRevision].join("|"),
     filtered.findIndex(row => row.id === savedId)
   );
 
@@ -165,7 +166,7 @@ export function ExpensesContent({
   }
 
   function revealSaved(id: string) {
-    resetFilters(); setSavedId(id); setFeedback("บันทึกรายจ่ายแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
+    resetFilters(); setSavedId(id); setSavedRevision(n => n + 1); setFeedback("บันทึกรายจ่ายแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
   }
 
   async function handleSubmit(values: ExpenseInput) {
@@ -356,7 +357,7 @@ export function ExpensesContent({
         onSubmit={handleSubmit}
       />}
 
-      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setFeedback(message); retryLoad(); }} />}
+      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setSavedRevision(n => n + 1); setFeedback(message); retryLoad(); }} />}
 
       <ConfirmDeleteDialog
         open={deleting !== null}

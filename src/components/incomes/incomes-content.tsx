@@ -71,6 +71,7 @@ export function IncomesContent() {
   const [monthFilter, setMonthFilter] = useState("all");
   const [feedback, setFeedback] = useState("");
   const [savedId, setSavedId] = useState("");
+  const [savedRevision, setSavedRevision] = useState(0);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Income | null>(null);
   const [analyzing, setAnalyzing] = useState<Income | null>(null);
@@ -97,7 +98,7 @@ export function IncomesContent() {
   );
 
   const filteredTotal = filtered.reduce((sum, income) => sum + income.amount, 0);
-  const pagination = usePagination(filtered, `${typeFilter}|${monthFilter}|${savedId}`, filtered.findIndex(row => row.id === savedId));
+  const pagination = usePagination(filtered, `${typeFilter}|${monthFilter}|${savedId}|${savedRevision}`, filtered.findIndex(row => row.id === savedId));
 
   function resetFilters() {
     setTypeFilter("all");
@@ -118,7 +119,7 @@ export function IncomesContent() {
   }
 
   function revealSaved(id: string) {
-    resetFilters(); setSavedId(id); setFeedback("บันทึกรายรับแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
+    resetFilters(); setSavedId(id); setSavedRevision(n => n + 1); setFeedback("บันทึกรายรับแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
   }
 
   async function handleSubmit(values: IncomeInput) {
@@ -307,7 +308,7 @@ export function IncomesContent() {
         onSubmit={handleSubmit}
       />}
 
-      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="income" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setFeedback(message); retryLoad(); }} />}
+      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="income" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setSavedRevision(n => n + 1); setFeedback(message); retryLoad(); }} />}
 
       <ConfirmDeleteDialog
         open={deleting !== null}
