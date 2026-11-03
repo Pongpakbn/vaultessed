@@ -1,5 +1,6 @@
 "use client";
 import { incomeCategory } from "@/lib/transaction-analysis";
+import { canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
 
 
@@ -27,8 +28,12 @@ export function IncomeTable({
   onEdit,
   onDelete,
   onAnalyze,
+  selectedIds,
+  onToggleSelection,
 }: {
   incomes: Income[];
+  selectedIds?: string[];
+  onToggleSelection?: (id: string) => void;
   onEdit: (income: Income) => void;
   onDelete: (income: Income) => void;
   onAnalyze?: (income: Income) => void;
@@ -40,6 +45,7 @@ export function IncomeTable({
         <Table>
           <TableHeader>
             <TableRow>
+              {onToggleSelection && <TableHead className="w-12">เลือก</TableHead>}
               <TableHead>วันที่</TableHead>
               <TableHead>ประเภทรายรับ</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
@@ -50,6 +56,7 @@ export function IncomeTable({
           <TableBody>
             {incomes.map((income) => (
               <TableRow key={income.id}>
+                {onToggleSelection && <TableCell><input type="checkbox" className="size-4 accent-primary" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></TableCell>}
                 <TableCell className="whitespace-nowrap text-muted-foreground">
                   {formatDate(income.incomeDate)}
                 </TableCell>
@@ -85,6 +92,7 @@ export function IncomeTable({
         {incomes.map((income) => (
           <li key={income.id} className="p-4">
             <div className="flex items-start justify-between gap-3">
+              {onToggleSelection && <input type="checkbox" className="size-4 accent-primary" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} />}
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   {incomeCategory(income)}

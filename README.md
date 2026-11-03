@@ -72,6 +72,7 @@ ID ของรายการผูกกับผู้ใช้ ลายน�
 
 - [กติกาการเงิน บิล และคัดลอกงบ](docs/finance-workflows.md) — วิธีใช้และ migration 032
 - [หมวดวิเคราะห์ บัญชี เงินโอน เงินคืน และจุดตัดยอด](docs/transaction-analysis.md) — วิธีใช้และ migration 033 (ต้องติดตั้งก่อนใช้โค้ดชุดนี้)
+- [จัดหมวดหลายรายการและจำกฎร้านค้า](docs/bulk-categories.md) — เลือกข้ามหน้า จัดหมวดเป็นชุด และกฎสำหรับ Statement ถัดไป (migration 034)
 - [DEPLOY.md](DEPLOY.md) — คู่มือ deploy + ops + monitoring
 - [docs/known-issues.md](docs/known-issues.md) — ปัญหาที่รู้แล้ว
 - [discord-bot/](discord-bot/) — บอท Discord และคู่มือของตัวเอง

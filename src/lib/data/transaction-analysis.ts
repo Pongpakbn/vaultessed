@@ -40,7 +40,10 @@ async function rpc(name: string, args: Record<string, unknown>) {
       : /transaction_already_linked|invalid_transfer_leg/.test(error.message) ? "รายการถูกเชื่อมแล้ว หรือยอด/วันที่ไม่ตรงกับรายการโอน"
       : /invalid_accounts|account_not_found/.test(error.message) ? "เลือกบัญชีต้นทางและปลายทางของคุณให้ต่างกัน"
       : error.message.includes("balance_not_configured") ? "ตั้งยอดเงินจริงก่อนระบุจุดตัดยอด"
-      : "บันทึกไม่สำเร็จ กรุณาตรวจข้อมูล สิทธิ์ และ migration 033";
+      : /batch_linked_or_cancelled/.test(error.message) ? "บางรายการถูกเชื่อมหรือยกเลิกแล้ว กรุณาโหลดใหม่และเลือกอีกครั้ง"
+      : /missing_rule_identity/.test(error.message) ? "บางรายการไม่มีชื่อร้านหรือรายละเอียด กรุณาปิดการจำกฎแล้วลองใหม่"
+      : /invalid_batch/.test(error.message) ? "เลือก 1–500 รายการและหมวดที่ต้องการ"
+      : "บันทึกไม่สำเร็จ กรุณาลองใหม่หรือติดต่อผู้ดูแลระบบ";
     throw new Error(reason);
   }
   return data;
@@ -72,3 +75,13 @@ export async function recordAccountTransfer(from: string, to: string, amount: nu
 }
 export async function linkTransferLeg(transferId: string, direction: "expense" | "income", recordId: string) { await rpc("link_transfer_leg", { p_transfer_id: transferId, p_direction: direction, p_record_id: recordId }); }
 export async function removeAccountTransfer(id: string) { await rpc("remove_account_transfer", { p_id: id }); }
+
+export type CategoryRule = { id: string; direction: "expense" | "income"; match_text: string; category: string };
+export async function getCategoryRules(): Promise<CategoryRule[]> {
+  const { supabase } = await context();
+  return readAllRows<CategoryRule>((from, to) => supabase.from("category_rules").select("id,direction,match_text,category").order("id").range(from, to));
+}
+export async function bulkCategorize(direction: "expense" | "income", ids: string[], category: string, remember: boolean): Promise<number> {
+  return Number(await rpc("bulk_categorize", { p_direction: direction, p_ids: ids, p_category: category, p_remember: remember }));
+}
+export async function removeCategoryRule(id: string): Promise<void> { await rpc("remove_category_rule", { p_id: id }); }

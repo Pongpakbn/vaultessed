@@ -1,0 +1,79 @@
+"use client";
+
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { CATEGORIES, INCOME_TYPES } from "@/lib/constants";
+import { bulkCategorize, getCategoryRules, removeCategoryRule, type CategoryRule } from "@/lib/data/transaction-analysis";
+import { useConfirmedAction } from "@/hooks/use-confirmed-action";
+import type { Expense, Income } from "@/types/finance";
+
+export function canBulkCategorize(row: Expense | Income) {
+  return (!row.analysis || row.analysis.kind === "normal") && (!("status" in row) || row.status !== "cancelled");
+}
+export function ruleIdentity(row: Expense | Income) {
+  return (row.statementOrigin?.description || ("merchantName" in row ? row.merchantName : "") || "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, onSaved }: {
+  direction: "expense" | "income"; rows: (Expense | Income)[]; selected: string[];
+  onSelect: (ids: string[]) => void; demo: boolean; onSaved: (message: string) => void;
+}) {
+  const [category, setCategory] = useState("");
+  const [remember, setRemember] = useState(false);
+  const [rules, setRules] = useState<CategoryRule[] | null>(null);
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+  const confirmation = useConfirmedAction();
+  const eligible = rows.filter(canBulkCategorize);
+  const picked = eligible.filter(row => selected.includes(row.id));
+  const identities = [...new Set(picked.map(ruleIdentity).filter(Boolean))];
+  const canRemember = picked.length > 0 && picked.every(row => ruleIdentity(row).length > 0 && ruleIdentity(row).length <= 2000);
+  async function loadRules() {
+    setLoading(true); setError("");
+    try { setRules((await getCategoryRules()).filter(rule => rule.direction === direction)); }
+    catch { setError("โหลดกฎไม่สำเร็จ กรุณาลองใหม่"); }
+    finally { setLoading(false); }
+  }
+  function save() {
+    const ids = picked.map(row => row.id);
+    const saveRules = remember && canRemember;
+    confirmation.request({
+      title: "ยืนยันจัดหมวดหลายรายการ",
+      description: `จัด ${ids.length} รายการเป็น “${category}”\nหมวดวิเคราะห์เดิมของรายการที่เลือกจะถูกแทนที่` +
+        (saveRules ? `\nจำกฎ ${identities.length} ชื่อ สำหรับ Statement ถัดไปที่มีรายละเอียดตรงกัน:\n${identities.slice(0, 8).join("\n")}${identities.length > 8 ? "\n… และชื่ออื่นที่เลือก" : ""}` : "") +
+        "\nข้อมูลต้นฉบับ บัญชี และจุดตัดยอดยังคงเดิม",
+      successMessage: "จัดหมวดรายการที่เลือกเรียบร้อยแล้ว",
+      action: async () => {
+        const count = await bulkCategorize(direction, ids, category, saveRules);
+        onSelect([]); setRemember(false);
+        onSaved(`จัดหมวด ${count} รายการเป็น ${category} แล้ว${saveRules ? " · จำกฎสำหรับ Statement ถัดไปแล้ว" : ""}`);
+        if (rules !== null) void loadRules();
+      },
+    });
+  }
+  return <section aria-label="จัดหมวดหลายรายการ" className="mb-4 space-y-3 rounded-xl border bg-card p-4">
+    <div className="flex flex-wrap items-center gap-2">
+      <p className="mr-auto font-medium">จัดหมวดหลายรายการ · เลือก {picked.length} รายการ</p>
+      <Button variant="outline" disabled={demo || confirmation.busy || !eligible.length} onClick={() => onSelect(eligible.slice(0, 500).map(row => row.id))}>เลือกทั้งหมดที่ตรงตัวกรอง{eligible.length > 500 ? " (500 รายการแรก)" : ""}</Button>
+      <Button variant="outline" disabled={demo || confirmation.busy || !eligible.some(row => !row.analysis?.category)} onClick={() => onSelect(eligible.filter(row => !row.analysis?.category).slice(0, 500).map(row => row.id))}>เลือกที่ยังไม่จัดหมวด</Button>
+      <Button variant="ghost" disabled={!picked.length || confirmation.busy} onClick={() => onSelect([])}>ล้างที่เลือก</Button>
+    </div>
+    <p className="text-xs text-muted-foreground">เลือกข้ามหน้าได้ ครั้งละไม่เกิน 500 รายการ · “ยังไม่จัดหมวด” คือยังไม่มีหมวดวิเคราะห์ · เว้นรายการเงินโอน เงินคืน และรายการยกเลิก</p>
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="grid gap-1 text-sm">หมวดที่ต้องการ<select className="rounded-md border bg-background p-2" value={category} disabled={confirmation.busy} onChange={event => setCategory(event.target.value)}><option value="">เลือกหมวด</option>{(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => <option key={value}>{value}</option>)}</select></label>
+      <Button disabled={demo || !category || !picked.length || confirmation.busy} onClick={save}>จัดหมวด {picked.length} รายการ</Button>
+    </div>
+    <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={remember && canRemember} disabled={!canRemember || demo || confirmation.busy} onChange={event => setRemember(event.target.checked)} />จำหมวดนี้สำหรับ Statement ถัดไปที่ชื่อร้านหรือรายละเอียดตรงกัน</label>
+    {picked.length > 0 && !canRemember && <p className="text-xs text-muted-foreground">บางรายการไม่มีชื่อร้านหรือรายละเอียด หรือยาวเกิน 2,000 ตัวอักษร จัดหมวดครั้งนี้ได้ แต่ยังจำกฎให้ไม่ได้</p>}
+    <details onToggle={event => { if (event.currentTarget.open && rules === null && !demo && !loading) void loadRules(); }}>
+      <summary className="cursor-pointer text-sm font-medium">กฎจำหมวดของฉัน</summary>
+      <p className="mt-2 text-xs text-muted-foreground">ใช้กับรายการใหม่จาก SCB ที่รายละเอียดตรงกันเท่านั้น การปิดกฎไม่เปลี่ยนรายการที่จัดไปแล้ว หากต้องการเปลี่ยนกฎ ให้เลือกชื่อเดิมและบันทึกหมวดใหม่พร้อมจำกฎ</p>
+      {loading && <p role="status">กำลังโหลดกฎ…</p>}
+      {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => void loadRules()}>ลองใหม่</Button></div>}
+      {rules?.length === 0 && <p className="mt-2 text-sm text-muted-foreground">ยังไม่มีกฎที่บันทึกไว้</p>}
+      <ul className="mt-2 divide-y">{rules?.map(rule => <li key={rule.id} className="flex items-center gap-3 py-2"><p className="min-w-0 flex-1 break-words text-sm">{rule.match_text} · {rule.category}</p><Button variant="outline" disabled={confirmation.busy} onClick={() => confirmation.request({ title: "ปิดกฎจำหมวดนี้?", description: `${rule.match_text} · ${rule.category}\nรายการที่จัดไว้แล้วจะยังคงเดิม`, confirmLabel: "ปิดกฎ", successMessage: "ปิดกฎแล้ว", action: async () => { await removeCategoryRule(rule.id); setRules(previous => previous?.filter(item => item.id !== rule.id) ?? null); } })}>ปิดกฎ</Button></li>)}</ul>
+    </details>
+    {demo && <p className="text-xs text-muted-foreground">เข้าสู่ระบบเพื่อจัดหมวดหลายรายการและบันทึกกฎ</p>}
+    {confirmation.confirmation}
+  </section>;
+}

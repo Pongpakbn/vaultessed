@@ -26,9 +26,10 @@ beforeAll(async()=>{
   await db.exec(migration("031_statement_provenance.sql"));
   await db.exec(migration("032_finance_workflows.sql"));
   await db.exec(migration("033_transaction_analysis.sql"));
+  await db.exec(migration("034_bulk_categories.sql"));
 },20000);
 beforeEach(async()=>{
-  await db.exec(`reset role;truncate transaction_annotations,account_transfers,financial_accounts,bill_payments,expenses,incomes,recurring_bills,budgets,financial_settings cascade;set role authenticated;select set_config('request.jwt.claim.sub','${owner}',false);
+  await db.exec(`reset role;truncate category_rules,transaction_annotations,account_transfers,financial_accounts,bill_payments,expenses,incomes,recurring_bills,budgets,financial_settings cascade;set role authenticated;select set_config('request.jwt.claim.sub','${owner}',false);
     insert into financial_settings values('${owner}','2026-10-01T12:00:00+07:00',1000);`);
 });
 afterAll(async()=>{await db?.close();});
@@ -38,6 +39,77 @@ const income=async(amount=1000)=>queryId("insert into incomes(user_id,amount,inc
 async function accounts(){return [await queryId("insert into financial_accounts(user_id,name) values($1,'SCB') returning id",[owner]),await queryId("insert into financial_accounts(user_id,name) values($1,'Cash') returning id",[owner])];}
 
 describe("transaction analysis SQL",()=>{
+  it("categorizes a batch atomically while retaining account and balance annotations",async()=>{
+    const a=await expense(),b=await expense(200),[account]=await accounts();
+    await db.query("select save_transaction_analysis('expense',$1,null,$2,'included')",[a,account]);
+    const before=(await db.query("select * from expenses order by id")).rows;
+    await db.query("select bulk_categorize('expense',$1,'อาหาร',false)",[[a,b]]);
+    const rows=(await db.query<{analysis_category:string;account_id:string|null;balance_treatment:string}>("select * from transaction_annotations order by expense_id")).rows;
+    expect(rows.every(row=>row.analysis_category==='อาหาร')).toBe(true);
+    expect(rows.find(row=>row.account_id===account)?.balance_treatment).toBe('included');
+    expect((await db.query("select * from expenses order by id")).rows).toEqual(before);
+    await expect(db.query("select bulk_categorize('expense',$1,'สุขภาพ',false)",[[a,other]])).rejects.toThrow('transaction_not_found');
+    expect((await db.query<{analysis_category:string}>("select analysis_category from transaction_annotations")).rows.every(row=>row.analysis_category==='อาหาร')).toBe(true);
+  });
+  it("keeps rules user-scoped, exact, and limited to future SCB inserts",async()=>{
+    const id=await queryId("insert into expenses(user_id,amount,expense_date,merchant_name) values($1,100,'2026-10-01','  Store   A ') returning id",[owner]);
+    await db.query("select bulk_categorize('expense',$1,'อาหาร',true)",[[id]]);
+    const origin=(description:string,user=owner)=>db.query("insert into expenses(user_id,amount,expense_date,merchant_name,source,statement_origin) values($1,100,'2026-10-01',$2,'import_scb',$3) returning id",[user,description,JSON.stringify({version:1,bank:'SCB',date:'2026-10-01',amount:100,direction:'expense',description,fingerprint:'b'.repeat(64),row_key:'1:1',raw_text:description,page:1,balance:null})]);
+    const matched=await origin('STORE A');
+    expect((await db.query("select * from transaction_annotations where expense_id=$1",[(matched.rows[0] as {id:string}).id])).rows).toHaveLength(1);
+    const different=await origin('Store AB');
+    expect((await db.query("select * from transaction_annotations where expense_id=$1",[(different.rows[0] as {id:string}).id])).rows).toHaveLength(0);
+    await db.exec(`select set_config('request.jwt.claim.sub','${other}',false)`);
+    expect((await db.query("select * from category_rules")).rows).toHaveLength(0);
+    const foreign=await origin('Store A',other);
+    expect((await db.query("select * from transaction_annotations where expense_id=$1",[(foreign.rows[0] as {id:string}).id])).rows).toHaveLength(0);
+    await expect(db.query("select bulk_categorize('expense',$1,'อาหาร',false)",[[id]])).rejects.toThrow('transaction_not_found');
+  });
+  it("rejects invalid batches, missing identities and linked rows without partial writes",async()=>{
+    const e=await expense(),i=await income(100);
+    await expect(db.query("select bulk_categorize('expense',$1,'เงินเดือน',false)",[[e]])).rejects.toThrow('invalid_batch');
+    await expect(db.query("select bulk_categorize('expense',$1,'อาหาร',false)",[[]])).rejects.toThrow('invalid_batch');
+    await expect(db.query("select bulk_categorize('expense',$1,'อาหาร',true)",[[e]])).rejects.toThrow('missing_rule_identity');
+    expect((await db.query("select * from transaction_annotations")).rows).toHaveLength(0);
+    await db.query("select record_refund($1,null,null,$2)",[e,i]);
+    await expect(db.query("select bulk_categorize('income',$1,'อื่น ๆ',false)",[[i]])).rejects.toThrow('batch_linked_or_cancelled');
+    await expect(db.exec("insert into category_rules(user_id,direction,match_text,category) values(auth.uid(),'expense','a','อาหาร')")).rejects.toThrow(/permission denied/);
+  });
+  it("updates and removes rules without reclassifying existing transactions",async()=>{
+    const id=await queryId("insert into expenses(user_id,amount,expense_date,merchant_name) values($1,100,'2026-10-01','Store') returning id",[owner]);
+    await db.query("select bulk_categorize('expense',$1,'อาหาร',true)",[[id]]);
+    await db.query("select bulk_categorize('expense',$1,'สุขภาพ',true)",[[id,id]]);
+    const rules=(await db.query<{id:string;category:string}>("select * from category_rules")).rows;
+    expect(rules).toHaveLength(1);expect(rules[0].category).toBe('สุขภาพ');
+    await db.query("select remove_category_rule($1)",[rules[0].id]);
+    expect((await db.query("select * from category_rules")).rows).toHaveLength(0);
+    expect((await db.query<{analysis_category:string}>("select analysis_category from transaction_annotations where expense_id=$1",[id])).rows[0].analysis_category).toBe('สุขภาพ');
+  });
+  it("remembers income descriptions without guessing from the generic income type",async()=>{
+    const origin={version:1,bank:'SCB',date:'2026-10-02',amount:100,direction:'income',description:'Employer',fingerprint:'c'.repeat(64),row_key:'1:1',page:1,balance:null,raw_text:'Employer 100'};
+    const first=await queryId("insert into incomes(user_id,amount,income_date,source,statement_origin) values($1,100,'2026-10-02','import_scb',$2) returning id",[owner,JSON.stringify(origin)]);
+    await db.query("select bulk_categorize('income',$1,'เงินเดือน',true)",[[first]]);
+    const second=await queryId("insert into incomes(user_id,amount,income_date,source,statement_origin) values($1,100,'2026-10-02','import_scb',$2) returning id",[owner,JSON.stringify({...origin,row_key:'1:2'})]);
+    expect((await db.query<{analysis_category:string}>("select analysis_category from transaction_annotations where income_id=$1",[second])).rows[0].analysis_category).toBe('เงินเดือน');
+    const manual=await income(100);
+    await expect(db.query("select bulk_categorize('income',$1,'เงินเดือน',true)",[[manual]])).rejects.toThrow('missing_rule_identity');
+    expect((await db.query("select * from transaction_annotations where income_id=$1",[manual])).rows).toHaveLength(0);
+  });
+  it("limits batches and rejects cancelled or transfer rows and unauthorized rule removal",async()=>{
+    const e=await expense(),[from,to]=await accounts();
+    await expect(db.query("select bulk_categorize('expense',$1,'อาหาร',false)",[Array(501).fill(e)])).rejects.toThrow('invalid_batch');
+    await db.query("update expenses set status='cancelled' where id=$1",[e]);
+    await expect(db.query("select bulk_categorize('expense',$1,'อาหาร',false)",[[e]])).rejects.toThrow('batch_linked_or_cancelled');
+    await db.query("update expenses set status='confirmed',merchant_name='Store' where id=$1",[e]);
+    await db.query("select bulk_categorize('expense',$1,'อาหาร',true)",[[e]]);
+    const rule=(await db.query<{id:string}>("select id from category_rules")).rows[0].id;
+    await db.query("select record_account_transfer($1,$2,1000,'2026-10-01',$3,null)",[from,to,e]);
+    await expect(db.query("select bulk_categorize('expense',$1,'อาหาร',false)",[[e]])).rejects.toThrow('batch_linked_or_cancelled');
+    await db.exec(`select set_config('request.jwt.claim.sub','${other}',false)`);
+    await expect(db.query("select remove_category_rule($1)",[rule])).rejects.toThrow('rule_not_found');
+    await db.exec('reset role;set role anon');
+    await expect(db.query("select bulk_categorize('expense',$1,'อาหาร',false)",[[e]])).rejects.toThrow(/permission denied/);
+  });
   it("changes analysis without touching an immutable statement record",async()=>{
     const origin={version:1,bank:"SCB",fingerprint:"a".repeat(64),row_key:"1:1",page:1,date:"2026-10-01",description:"Store",amount:1000,direction:"expense",balance:1000,raw_text:"01/10/2026 Store 1000.00 1000.00"};
     const id=await queryId("insert into expenses(user_id,amount,expense_date,source,statement_origin) values($1,1000,'2026-10-01','import_scb',$2) returning id",[owner,JSON.stringify(origin)]);

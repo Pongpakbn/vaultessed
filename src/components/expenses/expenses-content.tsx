@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { ActionFeedback } from "@/components/shared/action-feedback";
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
 import { expenseCategory } from "@/lib/transaction-analysis";
@@ -88,6 +89,7 @@ export function ExpensesContent({
     switchToReal,
   } = useExpensesSource(scope);
 
+  const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const [feedback, setFeedback] = useState("");
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
@@ -123,7 +125,7 @@ export function ExpensesContent({
           (category === "all" || expenseCategory(expense) === category) &&
           (statusFilter === "all" || expense.status === statusFilter) &&
           (!query ||
-            (expense.merchantName ?? "").toLowerCase().includes(query))
+            `${expense.merchantName ?? ""} ${expense.statementOrigin?.description ?? ""}`.toLowerCase().includes(query))
       )
     );
   }, [expenses, scope, search, category, statusFilter]);
@@ -136,7 +138,13 @@ export function ExpensesContent({
     filtered.findIndex(row => row.id === savedId)
   );
 
+  const selectionKey = [scope, search, category, statusFilter].join("|");
+  const selectedIds = selection.key === selectionKey ? selection.ids.filter(id => filtered.some(row => row.id === id && canBulkCategorize(row))) : [];
+  function selectIds(ids: string[]) { setSelection({ key: selectionKey, ids }); }
+  function toggleSelection(id: string) { selectIds(selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id].slice(0, 500)); }
+
   function resetFilters() {
+    setSelection({ key: "", ids: [] });
     setSearch("");
     setCategory("all");
     setStatusFilter("all");
@@ -275,17 +283,19 @@ export function ExpensesContent({
 
       <ExpenseFilters
         search={search}
-        onSearchChange={setSearch}
+        onSearchChange={value => { setSelection({ key: "", ids: [] }); setSearch(value); }}
         month={month}
-        onMonthChange={setMonth}
+        onMonthChange={value => { setSelection({ key: "", ids: [] }); setMonth(value); }}
         monthOptions={months}
         category={category}
-        onCategoryChange={setCategory}
+        onCategoryChange={value => { setSelection({ key: "", ids: [] }); setCategory(value); }}
         status={statusFilter}
-        onStatusChange={setStatusFilter}
+        onStatusChange={value => { setSelection({ key: "", ids: [] }); setStatusFilter(value); }}
         hasActiveFilters={hasActiveFilters}
         onReset={resetFilters}
       />
+
+      {status === "ready" && <BulkCategoryPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={mode === "mock"} onSaved={message => { setFeedback(message); retryLoad(); }} />}
 
       {status === "loading" ? (
         <ListLoadingCard rows={6} />
@@ -310,6 +320,8 @@ export function ExpensesContent({
         >
           <ExpenseTable
             expenses={pagination.rows}
+            selectedIds={selectedIds}
+            onToggleSelection={mode === "real" ? toggleSelection : undefined}
             onEdit={openEditForm}
             onDelete={setDeleting}
             onAnalyze={setAnalyzing}

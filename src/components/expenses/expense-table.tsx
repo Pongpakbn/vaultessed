@@ -1,5 +1,6 @@
 "use client";
 import { expenseCategory } from "@/lib/transaction-analysis";
+import { canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
 
 
@@ -34,8 +35,12 @@ export function ExpenseTable({
   onEdit,
   onDelete,
   onAnalyze,
+  selectedIds,
+  onToggleSelection,
 }: {
   expenses: Expense[];
+  selectedIds?: string[];
+  onToggleSelection?: (id: string) => void;
   onEdit: (expense: Expense) => void;
   onDelete: (expense: Expense) => void;
   onAnalyze?: (expense: Expense) => void;
@@ -47,6 +52,7 @@ export function ExpenseTable({
         <Table>
           <TableHeader>
             <TableRow>
+              {onToggleSelection && <TableHead className="w-12">เลือก</TableHead>}
               <TableHead>วันที่</TableHead>
               <TableHead>ไปยัง</TableHead>
               <TableHead>หมวดหมู่</TableHead>
@@ -63,6 +69,7 @@ export function ExpenseTable({
                 key={expense.id}
                 className={cn(expense.status === "cancelled" && "opacity-60")}
               >
+                {onToggleSelection && <TableCell><input type="checkbox" className="size-4 accent-primary" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} /></TableCell>}
                 <TableCell className="whitespace-nowrap text-muted-foreground">
                   {formatDate(expense.expenseDate)}
                 </TableCell>
@@ -121,6 +128,7 @@ export function ExpenseTable({
             )}
           >
             <div className="flex items-start justify-between gap-3">
+              {onToggleSelection && <input type="checkbox" className="size-4 accent-primary" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} />}
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   {expense.merchantName ?? "ไม่ระบุ"}

@@ -11,6 +11,7 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { ActionFeedback } from "@/components/shared/action-feedback";
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
 import { incomeCategory } from "@/lib/transaction-analysis";
@@ -41,6 +42,7 @@ import {
 } from "@/hooks/use-incomes-source";
 import { usePagination } from "@/hooks/use-pagination";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createIncome,
@@ -68,7 +70,9 @@ export function IncomesContent() {
   } = useIncomesSource();
 
   const [typeFilter, setTypeFilter] = useState("all");
+  const [search, setSearch] = useState("");
   const [monthFilter, setMonthFilter] = useState("all");
+  const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const [feedback, setFeedback] = useState("");
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
@@ -77,7 +81,7 @@ export function IncomesContent() {
   const [analyzing, setAnalyzing] = useState<Income | null>(null);
   const [deleting, setDeleting] = useState<Income | null>(null);
 
-  const hasActiveFilters = typeFilter !== "all" || monthFilter !== "all";
+  const hasActiveFilters = typeFilter !== "all" || monthFilter !== "all" || search.trim() !== "";
 
   // ---------- Filtering (view only) ----------
 
@@ -85,12 +89,13 @@ export function IncomesContent() {
     return sortIncomesByDateDesc(
       incomes.filter(
         (income) =>
+          (!search.trim() || `${income.note ?? ""} ${income.statementOrigin?.description ?? ""}`.toLowerCase().includes(search.trim().toLowerCase())) &&
           (typeFilter === "all" || incomeCategory(income) === typeFilter) &&
           (monthFilter === "all" ||
             income.incomeDate.slice(0, 7) === monthFilter)
       )
     );
-  }, [incomes, typeFilter, monthFilter]);
+  }, [incomes, typeFilter, monthFilter, search]);
 
   const monthOptions = useMemo(
     () => buildMonthOptions(incomes.map((income) => income.incomeDate)),
@@ -98,9 +103,16 @@ export function IncomesContent() {
   );
 
   const filteredTotal = filtered.reduce((sum, income) => sum + income.amount, 0);
-  const pagination = usePagination(filtered, `${typeFilter}|${monthFilter}|${savedId}|${savedRevision}`, filtered.findIndex(row => row.id === savedId));
+  const pagination = usePagination(filtered, `${typeFilter}|${monthFilter}|${search}|${savedId}|${savedRevision}`, filtered.findIndex(row => row.id === savedId));
+
+  const selectionKey = [typeFilter, monthFilter, search].join("|");
+  const selectedIds = selection.key === selectionKey ? selection.ids.filter(id => filtered.some(row => row.id === id && canBulkCategorize(row))) : [];
+  function selectIds(ids: string[]) { setSelection({ key: selectionKey, ids }); }
+  function toggleSelection(id: string) { selectIds(selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id].slice(0, 500)); }
 
   function resetFilters() {
+    setSearch("");
+    setSelection({ key: "", ids: [] });
     setTypeFilter("all");
     setMonthFilter("all");
   }
@@ -231,13 +243,17 @@ export function IncomesContent() {
 
       <IncomeFilters
         incomeType={typeFilter}
-        onTypeChange={setTypeFilter}
+        onTypeChange={value => { setSelection({ key: "", ids: [] }); setTypeFilter(value); }}
         month={monthFilter}
-        onMonthChange={setMonthFilter}
+        onMonthChange={value => { setSelection({ key: "", ids: [] }); setMonthFilter(value); }}
         monthOptions={monthOptions}
         hasActiveFilters={hasActiveFilters}
         onReset={resetFilters}
       />
+
+      <label className="mb-4 grid gap-1 text-sm">ค้นหาชื่อหรือรายละเอียดรายรับ<Input placeholder="ค้นหาจากรายละเอียด Statement หรือหมายเหตุ" value={search} onChange={event => { setSelection({ key: "", ids: [] }); setSearch(event.target.value); }} /></label>
+
+      {status === "ready" && <BulkCategoryPanel direction="income" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={mode === "mock"} onSaved={message => { setFeedback(message); retryLoad(); }} />}
 
       {status === "loading" ? (
         <ListLoadingCard rows={6} />
@@ -261,6 +277,8 @@ export function IncomesContent() {
         >
           <IncomeTable
             incomes={pagination.rows}
+            selectedIds={selectedIds}
+            onToggleSelection={mode === "real" ? toggleSelection : undefined}
             onEdit={openEditForm}
             onDelete={setDeleting}
             onAnalyze={setAnalyzing}
