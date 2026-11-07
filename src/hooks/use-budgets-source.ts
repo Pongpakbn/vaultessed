@@ -8,14 +8,15 @@
 //     signed-in user; RLS scopes rows to the owner)
 //   • mock — the demo dataset, always shown with a "ตัวอย่างข้อมูล" label
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { getDemoLedger, setDemoMonthBudgets, subscribeDemoLedger } from "@/lib/demo-ledger";
+import { demoBudgetSummaries } from "@/lib/demo-finance";
+import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
 
 import {
-  computeBudgetSummaries,
   getBudgetsWithSummaries,
   isBudgetsError,
 } from "@/lib/data/budgets";
-import { mockBudgets, mockExpenses } from "@/lib/mock-data";
 import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
 import { monthKeyOf } from "@/lib/finance-calc";
 import type { Budget, BudgetSummary } from "@/types/finance";
@@ -56,16 +57,7 @@ export function currentMonthStart(now: Date = new Date()): string {
 /** Mock-mode summaries — the same computation as the real data layer,
  *  over the demo dataset, so demo cards can never drift from real
  *  ones. */
-export function mockBudgetSummaries(
-  monthStart: string,
-  budgets: Budget[] = mockBudgets
-): BudgetSummary[] {
-  const monthKey = monthStart.slice(0, 7);
-  const monthBudgets = budgets.filter(
-    (budget) => budget.monthStart.slice(0, 7) === monthKey
-  );
-  return computeBudgetSummaries(monthBudgets, mockExpenses, monthStart);
-}
+export const mockBudgetSummaries = demoBudgetSummaries;
 
 /**
  * Budgets for the selected month + their summaries, with the
@@ -73,12 +65,15 @@ export function mockBudgetSummaries(
  * `reload()` — the list only changes AFTER the database confirms.
  */
 export function useBudgetsSource() {
+  const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
   const initialMode: BudgetsMode = isSupabaseConfigured ? "real" : "mock";
   const [mode, setMode] = useState<BudgetsMode>(initialMode);
+  const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
+  const [loaded, setLoaded] = useState<{ month: string; revision: number } | null>(null);
   const [monthStart, setMonthStart] = useState(() => currentMonthStart());
   const [budgets, setBudgets] = useState<Budget[]>(() =>
     initialMode === "mock"
-      ? mockBudgets.filter((b) => b.monthStart.slice(0, 7) === monthStart.slice(0, 7))
+      ? demo.budgets.filter((b) => b.monthStart === monthStart)
       : []
   );
   const [summaries, setSummaries] = useState<BudgetSummary[]>(() =>
@@ -97,25 +92,29 @@ export function useBudgetsSource() {
     let cancelled = false;
     getBudgetsWithSummaries(monthStart)
       .then(({ budgets: rows, summaries: sums }) => {
-        if (cancelled) return;
+        if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
         setBudgets(rows);
         setSummaries(sums);
+        setLoaded({ month: monthStart, revision: writeRevision });
         setStatus("ready");
         setLoadError(null);
       })
       .catch((error) => {
-        if (cancelled) return;
+        if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
         setBudgets([]);
         setSummaries([]);
+        setLoaded({ month: monthStart, revision: writeRevision });
         setStatus("error");
         setLoadError(budgetsErrorMessage(error));
       });
     return () => {
       cancelled = true;
     };
-  }, [mode, monthStart, reloadKey]);
+  }, [mode, monthStart, reloadKey, writeStore, writeRevision]);
 
   const reload = useCallback(() => {
+    setStatus("loading");
+    setLoadError(null);
     setReloadKey((key) => key + 1);
   }, []);
 
@@ -128,10 +127,6 @@ export function useBudgetsSource() {
   function switchMonth(next: string) {
     setMonthStart(next);
     if (mode === "mock") {
-      setBudgets(
-        mockBudgets.filter((b) => b.monthStart.slice(0, 7) === next.slice(0, 7))
-      );
-      setSummaries(mockBudgetSummaries(next));
       return;
     }
     setStatus("loading");
@@ -140,10 +135,6 @@ export function useBudgetsSource() {
 
   function switchToMock() {
     setMode("mock");
-    setBudgets(
-      mockBudgets.filter((b) => b.monthStart.slice(0, 7) === monthStart.slice(0, 7))
-    );
-    setSummaries(mockBudgetSummaries(monthStart));
     setStatus("ready");
     setLoadError(null);
   }
@@ -156,13 +147,12 @@ export function useBudgetsSource() {
 
   return {
     mode,
-    status,
+    status: mode === "real" && status !== "loading" && (loaded?.month !== monthStart || loaded?.revision !== writeRevision) ? ("loading" as const) : status,
     monthStart,
     switchMonth,
-    budgets,
-    setBudgets,
-    summaries,
-    setSummaries,
+    budgets: mode === "mock" ? demo.budgets.filter(row => row.monthStart === monthStart) : budgets,
+    setBudgets: mode === "mock" ? (update: Budget[] | ((rows: Budget[]) => Budget[])) => setDemoMonthBudgets(monthStart, update) : setBudgets,
+    summaries: mode === "mock" ? demoBudgetSummaries(monthStart) : summaries,
     loadError,
     reload,
     retryLoad,

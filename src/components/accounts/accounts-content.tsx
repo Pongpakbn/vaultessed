@@ -26,6 +26,8 @@ export function AccountsContent() {
   const [name, setName] = useState(""); const [from, setFrom] = useState(""); const [to, setTo] = useState("");
   const [amount, setAmount] = useState(""); const [date, setDate] = useState(toBangkokISODate(new Date()));
   const [removing, setRemoving] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | "incomplete" | "complete">("incomplete");
+  const visibleTransfers = transfers.filter(t => filter === "all" || (filter === "complete" ? !!t.expenseId && !!t.incomeId : !t.expenseId || !t.incomeId));
   const load = useCallback(async () => {
     const [a, t] = await Promise.all([getFinancialAccounts(), getAccountTransfers()]);
     setAccounts(a); setTransfers(t); setLoaded(true);
@@ -63,8 +65,10 @@ export function AccountsContent() {
         </CardContent></Card>
       </div>
       <h2 className="mb-3 mt-6 font-medium">ประวัติเงินโอน ({transfers.length})</h2>
+      <div role="group" aria-label="กรองการเชื่อมเงินโอน" className="mb-3 flex flex-wrap gap-2">{([['incomplete', 'ยังเชื่อมไม่ครบ'], ['complete', 'เชื่อมครบแล้ว'], ['all', 'ทั้งหมด']] as const).map(([value, label]) => <Button key={value} variant={filter === value ? "default" : "outline"} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</Button>)}</div>
       {loaded && !transfers.length && <p className="text-sm text-muted-foreground">ยังไม่มีรายการโอน</p>}
-      <ul className="space-y-3">{transfers.map(t => <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4"><div><p>{accountName(t.fromAccountId)} → {accountName(t.toAccountId)}</p><p className="text-sm text-muted-foreground">{formatDate(t.date)} · {formatCurrency(t.amount)} · ขาออก {t.expenseId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"} · ขาเข้า {t.incomeId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"}</p></div>
+      {loaded && transfers.length > 0 && !visibleTransfers.length ? <p className="text-sm text-muted-foreground">ไม่มีเงินโอนในสถานะนี้</p> : null}
+      <ul className="space-y-3">{visibleTransfers.map(t => <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4"><div><p>{accountName(t.fromAccountId)} → {accountName(t.toAccountId)}</p><p className="text-sm text-muted-foreground">{formatDate(t.date)} · {formatCurrency(t.amount)} · ขาออก {t.expenseId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"} · ขาเข้า {t.incomeId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"}</p><div className="mt-2 flex flex-wrap gap-3 text-sm">{!t.expenseId ? <Link href="/expenses" className="text-primary underline">เลือกขาเงินออกจากรายจ่าย</Link> : null}{!t.incomeId ? <Link href="/incomes" className="text-primary underline">เลือกขาเงินเข้าจากรายรับ</Link> : null}</div><p className="mt-1 text-xs text-muted-foreground">ที่รายการ กดจัดหมวด/เชื่อม → เงินโอน → เลือกเงินโอนเดิม</p></div>
         {removing === t.id ? <div className="space-y-2"><p className="text-sm">ยกเลิกแล้วรายการที่เคยเชื่อมจะกลับมานับเป็นรายรับ–รายจ่าย</p><Button disabled={busy} variant="destructive" onClick={() => void run("ยกเลิกการโอน", async () => { await removeAccountTransfer(t.id); setRemoving(null); })}>ยืนยันยกเลิก</Button> <Button disabled={busy} variant="outline" onClick={() => setRemoving(null)}>เก็บไว้</Button></div> : <Button variant="outline" disabled={busy} onClick={() => setRemoving(t.id)}>ยกเลิกการโอน</Button>}
       </li>)}</ul>
     </>}

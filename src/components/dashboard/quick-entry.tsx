@@ -1,0 +1,71 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import { ArrowDownLeft, ArrowUpRight, Check, LoaderCircle } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { DatePicker } from "@/components/shared/date-picker";
+import { CATEGORIES, INCOME_TYPES, PAYMENT_METHODS, MAX_MERCHANT_LENGTH, MAX_NOTE_LENGTH, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
+import { toBangkokISODate } from "@/lib/finance-calc";
+import { formatCurrency, formatDate } from "@/lib/format";
+import type { ExpenseInput, IncomeInput } from "@/types/finance";
+import { useEntryDrafts } from "@/components/providers/entry-drafts-provider";
+import { hasEntryDraft } from "@/lib/entry-drafts";
+import { useConfirmedAction } from "@/hooks/use-confirmed-action";
+
+export function QuickEntry({ demo, onExpense, onIncome, onSaved }: { demo: boolean; onExpense: (input: ExpenseInput) => Promise<unknown>; onIncome: (input: IncomeInput) => Promise<unknown>; onSaved: () => void }) {
+  const { store, kind, drafts } = useEntryDrafts(demo);
+  const draft = drafts[kind];
+  const { amount, description, category, date, time, payment, note } = draft.fields;
+  const setAmount = (value: string) => store.update(kind, { amount: value });
+  const setDescription = (value: string) => store.update(kind, { description: value });
+  const setCategory = (value: string) => store.update(kind, { category: value });
+  const setDate = (value: string) => store.update(kind, { date: value });
+  const setTime = (value: string) => store.update(kind, { time: value });
+  const setPayment = (value: string) => store.update(kind, { payment: value });
+  const setNote = (value: string) => store.update(kind, { note: value });
+  const [error, setError] = useState("");
+  const success = error ? "" : draft.success;
+  const busy = Object.values(drafts).some(value => value.status === "saving");
+  const confirmation = useConfirmedAction();
+  const displayError = error || draft.error;
+  const lock = useRef(false);
+  const amountRef = useRef<HTMLInputElement>(null);
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const categories = kind === "expense" ? CATEGORIES : INCOME_TYPES;
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (lock.current || busy) return;
+    const value = Number(amount);
+    if (!amount.trim() || !Number.isFinite(value) || value <= 0 || value > MAX_TRANSACTION_AMOUNT || Math.round(value * 100) / 100 !== value) {
+      setError("กรอกจำนวนเงินมากกว่า 0 ไม่เกิน 10,000,000 บาท และทศนิยมไม่เกิน 2 ตำแหน่ง"); amountRef.current?.focus(); return;
+    }
+    if (!date) { setError("กรุณาเลือกวันที่ทำรายการ"); if (detailsRef.current) detailsRef.current.open = true; requestAnimationFrame(() => document.getElementById("quick-entry-date")?.focus()); return; }
+    lock.current = true; setError("");
+    try {
+      // A date-only entry has no known occurrence time. Reconciliation must
+      // not silently assume it happened at the time it was entered.
+      const saved = await store.save(kind, async fields => {
+        const occurredAt = fields.time ? new Date(`${fields.date}T${fields.time}+07:00`).toISOString() : null;
+        if (kind === "expense") await onExpense({ amount: Number(fields.amount), merchantName: fields.description.trim() || null, category: fields.category || "อื่น ๆ", expenseDate: fields.date, status: "confirmed", paymentMethod: fields.payment || null, note: fields.note.trim() || null, source: "web", occurredAt });
+        else await onIncome({ amount: Number(fields.amount), incomeType: fields.category || "อื่น ๆ", incomeDate: fields.date, note: fields.description.trim() || null, occurredAt });
+      }, `บันทึก${kind === "expense" ? "รายจ่าย" : "รายรับ"} ${formatCurrency(value)} แล้ว${demo ? " · ข้อมูลตัวอย่าง" : ""}`);
+      if (saved) { onSaved(); requestAnimationFrame(() => amountRef.current?.focus()); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ ข้อมูลยังอยู่ครบ กรุณาลองใหม่"); }
+    finally { lock.current = false; }
+  }
+  return <section id="quick-entry" aria-labelledby="quick-entry-title" className="scroll-mt-20 rounded-2xl border bg-card p-5 text-card-foreground sm:p-7">
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id="quick-entry-title" className="sr-only text-h5 sm:not-sr-only">บันทึกรายการ</h2><div role="group" aria-label="ประเภทรายการ" className="flex gap-1 rounded-lg bg-muted p-1">{(["expense", "income"] as const).map(type => <Button key={type} type="button" variant={kind === type ? "default" : "ghost"} size="sm" aria-pressed={kind === type} disabled={busy} onClick={() => { store.select(type); setError(""); }}>{type === "expense" ? <ArrowUpRight className="size-4" aria-hidden="true" /> : <ArrowDownLeft className="size-4" aria-hidden="true" />}{type === "expense" ? "รายจ่าย" : "รายรับ"}</Button>)}</div></div>
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{busy ? "กำลังบันทึก กรุณารอผล ไม่ต้องกดซ้ำ" : hasEntryDraft(draft.fields) ? "มีฉบับร่าง · เปลี่ยนหน้าแล้วกลับมากรอกต่อได้" : "จำฉบับร่างเมื่อเปลี่ยนหน้า · ล้างเมื่อรีเฟรชหรือปิดเว็บ"}</p>{hasEntryDraft(draft.fields) ? <Button type="button" variant="ghost" size="sm" disabled={busy || confirmation.busy} onClick={() => confirmation.request({ title: "ทิ้งฉบับร่างนี้?", description: `ข้อมูล${kind === "expense" ? "รายจ่าย" : "รายรับ"}ที่กรอกไว้จะถูกล้าง โดยไม่กระทบฉบับร่างอีกประเภท`, confirmLabel: "ทิ้งข้อมูล", action: () => { store.discard(kind); setError(""); } })}>ทิ้งข้อมูล</Button> : null}</div>
+    <form onSubmit={save} noValidate className="space-y-4"><fieldset disabled={busy} className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <div className="space-y-2 xl:col-span-2"><Label htmlFor="quick-entry-amount">จำนวนเงิน (บาท)</Label><Input ref={amountRef} id="quick-entry-amount" name="amount" type="number" min="0.01" max={MAX_TRANSACTION_AMOUNT} step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} aria-invalid={!!error} aria-describedby={displayError ? "quick-entry-error" : undefined} className="h-16 px-4 sm:h-20 text-h2 md:text-h2" /></div>
+      <div className="space-y-2"><Label htmlFor="quick-entry-description">{kind === "expense" ? "จ่ายให้ใคร" : "รับจากใคร / รายละเอียด"} <span className="font-normal text-muted-foreground">(ไม่บังคับ)</span></Label><Input id="quick-entry-description" value={description} onChange={e => setDescription(e.target.value)} maxLength={kind === "expense" ? MAX_MERCHANT_LENGTH : MAX_NOTE_LENGTH} placeholder={kind === "expense" ? "เช่น กาแฟ ค่าเดินทาง อาหารกลางวัน" : "เช่น เงินเดือน งานพิเศษ"} className="h-12" /></div>
+      <div className="space-y-2"><Label htmlFor="quick-entry-category">หมวดหมู่</Label><select id="quick-entry-category" value={category} onChange={e => setCategory(e.target.value)} className="h-12 w-full rounded-md border border-input bg-card px-3 text-base focus-visible:outline-2 focus-visible:outline-ring"><option value="">อื่น ๆ (ยังไม่เลือกหมวด)</option>{categories.map(c => <option key={c}>{c}</option>)}</select></div>
+      <details ref={detailsRef} className="border-t pt-3 xl:col-span-2"><summary className="min-h-11 cursor-pointer py-2 text-sm text-muted-foreground">รายละเอียดเพิ่มเติม{date !== toBangkokISODate(new Date()) ? ` · ${formatDate(date)}` : ""}</summary><div className="mt-3 space-y-4"><div className="space-y-2"><Label htmlFor="quick-entry-date">วันที่ทำรายการ</Label><DatePicker id="quick-entry-date" value={date} onChange={setDate} /></div><div className="space-y-2"><Label htmlFor="quick-entry-time">เวลาที่ทำรายการจริง (ไม่บังคับ)</Label><Input id="quick-entry-time" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} /><p className="text-xs text-muted-foreground">เว้นว่างหากไม่ทราบ ใช้ตรวจเทียบกับยอดเงินจริงที่คุณอัปเดต</p></div>{kind === "expense" ? <><label className="block space-y-2 text-sm" htmlFor="quick-entry-payment"><span>วิธีชำระเงิน</span><select id="quick-entry-payment" value={payment} onChange={e => setPayment(e.target.value)} className="h-12 w-full rounded-md border border-input bg-card px-3 text-base"><option value="">ยังไม่ระบุ</option>{PAYMENT_METHODS.map(method => <option key={method}>{method}</option>)}</select></label><div className="space-y-2"><Label htmlFor="quick-entry-note">หมายเหตุ (ไม่บังคับ)</Label><Input id="quick-entry-note" value={note} maxLength={MAX_NOTE_LENGTH} onChange={e => setNote(e.target.value)} /></div></> : null}</div></details>
+    </fieldset>{displayError ? <p id="quick-entry-error" role="alert" className="text-sm text-destructive">{displayError}</p> : null}
+    <Button type="submit" disabled={busy} className="h-12 w-full">{busy ? <><LoaderCircle className="size-4 animate-spin" aria-hidden="true" /> กำลังบันทึก…</> : `บันทึก${kind === "expense" ? "รายจ่าย" : "รายรับ"}`}</Button>
+    <p role="status" aria-live="polite" className="flex min-h-5 items-start gap-2 text-xs text-success-strong">{success ? <><Check className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{success}</> : null}</p></form>
+    {confirmation.confirmation}
+  </section>;
+}

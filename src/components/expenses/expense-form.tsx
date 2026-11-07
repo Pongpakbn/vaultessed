@@ -4,10 +4,9 @@
 // amount must be > 0 and the date is required; everything else is optional
 // or has a sensible default.
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
-import { formatCurrency, formatDate } from "@/lib/format";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -72,14 +71,16 @@ export function ExpenseForm({
     expense?.status ?? "confirmed"
   );
   const [note, setNote] = useState(expense?.note ?? "");
-  const [time, setTime] = useState(() => expense?.occurredAt ? new Date(Date.parse(expense.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : expense ? "" : new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 19));
+  const [time, setTime] = useState(() => expense?.occurredAt ? new Date(Date.parse(expense.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : "");
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
+  const [saveError, setSaveError] = useState("");
   const confirmation = useConfirmedAction();
   const draft = JSON.stringify({ amount, expenseDate, merchantName, category, paymentMethod, status, note, time });
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
-    if (submitting || confirmation.busy) return;
+    if (submitLock.current || confirmation.busy) return;
     if (!next && draft !== initialDraft) {
       confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
     } else onOpenChange(next);
@@ -87,7 +88,8 @@ export function ExpenseForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitLock.current) return;
+    setSaveError("");
 
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
@@ -125,15 +127,17 @@ export function ExpenseForm({
         status,
         note: note.trim() || null,
     };
-    confirmation.request({
-      title: expense ? "ยืนยันแก้ไขรายจ่าย" : "ยืนยันเพิ่มรายจ่าย",
-      description: formatCurrency(values.amount) + " · " + formatDate(values.expenseDate) + "\n" + (values.merchantName || values.category) + " · " + getStatusLabel(values.status),
-      action: async () => {
-        setSubmitting(true);
-        try { await onSubmit(values); onOpenChange(false); }
-        finally { setSubmitting(false); }
-      },
-    });
+    submitLock.current = true;
+    setSubmitting(true);
+    try {
+      await onSubmit(values);
+      onOpenChange(false);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+    } finally {
+      submitLock.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -150,6 +154,8 @@ export function ExpenseForm({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {saveError ? <p role="alert" className="text-sm text-destructive">{saveError}</p> : null}
+          <fieldset disabled={submitting} className="space-y-4">
           <p role="alert" aria-atomic="true" className="sr-only">
             {Object.values(errors).length > 0
               ? `กรุณาตรวจสอบข้อมูล: ${Object.values(errors).join(" · ")}`
@@ -193,7 +199,6 @@ export function ExpenseForm({
               ) : null}
             </div>
 
-            <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="expense-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><Input id="expense-time" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} /><p className="text-xs text-muted-foreground">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ใช้ตรวจว่ารายการรวมอยู่ในยอดเงินจริงที่ตั้งไว้แล้วหรือยัง</p></div>
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="expense-merchant">ไปยัง</Label>
               <Input
@@ -227,6 +232,11 @@ export function ExpenseForm({
               </Select>
             </div>
 
+          </div>
+          <details open={!!expense && (!!expense.occurredAt || !!expense.paymentMethod || !!expense.note || expense.status !== "confirmed")} className="rounded-lg border p-3">
+            <summary className="cursor-pointer text-sm font-medium">รายละเอียดเพิ่มเติม</summary>
+            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="expense-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><Input id="expense-time" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} /><p className="text-xs text-muted-foreground">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ใช้ตรวจว่ารายการรวมอยู่ในยอดเงินจริงที่ตั้งไว้แล้วหรือยัง</p></div>
             <div className="space-y-1.5">
               <Label htmlFor="expense-payment">วิธีชำระเงิน</Label>
               <Select
@@ -285,7 +295,8 @@ export function ExpenseForm({
                 placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)"
               />
             </div>
-          </div>
+            </div>
+          </details>
 
           <DialogFooter>
             <Button
@@ -304,6 +315,7 @@ export function ExpenseForm({
                   : "เพิ่มรายจ่าย"}
             </Button>
           </DialogFooter>
+          </fieldset>
         </form>
       </DialogContent>
     </Dialog>

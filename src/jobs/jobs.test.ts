@@ -197,7 +197,7 @@ function makeDeps(
       if (table === "expenses") return { select: () => pageQuery(config.expenses.map(expenseRow)) };
       if (table === "incomes") return { select: () => pageQuery(config.incomes.map(incomeRow)) };
       if (table === "recurring_bills") return { select: () => pageQuery(config.bills.map(billRow)) };
-      if (table === "transaction_analysis") return { select: () => pageQuery([]) };
+      if (["transaction_analysis", "installment_plans", "installment_payments"].includes(table)) return { select: () => pageQuery([]) };
       if (table === "budgets") {
         return {
           select: () => ({

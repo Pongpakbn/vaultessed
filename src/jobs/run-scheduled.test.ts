@@ -39,7 +39,7 @@ function makeDeps(now: Date): NotificationJobDeps {
 }
 
 describe("runScheduledNotifications", () => {
-  it("morning window (09:00–19:59 BKK) runs the four morning jobs only", async () => {
+  it("morning window runs three morning jobs and leaves the retired review reminder disabled", async () => {
     // 09:05 Bangkok on Oct 3 — monthly self-gates to the 1st.
     const result = await runScheduledNotifications(
       makeDeps(new Date("2026-10-03T02:05:00.000Z"))
@@ -50,7 +50,7 @@ describe("runScheduledNotifications", () => {
     expect(result.monthlySummary).toEqual(ZERO);
     expect(result.billReminder).toEqual(ZERO);
     expect(result.budgetWarning).toEqual(ZERO);
-    expect(result.pendingReceiptReminder).toEqual(ZERO);
+    expect(result.pendingReceiptReminder).toBeNull();
   });
 
   it("evening window (20:00+ BKK) runs the daily summary only", async () => {
@@ -79,7 +79,7 @@ describe("runScheduledNotifications", () => {
     expect(result.pendingReceiptReminder).toBeNull();
   });
 
-  it("force runs all five jobs regardless of the clock", async () => {
+  it("force runs four active jobs but never restarts the retired review reminder", async () => {
     const result = await runScheduledNotifications(
       makeDeps(new Date("2026-10-03T00:05:00.000Z")), // 07:05 BKK
       { force: true }
@@ -90,6 +90,6 @@ describe("runScheduledNotifications", () => {
     expect(result.monthlySummary).toEqual(ZERO);
     expect(result.billReminder).toEqual(ZERO);
     expect(result.budgetWarning).toEqual(ZERO);
-    expect(result.pendingReceiptReminder).toEqual(ZERO);
+    expect(result.pendingReceiptReminder).toBeNull();
   });
 });

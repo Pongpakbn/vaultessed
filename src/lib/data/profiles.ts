@@ -37,7 +37,6 @@ type ProfileRow = {
   id: string;
   display_name: string;
   username: string;
-  discord_user_id: string | null;
   created_at: string;
   updated_at: string;
 };

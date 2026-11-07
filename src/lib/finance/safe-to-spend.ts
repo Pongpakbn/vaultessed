@@ -20,8 +20,11 @@ import type {
   SafeToSpendResult,
 } from "@/types/finance";
 import { isInternalTransfer, relationToBalance } from "../transaction-analysis";
+import type { InstallmentTerm } from "../installments";
 
 export type SafeToSpendInput = {
+  /** Only unpaid terms from active, finite installment plans. */
+  installments?: InstallmentTerm[];
   currentBalance: number;
   /** ISO datetime the balance was stated. */
   balanceAsOf: string;
@@ -109,6 +112,12 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     const dates = billDueDatesISO(bill, unpaidBillStartISO(bill, today), windowEnd);
     upcomingBills += dates.length * bill.amount;
     overdueBills += dates.filter(date => date < today).length * bill.amount;
+  }
+  for (const term of input.installments ?? []) {
+    if (term.dueDate <= windowEnd) {
+      upcomingBills += term.amount;
+      if (term.dueDate < today) overdueBills += term.amount;
+    }
   }
 
   const safeToSpend =

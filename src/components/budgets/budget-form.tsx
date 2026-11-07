@@ -3,8 +3,9 @@
 // Add/edit budget dialog: category + monthly limit (> 0). monthStart
 // comes from the page's selected month (always the month's first day).
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
+import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -24,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { CATEGORIES, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
+import { formatMonthLabel } from "@/lib/format";
 import type { Budget, BudgetInput } from "@/types/finance";
 
 type FormErrors = {
@@ -60,15 +62,26 @@ export function BudgetForm({
   const [amount, setAmount] = useState(budget ? String(budget.amount) : "");
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const writeLock = useRef(false);
+  const [saveError, setSaveError] = useState("");
+  const confirmation = useConfirmedAction();
+  const draft = JSON.stringify({ category, amount });
+  const [initialDraft] = useState(draft);
+  function changeOpen(next: boolean) {
+    if (writeLock.current || confirmation.busy) return;
+    if (!next && draft !== initialDraft) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
+    else onOpenChange(next);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (writeLock.current) return;
+    setSaveError("");
 
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
-    if (!category) {
-      nextErrors.category = "กรุณาเลือกหมวดหมู่ (ทุกหมวดมีงบแล้ว)";
+    if (!category || !availableCategories.includes(category as (typeof CATEGORIES)[number])) {
+      nextErrors.category = "กรุณาเลือกหมวดที่ยังไม่มีงบในเดือนนี้";
     }
     if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
       nextErrors.amount = "กรุณาระบุงบประมาณมากกว่า 0";
@@ -80,6 +93,7 @@ export function BudgetForm({
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    writeLock.current = true;
     setSubmitting(true);
     try {
       await onSubmit({
@@ -88,25 +102,28 @@ export function BudgetForm({
         amount: amountNumber,
       });
       onOpenChange(false); // close only after the write succeeded
-    } catch {
-      // Failed write — keep the dialog open with the entered values;
-      // the page shows the readable error.
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
     } finally {
+      writeLock.current = false;
       setSubmitting(false);
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{budget ? "แก้ไขงบประมาณ" : "เพิ่มงบประมาณ"}</DialogTitle>
           <DialogDescription>
-            กำหนดวงเงินต่อเดือนของแต่ละหมวดหมู่
+            งบของเดือน{formatMonthLabel(monthStart.slice(0, 7))} · กำหนดวงเงินของแต่ละหมวดหมู่
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {saveError ? <p role="alert" className="text-sm text-destructive">{saveError}</p> : null}
+          <fieldset disabled={submitting} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="budget-category">
               หมวดหมู่ <span className="text-destructive">*</span>
@@ -157,7 +174,7 @@ export function BudgetForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => changeOpen(false)}
               disabled={submitting}
             >
               ยกเลิก
@@ -170,8 +187,11 @@ export function BudgetForm({
                   : "เพิ่มงบประมาณ"}
             </Button>
           </DialogFooter>
+          </fieldset>
         </form>
       </DialogContent>
     </Dialog>
+    {confirmation.confirmation}
+    </>
   );
 }

@@ -76,6 +76,8 @@ function mapRow(row: FinancialSettingsRow): FinancialSettings {
 
 export type FinancialSettingsInput = {
   currentBalance: number;
+  /** Time the user checked the balance; defaults to the instant of saving. */
+  balanceAsOf?: string;
   safetyBuffer: number;
   plannedSavings: number;
   /** Monthly payday (1–31); when set, nextIncomeDate is not stored. */
@@ -83,6 +85,17 @@ export type FinancialSettingsInput = {
   nextIncomeDate?: string | null;
   nextIncomeAmount?: number | null;
 };
+
+function checkedBalanceTime(value?: string): string {
+  if (value === undefined) return new Date().toISOString();
+  const time = Date.parse(value);
+  const day = value.slice(0, 10);
+  const calendarTime = Date.parse(`${day}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(time) || !Number.isFinite(calendarTime) || new Date(calendarTime).toISOString().slice(0, 10) !== day || time > Date.now()) {
+    throw new FinancialSettingsError("invalid_input", "เวลาที่ตรวจยอดต้องเป็นวันและเวลาที่ถูกต้อง และไม่อยู่ในอนาคต");
+  }
+  return new Date(time).toISOString();
+}
 
 /** Mirrors the DB CHECK constraints for clearer client-side errors. */
 function assertValid(input: FinancialSettingsInput): void {
@@ -212,13 +225,14 @@ export async function getFinancialSettings(): Promise<FinancialSettings | null> 
 /**
  * Creates or updates the signed-in user's single settings row
  * (upsert scoped to their own user_id — never anyone else's). Saving
- * restates the balance as of now: transactions recorded before this
- * moment stop adjusting it.
+ * restates the balance at the supplied checked time (now by default).
+ * Transactions are compared by occurrence time rather than recording time.
  */
 export async function upsertFinancialSettings(
   input: FinancialSettingsInput
 ): Promise<FinancialSettings> {
   assertValid(input);
+  const balanceAsOf = checkedBalanceTime(input.balanceAsOf);
   const { supabase, userId } = await requireAuthContext();
 
   const { data, error } = await supabase
@@ -227,7 +241,7 @@ export async function upsertFinancialSettings(
       {
         user_id: userId,
         current_balance: input.currentBalance,
-        balance_as_of: new Date().toISOString(),
+        balance_as_of: balanceAsOf,
         safety_buffer: input.safetyBuffer,
         planned_savings: input.plannedSavings,
         income_day: input.incomeDay ?? null,
@@ -243,7 +257,7 @@ export async function upsertFinancialSettings(
 }
 
 /** Saving preferences must never silently restate the user's balance. */
-export async function updateFinancialPreferences(input: Omit<FinancialSettingsInput, "currentBalance">): Promise<FinancialSettings> {
+export async function updateFinancialPreferences(input: Omit<FinancialSettingsInput, "currentBalance" | "balanceAsOf">): Promise<FinancialSettings> {
   assertValid({ ...input, currentBalance: 0 });
   const { supabase, userId } = await requireAuthContext();
   const { data, error } = await supabase.from("financial_settings").update({
@@ -257,11 +271,12 @@ export async function updateFinancialPreferences(input: Omit<FinancialSettingsIn
 }
 
 /** Explicit balance reconciliation; leaves all preferences untouched. */
-export async function updateActualBalance(currentBalance: number): Promise<FinancialSettings> {
+export async function updateActualBalance(currentBalance: number, balanceAsOf?: string): Promise<FinancialSettings> {
   assertValid({ currentBalance, safetyBuffer: 0, plannedSavings: 0 });
+  const checkedAt = checkedBalanceTime(balanceAsOf);
   const { supabase, userId } = await requireAuthContext();
   const { data, error } = await supabase.from("financial_settings").update({
-    current_balance: currentBalance, balance_as_of: new Date().toISOString(),
+    current_balance: currentBalance, balance_as_of: checkedAt,
   }).eq("user_id", userId).select("*").single();
   if (error) throw toError(error);
   return mapRow(data as FinancialSettingsRow);

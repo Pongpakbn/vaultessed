@@ -9,10 +9,12 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
-import { useMemo, useState } from "react";
-import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { useQueryFilter } from "@/hooks/use-query-filter";
+import { useRouter } from "next/navigation";
 import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { ActionFeedback } from "@/components/shared/action-feedback";
+import { TransactionDetailDialog } from "@/components/shared/transaction-detail-dialog";
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
 import { incomeCategory } from "@/lib/transaction-analysis";
 import { isStatementRecord } from "@/lib/statement-record";
@@ -41,7 +43,7 @@ import {
   useIncomesSource,
 } from "@/hooks/use-incomes-source";
 import { usePagination } from "@/hooks/use-pagination";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -57,7 +59,8 @@ import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { Income, IncomeInput } from "@/types/finance";
 
-export function IncomesContent() {
+export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: boolean }) {
+  const router = useRouter();
   const {
     mode,
     status,
@@ -69,17 +72,29 @@ export function IncomesContent() {
     switchToReal,
   } = useIncomesSource();
 
-  const [typeFilter, setTypeFilter] = useState("all");
-  const [search, setSearch] = useState("");
-  const [monthFilter, setMonthFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useQueryFilter<string>("type", "all");
+  const [search, setSearch] = useQueryFilter<string>("q", "");
+  const [monthFilter, setMonthFilter] = useQueryFilter<string>("month", "all");
   const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const [feedback, setFeedback] = useState("");
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
-  const [formOpen, setFormOpen] = useState(false);
+  const [formOpen, setFormOpen] = useState(initialAddOpen);
   const [editing, setEditing] = useState<Income | null>(null);
   const [analyzing, setAnalyzing] = useState<Income | null>(null);
   const [deleting, setDeleting] = useState<Income | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detail = incomes.find(row => row.id === detailId);
+  useEffect(() => {
+    if (!initialAddOpen) return;
+    // Consume a quick-add navigation, including another visit to this same page.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEditing(null);
+    setFormOpen(true);
+    const query = new URLSearchParams(window.location.search);
+    query.delete("add");
+    router.replace(`/incomes${query.size ? `?${query}` : ""}`, { scroll: false });
+  }, [initialAddOpen, router]);
 
   const hasActiveFilters = typeFilter !== "all" || monthFilter !== "all" || search.trim() !== "";
 
@@ -209,8 +224,6 @@ export function IncomesContent() {
         description="ดู เพิ่ม และแก้ไขรายการรายรับทั้งหมด"
         action={
           <div className="flex flex-wrap gap-2">
-            <Link href="/accounts" className={buttonVariants({ variant: "outline" })}>บัญชีและเงินโอน</Link>
-            <Link href="/statements" className={buttonVariants({ variant: "outline" })}>นำเข้า Statement</Link>
             <Button
               variant="outline"
               onClick={() =>
@@ -279,9 +292,7 @@ export function IncomesContent() {
             incomes={pagination.rows}
             selectedIds={selectedIds}
             onToggleSelection={mode === "real" ? toggleSelection : undefined}
-            onEdit={openEditForm}
-            onDelete={setDeleting}
-            onAnalyze={setAnalyzing}
+            onView={row => setDetailId(row.id)}
           />
           <TablePagination pagination={pagination} />
         </DataTableCard>
@@ -324,6 +335,15 @@ export function IncomesContent() {
         onOpenChange={setFormOpen}
         income={editing}
         onSubmit={handleSubmit}
+      />}
+
+      {detail && <TransactionDetailDialog
+        row={detail}
+        open={!formOpen && !analyzing && !deleting}
+        onClose={() => setDetailId(null)}
+        onEdit={() => openEditForm(detail)}
+        onAnalyze={() => setAnalyzing(detail)}
+        onDelete={() => setDeleting(detail)}
       />}
 
       {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="income" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setSavedRevision(n => n + 1); setFeedback(message); retryLoad(); }} />}

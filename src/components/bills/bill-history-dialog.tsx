@@ -59,7 +59,7 @@ export function BillHistoryDialog({
         <DialogHeader>
           <DialogTitle>ประวัติการจ่าย: {bill.name}</DialogTitle>
           <DialogDescription>
-            รายการที่บันทึกด้วยปุ่ม &quot;บันทึกจ่าย&quot; บนเว็บหรือใน LINE ล่าสุดอยู่บนสุด
+            รายการที่บันทึกด้วยปุ่ม &quot;บันทึกจ่าย&quot; บนเว็บ ล่าสุดอยู่บนสุด
           </DialogDescription>
         </DialogHeader>
 

@@ -186,7 +186,7 @@ function makeSupabaseStub(
           },
         };
       }
-      if (table === "transaction_analysis" || table === "recurring_bills") return { select: () => pageQuery([]) };
+      if (["transaction_analysis", "recurring_bills", "installment_plans", "installment_payments"].includes(table)) return { select: () => pageQuery([]) };
       if (table === "financial_settings") {
         // Snapshot reads — empty by default (empty-state paths); the
         // numbers themselves are covered by dashboard-core tests.

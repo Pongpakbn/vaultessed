@@ -71,7 +71,10 @@ export function LoginForm() {
     if (!username.trim()) nextErrors.username = "กรุณากรอกชื่อผู้ใช้";
     if (!password) nextErrors.password = "กรุณากรอกรหัสผ่าน";
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      requestAnimationFrame(() => document.getElementById(nextErrors.username ? "login-username" : "login-password")?.focus());
+      return;
+    }
 
     startSubmit(async () => {
       try {

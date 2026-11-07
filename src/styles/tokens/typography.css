@@ -4,13 +4,13 @@
    is tracked: tightening or spacing Thai breaks its stacked vowels and
    tone marks. Line heights stay generous for the same reason.
 
-   Inter covers Latin and digits; DB Heavent covers the Thai block only
+   Inter covers Latin and digits; Noto Sans Thai covers the Thai block only
    (unicode-range in src/app/layout.tsx), so money always renders in Inter. */
 
 @theme inline {
-  --font-sans: var(--font-inter), var(--font-db-heavent), ui-sans-serif,
+  --font-sans: var(--font-inter), var(--font-thai), ui-sans-serif,
     system-ui, sans-serif;
-  --font-heading: var(--font-inter), var(--font-db-heavent), ui-sans-serif,
+  --font-heading: var(--font-inter), var(--font-thai), ui-sans-serif,
     system-ui, sans-serif;
 }
 

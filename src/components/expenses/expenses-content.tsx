@@ -12,8 +12,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryFilter } from "@/hooks/use-query-filter";
 import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { ActionFeedback } from "@/components/shared/action-feedback";
+import { TransactionDetailDialog } from "@/components/shared/transaction-detail-dialog";
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
 import { expenseCategory } from "@/lib/transaction-analysis";
 import { isStatementRecord } from "@/lib/statement-record";
@@ -39,7 +41,7 @@ import {
   useExpensesSource,
 } from "@/hooks/use-expenses-source";
 import { usePagination } from "@/hooks/use-pagination";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createExpense,
@@ -71,10 +73,10 @@ export function ExpensesContent({
     () => recentMonthOptions(new Date(), { back: 11, ahead: 0 }),
     []
   );
-  const [month, setMonth] = useState("all");
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("all");
-  const [statusFilter, setStatusFilter] = useState<ExpenseStatus | "all">("all");
+  const [month, setMonth] = useQueryFilter<string>("month", "all");
+  const [search, setSearch] = useQueryFilter<string>("q", "");
+  const [category, setCategory] = useQueryFilter<string>("category", "all");
+  const [statusFilter, setStatusFilter] = useQueryFilter<ExpenseStatus | "all">("status", "all");
   const scope: ExpenseScope =
     statusFilter === "pending" ? "pending" : (month as ExpenseScope);
 
@@ -97,6 +99,8 @@ export function ExpensesContent({
   const [editing, setEditing] = useState<Expense | null>(null);
   const [analyzing, setAnalyzing] = useState<Expense | null>(null);
   const [deleting, setDeleting] = useState<Expense | null>(null);
+  const [detailId, setDetailId] = useState<string | null>(null);
+  const detail = expenses.find(row => row.id === detailId);
 
   // A quick-add URL is an external navigation event, including repeated visits
   // to this same page. Consume it so closing/reloading does not reopen the form.
@@ -105,7 +109,9 @@ export function ExpensesContent({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setEditing(null);
     setFormOpen(true);
-    router.replace("/expenses", { scroll: false });
+    const query = new URLSearchParams(window.location.search);
+    query.delete("add");
+    router.replace(`/expenses${query.size ? `?${query}` : ""}`, { scroll: false });
   }, [initialAddOpen, router]);
 
   const hasActiveFilters =
@@ -217,7 +223,7 @@ export function ExpensesContent({
         notify.success("เพิ่มรายจ่ายเรียบร้อย");
       }
     } catch (error) {
-      throw new Error(expensesErrorMessage(error)); // confirmation keeps values and shows inline error
+      throw new Error(expensesErrorMessage(error)); // form keeps values and shows inline error
     }
   }
 
@@ -253,8 +259,6 @@ export function ExpensesContent({
         description="ดู เพิ่ม และแก้ไขรายการรายจ่ายทั้งหมด"
         action={
           <div className="flex flex-wrap gap-2">
-            <Link href="/accounts" className={buttonVariants({ variant: "outline" })}>บัญชีและเงินโอน</Link>
-            <Link href="/statements" className={buttonVariants({ variant: "outline" })}>นำเข้า Statement</Link>
             <Button
               variant="outline"
               onClick={exportCsv}
@@ -322,9 +326,7 @@ export function ExpensesContent({
             expenses={pagination.rows}
             selectedIds={selectedIds}
             onToggleSelection={mode === "real" ? toggleSelection : undefined}
-            onEdit={openEditForm}
-            onDelete={setDeleting}
-            onAnalyze={setAnalyzing}
+            onView={row => setDetailId(row.id)}
           />
           <TablePagination pagination={pagination} />
         </DataTableCard>
@@ -367,6 +369,15 @@ export function ExpensesContent({
         onOpenChange={setFormOpen}
         expense={editing}
         onSubmit={handleSubmit}
+      />}
+
+      {detail && <TransactionDetailDialog
+        row={detail}
+        open={!formOpen && !analyzing && !deleting}
+        onClose={() => setDetailId(null)}
+        onEdit={() => openEditForm(detail)}
+        onAnalyze={() => setAnalyzing(detail)}
+        onDelete={() => setDeleting(detail)}
       />}
 
       {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setSavedRevision(n => n + 1); setFeedback(message); retryLoad(); }} />}

@@ -9,7 +9,13 @@
 //
 // The month selector lives here: switching months reloads the metrics.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
+import { createExpense } from "@/lib/data/expenses";
+import { createIncome } from "@/lib/data/incomes";
+import { getDemoLedger, subscribeDemoLedger, setDemoExpenses, setDemoIncomes } from "@/lib/demo-ledger";
+import { MOCK_USER_ID } from "@/lib/mock-data";
+import type { Expense, Income, ExpenseInput, IncomeInput } from "@/types/finance";
 
 import {
   getDashboardData,
@@ -19,11 +25,10 @@ import { billsErrorMessage } from "@/hooks/use-bills-source";
 import { budgetsErrorMessage } from "@/hooks/use-budgets-source";
 import { expensesErrorMessage } from "@/hooks/use-expenses-source";
 import { incomesErrorMessage } from "@/hooks/use-incomes-source";
-import { mockBudgetSummaries } from "@/hooks/use-budgets-source";
+import { demoBudgetSummaries } from "@/lib/demo-finance";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
 import { monthKeyOf, upcomingBills } from "@/lib/finance-calc";
 import {
-  mockBudgets,
   mockExpenses,
   mockIncomes,
   mockRecurringBills,
@@ -68,18 +73,18 @@ function sortByNewest<T extends { expenseDate: string; createdAt: string }>(
 }
 
 /** Demo dataset with the exact same rules as the real data layer. */
-function mockDashboardData(monthStart: string): DashboardData {
-  const newest = sortByNewest(mockExpenses);
+function mockDashboardData(monthStart: string, expenses: Expense[] = mockExpenses, incomes: Income[] = mockIncomes): DashboardData {
+  const newest = sortByNewest(expenses);
   const now = new Date();
 
   return {
     monthStart,
-    ...summarizeMonth(mockExpenses, mockIncomes, monthStart),
+    ...summarizeMonth(expenses, incomes, monthStart),
     pendingExpenses: newest.filter((e) => e.status === "pending"),
     upcomingBills: upcomingBills(mockRecurringBills, now, 4),
-    budgetSummary: mockBudgetSummaries(monthStart, mockBudgets),
-    expenses: mockExpenses,
-    incomes: mockIncomes,
+    budgetSummary: demoBudgetSummaries(monthStart),
+    expenses,
+    incomes,
     // Demo mode has no financial settings row → the card shows its
     // setup state (never fake numbers).
     financialSettings: null,
@@ -89,8 +94,12 @@ function mockDashboardData(monthStart: string): DashboardData {
 
 /** Dashboard metrics for the selected month + source state. */
 export function useDashboardSource() {
+  const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
   const initialMode: DashboardMode = isSupabaseConfigured ? "real" : "mock";
   const [mode, setMode] = useState<DashboardMode>(initialMode);
+  const writes = useEntryWrites(mode === "mock");
+  const writeStore = writes.store;
+  const writeRevision = writes.revision;
   const [monthStart, setMonthStart] = useState(() => currentMonthStart());
   const [data, setData] = useState<DashboardData | null>(() =>
     initialMode === "mock" ? mockDashboardData(currentMonthStart()) : null
@@ -100,21 +109,26 @@ export function useDashboardSource() {
   );
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [lastLoadedAt, setLastLoadedAt] = useState<Date | null>(null);
+  const [loadedWriteRevision, setLoadedWriteRevision] = useState(-1);
 
   // Every setState below happens after the await, never synchronously
   // inside the effect body (react-hooks/set-state-in-effect).
   useEffect(() => {
     if (mode !== "real") return;
     let cancelled = false;
+    const revision = writeRevision;
     getDashboardData(monthStart)
       .then((dashboard) => {
-        if (cancelled) return;
+        if (cancelled || revision !== writeStore.getSnapshot().revision) return;
         setData(dashboard);
+        setLastLoadedAt(new Date());
         setStatus("ready");
         setLoadError(null);
+        setLoadedWriteRevision(revision);
       })
       .catch((error) => {
-        if (cancelled) return;
+        if (cancelled || revision !== writeStore.getSnapshot().revision) return;
         setData(null);
         setStatus("error");
         setLoadError(dashboardErrorMessage(error));
@@ -122,7 +136,7 @@ export function useDashboardSource() {
     return () => {
       cancelled = true;
     };
-  }, [mode, monthStart, reloadKey]);
+  }, [mode, monthStart, reloadKey, writeStore, writeRevision]);
 
   function retryLoad() {
     setStatus("loading");
@@ -152,12 +166,32 @@ export function useDashboardSource() {
     setMode("real");
   }
 
+  async function recordExpense(input: ExpenseInput) {
+    if (mode === "mock") {
+      setDemoExpenses(rows => [{ ...input, id: crypto.randomUUID(), userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...rows]);
+    } else {
+      try { await createExpense(input); } catch (error) { throw new Error(expensesErrorMessage(error)); }
+      setStatus("loading");
+    }
+  }
+  async function recordIncome(input: IncomeInput) {
+    if (mode === "mock") {
+      setDemoIncomes(rows => [{ ...input, source: "web", id: crypto.randomUUID(), userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...rows]);
+    } else {
+      try { await createIncome(input); } catch (error) { throw new Error(incomesErrorMessage(error)); }
+      setStatus("loading");
+    }
+  }
   return {
     mode,
-    status,
+    status: mode === "real" && status === "ready" && loadedWriteRevision < writeRevision ? ("loading" as const) : status,
     monthStart,
     switchMonth,
-    data,
+    data: mode === "mock" ? mockDashboardData(monthStart, demo.expenses, demo.incomes) : data,
+    recordExpense,
+    recordIncome,
+    lastLoadedAt,
+    lastSavedRecord: mode === "real" && loadedWriteRevision < writeRevision ? writes.lastSaved : null,
     loadError,
     retryLoad,
     switchToMock,

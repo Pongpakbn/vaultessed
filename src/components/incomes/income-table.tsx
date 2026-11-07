@@ -4,7 +4,7 @@ import { canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
 
 
-import { RowActions } from "@/components/shared/row-actions";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -16,27 +16,21 @@ import {
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { formatDate } from "@/lib/format";
 import type { Income } from "@/types/finance";
-import { isStatementRecord } from "@/lib/statement-record";
-import { StatementOriginDetails } from "@/components/shared/statement-origin-details";
 
 /**
  * Income list — a full table on desktop and stacked cards on mobile,
- * both with edit/delete actions per row.
+ * with a single details entry point per row.
  */
 export function IncomeTable({
   incomes,
-  onEdit,
-  onDelete,
-  onAnalyze,
+  onView,
   selectedIds,
   onToggleSelection,
 }: {
   incomes: Income[];
   selectedIds?: string[];
   onToggleSelection?: (id: string) => void;
-  onEdit: (income: Income) => void;
-  onDelete: (income: Income) => void;
-  onAnalyze?: (income: Income) => void;
+  onView: (income: Income) => void;
 }) {
   return (
     <>
@@ -50,7 +44,7 @@ export function IncomeTable({
               <TableHead>ประเภทรายรับ</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
               <TableHead>หมายเหตุ</TableHead>
-              <TableHead className="w-24 text-right">จัดการ</TableHead>
+              <TableHead className="w-32 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -68,18 +62,10 @@ export function IncomeTable({
                   {income.note ?? (
                     <span className="text-muted-foreground/60">—</span>
                   )}
-                  <AnalysisBadges analysis={income.analysis} /><StatementOriginDetails record={income} />
+                  <AnalysisBadges analysis={income.analysis} />
                 </TableCell>
                 <TableCell className="text-right">
-                  <RowActions
-                    readOnly={isStatementRecord(income)}
-                    onAnalyze={onAnalyze ? () => onAnalyze(income) : undefined}
-                    onEdit={() => onEdit(income)}
-                    onDelete={() => onDelete(income)}
-                    editLabel={`แก้ไขรายรับ ${incomeCategory(income)}`}
-                    deleteLabel={`ลบรายรับ ${incomeCategory(income)}`}
-                    className="justify-end"
-                  />
+                  <Button variant="outline" size="sm" onClick={() => onView(income)} aria-label={`ดูรายละเอียดรายรับ ${incomeCategory(income)} วันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`}>ดูรายละเอียด</Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -112,16 +98,8 @@ export function IncomeTable({
               </p>
             ) : null}
 
-            <RowActions
-              readOnly={isStatementRecord(income)}
-                    onAnalyze={onAnalyze ? () => onAnalyze(income) : undefined}
-              className="mt-2 justify-end"
-              onEdit={() => onEdit(income)}
-              onDelete={() => onDelete(income)}
-              editLabel={`แก้ไขรายรับ ${incomeCategory(income)}`}
-              deleteLabel={`ลบรายรับ ${incomeCategory(income)}`}
-            />
-            <AnalysisBadges analysis={income.analysis} /><StatementOriginDetails record={income} />
+            <Button variant="outline" size="sm" onClick={() => onView(income)} aria-label={`ดูรายละเอียดรายรับ ${incomeCategory(income)} วันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`}>ดูรายละเอียด</Button>
+            <AnalysisBadges analysis={income.analysis} />
           </li>
         ))}
       </ul>

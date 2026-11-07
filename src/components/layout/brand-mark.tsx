@@ -1,15 +1,8 @@
-import Image from "next/image";
+import { Wallet } from "lucide-react";
 
-/** The sugar-glider mascot that stands in for a logo. */
+/** Compact web identity that stays readable beside the wordmark. */
 export function BrandMark({ size }: { size: number }) {
   return (
-    <Image
-      src="/brand/mascot.webp"
-      alt=""
-      width={size}
-      height={size}
-      unoptimized
-      className="shrink-0"
-    />
+    <span className="flex shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground" style={{ width: size, height: size }}><Wallet size={Math.round(size * 0.6)} aria-hidden="true" /></span>
   );
 }

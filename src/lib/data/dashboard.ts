@@ -25,6 +25,7 @@ import {
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
 import type { UpcomingBill } from "@/lib/finance-calc";
+import type { UnpaidInstallment } from "@/lib/installments";
 import { ExpensesError } from "@/lib/data/expenses";
 import type {
   BudgetSummary,
@@ -38,6 +39,7 @@ export type { CategoryExpenseSummary } from "@/lib/data/dashboard-core";
 
 /** Everything the dashboard renders, from a single per-table fetch. */
 export type DashboardData = {
+  installmentDues?: UnpaidInstallment[];
   monthlyGrossExpense?: number;
   monthlyRefund?: number;
   monthStart: string;
@@ -118,6 +120,7 @@ export async function getDashboardData(
     incomeFlow: snapshot.incomeFlow,
     expenseFlow: snapshot.expenseFlow,
     pendingExpenses: snapshot.pendingExpenses,
+    installmentDues: snapshot.installmentDues,
     upcomingBills: snapshot.upcomingBills,
     budgetSummary: computeBudgetSummaries(budgets, snapshot.expenses, month, snapshot.incomes),
     expenses: snapshot.expenses,

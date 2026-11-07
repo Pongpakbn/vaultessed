@@ -10,6 +10,7 @@ import Link from "next/link";
 import { MailCheck } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
+import { DatabaseUnavailable } from "@/components/shared/database-unavailable";
 import { FieldError } from "@/components/auth/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,16 +42,18 @@ export function ForgotPasswordForm() {
     setEmailError(undefined);
 
     setSubmitting(true);
+    try {
     const { error: resetError } = await supabase.auth.resetPasswordForEmail(address, {
       redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
     });
-    setSubmitting(false);
 
     if (resetError) {
       notify.error(authErrorMessage(resetError));
       return;
     }
     setSentTo(address);
+    } catch { notify.error("ส่งลิงก์ไม่สำเร็จ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่"); }
+    finally { setSubmitting(false); }
   }
 
   return (
@@ -75,6 +78,8 @@ export function ForgotPasswordForm() {
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {!supabase ? <DatabaseUnavailable /> : null}
+          <fieldset disabled={!supabase || submitting} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="forgot-email">อีเมลที่ใช้สมัคร</Label>
             <Input
@@ -93,6 +98,7 @@ export function ForgotPasswordForm() {
           <Button type="submit" className="w-full" disabled={submitting}>
             {submitting ? "กำลังส่ง…" : "ส่งลิงก์ตั้งรหัสผ่านใหม่"}
           </Button>
+          </fieldset>
         </form>
       )}
     </AuthCard>

@@ -11,6 +11,7 @@ import { useRouter } from "next/navigation";
 import { MailCheck } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
+import { DatabaseUnavailable } from "@/components/shared/database-unavailable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,6 +19,12 @@ import { authErrorMessage, validateRegistration, type RegistrationErrors } from 
 import { registerAccount } from "@/lib/auth-actions";
 import { notify } from "@/lib/notify";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+
+function focusInvalidField(errors: RegistrationErrors) {
+  const fields = { username: "register-username", displayName: "register-name", email: "register-email", password: "register-password", confirmPassword: "register-confirm" };
+  const key = (Object.keys(fields) as (keyof typeof fields)[]).find(field => errors[field]);
+  if (key) requestAnimationFrame(() => document.getElementById(fields[key])?.focus());
+}
 
 export function RegisterForm() {
   const router = useRouter();
@@ -47,7 +54,10 @@ export function RegisterForm() {
     const form = { username, displayName, email, password, confirmPassword };
     const nextErrors = validateRegistration(form);
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    if (Object.keys(nextErrors).length > 0) {
+      focusInvalidField(nextErrors);
+      return;
+    }
 
     startSubmit(async () => {
       try {
@@ -62,6 +72,7 @@ export function RegisterForm() {
             return;
           case "invalid":
             setErrors(result.fieldErrors);
+            focusInvalidField(result.fieldErrors);
             return;
           case "error":
             notify.error(result.message);
@@ -112,6 +123,8 @@ export function RegisterForm() {
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {!supabase ? <DatabaseUnavailable /> : null}
+        <fieldset disabled={!supabase || submitting} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="register-username">
             ชื่อผู้ใช้ <span className="text-destructive">*</span>
@@ -218,6 +231,7 @@ export function RegisterForm() {
         <Button type="submit" className="w-full" disabled={submitting}>
           {submitting ? "กำลังสมัครสมาชิก…" : "สมัครสมาชิก"}
         </Button>
+        </fieldset>
       </form>
     </AuthCard>
   );

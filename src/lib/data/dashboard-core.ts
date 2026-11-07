@@ -14,6 +14,8 @@
 // never drift apart. Row mapping reuses expenses-core/incomes-core.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { loadInstallmentState } from "./installments-core";
+import { unpaidInstallments, type UnpaidInstallment } from "../installments";
 import { readAllRows } from "./read-all";
 import { attachTransactionAnalysis } from "./transaction-analysis";
 import { isInternalTransfer, isRefund } from "../transaction-analysis";
@@ -108,6 +110,7 @@ export type MonthSummary = {
 /** Everything the dashboard page AND the LINE summary need, from one
  *  fetch per table. */
 export type FinanceSnapshot = MonthSummary & {
+  installmentDues?: UnpaidInstallment[];
   monthStart: string;
   /** Pending expenses awaiting review, newest first. */
   pendingExpenses: Expense[];
@@ -261,7 +264,7 @@ export async function loadFinanceSnapshot(
   const settingsResult = settingsData as FinancialSettingsRow | null;
   const from = historyStart(month, now, settingsResult);
 
-  const [expenseRows, incomeRows, billRows] = await Promise.all([
+  const [expenseRows, incomeRows, billRows, installmentState] = await Promise.all([
     // Pending rows stay visible whatever their date until reviewed.
     selectAll<ExpenseRow>(supabase, "expenses", userId, (q) =>
       q.or(`expense_date.gte.${from},status.eq.pending`)
@@ -270,6 +273,7 @@ export async function loadFinanceSnapshot(
       q.gte("income_date", from)
     ),
     selectAll<RecurringBillRow>(supabase, "recurring_bills", userId),
+    loadInstallmentState(supabase, userId),
   ]);
 
   const { expenses, incomes } = await attachTransactionAnalysis(supabase, userId, expenseRows.map(mapExpenseRow), incomeRows.map(mapIncomeRow));
@@ -287,6 +291,7 @@ export async function loadFinanceSnapshot(
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
+  const installmentDues = unpaidInstallments(installmentState);
 
   const financialSettings: FinancialSettings | null = settingsResult
     ? {
@@ -316,6 +321,7 @@ export async function loadFinanceSnapshot(
     );
 
   return {
+    installmentDues,
     monthStart: month,
     ...summarizeMonth(expenses, incomes, month),
     pendingExpenses,
@@ -331,6 +337,7 @@ export async function loadFinanceSnapshot(
           nextIncomeDate: financialSettings.nextIncomeDate,
           nextIncomeAmount: financialSettings.nextIncomeAmount,
           bills,
+          installments: installmentDues,
           expenses,
           incomes,
           now,

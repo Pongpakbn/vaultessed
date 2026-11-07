@@ -1,5 +1,4 @@
 import { Minus, TrendingDown, TrendingUp } from "lucide-react";
-import Image from "next/image";
 
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -48,7 +47,6 @@ function StatCard({
   label,
   amount,
   subtitle,
-  icon,
   hero = false,
   mock,
   loading,
@@ -68,20 +66,12 @@ function StatCard({
       className={cn(
         "h-full",
         className,
-        hero && "bg-primary text-primary-foreground shadow-emphasis ring-0"
+        hero && "bg-card text-card-foreground"
       )}
     >
       <CardContent className="flex items-center gap-4">
-        <Image
-          src={icon}
-          alt=""
-          width={72}
-          height={72}
-          unoptimized
-          className="size-[72px] shrink-0"
-        />
         <div className="min-w-0 flex-1">
-          <p className={cn("truncate text-sm", !hero && "text-muted-foreground")}>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             {label}
             {mock && !loading ? (
               <StatusBadge tone="warning" className="ml-1.5 align-middle">

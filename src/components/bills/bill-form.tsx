@@ -4,8 +4,9 @@
 // schedule are required, amount must be > 0. The schedule is monthly
 // (day 1–31), weekly (a weekday) or yearly (a month + day).
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
+import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -75,10 +76,21 @@ export function BillForm({
   const [isActive, setIsActive] = useState(bill?.isActive ?? true);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const writeLock = useRef(false);
+  const [saveError, setSaveError] = useState("");
+  const confirmation = useConfirmedAction();
+  const draft = JSON.stringify({ name, amount, frequency, dueDay, dueMonth, category, isActive });
+  const [initialDraft] = useState(draft);
+  function changeOpen(next: boolean) {
+    if (writeLock.current || confirmation.busy) return;
+    if (!next && draft !== initialDraft) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
+    else onOpenChange(next);
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (writeLock.current) return;
+    setSaveError("");
 
     const amountNumber = Number(amount);
     const dueDayNumber = Number(dueDay);
@@ -109,6 +121,7 @@ export function BillForm({
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    writeLock.current = true;
     setSubmitting(true);
     try {
       await onSubmit({
@@ -121,16 +134,17 @@ export function BillForm({
         isActive,
       });
       onOpenChange(false); // close only after the write succeeded
-    } catch {
-      // Failed write — keep the dialog open with the entered values;
-      // the page shows the readable error.
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
     } finally {
+      writeLock.current = false;
       setSubmitting(false);
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <>
+    <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{bill ? "แก้ไขบิลประจำ" : "เพิ่มบิลประจำ"}</DialogTitle>
@@ -142,6 +156,8 @@ export function BillForm({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {saveError ? <p role="alert" className="text-sm text-destructive">{saveError}</p> : null}
+          <fieldset disabled={submitting} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="bill-name">
@@ -326,7 +342,7 @@ export function BillForm({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={() => changeOpen(false)}
               disabled={submitting}
             >
               ยกเลิก
@@ -339,8 +355,11 @@ export function BillForm({
                   : "เพิ่มบิลประจำ"}
             </Button>
           </DialogFooter>
+          </fieldset>
         </form>
       </DialogContent>
     </Dialog>
+    {confirmation.confirmation}
+    </>
   );
 }

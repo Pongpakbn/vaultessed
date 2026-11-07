@@ -4,6 +4,7 @@
 // name, stored per user when signed in and in the local mock in demo mode.
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -45,6 +46,7 @@ function ProfileSettingsForm() {
       await updateProfile({ displayName: displayName.trim() });
       notify.success("บันทึกชื่อที่แสดงแล้ว");
     } catch (error) {
+      setNameError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
       notify.error(
         error instanceof Error
           ? `บันทึกไม่สำเร็จ: ${error.message}`
@@ -85,6 +87,8 @@ function ProfileSettingsForm() {
           ) : (
             <p className="text-sm text-muted-foreground">
               สมัครสมาชิกหรือเข้าสู่ระบบเพื่อบันทึกข้อมูลจริง
+              <Link href="/login?next=/settings" className="ml-2 inline-flex min-h-11 items-center text-primary underline">เข้าสู่ระบบ</Link>
+              <Link href="/register" className="ml-2 inline-flex min-h-11 items-center text-primary underline">สมัครสมาชิก</Link>
             </p>
           )}
           {user ? <LogoutButton /> : null}
@@ -93,7 +97,7 @@ function ProfileSettingsForm() {
 
       <SettingsSection
         title="โปรไฟล์"
-        description={`ชื่อที่แสดงบนแดชบอร์ดและในข้อความ LINE${user ? "" : " (โหมดทดลอง)"}`}
+        description={`ชื่อที่แสดงบนแดชบอร์ด${user ? "" : " (โหมดทดลอง)"}`}
       >
         <form
           onSubmit={handleSaveProfile}

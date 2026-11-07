@@ -76,7 +76,15 @@ components:
     border: "1px {colors.neutral-100} ring"
 ---
 
-## 1. Brand context
+## Current web direction — 7 November 2026
+
+The web experience now prioritizes quick recording. `/` is **บันทึกวันนี้** with an inline expense/income form, today's expenses, and a secondary financial overview. `/reports` owns the month selector and historical charts; current bills and safe-to-spend stay on Today. The four primary destinations are Today, Records, Financial plan, and Reports. Records groups expenses, incomes, accounts/transfers, and SCB import. Financial plan groups bills/installments, budgets, and financial settings. Existing deep links remain valid.
+
+The web uses a teal brand ramp, self-hosted Noto Sans Thai with Inter numerals, flat surfaces, and restrained borders. Remove decorative grids, glowing summary cards, and money illustrations from the main workflow. LINE retains its original palette. Text fields and select triggers have a 44px minimum height. Category reports use directly labeled horizontal bars instead of a donut legend. The older sections below document the previous visual direction; this section and the current token files take precedence for web work.
+
+Demo records are shared in memory across Today, Records, and Reports, and reset on reload. They never write to Supabase. Real saves continue through the authenticated data layer. Unknown occurrence times remain unknown rather than being inferred from the moment of recording.
+
+## 1. Brand context (previous direction)
 
 vaultessed is a Thai-language personal-finance web app. People log income and expenses, track recurring bills and monthly budgets, and check a safe-to-spend figure before their next payday. A LINE bot is the second front door. It records expenses from chat messages and slip photos, sends Flex message receipts and reminders, and has a rich menu (`docs/richmenu-preview.jpg`) built around a sugar-glider mascot on a mint background.
 

@@ -31,6 +31,7 @@ import type { RecurringBill } from "@/types/finance";
 /** "ถัดไป <date>", with a due-soon or overdue pill in front when the
  *  date is close or past. */
 function NextDue({ bill, now }: { bill: RecurringBill; now: Date }) {
+  if (!bill.isActive) return <>พักติดตาม · ไม่แจ้งเตือนและไม่กันเงิน</>;
   const due = nextDueDateISO(bill, now);
   const daysUntil = daysBetweenISO(toBangkokISODate(now), due);
   const tone = billDueTone(daysUntil);

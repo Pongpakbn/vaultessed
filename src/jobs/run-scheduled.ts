@@ -4,11 +4,10 @@
 // same logic:
 //
 //   09:00–19:59 BKK  morning  → monthly (self-gated to the 1st),
-//                              bill reminders, budget warnings,
-//                              pending-receipt reminders
+//                              bill reminders, budget warnings
 //   20:00–23:59 BKK  evening  → daily summary
 //   00:00–08:59 BKK  idle     → nothing (no scheduled window)
-//   force             all five (gates bypassed — manual testing)
+//   force             all four (gates bypassed — manual testing)
 //
 // Every job is idempotent on its own (notification_logs), so a
 // mis-timed double trigger can never double-send.
@@ -19,7 +18,6 @@ import { runDailySummary } from "./daily-summary";
 import { runMonthlySummary } from "./monthly-summary";
 import { runBillReminder } from "./bill-reminder";
 import { runBudgetWarning } from "./budget-warning";
-import { runPendingReceiptReminder } from "./pending-receipt-reminder";
 import type { JobRunResult, NotificationJobDeps } from "./shared";
 
 /** Morning window opens at 09:00 Bangkok. */
@@ -33,7 +31,8 @@ export type ScheduledRunResult = {
   monthlySummary: JobRunResult | null;
   billReminder: JobRunResult | null;
   budgetWarning: JobRunResult | null;
-  pendingReceiptReminder: JobRunResult | null;
+  /** Retired with the web review queue; retained for response compatibility. */
+  pendingReceiptReminder: null;
   dailySummary: JobRunResult | null;
 };
 
@@ -73,7 +72,6 @@ export async function runScheduledNotifications(
     result.monthlySummary = await runMonthlySummary(runDeps);
     result.billReminder = await runBillReminder(runDeps);
     result.budgetWarning = await runBudgetWarning(runDeps);
-    result.pendingReceiptReminder = await runPendingReceiptReminder(runDeps);
   }
 
   if (runEvening) {

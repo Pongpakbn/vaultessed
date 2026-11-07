@@ -4,10 +4,9 @@
 // date and type are required. The recording channel (source) is set
 // by the data layer, not by this form.
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
-import { formatCurrency, formatDate } from "@/lib/format";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,14 +57,16 @@ export function IncomeForm({
     income?.incomeType ?? INCOME_TYPES[0]
   );
   const [note, setNote] = useState(income?.note ?? "");
-  const [time, setTime] = useState(() => income?.occurredAt ? new Date(Date.parse(income.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : income ? "" : new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 19));
+  const [time, setTime] = useState(() => income?.occurredAt ? new Date(Date.parse(income.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : "");
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
+  const [saveError, setSaveError] = useState("");
   const confirmation = useConfirmedAction();
   const draft = JSON.stringify({ amount, incomeDate, incomeType, note, time });
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
-    if (submitting || confirmation.busy) return;
+    if (submitLock.current || confirmation.busy) return;
     if (!next && draft !== initialDraft) {
       confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
     } else onOpenChange(next);
@@ -73,7 +74,8 @@ export function IncomeForm({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting) return;
+    if (submitLock.current) return;
+    setSaveError("");
 
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
@@ -104,15 +106,17 @@ export function IncomeForm({
         incomeType,
         note: note.trim() || null,
     };
-    confirmation.request({
-      title: income ? "ยืนยันแก้ไขรายรับ" : "ยืนยันเพิ่มรายรับ",
-      description: formatCurrency(values.amount) + " · " + formatDate(values.incomeDate) + "\n" + values.incomeType,
-      action: async () => {
-        setSubmitting(true);
-        try { await onSubmit(values); onOpenChange(false); }
-        finally { setSubmitting(false); }
-      },
-    });
+    submitLock.current = true;
+    setSubmitting(true);
+    try {
+      await onSubmit(values);
+      onOpenChange(false);
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+    } finally {
+      submitLock.current = false;
+      setSubmitting(false);
+    }
   }
 
   return (
@@ -129,6 +133,8 @@ export function IncomeForm({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+          {saveError ? <p role="alert" className="text-sm text-destructive">{saveError}</p> : null}
+          <fieldset disabled={submitting} className="space-y-4">
           <p role="alert" aria-atomic="true" className="sr-only">{Object.values(errors).join(" · ")}</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
@@ -190,6 +196,10 @@ export function IncomeForm({
               </Select>
             </div>
 
+          </div>
+          <details open={!!income && (!!income.occurredAt || !!income.note)} className="rounded-lg border p-3">
+            <summary className="cursor-pointer text-sm font-medium">รายละเอียดเพิ่มเติม</summary>
+            <div className="mt-4 space-y-4">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="income-note">หมายเหตุ</Label>
               <Textarea
@@ -200,9 +210,9 @@ export function IncomeForm({
                 placeholder="เช่น ชื่อบริษัทหรือลูกค้า รายละเอียดเพิ่มเติม (ไม่บังคับ)"
               />
             </div>
-          </div>
-
           <div className="space-y-1.5"><Label htmlFor="income-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><Input id="income-time" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} /><p className="text-xs text-muted-foreground">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ไม่ใช้เวลาที่เพิ่มข้อมูลแทนเวลาทำธุรกรรม</p></div>
+            </div>
+          </details>
           <DialogFooter>
             <Button
               type="button"
@@ -220,6 +230,7 @@ export function IncomeForm({
                   : "เพิ่มรายรับ"}
             </Button>
           </DialogFooter>
+          </fieldset>
         </form>
       </DialogContent>
     </Dialog>

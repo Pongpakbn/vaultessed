@@ -1,9 +1,7 @@
 import {
   Banknote,
-  Bell,
   Info,
   Palette,
-  Plug,
   ShieldCheck,
   UserRound,
   type LucideIcon,
@@ -37,18 +35,6 @@ export const SETTINGS = {
       "ข้อมูลสำหรับคำนวณยอดที่ใช้ได้อย่างปลอดภัย (Safe to Spend) — กรอกเอง ไม่มีการเชื่อมต่อบัญชีธนาคาร",
     icon: Banknote,
   },
-  notifications: {
-    href: "/settings/notifications",
-    label: "การแจ้งเตือน",
-    description: "เลือกการแจ้งเตือนที่ต้องการรับทาง LINE — บันทึกทันทีที่เปลี่ยน",
-    icon: Bell,
-  },
-  integrations: {
-    href: "/settings/integrations",
-    label: "การเชื่อมต่อ",
-    description: "เชื่อมบัญชีภายนอกกับแดชบอร์ดของคุณ",
-    icon: Plug,
-  },
   appearance: {
     href: "/settings/appearance",
     label: "การแสดงผล",
@@ -58,7 +44,7 @@ export const SETTINGS = {
   about: {
     href: "/settings/about",
     label: "เกี่ยวกับระบบ",
-    description: "ที่เก็บข้อมูลและฟีเจอร์ที่กำลังจะมา",
+    description: "ที่เก็บข้อมูล การส่งออก และวิธีตรวจสอบเมื่อข้อมูลไม่ตรง",
     icon: Info,
   },
 } satisfies Record<string, SettingsSection>;

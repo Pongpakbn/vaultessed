@@ -6,17 +6,16 @@ import { usePathname } from "next/navigation";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
-import { usePendingCount } from "@/components/providers/pending-count-provider";
-import { CountBadge } from "@/components/shared/status-badge";
 import { APP_NAME, isActivePath, NAV_ITEMS } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
+import { Plus } from "lucide-react";
 
 /** Desktop sidebar — hidden below the `lg` breakpoint. */
 export function Sidebar() {
   const pathname = usePathname();
   const { profile } = useFinance();
   const { user } = useAuth();
-  const { count: pendingCount } = usePendingCount();
 
   return (
     <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r bg-card lg:flex">
@@ -27,8 +26,9 @@ export function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-1 px-3 py-4" aria-label="เมนูหลัก">
-        {NAV_ITEMS.map((item) => {
+      <div className="px-5 pt-7 pb-3"><Link href="/#quick-entry" className={cn(buttonVariants(), "h-12 w-full")}><Plus className="size-4" aria-hidden="true" /> บันทึกรายการ</Link></div>
+      <nav className="flex-1 space-y-2 px-3 py-4" aria-label="เมนูหลัก">
+        {NAV_ITEMS.filter(item => !item.secondary).map((item) => {
           const active = isActivePath(pathname, item.href);
           const Icon = item.icon;
           return (
@@ -44,16 +44,8 @@ export function Sidebar() {
                   : "text-muted-foreground hover:bg-accent hover:text-foreground"
               )}
             >
-              <Icon className="size-4 shrink-0" />
+              <Icon className="size-4 shrink-0" aria-hidden="true" />
               {item.label}
-              {item.showsPendingCount && pendingCount ? (
-                <CountBadge
-                  tone="warning"
-                  count={pendingCount}
-                  label={`${pendingCount} รายการ`}
-                  className="ml-auto"
-                />
-              ) : null}
             </Link>
           );
         })}
@@ -73,7 +65,7 @@ export function Sidebar() {
               {profile.displayName}
             </span>
             <span className="block truncate text-xs text-muted-foreground">
-              {user ? user.email ?? "เข้าสู่ระบบแล้ว" : "โหมดทดลอง (Mock)"}
+              {user ? "โปรไฟล์และตั้งค่า" : "ตั้งค่า · โหมดตัวอย่าง"}
             </span>
           </span>
         </Link>

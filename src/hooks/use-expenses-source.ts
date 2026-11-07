@@ -11,7 +11,9 @@
 // the error state with a readable Thai message (and a dev-only switch
 // to the demo dataset).
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { getDemoLedger, subscribeDemoLedger, setDemoExpenses } from "@/lib/demo-ledger";
+import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
 
 import { getExpenses, isExpensesError } from "@/lib/data/expenses";
 import type { ExpenseScope } from "@/lib/finance-calc";
@@ -51,10 +53,13 @@ export function expensesErrorMessage(error: unknown): string {
  * expenseInScope.
  */
 export function useExpensesSource(scope: ExpenseScope) {
+  const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
   // Real mode whenever credentials exist; mock only as the labelled
   // demo (no credentials) or via the dev-only fallback switch.
   const initialMode: ExpensesMode = isSupabaseConfigured ? "real" : "mock";
   const [mode, setMode] = useState<ExpensesMode>(initialMode);
+  const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
+  const [loadedWriteRevision, setLoadedWriteRevision] = useState(-1);
   const [expenses, setExpenses] = useState<Expense[]>(
     initialMode === "mock" ? mockExpenses : []
   );
@@ -72,22 +77,25 @@ export function useExpensesSource(scope: ExpenseScope) {
     let cancelled = false;
     getExpenses(scope)
       .then((rows) => {
-        if (cancelled) return;
+        if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
         setExpenses(rows);
+        setLoadedWriteRevision(writeRevision);
         setLoadedScope(scope);
         setStatus("ready");
         setLoadError(null);
       })
       .catch((error) => {
-        if (cancelled) return;
+        if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
         setExpenses([]);
+        setLoadedWriteRevision(writeRevision);
+        setLoadedScope(scope);
         setStatus("error");
         setLoadError(expensesErrorMessage(error));
       });
     return () => {
       cancelled = true; // a mode switch must not be overwritten late
     };
-  }, [mode, reloadKey, scope]);
+  }, [mode, reloadKey, scope, writeStore, writeRevision]);
 
   function retryLoad() {
     setStatus("loading");
@@ -112,11 +120,11 @@ export function useExpensesSource(scope: ExpenseScope) {
     mode,
     // Rows of the previous scope stay in state until the new ones land.
     status:
-      mode === "real" && status === "ready" && loadedScope !== scope
+      mode === "real" && status !== "loading" && (loadedScope !== scope || loadedWriteRevision !== writeRevision)
         ? ("loading" as const)
         : status,
-    expenses,
-    setExpenses,
+    expenses: mode === "mock" ? demo.expenses : expenses,
+    setExpenses: mode === "mock" ? setDemoExpenses : setExpenses,
     loadError,
     retryLoad,
     switchToMock,

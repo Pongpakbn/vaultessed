@@ -10,6 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { AuthCard } from "@/components/auth/AuthCard";
+import { DatabaseUnavailable } from "@/components/shared/database-unavailable";
 import { FieldError } from "@/components/auth/field-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -56,17 +57,20 @@ export function ResetPasswordForm() {
     if (Object.keys(nextErrors).length > 0) return;
 
     setSubmitting(true);
+    try {
     const { error: updateError } = await supabase.auth.updateUser({ password });
-    setSubmitting(false);
     if (updateError) {
       notify.error(authErrorMessage(updateError));
       return;
     }
     router.replace("/");
     router.refresh();
+    } catch { notify.error("บันทึกรหัสผ่านไม่สำเร็จ กรุณาตรวจการเชื่อมต่อแล้วลองใหม่"); }
+    finally { setSubmitting(false); }
   }
 
-  if (!supabase || session === "missing") {
+  if (!supabase) return <AuthCard title="ยังตั้งรหัสผ่านไม่ได้" description="เว็บนี้ยังไม่พร้อมเชื่อมต่อข้อมูลจริง"><DatabaseUnavailable /></AuthCard>;
+  if (session === "missing") {
     return (
       <AuthCard
         title="ลิงก์ใช้ไม่ได้แล้ว"

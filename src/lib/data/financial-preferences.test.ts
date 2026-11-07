@@ -20,4 +20,14 @@ describe("independent financial settings writes", () => {
     await expect(updateActualBalance(Number.NaN)).rejects.toThrow();
     expect(mock.update).toHaveBeenCalledTimes(1);
   });
+  it("preserves the actual time the balance was checked rather than the time of saving", async () => {
+    await updateActualBalance(1500, "2020-10-01T12:30:00+07:00");
+    expect(mock.update).toHaveBeenCalledWith({ current_balance: 1500, balance_as_of: "2020-10-01T05:30:00.000Z" });
+  });
+  it("rejects future, missing, malformed and impossible balance times before writing", async () => {
+    for (const time of ["", "not-a-date", "2099-01-01T00:00:00Z", "2020-02-31T12:00:00+07:00", "2020-01-01"]) {
+      await expect(updateActualBalance(1500, time)).rejects.toThrow("เวลาที่ตรวจยอด");
+    }
+    expect(mock.update).not.toHaveBeenCalled();
+  });
 });

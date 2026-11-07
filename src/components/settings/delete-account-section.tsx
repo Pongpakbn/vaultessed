@@ -67,7 +67,7 @@ export function DeleteAccountSection({ email }: { email: string }) {
     <SettingsSection
       tone="danger"
       title="ลบบัญชี"
-      description="ลบบัญชีและข้อมูลทั้งหมดถาวร ทั้งรายจ่าย รายรับ บิล งบประมาณ การตั้งค่า และการเชื่อม LINE/Discord · กู้คืนไม่ได้"
+      description="ลบบัญชีและข้อมูลทั้งหมดถาวร ทั้งรายจ่าย รายรับ บิล งบประมาณ และการตั้งค่า · กู้คืนไม่ได้"
     >
       <Button variant="destructive" onClick={() => changeOpen(true)}>
         <Trash2 className="size-4" />

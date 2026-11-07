@@ -11,12 +11,14 @@
 // a brief confirmation toast.
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { CalendarClock, Plus } from "lucide-react";
 
 import { BillPaymentDialog } from "@/components/bills/bill-payment-dialog";
 import { BillForm } from "@/components/bills/bill-form";
 import { BillHistoryDialog } from "@/components/bills/bill-history-dialog";
 import { BillTable } from "@/components/bills/bill-table";
+import { InstallmentPlansContent } from "@/components/bills/installment-plans-content";
 import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
@@ -34,7 +36,7 @@ import {
   useBillsSource,
 } from "@/hooks/use-bills-source";
 import { usePagination } from "@/hooks/use-pagination";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createRecurringBill,
@@ -43,7 +45,7 @@ import {
   updateRecurringBill,
 } from "@/lib/data/recurring-bills";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { billMonthlyEquivalent } from "@/lib/finance-calc";
+import { sortBillsByUrgency, summarizeBills } from "@/lib/bill-summary";
 import { formatCurrency } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
@@ -69,14 +71,13 @@ export function BillsContent() {
   /** Bill occurrence awaiting the "paid" confirmation dialog. */
   const [paying, setPaying] = useState<{ bill: RecurringBill; dueDate: string } | null>(null);
   const [historyFor, setHistoryFor] = useState<RecurringBill | null>(null);
+  const [filter, setFilter] = useState<"all" | "active" | "paused">("all");
 
   const now = useMemo(() => new Date(), []);
   const activeBills = bills.filter((bill) => bill.isActive);
-  const pagination = usePagination(bills, "");
-  const monthlyTotal = activeBills.reduce(
-    (sum, bill) => sum + billMonthlyEquivalent(bill),
-    0
-  );
+  const sorted = sortBillsByUrgency(bills, now).filter(bill => filter === "all" || bill.isActive === (filter === "active"));
+  const pagination = usePagination(sorted, filter);
+  const totals = summarizeBills(bills, now);
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
 
@@ -181,10 +182,13 @@ export function BillsContent() {
         title="บิลประจำ"
         description="บิลที่เกิดขึ้นซ้ำ รายเดือน รายสัปดาห์ หรือรายปี เช่น ค่าเช่า ค่าไฟ ค่าประกัน"
         action={
+          <div className="flex flex-wrap gap-2">
+          <Link href="#installments" className={buttonVariants({ variant: "outline" })}>SPayLater / ผ่อนชำระ</Link>
           <Button onClick={openAddForm}>
             <Plus className="size-4" />
             เพิ่มบิลประจำ
           </Button>
+          </div>
         }
       />
 
@@ -195,6 +199,19 @@ export function BillsContent() {
         />
       ) : null}
 
+      {status === "ready" && bills.length > 0 ? <div className="mb-4 space-y-3">
+        <div className="grid gap-3 sm:grid-cols-3">
+          {[
+            ["ค้างจากก่อนเดือนนี้", totals.overdueBeforeMonth],
+            ["งวดเดือนนี้ที่ยังไม่จ่าย", totals.unpaidThisMonth],
+            ["เฉลี่ยต่อเดือน", totals.averageMonthly],
+          ].map(([label, value]) => <Card key={String(label)}><CardContent><p className="text-xs text-muted-foreground">{label}</p><p className="text-h6 tabular-nums">{formatCurrency(Number(value))}</p></CardContent></Card>)}
+        </div>
+        <p className="text-xs text-muted-foreground">ยอดที่ต้องจ่ายใช้ยอดประมาณการของบิลที่เปิดติดตาม ยอดเฉลี่ยรายเดือนกระจายบิลรายปีและรายสัปดาห์เพื่อวางแผน</p>
+        <div role="group" aria-label="กรองสถานะบิล" className="flex flex-wrap gap-2">
+          {([['all', 'ทั้งหมด'], ['active', 'เปิดติดตาม'], ['paused', 'พักติดตาม']] as const).map(([value, label]) => <Button key={value} variant={filter === value ? "default" : "outline"} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</Button>)}
+        </div>
+      </div> : null}
       {status === "loading" ? (
         <ListLoadingCard rows={5} />
       ) : status === "error" ? (
@@ -208,9 +225,9 @@ export function BillsContent() {
         <DataTableCard
           summary={
             <>
-              เปิดใช้งาน {activeBills.length} จาก {bills.length} บิล · รวมต่อเดือน{" "}
+              เปิดติดตาม {activeBills.length} จาก {bills.length} บิล · เฉลี่ยต่อเดือน{" "}
               <span className="font-medium text-foreground">
-                {formatCurrency(monthlyTotal)}
+                {formatCurrency(totals.averageMonthly)}
               </span>
             </>
           }
@@ -225,6 +242,7 @@ export function BillsContent() {
             onPay={(bill, dueDate) => setPaying({ bill, dueDate })}
             onHistory={setHistoryFor}
           />
+          {sorted.length === 0 ? <p className="p-4 text-sm text-muted-foreground">ไม่มีบิลในสถานะนี้</p> : null}
           <TablePagination pagination={pagination} />
         </DataTableCard>
       ) : (
@@ -239,6 +257,7 @@ export function BillsContent() {
         </Card>
       )}
 
+      <InstallmentPlansContent key={mode} demo={mode === "mock"} />
       {paying ? <BillPaymentDialog key={paying.bill.id + paying.dueDate}
         bill={paying.bill} dueDate={paying.dueDate} demo={mode === "mock"}
         onClose={() => setPaying(null)} onSaved={() => {
@@ -257,13 +276,13 @@ export function BillsContent() {
         />
       ) : null}
 
-      <BillForm
+      {formOpen && <BillForm
         key={editing?.id ?? "new"}
         open={formOpen}
         onOpenChange={setFormOpen}
         bill={editing}
         onSubmit={handleSubmit}
-      />
+      />}
 
       <ConfirmDeleteDialog
         open={deleting !== null}
@@ -275,7 +294,7 @@ export function BillsContent() {
           deleting
             ? `ต้องการลบบิล "${deleting.name}" จำนวน ${formatCurrency(
                 deleting.amount
-              )} ต่อเดือน หรือไม่? การลบไม่สามารถย้อนกลับได้`
+              )} ต่องวด หรือไม่? การลบไม่สามารถย้อนกลับได้`
             : ""
         }
         onConfirm={confirmDelete}

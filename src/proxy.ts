@@ -31,6 +31,8 @@ const PROTECTED_PREFIXES = [
   "/statements",
   "/accounts",
   "/balance-review",
+  "/plans",
+  "/reports",
 ];
 
 /** Pages meant only for signed-out users. */
@@ -97,10 +99,9 @@ export async function proxy(request: NextRequest) {
 }
 
 // Everything except Next internals, static assets, the auth callback
-// route (it manages its own code exchange), and the LINE webhook (it
-// authenticates via LINE's HMAC signature, not a user session).
+// route (it manages its own code exchange).
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon\\.ico|auth/callback|api/line/webhook|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon\\.ico|auth/callback|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)",
   ],
 };

@@ -1,6 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Keep the development indicator from covering the mobile Today tab.
+  devIndicators: false,
   // next dev prints every Server Function call with its arguments, which
   // would put login and change-password passwords in the terminal.
   logging: { serverFunctions: false },

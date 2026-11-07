@@ -10,26 +10,18 @@ import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/navigation";
 import { parseThemePreference, THEME_COOKIE, themeClass } from "@/lib/theme";
 
-// Latin text and digits render in Inter; Thai glyphs fall through to DB Heavent.
+// Latin text and digits render in Inter; Thai glyphs use self-hosted Noto.
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
 });
 
-// unicode-range keeps DB Heavent to the Thai block so digits and Latin stay in
-// Inter. The face runs small, so size-adjust brings it level with Inter.
-// 600 resolves to the Bold file (no SemiBold in the family).
-const dbHeavent = localFont({
-  variable: "--font-db-heavent",
-  src: [
-    { path: "../fonts/db-heavent/DBHeavent-Regular.ttf", weight: "400" },
-    { path: "../fonts/db-heavent/DBHeavent-Medium.ttf", weight: "500" },
-    { path: "../fonts/db-heavent/DBHeavent-Bold.ttf", weight: "700" },
-  ],
-  declarations: [
-    { prop: "unicode-range", value: "U+0E00-0E7F" },
-    { prop: "size-adjust", value: "130%" },
-  ],
+// Self-host the variable Thai font so production builds do not fetch it.
+const thai = localFont({
+  variable: "--font-thai",
+  src: [{ path: "../fonts/noto-sans-thai/NotoSansThai-Variable.ttf", weight: "100 900" }],
+  declarations: [{ prop: "unicode-range", value: "U+0E00-0E7F" }],
+  display: "swap",
 });
 
 export const metadata: Metadata = {
@@ -55,7 +47,7 @@ export default async function RootLayout({
   return (
     <html
       lang="th"
-      className={`${inter.variable} ${dbHeavent.variable} ${themeClass(theme)} h-full antialiased`}
+      className={`${inter.variable} ${thai.variable} ${themeClass(theme)} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider initialPreference={theme}>{children}</ThemeProvider>

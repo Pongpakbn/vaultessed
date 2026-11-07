@@ -48,28 +48,26 @@ export function SafeToSpendCard({
   const isSetup = !loading && r === null;
   const isLoading = loading && r === null;
   if ((r?.balanceReviewCount ?? 0) > 0) return <Card><CardContent className="space-y-3">
-    <h2 className="text-h6">ตรวจจุดตัดยอดก่อนคำนวณยอดใช้ได้</h2>
-    <p className="text-sm text-muted-foreground">มี {r!.balanceReviewCount} รายการวันเดียวกับยอดเงินจริงที่ตั้งไว้ แต่ยังไม่ทราบเวลาทำรายการ จึงยังยืนยันยอดใช้ได้ไม่ได้</p>
-    <Link href="/balance-review" className={buttonVariants({ variant: "outline" })}>ตรวจว่ารวมในยอดตั้งต้นแล้วหรือยัง</Link>
+    <h2 className="text-h6">ตรวจอีก {r!.balanceReviewCount} รายการเพื่อดูเงินใช้ได้</h2>
+    <p className="text-sm text-muted-foreground">รายการเหล่านี้เกิดวันเดียวกับที่ตรวจยอด แต่ยังไม่ทราบว่าเกิดก่อนหรือหลังเวลานั้น เลือกว่าแต่ละรายการรวมอยู่ในยอดแล้วหรือยัง เพื่อป้องกันการนับเงินซ้ำ</p>
+    <Link href="/balance-review" className={buttonVariants({ variant: "outline" })}>ตรวจรายการที่ยังไม่ชัดเจน</Link>
   </CardContent></Card>;
 
-  // Unconfigured: a slim one-line invitation, not a full card — the
-  // setup state must not out-rank the user's actual numbers above it.
+  // Setup explains why no spendable amount is shown; never substitute
+  // recorded monthly cash flow for an actual balance checkpoint.
   if (isSetup) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed px-4 py-2.5 text-sm text-muted-foreground">
-        <span className="inline-flex items-center gap-2">
-          <ShieldQuestion className="size-4 shrink-0" />
-          ยังไม่ได้ตั้งค่าข้อมูลการเงิน — ตั้งแล้วจะเห็นยอดที่ใช้ได้อย่างปลอดภัยตรงนี้
-        </span>
+      <section aria-label="เงินที่ยังใช้ได้" className="space-y-4 rounded-xl border bg-card p-5 text-card-foreground">
+        <h3 className="flex items-center gap-2 font-medium"><ShieldQuestion className="size-5 shrink-0 text-brand-strong" aria-hidden="true" />เงินที่ยังใช้ได้</h3>
+        <p className="text-sm text-muted-foreground">ระบุยอดเงินจริงและเงินที่ต้องกันไว้ แล้วดูได้ทันทีว่าเหลือใช้ได้ประมาณเท่าไร</p>
         <Link
           href="/settings/finance"
-          className={buttonVariants({ variant: "outline", size: "sm" })}
+          className={buttonVariants({ variant: "outline" })}
         >
           <Settings2 className="size-4" />
-          ตั้งค่า
+          เริ่มตั้งค่าการเงิน
         </Link>
-      </div>
+      </section>
     );
   }
 
@@ -79,7 +77,7 @@ export function SafeToSpendCard({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
             <p className="text-sm text-muted-foreground">
-              ใช้ได้ตอนนี้ หลังกันบิลและเงินสำรอง
+              คุณยังใช้ได้ประมาณ หลังกันภาระและเงินที่ต้องเก็บไว้
               {r?.windowEnd
                 ? ` ถึง ${formatDate(r.windowEnd)}`
                 : ""}
@@ -101,6 +99,7 @@ export function SafeToSpendCard({
             <p className="mt-0.5 text-xs text-muted-foreground">
               เป็นค่าประมาณจากข้อมูลที่คุณบันทึก ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
             </p>
+            {r ? <p className="mt-2 text-xs text-muted-foreground">อ้างอิงยอดที่อัปเดต {new Date(r.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}</p> : null}
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -125,7 +124,8 @@ export function SafeToSpendCard({
         </div>
 
         {r ? (
-          <>
+          <details className="border-t pt-3">
+            <summary className="min-h-11 cursor-pointer py-2 text-sm text-link">ยอดนี้คำนวณอย่างไร</summary>
             <div
               className={`grid grid-cols-1 gap-4 rounded-lg border bg-muted/40 p-3 text-sm sm:grid-cols-2 ${
                 r.plannedSavings > 0 ? "xl:grid-cols-4" : "xl:grid-cols-3"
@@ -133,7 +133,7 @@ export function SafeToSpendCard({
             >
               <BreakdownItem label="ยอดเงินโดยประมาณ" amount={r.liveBalance} />
               <BreakdownItem
-                label="บิลค้างและบิลที่กำลังจะถึง"
+                label="บิลและงวดผ่อนที่ต้องกันเงิน"
                 amount={r.upcomingBills}
                 negative
               />
@@ -150,7 +150,7 @@ export function SafeToSpendCard({
                 />
               ) : null}
             </div>
-            {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-danger-strong">รวมบิลค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
+            {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-danger-strong">รวมบิลและงวดผ่อนค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
             {r.expectedIncome > 0 ? <p className="rounded-lg bg-muted p-3 text-sm">คาดการณ์หลังรายรับเข้า{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · รายรับที่คาดไว้ {formatCurrency(r.expectedIncome)} ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
             <p className="text-xs text-muted-foreground">
               ยอดเงินโดยประมาณ = ยอดที่บันทึกไว้ {formatCurrency(r.currentBalance)} เมื่อ{" "}
@@ -177,11 +177,11 @@ export function SafeToSpendCard({
                   )}) — ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))}`
                 : `คำนวณเมื่อ ${formatDate(
                     toBangkokISODate(calculatedAt)
-                  )} · สูตร: ยอดเงินโดยประมาณ − บิลค้างและบิลที่กำลังจะถึง − เงินสำรอง${
+                  )} · สูตร: ยอดเงินโดยประมาณ − บิลและงวดผ่อนที่กำลังจะถึงหรือค้างชำระ − เงินสำรอง${
                     r.plannedSavings > 0 ? " − เงินออมตามแผน" : ""
                   }`}
             </p>
-          </>
+          </details>
         ) : null}
       </CardContent>
     </Card>

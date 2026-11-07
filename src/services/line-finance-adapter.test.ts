@@ -558,7 +558,7 @@ function makeDbStub(
           },
         };
       }
-      if (table === "transaction_analysis") return { select: () => filterable([]) };
+      if (["transaction_analysis", "installment_plans", "installment_payments"].includes(table)) return { select: () => filterable([]) };
       // expenses / recurring_bills — read-only for these tests
       return {
         select: () =>

@@ -31,7 +31,7 @@ export function RowActions({
 }) {
   return (
     <div className={cn("flex flex-wrap items-center gap-1", className)}>
-      {onAnalyze && <Button variant="outline" size="sm" onClick={onAnalyze}>จัดหมวด/เชื่อม</Button>}
+      {onAnalyze && <Button variant="outline" size="sm" onClick={onAnalyze}>จัดการรายการ</Button>}
       {readOnly ? <span className="text-xs text-muted-foreground">Statement · อ่านอย่างเดียว</span> : <Button
         variant="ghost"
         size="icon"

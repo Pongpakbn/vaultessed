@@ -12,6 +12,17 @@
    chart sync; rerun it after any edit here. */
 
 :root {
+  /* Web identity: quiet teal. Original ramps remain available to LINE. */
+  --teal-50: #eef8f5;
+  --teal-100: #d5eee7;
+  --teal-200: #b2ded1;
+  --teal-300: #8fdbcc;
+  --teal-400: #51baa4;
+  --teal-500: #12675f;
+  --teal-600: #0f584f;
+  --teal-700: #0c4942;
+  --teal-800: #123b36;
+  --teal-900: #102f2b;
   /* Brand: a Stripe-style indigo. 500 is the signature blurple and carries
      white text at 4.7:1, so filled CTAs start there. */
   --indigo-50: #f4f3ff;
@@ -102,10 +113,10 @@
   --bg-neutral-weak-hover: var(--neutral-200);
   --bg-neutral-weak-disabled: var(--neutral-100);
 
-  --bg-brand-strong-default: var(--indigo-500);
-  --bg-brand-strong-hover: var(--indigo-600);
-  --bg-brand-strong-press: var(--indigo-700);
-  --bg-brand-weak-default: var(--indigo-50);
+  --bg-brand-strong-default: var(--teal-500);
+  --bg-brand-strong-hover: var(--teal-600);
+  --bg-brand-strong-press: var(--teal-700);
+  --bg-brand-weak-default: var(--teal-50);
 
   /* One green: income, within budget, and confirmed all read as success. */
   /* Weak status fills are the 50 steps: at 100 the green read twice as
@@ -125,8 +136,8 @@
   --text-neutral-weak-default: var(--neutral-600);
   --text-neutral-weak-disabled: var(--neutral-400);
   --text-neutral-inverse-default: var(--neutral-0);
-  --text-brand-strong-default: var(--indigo-700);
-  --text-brand-link-default: var(--indigo-600);
+  --text-brand-strong-default: var(--teal-700);
+  --text-brand-link-default: var(--teal-600);
   --text-on-brand-default: var(--neutral-0);
   --text-success-strong-default: var(--green-700);
   --text-warning-strong-default: var(--amber-700);
@@ -135,7 +146,7 @@
 
   --border-neutral-weak-default: var(--neutral-100);
   --border-neutral-medium-default: var(--neutral-200);
-  --border-brand-strong-default: var(--indigo-500);
+  --border-brand-strong-default: var(--teal-500);
 }
 
 /* Dark mode re-points the same aliases; the ramps do not change. The
@@ -160,11 +171,11 @@
     --bg-neutral-weak-hover: var(--neutral-700);
     --bg-neutral-weak-disabled: var(--neutral-800);
 
-    /* White text on a filled button: indigo-500 is 4.70:1, 600 and 700 darker. */
-    --bg-brand-strong-default: var(--indigo-500);
-    --bg-brand-strong-hover: var(--indigo-600);
-    --bg-brand-strong-press: var(--indigo-700);
-    --bg-brand-weak-default: var(--indigo-900);
+    /* Lighter teal separates actions from navy surfaces in dark mode. */
+    --bg-brand-strong-default: var(--teal-300);
+    --bg-brand-strong-hover: var(--teal-200);
+    --bg-brand-strong-press: var(--teal-100);
+    --bg-brand-weak-default: var(--teal-900);
 
     --bg-success-strong-default: var(--green-400);
     --bg-success-weak-default: var(--green-900);
@@ -181,9 +192,9 @@
     --text-neutral-weak-default: var(--neutral-300);
     --text-neutral-weak-disabled: var(--neutral-500);
     --text-neutral-inverse-default: var(--neutral-900);
-    --text-brand-strong-default: var(--indigo-200);
-    --text-brand-link-default: var(--indigo-300);
-    --text-on-brand-default: var(--neutral-0);
+    --text-brand-strong-default: var(--teal-200);
+    --text-brand-link-default: var(--teal-300);
+    --text-on-brand-default: var(--neutral-900);
     --text-success-strong-default: var(--green-300);
     --text-warning-strong-default: var(--amber-300);
     --text-danger-strong-default: var(--coral-300);
@@ -191,6 +202,6 @@
 
     --border-neutral-weak-default: var(--neutral-800);
     --border-neutral-medium-default: var(--neutral-700);
-    --border-brand-strong-default: var(--indigo-400);
+    --border-brand-strong-default: var(--teal-400);
   }
 }

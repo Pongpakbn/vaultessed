@@ -52,6 +52,9 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
     });
   }
   return <section aria-label="จัดหมวดหลายรายการ" className="mb-4 space-y-3 rounded-xl border bg-card p-4">
+    <details open={picked.length > 0}>
+      <summary className="cursor-pointer text-sm font-medium">จัดหมวดหลายรายการ{picked.length ? ` · เลือก ${picked.length} รายการ` : ""}</summary>
+      <div className="mt-3 space-y-3">
     <div className="flex flex-wrap items-center gap-2">
       <p className="mr-auto font-medium">จัดหมวดหลายรายการ · เลือก {picked.length} รายการ</p>
       <Button variant="outline" disabled={demo || confirmation.busy || !eligible.length} onClick={() => onSelect(eligible.slice(0, 500).map(row => row.id))}>เลือกทั้งหมดที่ตรงตัวกรอง{eligible.length > 500 ? " (500 รายการแรก)" : ""}</Button>
@@ -74,6 +77,8 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
       <ul className="mt-2 divide-y">{rules?.map(rule => <li key={rule.id} className="flex items-center gap-3 py-2"><p className="min-w-0 flex-1 break-words text-sm">{rule.match_text} · {rule.category}</p><Button variant="outline" disabled={confirmation.busy} onClick={() => confirmation.request({ title: "ปิดกฎจำหมวดนี้?", description: `${rule.match_text} · ${rule.category}\nรายการที่จัดไว้แล้วจะยังคงเดิม`, confirmLabel: "ปิดกฎ", successMessage: "ปิดกฎแล้ว", action: async () => { await removeCategoryRule(rule.id); setRules(previous => previous?.filter(item => item.id !== rule.id) ?? null); } })}>ปิดกฎ</Button></li>)}</ul>
     </details>
     {demo && <p className="text-xs text-muted-foreground">เข้าสู่ระบบเพื่อจัดหมวดหลายรายการและบันทึกกฎ</p>}
+      </div>
+    </details>
     {confirmation.confirmation}
   </section>;
 }

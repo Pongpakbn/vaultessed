@@ -8,7 +8,9 @@
 //     signed-in user; RLS scopes rows to the owner)
 //   • mock — the demo dataset, always shown with a "ตัวอย่างข้อมูล" label
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
+import { getDemoLedger, subscribeDemoLedger, setDemoIncomes } from "@/lib/demo-ledger";
 
 import { getIncomes, isIncomesError } from "@/lib/data/incomes";
 import { mockIncomes } from "@/lib/mock-data";
@@ -46,8 +48,11 @@ export function incomesErrorMessage(error: unknown): string {
  * list through `setIncomes` only AFTER the database confirms.
  */
 export function useIncomesSource() {
+  const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
   const initialMode: IncomesMode = isSupabaseConfigured ? "real" : "mock";
   const [mode, setMode] = useState<IncomesMode>(initialMode);
+  const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
+  const [loadedWriteRevision, setLoadedWriteRevision] = useState(-1);
   const [incomes, setIncomes] = useState<Income[]>(
     initialMode === "mock" ? mockIncomes : []
   );
@@ -64,21 +69,23 @@ export function useIncomesSource() {
     let cancelled = false;
     getIncomes()
       .then((rows) => {
-        if (cancelled) return;
+        if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
         setIncomes(rows);
+        setLoadedWriteRevision(writeRevision);
         setStatus("ready");
         setLoadError(null);
       })
       .catch((error) => {
-        if (cancelled) return;
+        if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
         setIncomes([]);
+        setLoadedWriteRevision(writeRevision);
         setStatus("error");
         setLoadError(incomesErrorMessage(error));
       });
     return () => {
       cancelled = true;
     };
-  }, [mode, reloadKey]);
+  }, [mode, reloadKey, writeStore, writeRevision]);
 
   function retryLoad() {
     setStatus("loading");
@@ -101,9 +108,9 @@ export function useIncomesSource() {
 
   return {
     mode,
-    status,
-    incomes,
-    setIncomes,
+    status: mode === "real" && status !== "loading" && loadedWriteRevision !== writeRevision ? ("loading" as const) : status,
+    incomes: mode === "mock" ? demo.incomes : incomes,
+    setIncomes: mode === "mock" ? setDemoIncomes : setIncomes,
     loadError,
     retryLoad,
     switchToMock,

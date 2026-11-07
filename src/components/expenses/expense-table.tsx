@@ -6,7 +6,7 @@ import { AnalysisBadges } from "@/components/shared/analysis-badges";
 
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { Badge } from "@/components/ui/badge";
-import { RowActions } from "@/components/shared/row-actions";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -23,27 +23,21 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { Expense } from "@/types/finance";
-import { isStatementRecord } from "@/lib/statement-record";
-import { StatementOriginDetails } from "@/components/shared/statement-origin-details";
 
 /**
  * Expense list — a full table on desktop and stacked cards on mobile,
- * both with edit/delete actions per row.
+ * with a single details entry point per row.
  */
 export function ExpenseTable({
   expenses,
-  onEdit,
-  onDelete,
-  onAnalyze,
+  onView,
   selectedIds,
   onToggleSelection,
 }: {
   expenses: Expense[];
   selectedIds?: string[];
   onToggleSelection?: (id: string) => void;
-  onEdit: (expense: Expense) => void;
-  onDelete: (expense: Expense) => void;
-  onAnalyze?: (expense: Expense) => void;
+  onView: (expense: Expense) => void;
 }) {
   return (
     <>
@@ -57,10 +51,8 @@ export function ExpenseTable({
               <TableHead>ไปยัง</TableHead>
               <TableHead>หมวดหมู่</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
-              <TableHead className="hidden xl:table-cell">วิธีชำระเงิน</TableHead>
-              <TableHead className="hidden xl:table-cell">แหล่งที่มา</TableHead>
               <TableHead>สถานะ</TableHead>
-              <TableHead className="w-24 text-right">จัดการ</TableHead>
+              <TableHead className="w-32 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -77,7 +69,7 @@ export function ExpenseTable({
                   {expense.merchantName ?? (
                     <span className="text-muted-foreground">ไม่ระบุ</span>
                   )}
-                  <AnalysisBadges analysis={expense.analysis} /><StatementOriginDetails record={expense} />
+                  <AnalysisBadges analysis={expense.analysis} />
                 </TableCell>
                 <TableCell>{formatCategory(expenseCategory(expense))}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-danger-strong">
@@ -89,27 +81,11 @@ export function ExpenseTable({
                     <SignedAmount sign="−" amount={expense.amount} />
                   </span>
                 </TableCell>
-                <TableCell className="hidden whitespace-nowrap xl:table-cell">
-                  {expense.paymentMethod ?? (
-                    <span className="text-muted-foreground">—</span>
-                  )}
-                </TableCell>
-                <TableCell className="hidden whitespace-nowrap text-muted-foreground xl:table-cell">
-                  {formatSource(expense.source)}
-                </TableCell>
                 <TableCell>
                   <ExpenseStatusBadge status={expense.status} />
                 </TableCell>
                 <TableCell className="text-right">
-                  <RowActions
-                    readOnly={isStatementRecord(expense)}
-                    onAnalyze={onAnalyze ? () => onAnalyze(expense) : undefined}
-                    onEdit={() => onEdit(expense)}
-                    onDelete={() => onDelete(expense)}
-                    editLabel={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุ"}`}
-                    deleteLabel={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุ"}`}
-                    className="justify-end"
-                  />
+                  <Button variant="outline" size="sm" onClick={() => onView(expense)} aria-label={`ดูรายละเอียดรายจ่าย ${expense.merchantName ?? "ไม่ระบุ"} วันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`}>ดูรายละเอียด</Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -154,17 +130,9 @@ export function ExpenseTable({
               {expense.paymentMethod ? (
                 <Badge variant="secondary">{expense.paymentMethod}</Badge>
               ) : null}
-              <RowActions
-                readOnly={isStatementRecord(expense)}
-                    onAnalyze={onAnalyze ? () => onAnalyze(expense) : undefined}
-                className="ml-auto"
-                onEdit={() => onEdit(expense)}
-                onDelete={() => onDelete(expense)}
-                editLabel={`แก้ไขรายการ ${expense.merchantName ?? "ไม่ระบุ"}`}
-                deleteLabel={`ลบรายการ ${expense.merchantName ?? "ไม่ระบุ"}`}
-              />
+              <Button variant="outline" size="sm" onClick={() => onView(expense)} aria-label={`ดูรายละเอียดรายจ่าย ${expense.merchantName ?? "ไม่ระบุ"} วันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`}>ดูรายละเอียด</Button>
             </div>
-            <AnalysisBadges analysis={expense.analysis} /><StatementOriginDetails record={expense} />
+            <AnalysisBadges analysis={expense.analysis} />
           </li>
         ))}
       </ul>

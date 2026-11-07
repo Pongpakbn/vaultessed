@@ -246,6 +246,20 @@ describe("loadFinanceSnapshot", () => {
     expect(snap.safeToSpend?.safeToSpend).toBe(47800);
   });
 
+  it("reserves finite installment terms until linked, without counting their Statement expense twice", async () => {
+    const data = tables();
+    const baseline = await loadFinanceSnapshot(makeSupabaseStub(data), USER_ID, "2026-10-01", NOW);
+    data.installment_plans = [{ id: "plan", user_id: USER_ID, name: "SPayLater", is_active: true, terms: [{ dueDate: "2026-10-05", amount: 120 }, { dueDate: "2026-11-05", amount: 500 }] }];
+    const reserved = await loadFinanceSnapshot(makeSupabaseStub(data), USER_ID, "2026-10-01", NOW);
+    expect(reserved.safeToSpend!.safeToSpend).toBe(baseline.safeToSpend!.safeToSpend - 120);
+    data.installment_payments = [{ id: "payment", user_id: USER_ID, plan_id: "plan", due_date: "2026-10-05", expense_id: "e1" }];
+    const paid = await loadFinanceSnapshot(makeSupabaseStub(data), USER_ID, "2026-10-01", NOW);
+    expect(paid.safeToSpend!.safeToSpend).toBe(baseline.safeToSpend!.safeToSpend);
+    expect(paid.monthlyExpense).toBe(baseline.monthlyExpense);
+    expect(paid.safeToSpend!.liveBalance).toBe(baseline.safeToSpend!.liveBalance);
+    expect(paid.installmentDues!.map(term => term.dueDate)).toEqual(["2026-11-05"]);
+  });
+
   it("returns null safe-to-spend when settings are not set up (empty state, no fake numbers)", async () => {
     const data = tables();
     data.financial_settings = [];

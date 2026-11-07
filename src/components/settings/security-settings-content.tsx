@@ -5,6 +5,7 @@
 // session (demo mode) the password form stays visible but disabled.
 
 import { useState, useTransition, type FormEvent } from "react";
+import Link from "next/link";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
@@ -99,6 +100,7 @@ function ChangePasswordSection({
           : `กรอกรหัสผ่านปัจจุบันเพื่อยืนยันตัวตน รหัสผ่านใหม่ต้องยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`
       }
     >
+      {ready && !signedIn ? <Link href="/login?next=/settings/security" className="inline-flex min-h-11 items-center text-sm text-primary underline">เข้าสู่ระบบเพื่อจัดการความปลอดภัย</Link> : null}
       <form onSubmit={handleSubmit} className="max-w-md space-y-4" noValidate>
         <fieldset disabled={!signedIn || submitting} className="space-y-4">
           {username ? (

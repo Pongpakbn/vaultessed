@@ -3,17 +3,18 @@
 // Financial settings page (/settings/finance) — the manual inputs of
 // safe-to-spend. The breakdown is computed by the shared pure function
 // @/lib/finance/safe-to-spend (never inline in a component), using the
-// user's real bills and transactions. The balance field opens on the
-// LIVE balance (stated balance adjusted by later transactions), so
-// saving it unchanged restates the same number as of now.
+// user's real bills and transactions. Explicit balance reconciliation uses
+// the date and time the user checked their accounts; preference writes
+// preserve that anchor.
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { PiggyBank, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
 import { SettingsSection } from "@/components/settings/settings-section";
 import { DatePicker } from "@/components/shared/date-picker";
 import { EmptyState } from "@/components/shared/empty-state";
+import { DatabaseUnavailable } from "@/components/shared/database-unavailable";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -63,7 +64,7 @@ type FormErrors = {
 
 type Loaded = Pick<
   FinanceSnapshot,
-  "financialSettings" | "safeToSpend" | "bills" | "expenses" | "incomes"
+  "financialSettings" | "safeToSpend" | "bills" | "expenses" | "incomes" | "installmentDues"
 >;
 
 const roundBaht = (amount: number) => Math.round(amount * 100) / 100;
@@ -84,18 +85,29 @@ function settingsErrorMessage(error: unknown): string {
 export function FinanceSettingsContent() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<FormErrors>({});
 
   const [currentBalance, setCurrentBalance] = useState("");
   const [actualBalance, setActualBalance] = useState("");
   const [savingBalance, setSavingBalance] = useState(false);
+  const writeLock = useRef(false);
+  const [balanceDate, setBalanceDate] = useState(() => toBangkokISODate(new Date()));
+  const [balanceTime, setBalanceTime] = useState(() => new Date(Date.now() + 7 * 3600000).toISOString().slice(11, 19));
   const [safetyBuffer, setSafetyBuffer] = useState("");
   const [plannedSavings, setPlannedSavings] = useState("");
   const [incomeMode, setIncomeMode] = useState<IncomeMode>("monthly");
   const [incomeDay, setIncomeDay] = useState("");
   const [nextIncomeDate, setNextIncomeDate] = useState("");
   const [nextIncomeAmount, setNextIncomeAmount] = useState("");
+  const balanceAsOf = balanceDate && balanceTime ? `${balanceDate}T${balanceTime}+07:00` : "";
+  const balanceTimeFields = <div className="grid gap-3 sm:grid-cols-2">
+    <div className="space-y-1.5"><Label htmlFor="balance-date">วันที่ตรวจยอด</Label><DatePicker id="balance-date" value={balanceDate} onChange={setBalanceDate} /></div>
+    <div className="space-y-1.5"><Label htmlFor="balance-time">เวลาที่ตรวจยอด</Label><Input id="balance-time" type="time" step="1" value={balanceTime} onChange={event => setBalanceTime(event.target.value)} required /></div>
+    <Button type="button" variant="outline" onClick={() => { const now = new Date(); setBalanceDate(toBangkokISODate(now)); setBalanceTime(new Date(now.getTime() + 7 * 3600000).toISOString().slice(11, 19)); }}>ใช้วันเวลาปัจจุบัน</Button>
+    <p className="text-xs text-muted-foreground sm:col-span-2">ใช้เวลาไทย ณ ตอนที่คุณตรวจยอดจากบัญชี รายการที่เกิดหลังเวลานี้จะปรับเงินคงเหลือต่อจากยอดที่กรอก</p>
+  </div>;
 
   // Load the user's settings + bills once (mock mode without env never
   // reaches this page behind the proxy, but stays honest if it does).
@@ -108,7 +120,7 @@ export function FinanceSettingsContent() {
     loadFinanceSnapshot(client, null, `${toBangkokISODate(now).slice(0, 7)}-01`, now)
       .then((snapshot) => {
         if (cancelled) return;
-        setLoaded(snapshot);
+        setLoaded(snapshot); setLoadError(null);
         const settings = snapshot.financialSettings;
         if (settings) {
           setCurrentBalance(
@@ -134,7 +146,7 @@ export function FinanceSettingsContent() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   /** What the dashboard will show right after saving: the typed
    *  balance restated as of now. */
@@ -147,11 +159,11 @@ export function FinanceSettingsContent() {
     const day = Number(incomeDay);
     const validDay =
       incomeMode === "monthly" && Number.isInteger(day) && day >= 1 && day <= 31;
-    if (Number.isNaN(balance) || Number.isNaN(buffer)) return null;
     const now = new Date();
+    if (!Number.isFinite(balance) || !Number.isFinite(buffer) || (!loaded.financialSettings && (!balanceAsOf || !Number.isFinite(Date.parse(balanceAsOf)) || Date.parse(balanceAsOf) > now.getTime()))) return null;
     return calculateSafeToSpend({
       currentBalance: loaded.financialSettings?.currentBalance ?? balance,
-      balanceAsOf: loaded.financialSettings?.balanceAsOf ?? now.toISOString(),
+      balanceAsOf: loaded.financialSettings?.balanceAsOf ?? (balanceAsOf || now.toISOString()),
       safetyBuffer: Number.isNaN(buffer) ? 0 : buffer,
       plannedSavings: Number.isNaN(savings) ? 0 : savings,
       incomeDay: validDay ? day : null,
@@ -159,15 +171,16 @@ export function FinanceSettingsContent() {
       nextIncomeAmount:
         incomeAmount != null && !Number.isNaN(incomeAmount) ? incomeAmount : null,
       bills: loaded.bills,
+      installments: loaded.installmentDues,
       expenses: loaded.expenses,
       incomes: loaded.incomes,
       now,
     });
-  }, [loaded, currentBalance, safetyBuffer, plannedSavings, incomeMode, incomeDay, nextIncomeDate, nextIncomeAmount]);
+  }, [loaded, currentBalance, safetyBuffer, plannedSavings, incomeMode, incomeDay, nextIncomeDate, nextIncomeAmount, balanceAsOf]);
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || savingBalance) return;
+    if (writeLock.current) return;
 
     const balance = Number(currentBalance);
     const buffer = Number(safetyBuffer);
@@ -216,6 +229,7 @@ export function FinanceSettingsContent() {
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
+    writeLock.current = true;
     setSaving(true);
     try {
       const preferences = {
@@ -227,22 +241,24 @@ export function FinanceSettingsContent() {
       };
       const settings = loaded?.financialSettings
         ? await updateFinancialPreferences(preferences)
-        : await upsertFinancialSettings({ ...preferences, currentBalance: balance });
+        : await upsertFinancialSettings({ ...preferences, currentBalance: balance, balanceAsOf });
       setLoaded((prev) => (prev ? { ...prev, financialSettings: settings } : prev));
       notify.success("บันทึกข้อมูลการเงินเรียบร้อย");
     } catch (error) {
       notify.error(settingsErrorMessage(error));
     } finally {
+      writeLock.current = false;
       setSaving(false);
     }
   }
 
   async function handleBalanceSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (savingBalance || saving || !actualBalance.trim()) return;
+    if (writeLock.current || !actualBalance.trim()) return;
+    writeLock.current = true;
     setSavingBalance(true);
     try {
-      const settings = await updateActualBalance(Number(actualBalance));
+      const settings = await updateActualBalance(Number(actualBalance), balanceAsOf);
       setLoaded(prev => prev ? { ...prev, financialSettings: settings } : prev);
       setActualBalance("");
       notify.success("อัปเดตยอดเงินจริงแล้ว");
@@ -254,16 +270,20 @@ export function FinanceSettingsContent() {
         } catch { notify.info("บันทึกยอดแล้ว แต่โหลดภาพรวมใหม่ไม่สำเร็จ กรุณารีเฟรชหน้า"); }
       }
     } catch (error) { notify.error(settingsErrorMessage(error)); }
-    finally { setSavingBalance(false); }
+    finally { writeLock.current = false; setSavingBalance(false); }
   }
 
+  if (!isSupabaseConfigured) return <DatabaseUnavailable />;
   if (loadError) {
     return (
+      <div className="space-y-3">
       <EmptyState
         icon={<TriangleAlert className="size-8 text-destructive/70" />}
         title="โหลดข้อมูลไม่สำเร็จ"
         description={loadError}
       />
+      <Button variant="outline" onClick={() => { setLoadError(null); setLoadAttempt(value => value + 1); }}>ลองโหลดข้อมูลอีกครั้ง</Button>
+      </div>
     );
   }
 
@@ -282,11 +302,16 @@ export function FinanceSettingsContent() {
 
   return (
     <>
-      {loaded.financialSettings ? <SettingsSection title="อัปเดตยอดเงินจริง" description="กรอกยอดรวมที่ตรวจสอบจากบัญชีของคุณ ณ ตอนนี้ การบันทึกส่วนนี้จะตั้งยอดและเวลาอ้างอิงใหม่">
+      <ol className="flex flex-wrap gap-3 text-sm text-muted-foreground" aria-label="ขั้นตอนตั้งยอดเงิน"><li>1. กรอกเงินรวมทุกบัญชีและเงินสด</li><li>2. ระบุเวลาที่ตรวจยอด</li><li>3. ตรวจรายการที่ยังไม่ทราบเวลา</li></ol>
+      {loaded.financialSettings ? <SettingsSection title="อัปเดตยอดเงินจริง" description="รวมเงินในบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอด การบันทึกนี้จะเปลี่ยนจุดอ้างอิงของเงินคงเหลือ">
         <form onSubmit={handleBalanceSave} className="space-y-3">
-          <Label htmlFor="actual-balance">ยอดเงินจริง ณ ตอนนี้</Label>
+          <fieldset disabled={savingBalance || saving} className="space-y-3">
+          <p className="text-sm text-muted-foreground">ยอดอ้างอิงเดิม {formatCurrency(loaded.financialSettings.currentBalance)} ณ {new Date(loaded.financialSettings.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>
+          <Label htmlFor="actual-balance">เงินรวมที่ตรวจสอบแล้ว</Label>
           <Input id="actual-balance" type="number" step="0.01" inputMode="decimal" value={actualBalance} onChange={e => setActualBalance(e.target.value)} placeholder="กรอกยอดที่ตรวจสอบแล้ว" disabled={savingBalance || saving} required />
+          {balanceTimeFields}
           <Button type="submit" disabled={savingBalance || saving || !actualBalance.trim()}>{savingBalance ? "กำลังบันทึก…" : "อัปเดตยอดเงินจริง"}</Button>
+          </fieldset>
         </form>
       </SettingsSection> : null}
       <SettingsSection
@@ -298,6 +323,7 @@ export function FinanceSettingsContent() {
         }
       >
         <form onSubmit={handleSave} className="space-y-4" noValidate>
+          <fieldset disabled={saving || savingBalance} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {!loaded.financialSettings ? <div className="space-y-1.5">
               <Label htmlFor="current-balance">
@@ -319,7 +345,8 @@ export function FinanceSettingsContent() {
                   {errors.currentBalance}
                 </p>
               ) : null}
-              <p id="current-balance-hint" className="text-xs text-muted-foreground">กรอกยอดเงินจริงที่ตรวจสอบแล้ว ณ ตอนตั้งค่าครั้งแรก</p>
+              <p id="current-balance-hint" className="text-xs text-muted-foreground">รวมเงินทุกบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอดด้านล่าง</p>
+              {balanceTimeFields}
             </div> : null}
 
             <div className="space-y-1.5">
@@ -472,6 +499,7 @@ export function FinanceSettingsContent() {
               {saving ? "กำลังบันทึก…" : "บันทึก"}
             </Button>
           </div>
+          </fieldset>
         </form>
       </SettingsSection>
 
@@ -485,15 +513,16 @@ export function FinanceSettingsContent() {
             ผลการคำนวณ
           </h3>
           <p className="mt-1 text-sm text-muted-foreground">
-            สูตร: เงินปัจจุบัน − บิลค้างและบิลที่กำลังจะถึง
+            สูตร: เงินปัจจุบัน − บิลและงวดผ่อนที่กำลังจะถึงหรือค้างชำระ
             − เงินสำรอง − เงินออมตามแผน · เป็นค่าประมาณ ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
           </p>
         </div>
         {preview?.balanceReviewCount ? <p className="text-sm text-warning-strong">มี {preview.balanceReviewCount} รายการต้องตรวจจุดตัดยอด <Link href="/balance-review" className="underline">ตรวจรายการก่อนคำนวณยอดใช้ได้</Link></p> : preview ? (
           <div className="space-y-2">
-            <Row label="ยอดเงินโดยประมาณตอนนี้" amount={preview.liveBalance} />
+            <Row label="เงินคงเหลือโดยประมาณ" amount={preview.liveBalance} />
+            <Row label="เงินที่กันไว้รวมบิล เงินสำรอง และเงินออม" amount={preview.upcomingBills + preview.safetyBuffer + preview.plannedSavings} />
             <Row
-              label="บิลค้างและบิลถึงรอบรับเงินถัดไป/สิ้นเดือน"
+              label="บิล/งวดผ่อนถึงรอบรับเงินถัดไปหรือสิ้นเดือน"
               amount={preview.upcomingBills}
               sign="−"
               tone="text-danger-strong"
@@ -545,6 +574,7 @@ export function FinanceSettingsContent() {
           />
         )}
       </section>
+      <Link href="/accounts" className="inline-flex min-h-11 items-center text-sm text-primary underline">จัดการบัญชีและเชื่อมเงินโอน</Link>
     </>
   );
 }
