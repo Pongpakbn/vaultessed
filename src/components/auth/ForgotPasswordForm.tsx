@@ -5,9 +5,9 @@
 // confirmation shows whether or not the email has an account, so the
 // form never reveals who is registered.
 
+import { MailIcon } from "@pongpakbn/icons";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { MailCheck } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
 import { DatabaseUnavailable } from "@/components/shared/database-unavailable";
@@ -61,7 +61,7 @@ export function ForgotPasswordForm() {
       title="ลืมรหัสผ่าน"
       description="กรอกอีเมลที่ใช้สมัคร (ไม่ใช่ชื่อผู้ใช้) ระบบจะส่งลิงก์สำหรับตั้งรหัสผ่านใหม่"
       footer={
-        <Link href="/login" className="font-medium text-link hover:underline">
+        <Link href="/login" className="font-medium text-text-link hover:underline">
           กลับไปหน้าเข้าสู่ระบบ
         </Link>
       }
@@ -69,10 +69,10 @@ export function ForgotPasswordForm() {
       {sentTo ? (
         <div role="status" className="space-y-2 text-sm">
           <p className="flex items-center gap-2 font-medium">
-            <MailCheck className="size-4 text-success-strong" />
+            <MailIcon className="size-4 text-feedback-success-foreground" />
             ถ้ามีบัญชีของ {sentTo} ระบบส่งลิงก์ไปแล้ว
           </p>
-          <p className="text-muted-foreground">
+          <p className="text-text-secondary">
             เปิดลิงก์ในอีเมลด้วยเบราว์เซอร์นี้ภายใน 1 ชั่วโมง ถ้าไม่เห็นให้ดูในโฟลเดอร์สแปม
           </p>
         </div>

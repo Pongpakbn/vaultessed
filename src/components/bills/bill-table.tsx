@@ -120,7 +120,7 @@ export function BillTable({
                 </TableCell>
                 <TableCell className="whitespace-nowrap">
                   {formatBillSchedule(bill)}
-                  <span className="block text-xs text-muted-foreground">
+                  <span className="block text-xs text-text-secondary">
                     <NextDue bill={bill} now={now} />
                   </span>
                 </TableCell>
@@ -164,10 +164,10 @@ export function BillTable({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{bill.name}</p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
+                <p className="mt-0.5 text-xs text-text-secondary">
                   {formatBillSchedule(bill)} · {formatCategory(bill.category)}
                 </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
+                <p className="mt-0.5 text-xs text-text-secondary">
                   <NextDue bill={bill} now={now} />
                 </p>
               </div>
@@ -186,7 +186,7 @@ export function BillTable({
                   }
                   aria-label={`${bill.isActive ? "ปิด" : "เปิด"}ใช้งานบิล ${bill.name}`}
                 />
-                <span className="text-xs whitespace-nowrap text-muted-foreground">
+                <span className="text-xs whitespace-nowrap text-text-secondary">
                   {bill.isActive ? "เปิดใช้งาน" : "ปิดใช้งาน"}
                 </span>
               </div>

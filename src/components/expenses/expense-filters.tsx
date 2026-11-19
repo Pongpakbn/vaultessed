@@ -1,7 +1,7 @@
 "use client";
 
-import { RotateCcw, Search } from "lucide-react";
 
+import { RotateCcwIcon, SearchIcon } from "@pongpakbn/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -17,7 +17,7 @@ import type { ExpenseStatus } from "@/types/finance";
 
 const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
 
-/** Search by merchant name + filter by month, category and status.
+/** SearchIcon by merchant name + filter by month, category and status.
  *  Pending rows are listed from every month, so the month picker is
  *  disabled while the status filter is "pending". */
 export function ExpenseFilters({
@@ -50,7 +50,7 @@ export function ExpenseFilters({
   return (
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
       <div className="relative flex-1">
-        <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" />
         <Input
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
@@ -124,7 +124,7 @@ export function ExpenseFilters({
 
         {hasActiveFilters ? (
           <Button variant="ghost" size="icon" onClick={onReset} aria-label="ล้างตัวกรอง">
-            <RotateCcw className="size-4" />
+            <RotateCcwIcon className="size-4" />
           </Button>
         ) : null}
       </div>

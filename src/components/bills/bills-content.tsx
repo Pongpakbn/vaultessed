@@ -10,9 +10,9 @@
 // the previous list and surface a readable Thai error; successes show
 // a brief confirmation toast.
 
+import { CalendarClockIcon, PlusIcon } from "@pongpakbn/icons";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { CalendarClock, Plus } from "lucide-react";
 
 import { BillPaymentDialog } from "@/components/bills/bill-payment-dialog";
 import { BillForm } from "@/components/bills/bill-form";
@@ -185,7 +185,7 @@ export function BillsContent() {
           <div className="flex flex-wrap gap-2">
           <Link href="#installments" className={buttonVariants({ variant: "outline" })}>SPayLater / ผ่อนชำระ</Link>
           <Button onClick={openAddForm}>
-            <Plus className="size-4" />
+            <PlusIcon className="size-4" />
             เพิ่มบิลประจำ
           </Button>
           </div>
@@ -205,9 +205,9 @@ export function BillsContent() {
             ["ค้างจากก่อนเดือนนี้", totals.overdueBeforeMonth],
             ["งวดเดือนนี้ที่ยังไม่จ่าย", totals.unpaidThisMonth],
             ["เฉลี่ยต่อเดือน", totals.averageMonthly],
-          ].map(([label, value]) => <Card key={String(label)}><CardContent><p className="text-xs text-muted-foreground">{label}</p><p className="text-h6 tabular-nums">{formatCurrency(Number(value))}</p></CardContent></Card>)}
+          ].map(([label, value]) => <Card key={String(label)}><CardContent><p className="text-xs text-text-secondary">{label}</p><p className="text-heading-sm tabular-nums">{formatCurrency(Number(value))}</p></CardContent></Card>)}
         </div>
-        <p className="text-xs text-muted-foreground">ยอดที่ต้องจ่ายใช้ยอดประมาณการของบิลที่เปิดติดตาม ยอดเฉลี่ยรายเดือนกระจายบิลรายปีและรายสัปดาห์เพื่อวางแผน</p>
+        <p className="text-xs text-text-secondary">ยอดที่ต้องจ่ายใช้ยอดประมาณการของบิลที่เปิดติดตาม ยอดเฉลี่ยรายเดือนกระจายบิลรายปีและรายสัปดาห์เพื่อวางแผน</p>
         <div role="group" aria-label="กรองสถานะบิล" className="flex flex-wrap gap-2">
           {([['all', 'ทั้งหมด'], ['active', 'เปิดติดตาม'], ['paused', 'พักติดตาม']] as const).map(([value, label]) => <Button key={value} variant={filter === value ? "default" : "outline"} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</Button>)}
         </div>
@@ -226,7 +226,7 @@ export function BillsContent() {
           summary={
             <>
               เปิดติดตาม {activeBills.length} จาก {bills.length} บิล · เฉลี่ยต่อเดือน{" "}
-              <span className="font-medium text-foreground">
+              <span className="font-medium text-text-primary">
                 {formatCurrency(totals.averageMonthly)}
               </span>
             </>
@@ -242,14 +242,14 @@ export function BillsContent() {
             onPay={(bill, dueDate) => setPaying({ bill, dueDate })}
             onHistory={setHistoryFor}
           />
-          {sorted.length === 0 ? <p className="p-4 text-sm text-muted-foreground">ไม่มีบิลในสถานะนี้</p> : null}
+          {sorted.length === 0 ? <p className="p-4 text-sm text-text-secondary">ไม่มีบิลในสถานะนี้</p> : null}
           <TablePagination pagination={pagination} />
         </DataTableCard>
       ) : (
         <Card>
           <CardContent>
             <EmptyState
-              icon={<CalendarClock className="size-8 text-muted-foreground/60" />}
+              icon={<CalendarClockIcon className="size-8 text-text-secondary/60" />}
               title="ยังไม่มีบิลประจำ"
               description="กดปุ่มเพิ่มบิลประจำเพื่อเริ่มบันทึก"
             />

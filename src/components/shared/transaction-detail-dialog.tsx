@@ -1,7 +1,7 @@
 "use client";
 
+import { EditIcon, SettingsIcon, TrashIcon } from "@pongpakbn/icons";
 import { useRef } from "react";
-import { Pencil, Settings2, Trash2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
@@ -40,16 +40,16 @@ export function TransactionDetails({ row, onEdit, onAnalyze, onDelete }: {
     ["บัญชี", row.analysis?.accountName || "ยังไม่ได้ระบุบัญชี"],
   ];
   return <div className="space-y-5">
-    <div className="rounded-lg border bg-muted/30 p-4">
-      <div className="mb-2 flex flex-wrap items-center gap-2"><span className="text-xs text-muted-foreground">{expense ? "เงินออก" : "เงินเข้า"}</span>{expense && <ExpenseStatusBadge status={row.status} />}</div>
-      <p className={`text-h3 tabular-nums ${expense ? "text-danger-strong" : "text-success-strong"}`}><SignedAmount sign={expense ? "−" : "+"} amount={row.amount} /></p>
+    <div className="rounded-container-sm border bg-background-subtle/30 p-4">
+      <div className="mb-2 flex flex-wrap items-center gap-2"><span className="text-xs text-text-secondary">{expense ? "เงินออก" : "เงินเข้า"}</span>{expense && <ExpenseStatusBadge status={row.status} />}</div>
+      <p className={`text-heading-lg tabular-nums ${expense ? "text-feedback-danger-foreground" : "text-feedback-success-foreground"}`}><SignedAmount sign={expense ? "−" : "+"} amount={row.amount} /></p>
       <p className="mt-2 break-words font-medium">{expense ? row.merchantName || row.statementOrigin?.description || "ไม่ระบุผู้รับเงิน" : row.incomeType}</p>
       <AnalysisBadges analysis={row.analysis} />
     </div>
-    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">{fields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}<div className="sm:col-span-2"><dt className="text-xs text-muted-foreground">หมายเหตุ</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm">{row.note || "ไม่มีหมายเหตุ"}</dd></div></dl>
-    {statement && <div className="rounded-lg border p-3"><p className="text-sm text-muted-foreground">รายการจาก Statement เก็บข้อมูลต้นฉบับไว้ แก้ได้เฉพาะหมวดสำหรับรายงานและการเชื่อมรายการ</p><StatementOriginDetails record={row} /></div>}
-    <div className="space-y-3 border-t pt-4"><p className="text-sm font-medium">จัดการรายการนี้</p><div className="flex flex-wrap gap-2">{!statement && <Button onClick={onEdit}><Pencil aria-hidden="true" />แก้ไขรายการ</Button>}<Button variant="outline" onClick={onAnalyze}><Settings2 aria-hidden="true" />หมวดหมู่ / เงินโอน / เงินคืน</Button></div><p className="text-xs text-muted-foreground">การเปลี่ยนหมวดและการเชื่อมเงินโอนหรือเงินคืนมีผลต่อการคำนวณในรายงาน</p></div>
-    <div className="flex justify-end border-t pt-3"><Button variant="ghost" className="text-destructive" onClick={onDelete}><Trash2 aria-hidden="true" />ลบรายการ…</Button></div>
+    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">{fields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-text-secondary">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}<div className="sm:col-span-2"><dt className="text-xs text-text-secondary">หมายเหตุ</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm">{row.note || "ไม่มีหมายเหตุ"}</dd></div></dl>
+    {statement && <div className="rounded-container-sm border p-3"><p className="text-sm text-text-secondary">รายการจาก Statement เก็บข้อมูลต้นฉบับไว้ แก้ได้เฉพาะหมวดสำหรับรายงานและการเชื่อมรายการ</p><StatementOriginDetails record={row} /></div>}
+    <div className="space-y-3 border-t pt-4"><p className="text-sm font-medium">จัดการรายการนี้</p><div className="flex flex-wrap gap-2">{!statement && <Button onClick={onEdit}><EditIcon aria-hidden="true" />แก้ไขรายการ</Button>}<Button variant="outline" onClick={onAnalyze}><SettingsIcon aria-hidden="true" />หมวดหมู่ / เงินโอน / เงินคืน</Button></div><p className="text-xs text-text-secondary">การเปลี่ยนหมวดและการเชื่อมเงินโอนหรือเงินคืนมีผลต่อการคำนวณในรายงาน</p></div>
+    <div className="flex justify-end border-t pt-3"><Button variant="ghost" className="text-feedback-danger-foreground" onClick={onDelete}><TrashIcon aria-hidden="true" />ลบรายการ…</Button></div>
   </div>;
 }
 

@@ -1,33 +1,28 @@
 import { readFileSync } from "node:fs";
-import path from "node:path";
+import { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 
 import { cn } from "./utils";
 
-const read = (file: string) =>
-  readFileSync(path.resolve(__dirname, "..", file), "utf8");
+const require = createRequire(import.meta.url);
+const read = (specifier: string) => readFileSync(require.resolve(specifier), "utf8");
 
-function themeNames(css: string, namespace: string): string[] {
-  const pattern = new RegExp(`--${namespace}-([a-z0-9-]+?):`, "g");
-  return [...css.matchAll(pattern)]
-    .map((m) => m[1])
-    .filter((name) => !name.includes("--"));
-}
+// The scales come from the design system: type steps are @utility rules in
+// the tokens' Tailwind theme and the UI styles, shadows are --shadow-* theme vars.
+const tokensCss = read("@pongpakbn/tokens/tailwind/theme-compat.css");
+const uiCss = read("@pongpakbn/ui/styles.css");
 
-const textNames = themeNames(read("styles/tokens/typography.css"), "text");
-const shadowNames = [
-  ...themeNames(read("styles/tokens/spacing.css"), "shadow"),
-  ...themeNames(read("app/globals.css"), "shadow"),
-];
+const textNames = [...(tokensCss + uiCss).matchAll(/@utility text-([a-z0-9-]+)/g)].map((m) => m[1]);
+const shadowNames = [...tokensCss.matchAll(/--shadow-([a-z0-9-]+):/g)].map((m) => m[1]);
 
-describe("cn knows the custom theme scales", () => {
+describe("cn knows the design system's theme scales", () => {
   it("finds the token names it checks", () => {
-    expect(textNames).toContain("h1");
-    expect(shadowNames).toEqual(expect.arrayContaining(["brand", "card"]));
+    expect(textNames).toContain("heading-xl");
+    expect(shadowNames).toEqual(expect.arrayContaining(["raised", "overlay", "modal"]));
   });
 
   it.each(textNames)("text-%s is a font size, not a color", (name) => {
-    expect(cn(`text-${name}`, "text-primary")).toBe(`text-${name} text-primary`);
+    expect(cn(`text-${name}`, "text-text-brand")).toBe(`text-${name} text-text-brand`);
     expect(cn(`text-${name}`, "text-sm")).toBe("text-sm");
   });
 

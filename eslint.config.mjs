@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Agent worktrees are full checkouts of this repo.
     ".claude/worktrees/**",
+    // Local copy of the previous in-repo design system (not part of the app).
+    "design-system/**",
   ]),
 ]);
 

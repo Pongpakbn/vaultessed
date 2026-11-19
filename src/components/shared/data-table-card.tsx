@@ -10,7 +10,7 @@ export function DataTableCard({
 }) {
   return (
     <Card className="gap-0 py-0">
-      <p className="border-b px-4 py-3 text-sm text-muted-foreground">{summary}</p>
+      <p className="border-b px-4 py-3 text-sm text-text-secondary">{summary}</p>
       {children}
     </Card>
   );

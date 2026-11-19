@@ -7,13 +7,8 @@
 //   • null + loading        → loading placeholder
 //   • null + not loading    → setup state (never fake numbers)
 
+import { AlertCircleIcon, CheckCircleIcon, InfoIcon, SettingsIcon } from "@pongpakbn/icons";
 import Link from "next/link";
-import {
-  ShieldAlert,
-  ShieldCheck,
-  ShieldQuestion,
-  Settings2,
-} from "lucide-react";
 
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -28,11 +23,11 @@ import type { SafeToSpendResult } from "@/types/finance";
 
 const STATUS_META: Record<
   SafeToSpendResult["status"],
-  { label: string; icon: typeof ShieldCheck }
+  { label: string; icon: typeof CheckCircleIcon }
 > = {
-  safe: { label: "ปลอดภัย", icon: ShieldCheck },
-  caution: { label: "ควรระวัง", icon: ShieldAlert },
-  at_risk: { label: "เสี่ยงเกินงบ", icon: ShieldAlert },
+  safe: { label: "ปลอดภัย", icon: CheckCircleIcon },
+  caution: { label: "ควรระวัง", icon: AlertCircleIcon },
+  at_risk: { label: "เสี่ยงเกินงบ", icon: AlertCircleIcon },
 };
 
 export function SafeToSpendCard({
@@ -48,8 +43,8 @@ export function SafeToSpendCard({
   const isSetup = !loading && r === null;
   const isLoading = loading && r === null;
   if ((r?.balanceReviewCount ?? 0) > 0) return <Card><CardContent className="space-y-3">
-    <h2 className="text-h6">ตรวจอีก {r!.balanceReviewCount} รายการเพื่อดูเงินใช้ได้</h2>
-    <p className="text-sm text-muted-foreground">รายการเหล่านี้เกิดวันเดียวกับที่ตรวจยอด แต่ยังไม่ทราบว่าเกิดก่อนหรือหลังเวลานั้น เลือกว่าแต่ละรายการรวมอยู่ในยอดแล้วหรือยัง เพื่อป้องกันการนับเงินซ้ำ</p>
+    <h2 className="text-heading-sm">ตรวจอีก {r!.balanceReviewCount} รายการเพื่อดูเงินใช้ได้</h2>
+    <p className="text-sm text-text-secondary">รายการเหล่านี้เกิดวันเดียวกับที่ตรวจยอด แต่ยังไม่ทราบว่าเกิดก่อนหรือหลังเวลานั้น เลือกว่าแต่ละรายการรวมอยู่ในยอดแล้วหรือยัง เพื่อป้องกันการนับเงินซ้ำ</p>
     <Link href="/balance-review" className={buttonVariants({ variant: "outline" })}>ตรวจรายการที่ยังไม่ชัดเจน</Link>
   </CardContent></Card>;
 
@@ -57,14 +52,14 @@ export function SafeToSpendCard({
   // recorded monthly cash flow for an actual balance checkpoint.
   if (isSetup) {
     return (
-      <section aria-label="เงินที่ยังใช้ได้" className="space-y-4 rounded-xl border bg-card p-5 text-card-foreground">
-        <h3 className="flex items-center gap-2 font-medium"><ShieldQuestion className="size-5 shrink-0 text-brand-strong" aria-hidden="true" />เงินที่ยังใช้ได้</h3>
-        <p className="text-sm text-muted-foreground">ระบุยอดเงินจริงและเงินที่ต้องกันไว้ แล้วดูได้ทันทีว่าเหลือใช้ได้ประมาณเท่าไร</p>
+      <section aria-label="เงินที่ยังใช้ได้" className="space-y-4 rounded-container-md border bg-surface-card p-5 text-text-primary">
+        <h3 className="flex items-center gap-2 font-medium"><InfoIcon className="size-5 shrink-0 text-text-brand" aria-hidden="true" />เงินที่ยังใช้ได้</h3>
+        <p className="text-sm text-text-secondary">ระบุยอดเงินจริงและเงินที่ต้องกันไว้ แล้วดูได้ทันทีว่าเหลือใช้ได้ประมาณเท่าไร</p>
         <Link
           href="/settings/finance"
           className={buttonVariants({ variant: "outline" })}
         >
-          <Settings2 className="size-4" />
+          <SettingsIcon className="size-4" />
           เริ่มตั้งค่าการเงิน
         </Link>
       </section>
@@ -76,30 +71,30 @@ export function SafeToSpendCard({
       <CardContent className="space-y-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-text-secondary">
               คุณยังใช้ได้ประมาณ หลังกันภาระและเงินที่ต้องเก็บไว้
               {r?.windowEnd
                 ? ` ถึง ${formatDate(r.windowEnd)}`
                 : ""}
             </p>
             {isLoading ? (
-              <p className="mt-1 text-h2 tabular-nums text-muted-foreground/40">
+              <p className="mt-1 text-heading-xl tabular-nums text-text-secondary/40">
                 ฿ — — —
               </p>
             ) : r ? (
               <p
                 className={cn(
-                  "mt-1 text-h2 tabular-nums",
-                  r.safeToSpend < 0 ? "text-danger-strong" : "text-foreground"
+                  "mt-1 text-heading-xl tabular-nums",
+                  r.safeToSpend < 0 ? "text-feedback-danger-foreground" : "text-text-primary"
                 )}
               >
                 {formatCurrency(r.safeToSpend)}
               </p>
             ) : null}
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <p className="mt-0.5 text-xs text-text-secondary">
               เป็นค่าประมาณจากข้อมูลที่คุณบันทึก ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
             </p>
-            {r ? <p className="mt-2 text-xs text-muted-foreground">อ้างอิงยอดที่อัปเดต {new Date(r.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}</p> : null}
+            {r ? <p className="mt-2 text-xs text-text-secondary">อ้างอิงยอดที่อัปเดต {new Date(r.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}</p> : null}
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
@@ -117,7 +112,7 @@ export function SafeToSpendCard({
               href="/settings/finance"
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              <Settings2 className="size-4" />
+              <SettingsIcon className="size-4" />
               แก้ไขข้อมูล
             </Link>
           </div>
@@ -125,9 +120,9 @@ export function SafeToSpendCard({
 
         {r ? (
           <details className="border-t pt-3">
-            <summary className="min-h-11 cursor-pointer py-2 text-sm text-link">ยอดนี้คำนวณอย่างไร</summary>
+            <summary className="min-h-11 cursor-pointer py-2 text-sm text-text-link">ยอดนี้คำนวณอย่างไร</summary>
             <div
-              className={`grid grid-cols-1 gap-4 rounded-lg border bg-muted/40 p-3 text-sm sm:grid-cols-2 ${
+              className={`grid grid-cols-1 gap-4 rounded-container-sm border bg-background-subtle/40 p-3 text-sm sm:grid-cols-2 ${
                 r.plannedSavings > 0 ? "xl:grid-cols-4" : "xl:grid-cols-3"
               }`}
             >
@@ -150,9 +145,9 @@ export function SafeToSpendCard({
                 />
               ) : null}
             </div>
-            {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-danger-strong">รวมบิลและงวดผ่อนค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
-            {r.expectedIncome > 0 ? <p className="rounded-lg bg-muted p-3 text-sm">คาดการณ์หลังรายรับเข้า{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · รายรับที่คาดไว้ {formatCurrency(r.expectedIncome)} ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
-            <p className="text-xs text-muted-foreground">
+            {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-feedback-danger-foreground">รวมบิลและงวดผ่อนค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
+            {r.expectedIncome > 0 ? <p className="rounded-container-sm bg-background-subtle p-3 text-sm">คาดการณ์หลังรายรับเข้า{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · รายรับที่คาดไว้ {formatCurrency(r.expectedIncome)} ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
+            <p className="text-xs text-text-secondary">
               ยอดเงินโดยประมาณ = ยอดที่บันทึกไว้ {formatCurrency(r.currentBalance)} เมื่อ{" "}
               {formatDate(toBangkokISODate(new Date(r.balanceAsOf)))}
               {r.spentSinceBalance > 0
@@ -166,7 +161,7 @@ export function SafeToSpendCard({
                 อัปเดตยอดจริง
               </Link>
             </p>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-text-secondary">
               {r.safeToSpend < 0
                 ? `ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรอง${
                     r.plannedSavings > 0 ? "และเงินออม" : ""
@@ -201,12 +196,12 @@ function BreakdownItem({
 }) {
   return (
     <div className="min-w-0">
-      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="text-xs text-text-secondary">{label}</p>
       <p
         className={cn(
           "break-words font-medium tabular-nums",
-          positive && "text-success-strong",
-          negative && "text-danger-strong"
+          positive && "text-feedback-success-foreground",
+          negative && "text-feedback-danger-foreground"
         )}
       >
         <SignedAmount

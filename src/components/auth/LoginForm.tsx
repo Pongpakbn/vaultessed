@@ -105,15 +105,15 @@ export function LoginForm() {
       footer={
         <>
           ยังไม่มีบัญชี?{" "}
-          <Link href="/register" className="font-medium text-link hover:underline">
+          <Link href="/register" className="font-medium text-text-link hover:underline">
             สมัครสมาชิก
           </Link>
         </>
       }
     >
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-        {!supabase && <p role="alert" className="rounded-lg bg-warning-soft p-3 text-sm text-warning-strong">ยังไม่ได้ตั้งค่าฐานข้อมูลสำหรับเว็บนี้ จึงยังเข้าสู่ระบบไม่ได้</p>}
-        {submitError && <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger-strong">{submitError}</p>}
+        {!supabase && <p role="alert" className="rounded-container-sm bg-feedback-warning-background p-3 text-sm text-feedback-warning-foreground">ยังไม่ได้ตั้งค่าฐานข้อมูลสำหรับเว็บนี้ จึงยังเข้าสู่ระบบไม่ได้</p>}
+        {submitError && <p role="alert" className="rounded-container-sm bg-feedback-danger-background p-3 text-sm text-feedback-danger-foreground">{submitError}</p>}
         <div className="space-y-1.5">
           <Label htmlFor="login-username">ชื่อผู้ใช้</Label>
           <Input
@@ -135,7 +135,7 @@ export function LoginForm() {
             <Label htmlFor="login-password">รหัสผ่าน</Label>
             <Link
               href="/forgot-password"
-              className="text-xs font-medium text-link hover:underline"
+              className="text-xs font-medium text-text-link hover:underline"
             >
               ลืมรหัสผ่าน?
             </Link>

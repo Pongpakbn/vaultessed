@@ -1,6 +1,6 @@
 "use client";
 
-import { BarChart3 } from "lucide-react";
+import { SignalIcon } from "@pongpakbn/icons";
 import {
   Bar,
   BarChart,
@@ -99,7 +99,7 @@ export function MonthlyIncomeExpenseChart({
                     iconType="circle"
                     iconSize={8}
                     formatter={(value) => (
-                      <span className="text-muted-foreground">{value}</span>
+                      <span className="text-text-secondary">{value}</span>
                     )}
                   />
                   <Bar
@@ -144,7 +144,7 @@ export function MonthlyIncomeExpenseChart({
           </>
         ) : (
           <EmptyState
-            icon={<BarChart3 className="size-8 text-muted-foreground/60" />}
+            icon={<SignalIcon className="size-8 text-text-secondary/60" />}
             title="ยังไม่มีข้อมูลรายเดือน"
             description="กราฟจะแสดงเมื่อมีข้อมูลรายรับหรือรายจ่าย"
           />

@@ -100,7 +100,7 @@ function ChangePasswordSection({
           : `กรอกรหัสผ่านปัจจุบันเพื่อยืนยันตัวตน รหัสผ่านใหม่ต้องยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`
       }
     >
-      {ready && !signedIn ? <Link href="/login?next=/settings/security" className="inline-flex min-h-11 items-center text-sm text-primary underline">เข้าสู่ระบบเพื่อจัดการความปลอดภัย</Link> : null}
+      {ready && !signedIn ? <Link href="/login?next=/settings/security" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">เข้าสู่ระบบเพื่อจัดการความปลอดภัย</Link> : null}
       <form onSubmit={handleSubmit} className="max-w-md space-y-4" noValidate>
         <fieldset disabled={!signedIn || submitting} className="space-y-4">
           {username ? (
@@ -124,7 +124,7 @@ function ChangePasswordSection({
                   aria-describedby={error ? `${id}-error` : undefined}
                 />
                 {error ? (
-                  <p id={`${id}-error`} className="text-xs text-destructive">
+                  <p id={`${id}-error`} className="text-xs text-feedback-danger-foreground">
                     {error}
                   </p>
                 ) : null}

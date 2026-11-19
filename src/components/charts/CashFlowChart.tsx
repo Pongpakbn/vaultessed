@@ -1,6 +1,6 @@
 "use client";
 
-import { TrendingUp } from "lucide-react";
+import { TrendingUpIcon } from "@/components/shared/app-icons";
 import {
   Area,
   AreaChart,
@@ -191,7 +191,7 @@ export function CashFlowChart({
           </>
         ) : (
           <EmptyState
-            icon={<TrendingUp className="size-8 text-muted-foreground/60" />}
+            icon={<TrendingUpIcon className="size-8 text-text-secondary/60" />}
             title="ยังไม่มีข้อมูลกระแสเงินสด"
             description="กราฟจะแสดงเมื่อมีรายรับหรือรายจ่าย"
           />

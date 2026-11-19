@@ -1,28 +1,13 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
-import localFont from "next/font/local";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
+import { WdsProvider } from "@pongpakbn/ui";
 import "./globals.css";
 
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import { APP_NAME } from "@/lib/navigation";
-import { parseThemePreference, THEME_COOKIE, themeClass } from "@/lib/theme";
-
-// Latin text and digits render in Inter; Thai glyphs use self-hosted Noto.
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-});
-
-// Self-host the variable Thai font so production builds do not fetch it.
-const thai = localFont({
-  variable: "--font-thai",
-  src: [{ path: "../fonts/noto-sans-thai/NotoSansThai-Variable.ttf", weight: "100 900" }],
-  declarations: [{ prop: "unicode-range", value: "U+0E00-0E7F" }],
-  display: "swap",
-});
+import { parseThemePreference, resolveTheme, SYSTEM_THEME_SCRIPT, THEME_COOKIE } from "@/lib/theme";
 
 export const metadata: Metadata = {
   title: {
@@ -41,17 +26,32 @@ export default async function RootLayout({
   // The proxy's CSP nonce changes per request, so no page may be
   // prerendered: a static page's inline scripts would carry no nonce.
   await connection();
-  // Read on the server so the first paint already has the right theme,
-  // with no inline script for the CSP to allow.
+  // Read on the server so the first paint already has the right theme.
   const theme = parseThemePreference((await cookies()).get(THEME_COOKIE)?.value);
+  // The proxy puts the nonce in the request's CSP header; the one inline
+  // script below (system theme, before first paint) needs it to run.
+  const csp = (await headers()).get("content-security-policy") ?? "";
+  const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
   return (
     <html
       lang="th"
-      className={`${inter.variable} ${thai.variable} ${themeClass(theme)} h-full antialiased`}
+      data-brand="mono"
+      data-theme={resolveTheme(theme, false)}
+      suppressHydrationWarning
+      className="h-full antialiased font-sans"
     >
       <body className="min-h-full flex flex-col">
-        <ThemeProvider initialPreference={theme}>{children}</ThemeProvider>
-        <Toaster />
+        {theme === "system" ? (
+          <script
+            nonce={nonce}
+            suppressHydrationWarning
+            dangerouslySetInnerHTML={{ __html: SYSTEM_THEME_SCRIPT }}
+          />
+        ) : null}
+        <WdsProvider lang="th">
+          <ThemeProvider initialPreference={theme}>{children}</ThemeProvider>
+          <Toaster />
+        </WdsProvider>
       </body>
     </html>
   );

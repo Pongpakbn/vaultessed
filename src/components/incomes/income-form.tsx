@@ -133,13 +133,13 @@ export function IncomeForm({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {saveError ? <p role="alert" className="text-sm text-destructive">{saveError}</p> : null}
+          {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
           <fieldset disabled={submitting} className="space-y-4">
           <p role="alert" aria-atomic="true" className="sr-only">{Object.values(errors).join(" · ")}</p>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="income-amount">
-                จำนวนเงิน <span className="text-destructive">*</span>
+                จำนวนเงิน <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Input
                 id="income-amount"
@@ -154,13 +154,13 @@ export function IncomeForm({
                 aria-describedby={errors.amount ? "income-amount-error" : undefined}
               />
               {errors.amount ? (
-                <p id="income-amount-error" className="text-xs text-destructive">{errors.amount}</p>
+                <p id="income-amount-error" className="text-xs text-feedback-danger-foreground">{errors.amount}</p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="income-date">
-                วันที่ <span className="text-destructive">*</span>
+                วันที่ <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <DatePicker
                 id="income-date"
@@ -170,13 +170,13 @@ export function IncomeForm({
                 aria-describedby={errors.incomeDate ? "income-date-error" : undefined}
               />
               {errors.incomeDate ? (
-                <p id="income-date-error" className="text-xs text-destructive">{errors.incomeDate}</p>
+                <p id="income-date-error" className="text-xs text-feedback-danger-foreground">{errors.incomeDate}</p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="income-type">
-                ประเภทรายรับ <span className="text-destructive">*</span>
+                ประเภทรายรับ <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Select
                 value={incomeType}
@@ -197,7 +197,7 @@ export function IncomeForm({
             </div>
 
           </div>
-          <details open={!!income && (!!income.occurredAt || !!income.note)} className="rounded-lg border p-3">
+          <details open={!!income && (!!income.occurredAt || !!income.note)} className="rounded-container-sm border p-3">
             <summary className="cursor-pointer text-sm font-medium">รายละเอียดเพิ่มเติม</summary>
             <div className="mt-4 space-y-4">
             <div className="space-y-1.5 sm:col-span-2">
@@ -210,7 +210,7 @@ export function IncomeForm({
                 placeholder="เช่น ชื่อบริษัทหรือลูกค้า รายละเอียดเพิ่มเติม (ไม่บังคับ)"
               />
             </div>
-          <div className="space-y-1.5"><Label htmlFor="income-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><Input id="income-time" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} /><p className="text-xs text-muted-foreground">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ไม่ใช้เวลาที่เพิ่มข้อมูลแทนเวลาทำธุรกรรม</p></div>
+          <div className="space-y-1.5"><Label htmlFor="income-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><Input id="income-time" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} /><p className="text-xs text-text-secondary">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ไม่ใช้เวลาที่เพิ่มข้อมูลแทนเวลาทำธุรกรรม</p></div>
             </div>
           </details>
           <DialogFooter>

@@ -1,5 +1,5 @@
+import { ArrowRightIcon, ListIcon } from "@pongpakbn/icons";
 import Link from "next/link";
-import { ArrowRight, Inbox } from "lucide-react";
 
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,10 +26,10 @@ export function RecentExpenses({
         {hasExpenses ? (
           <Link
             href="/expenses"
-            className="flex items-center gap-1 text-sm text-link hover:underline"
+            className="flex items-center gap-1 text-sm text-text-link hover:underline"
           >
             ดูทั้งหมด
-            <ArrowRight className="size-3.5" />
+            <ArrowRightIcon className="size-3.5" />
           </Link>
         ) : null}
       </CardHeader>
@@ -45,13 +45,13 @@ export function RecentExpenses({
                   <p className="truncate text-sm font-medium">
                     {expense.merchantName ?? "ไม่ระบุ"}
                   </p>
-                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                  <p className="mt-0.5 truncate text-xs text-text-secondary">
                     {formatDate(expense.expenseDate)} ·{" "}
                     {formatCategory(expense.category)}
                   </p>
                 </div>
                 <div className="flex shrink-0 flex-col items-end gap-1">
-                  <span className="text-sm font-bold tabular-nums text-danger-strong">
+                  <span className="text-sm font-bold tabular-nums text-feedback-danger-foreground">
                     <SignedAmount sign="−" amount={expense.amount} />
                   </span>
                   <ExpenseStatusBadge status={expense.status} />
@@ -61,7 +61,7 @@ export function RecentExpenses({
           </ul>
         ) : (
           <EmptyState
-            icon={<Inbox className="size-8 text-muted-foreground/60" />}
+            icon={<ListIcon className="size-8 text-text-secondary/60" />}
             title="ยังไม่มีรายจ่าย"
             description="รายการที่บันทึกจะแสดงที่นี่"
           />

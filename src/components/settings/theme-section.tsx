@@ -1,15 +1,17 @@
 "use client";
 
-import { Check, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { CheckIcon, MoonIcon, PresentationIcon, SunIcon, type IconProps } from "@pongpakbn/icons";
+import type { ComponentType } from "react";
+
 
 import { useTheme } from "@/components/providers/theme-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
 import type { ThemePreference } from "@/lib/theme";
 
-const THEME_OPTIONS: { value: ThemePreference; label: string; icon: LucideIcon }[] = [
-  { value: "light", label: "สว่าง", icon: Sun },
-  { value: "dark", label: "มืด", icon: Moon },
-  { value: "system", label: "ตามระบบ", icon: Monitor },
+const THEME_OPTIONS: { value: ThemePreference; label: string; icon: ComponentType<IconProps> }[] = [
+  { value: "light", label: "สว่าง", icon: SunIcon },
+  { value: "dark", label: "มืด", icon: MoonIcon },
+  { value: "system", label: "ตามระบบ", icon: PresentationIcon },
 ];
 
 export function ThemeSection() {
@@ -27,7 +29,7 @@ export function ThemeSection() {
           return (
             <label
               key={value}
-              className="flex cursor-pointer items-center gap-3 rounded-lg border border-input p-3 transition-colors not-has-checked:hover:bg-muted has-checked:border-primary has-checked:bg-primary-soft has-checked:ring-1 has-checked:ring-primary has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+              className="flex cursor-pointer items-center gap-3 rounded-container-sm border border-control-border p-3 transition-colors not-has-checked:hover:bg-background-subtle has-checked:border-action-primary-default has-checked:bg-action-primary-subtle has-checked:ring-1 has-checked:ring-action-primary-default has-focus-visible:ring-3 has-focus-visible:ring-focus-ring/50"
             >
               <input
                 type="radio"
@@ -37,9 +39,9 @@ export function ThemeSection() {
                 onChange={() => setPreference(value)}
                 className="sr-only"
               />
-              <Icon className="size-5 shrink-0 text-muted-foreground" />
+              <Icon className="size-5 shrink-0 text-text-secondary" />
               <span className="flex-1 text-sm font-medium">{label}</span>
-              {selected ? <Check className="size-4 shrink-0 text-link" /> : null}
+              {selected ? <CheckIcon className="size-4 shrink-0 text-text-link" /> : null}
             </label>
           );
         })}

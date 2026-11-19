@@ -69,9 +69,9 @@ export function BillHistoryDialog({
             <Skeleton className="h-10 w-full" />
           </div>
         ) : load.state === "error" ? (
-          <p role="alert" className="text-sm text-destructive">{load.message}</p>
+          <p role="alert" className="text-sm text-feedback-danger-foreground">{load.message}</p>
         ) : load.payments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">ยังไม่มีการบันทึกจ่ายบิลนี้</p>
+          <p className="text-sm text-text-secondary">ยังไม่มีการบันทึกจ่ายบิลนี้</p>
         ) : (
           <ul className="divide-y">
             {load.payments.map((payment) => (
@@ -83,7 +83,7 @@ export function BillHistoryDialog({
                   <p className="text-sm font-medium">
                     {payment.dueDate ? `งวด ${formatDate(payment.dueDate)}` : "ไม่ระบุงวด"}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-text-secondary">
                     จ่ายเมื่อ {formatDate(payment.paidOn)} · {formatSource(payment.source)}
                     {payment.status === "cancelled" ? " · ยกเลิกแล้ว" : ""}
                   </p>

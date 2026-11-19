@@ -76,12 +76,12 @@ export function ResetPasswordForm() {
         title="ลิงก์ใช้ไม่ได้แล้ว"
         description="ลิงก์ตั้งรหัสผ่านหมดอายุ หรือเปิดคนละเบราว์เซอร์กับที่ขอไว้"
         footer={
-          <Link href="/forgot-password" className="font-medium text-link hover:underline">
+          <Link href="/forgot-password" className="font-medium text-text-link hover:underline">
             ขอลิงก์ใหม่
           </Link>
         }
       >
-        <p className="text-sm text-muted-foreground">
+        <p className="text-sm text-text-secondary">
           ขอลิงก์ใหม่แล้วเปิดจากอีเมลในเบราว์เซอร์เดียวกัน
         </p>
       </AuthCard>

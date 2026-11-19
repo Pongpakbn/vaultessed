@@ -5,10 +5,10 @@
 // created by the database trigger (030_profile_username.sql) from the
 // display_name and username sent in signUp options.data.
 
+import { MailIcon } from "@pongpakbn/icons";
 import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { MailCheck } from "lucide-react";
 
 import { AuthCard } from "@/components/auth/AuthCard";
 import { DatabaseUnavailable } from "@/components/shared/database-unavailable";
@@ -92,16 +92,16 @@ export function RegisterForm() {
         footer={
           <>
             ยืนยันแล้ว?{" "}
-            <Link href="/login" className="font-medium text-link hover:underline">
+            <Link href="/login" className="font-medium text-text-link hover:underline">
               เข้าสู่ระบบ
             </Link>
           </>
         }
       >
         <div className="flex flex-col items-center gap-2 py-4 text-center">
-          <MailCheck className="size-10 text-success/70" />
-          <p className="text-sm text-muted-foreground">
-            กรุณาคลิกลิงก์ในอีเมล <span className="font-medium text-foreground">{email}</span>{" "}
+          <MailIcon className="size-10 text-feedback-success-foreground/70" />
+          <p className="text-sm text-text-secondary">
+            กรุณาคลิกลิงก์ในอีเมล <span className="font-medium text-text-primary">{email}</span>{" "}
             เพื่อยืนยันบัญชี แล้วกลับมาเข้าสู่ระบบ
           </p>
         </div>
@@ -116,7 +116,7 @@ export function RegisterForm() {
       footer={
         <>
           มีบัญชีอยู่แล้ว?{" "}
-          <Link href="/login" className="font-medium text-link hover:underline">
+          <Link href="/login" className="font-medium text-text-link hover:underline">
             เข้าสู่ระบบ
           </Link>
         </>
@@ -127,7 +127,7 @@ export function RegisterForm() {
         <fieldset disabled={!supabase || submitting} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="register-username">
-            ชื่อผู้ใช้ <span className="text-destructive">*</span>
+            ชื่อผู้ใช้ <span className="text-feedback-danger-foreground">*</span>
           </Label>
           <Input
             id="register-username"
@@ -141,9 +141,9 @@ export function RegisterForm() {
             aria-describedby={errors.username ? "register-username-error" : "register-username-hint"}
           />
           {errors.username ? (
-            <p id="register-username-error" className="text-xs text-destructive">{errors.username}</p>
+            <p id="register-username-error" className="text-xs text-feedback-danger-foreground">{errors.username}</p>
           ) : (
-            <p id="register-username-hint" className="text-xs text-muted-foreground">
+            <p id="register-username-hint" className="text-xs text-text-secondary">
               ใช้เข้าสู่ระบบ 3–20 ตัว: a–z ตัวเลข _ และ .
             </p>
           )}
@@ -151,7 +151,7 @@ export function RegisterForm() {
 
         <div className="space-y-1.5">
           <Label htmlFor="register-name">
-            ชื่อที่แสดง <span className="text-destructive">*</span>
+            ชื่อที่แสดง <span className="text-feedback-danger-foreground">*</span>
           </Label>
           <Input
             id="register-name"
@@ -163,13 +163,13 @@ export function RegisterForm() {
             aria-describedby={errors.displayName ? "register-name-error" : undefined}
           />
           {errors.displayName ? (
-            <p id="register-name-error" className="text-xs text-destructive">{errors.displayName}</p>
+            <p id="register-name-error" className="text-xs text-feedback-danger-foreground">{errors.displayName}</p>
           ) : null}
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="register-email">
-            อีเมล <span className="text-destructive">*</span>
+            อีเมล <span className="text-feedback-danger-foreground">*</span>
           </Label>
           <Input
             id="register-email"
@@ -182,9 +182,9 @@ export function RegisterForm() {
             aria-describedby={errors.email ? "register-email-error" : "register-email-hint"}
           />
           {errors.email ? (
-            <p id="register-email-error" className="text-xs text-destructive">{errors.email}</p>
+            <p id="register-email-error" className="text-xs text-feedback-danger-foreground">{errors.email}</p>
           ) : (
-            <p id="register-email-hint" className="text-xs text-muted-foreground">
+            <p id="register-email-hint" className="text-xs text-text-secondary">
               ใช้ยืนยันบัญชีและรีเซ็ตรหัสผ่าน
             </p>
           )}
@@ -192,7 +192,7 @@ export function RegisterForm() {
 
         <div className="space-y-1.5">
           <Label htmlFor="register-password">
-            รหัสผ่าน <span className="text-destructive">*</span>
+            รหัสผ่าน <span className="text-feedback-danger-foreground">*</span>
           </Label>
           <Input
             id="register-password"
@@ -205,13 +205,13 @@ export function RegisterForm() {
             aria-describedby={errors.password ? "register-password-error" : undefined}
           />
           {errors.password ? (
-            <p id="register-password-error" className="text-xs text-destructive">{errors.password}</p>
+            <p id="register-password-error" className="text-xs text-feedback-danger-foreground">{errors.password}</p>
           ) : null}
         </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="register-confirm">
-            ยืนยันรหัสผ่าน <span className="text-destructive">*</span>
+            ยืนยันรหัสผ่าน <span className="text-feedback-danger-foreground">*</span>
           </Label>
           <Input
             id="register-confirm"
@@ -224,7 +224,7 @@ export function RegisterForm() {
             aria-describedby={errors.confirmPassword ? "register-confirm-error" : undefined}
           />
           {errors.confirmPassword ? (
-            <p id="register-confirm-error" className="text-xs text-destructive">{errors.confirmPassword}</p>
+            <p id="register-confirm-error" className="text-xs text-feedback-danger-foreground">{errors.confirmPassword}</p>
           ) : null}
         </div>
 

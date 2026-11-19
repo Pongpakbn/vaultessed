@@ -154,7 +154,7 @@ export function ExpenseForm({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {saveError ? <p role="alert" className="text-sm text-destructive">{saveError}</p> : null}
+          {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
           <fieldset disabled={submitting} className="space-y-4">
           <p role="alert" aria-atomic="true" className="sr-only">
             {Object.values(errors).length > 0
@@ -164,7 +164,7 @@ export function ExpenseForm({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="expense-amount">
-                จำนวนเงิน <span className="text-destructive">*</span>
+                จำนวนเงิน <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Input
                 id="expense-amount"
@@ -179,13 +179,13 @@ export function ExpenseForm({
                 aria-describedby={errors.amount ? "expense-amount-error" : undefined}
               />
               {errors.amount ? (
-                <p id="expense-amount-error" className="text-xs text-destructive">{errors.amount}</p>
+                <p id="expense-amount-error" className="text-xs text-feedback-danger-foreground">{errors.amount}</p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="expense-date">
-                วันที่ <span className="text-destructive">*</span>
+                วันที่ <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <DatePicker
                 id="expense-date"
@@ -195,7 +195,7 @@ export function ExpenseForm({
                 aria-describedby={errors.expenseDate ? "expense-date-error" : undefined}
               />
               {errors.expenseDate ? (
-                <p id="expense-date-error" className="text-xs text-destructive">{errors.expenseDate}</p>
+                <p id="expense-date-error" className="text-xs text-feedback-danger-foreground">{errors.expenseDate}</p>
               ) : null}
             </div>
 
@@ -212,7 +212,7 @@ export function ExpenseForm({
 
             <div className="space-y-1.5">
               <Label htmlFor="expense-category">
-                หมวดหมู่ <span className="text-destructive">*</span>
+                หมวดหมู่ <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Select
                 value={category}
@@ -233,10 +233,10 @@ export function ExpenseForm({
             </div>
 
           </div>
-          <details open={!!expense && (!!expense.occurredAt || !!expense.paymentMethod || !!expense.note || expense.status !== "confirmed")} className="rounded-lg border p-3">
+          <details open={!!expense && (!!expense.occurredAt || !!expense.paymentMethod || !!expense.note || expense.status !== "confirmed")} className="rounded-container-sm border p-3">
             <summary className="cursor-pointer text-sm font-medium">รายละเอียดเพิ่มเติม</summary>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="expense-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><Input id="expense-time" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} /><p className="text-xs text-muted-foreground">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ใช้ตรวจว่ารายการรวมอยู่ในยอดเงินจริงที่ตั้งไว้แล้วหรือยัง</p></div>
+            <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="expense-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><Input id="expense-time" type="time" step="1" value={time} onChange={e => setTime(e.target.value)} /><p className="text-xs text-text-secondary">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ใช้ตรวจว่ารายการรวมอยู่ในยอดเงินจริงที่ตั้งไว้แล้วหรือยัง</p></div>
             <div className="space-y-1.5">
               <Label htmlFor="expense-payment">วิธีชำระเงิน</Label>
               <Select

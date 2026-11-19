@@ -4,9 +4,9 @@
 // page behind /login; we also navigate there explicitly for instant
 // feedback.
 
+import { LogOutIcon } from "@pongpakbn/icons";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -34,7 +34,7 @@ export function LogoutButton({
 
   return (
     <Button variant={variant} onClick={handleLogout} disabled={busy}>
-      <LogOut className="size-4" />
+      <LogOutIcon className="size-4" />
       {busy ? "กำลังออกจากระบบ…" : "ออกจากระบบ"}
     </Button>
   );

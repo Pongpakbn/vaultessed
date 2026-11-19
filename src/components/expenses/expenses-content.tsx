@@ -9,6 +9,7 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
+import { DownloadIcon, ListIcon, PlusIcon, SearchIcon } from "@pongpakbn/icons";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,7 +20,6 @@ import { TransactionDetailDialog } from "@/components/shared/transaction-detail-
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
 import { expenseCategory } from "@/lib/transaction-analysis";
 import { isStatementRecord } from "@/lib/statement-record";
-import { Download, Plus, Receipt, SearchX } from "lucide-react";
 
 import { ExpenseFilters } from "@/components/expenses/expense-filters";
 import { ExpenseForm } from "@/components/expenses/expense-form";
@@ -264,11 +264,11 @@ export function ExpensesContent({
               onClick={exportCsv}
               disabled={status !== "ready" || filtered.length === 0}
             >
-              <Download className="size-4" />
+              <DownloadIcon className="size-4" />
               ส่งออก CSV
             </Button>
             <Button onClick={openAddForm}>
-              <Plus className="size-4" />
+              <PlusIcon className="size-4" />
               เพิ่มรายจ่าย
             </Button>
           </div>
@@ -283,7 +283,7 @@ export function ExpensesContent({
       ) : null}
 
       <ActionFeedback message={feedback} />
-      {feedback.includes("เงินคืน") && <p className="mb-4 text-sm"><Link href="/incomes" className="text-link underline">ดูเงินคืนในหน้ารายรับ</Link></p>}
+      {feedback.includes("เงินคืน") && <p className="mb-4 text-sm"><Link href="/incomes" className="text-text-link underline">ดูเงินคืนในหน้ารายรับ</Link></p>}
 
       <ExpenseFilters
         search={search}
@@ -316,7 +316,7 @@ export function ExpensesContent({
             <>
               พบ {filtered.length} รายการ · เงินออกรวมตามรายการ (
               {getStatusLabel(listTotal.status)}){" "}
-              <span className="font-medium text-foreground">
+              <span className="font-medium text-text-primary">
                 {formatCurrency(listTotal.total)}
               </span>
             </>
@@ -336,9 +336,9 @@ export function ExpensesContent({
             <EmptyState
               icon={
                 hasActiveFilters ? (
-                  <SearchX className="size-8 text-muted-foreground/60" />
+                  <SearchIcon className="size-8 text-text-secondary/60" />
                 ) : (
-                  <Receipt className="size-8 text-muted-foreground/60" />
+                  <ListIcon className="size-8 text-text-secondary/60" />
                 )
               }
               title={

@@ -1,5 +1,6 @@
 "use client";
 
+import { PlusIcon } from "@pongpakbn/icons";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -9,7 +10,6 @@ import { useFinance } from "@/components/providers/finance-provider";
 import { APP_NAME, isActivePath, NAV_ITEMS } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import { Plus } from "lucide-react";
 
 /** Desktop sidebar — hidden below the `lg` breakpoint. */
 export function Sidebar() {
@@ -18,7 +18,7 @@ export function Sidebar() {
   const { user } = useAuth();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r bg-card lg:flex">
+    <aside className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r bg-surface-card lg:flex">
       {/* Brand */}
       <div className="flex h-14 items-center gap-2.5 border-b px-5">
         <BrandMark size={32} />
@@ -26,7 +26,7 @@ export function Sidebar() {
       </div>
 
       {/* Navigation */}
-      <div className="px-5 pt-7 pb-3"><Link href="/#quick-entry" className={cn(buttonVariants(), "h-12 w-full")}><Plus className="size-4" aria-hidden="true" /> บันทึกรายการ</Link></div>
+      <div className="px-5 pt-7 pb-3"><Link href="/#quick-entry" className={cn(buttonVariants(), "h-12 w-full")}><PlusIcon className="size-4" aria-hidden="true" /> บันทึกรายการ</Link></div>
       <nav className="flex-1 space-y-2 px-3 py-4" aria-label="เมนูหลัก">
         {NAV_ITEMS.filter(item => !item.secondary).map((item) => {
           const active = isActivePath(pathname, item.href);
@@ -38,10 +38,10 @@ export function Sidebar() {
               prefetch
               aria-current={active ? "page" : undefined}
               className={cn(
-                "flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors",
+                "flex items-center gap-3 rounded-control-md px-3 py-2 text-sm transition-colors",
                 active
-                  ? "bg-primary-soft font-medium text-brand-strong"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                  ? "bg-action-primary-subtle font-medium text-text-brand"
+                  : "text-text-secondary hover:bg-interactive-selected hover:text-text-primary"
               )}
             >
               <Icon className="size-4 shrink-0" aria-hidden="true" />
@@ -55,16 +55,16 @@ export function Sidebar() {
       <div className="border-t p-3">
         <Link
           href="/settings"
-          className="flex items-center gap-3 rounded-md p-2 transition-colors hover:bg-accent"
+          className="flex items-center gap-3 rounded-control-md p-2 transition-colors hover:bg-interactive-selected"
         >
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-background-subtle text-sm font-semibold text-text-secondary">
             {profile.displayName.trim().charAt(0) || "U"}
           </span>
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">
               {profile.displayName}
             </span>
-            <span className="block truncate text-xs text-muted-foreground">
+            <span className="block truncate text-xs text-text-secondary">
               {user ? "โปรไฟล์และตั้งค่า" : "ตั้งค่า · โหมดตัวอย่าง"}
             </span>
           </span>

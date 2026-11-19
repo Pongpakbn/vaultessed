@@ -7,10 +7,10 @@
 // While this source uses the demo dataset, the banner says so
 // — real and mock are never silently blended.
 
+import { AlertTriangleIcon } from "@pongpakbn/icons";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { TriangleAlert } from "lucide-react";
 
 import { RecentExpenses } from "@/components/dashboard/recent-expenses";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
@@ -101,7 +101,7 @@ function SparseChartNote({ className, text, action }: { className?: string; text
   return (
     <Card className={cn("flex items-center justify-center", className)}>
       <CardContent className="px-6 py-8 text-center">
-        <p className="text-sm text-muted-foreground">{text}</p>
+        <p className="text-sm text-text-secondary">{text}</p>
         {action ? <div className="mt-3">{action}</div> : null}
       </CardContent>
     </Card>
@@ -199,11 +199,11 @@ export default function DashboardPage() {
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <Link href="/#quick-entry" className={buttonVariants({ variant: "outline" })}>บันทึกรายการ</Link>
-        {!isDemoMode ? <><Button variant="ghost" disabled={loading} onClick={retryLoad}>โหลดข้อมูลล่าสุด</Button>{lastLoadedAt ? <p className="text-xs text-muted-foreground">โหลดล่าสุด {lastLoadedAt.toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p> : null}</> : null}
+        {!isDemoMode ? <><Button variant="ghost" disabled={loading} onClick={retryLoad}>โหลดข้อมูลล่าสุด</Button>{lastLoadedAt ? <p className="text-xs text-text-secondary">โหลดล่าสุด {lastLoadedAt.toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p> : null}</> : null}
       </div>
       {/* Data-source banner — always visible, never silent */}
       {isDemoMode ? (
-        <div className="mb-4 flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-strong sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-4 flex flex-col gap-2 rounded-container-sm border border-feedback-warning-border/40 bg-feedback-warning-solid/10 px-4 py-3 text-sm text-feedback-warning-foreground sm:flex-row sm:items-center sm:justify-between">
           <p>
             <span className="font-medium">ตัวอย่างข้อมูล (Demo)</span> — ทั้งหน้า
             รายงานแสดงข้อมูลสมมุติ ไม่ได้เชื่อมต่อฐานข้อมูลจริง
@@ -215,7 +215,7 @@ export default function DashboardPage() {
           ) : null}
         </div>
       ) : (
-        <p className="mb-4 text-xs text-muted-foreground">
+        <p className="mb-4 text-xs text-text-secondary">
           แสดงข้อมูลจริงจากฐานข้อมูลของคุณ · ยอดรายจ่ายนับเฉพาะรายการที่ยืนยันแล้วเท่านั้น
         </p>
       )}
@@ -223,10 +223,10 @@ export default function DashboardPage() {
       {status === "error" ? (
         <div
           role="alert"
-          className="mb-4 flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+          className="mb-4 flex flex-col gap-2 rounded-container-sm border border-feedback-danger-border/40 bg-feedback-danger-background px-4 py-3 text-sm text-feedback-danger-foreground sm:flex-row sm:items-center sm:justify-between"
         >
           <p className="flex items-start gap-2">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+            <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
             <span>โหลดข้อมูลแดชบอร์ดไม่สำเร็จ: {loadError}</span>
           </p>
           <div className="flex shrink-0 gap-2">
@@ -245,7 +245,7 @@ export default function DashboardPage() {
       {status !== "error" ? (
         <div className="space-y-6">
 
-          <h2 className="text-h6">รายงานเดือน{monthLabel}</h2>
+          <h2 className="text-heading-sm">รายงานเดือน{monthLabel}</h2>
           <SummaryCards
             monthIncome={data?.monthlyIncome ?? 0}
             monthExpense={data?.monthlyExpense ?? 0}

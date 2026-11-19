@@ -61,18 +61,18 @@ export function ExpenseTable({
                 key={expense.id}
                 className={cn(expense.status === "cancelled" && "opacity-60")}
               >
-                {onToggleSelection && <TableCell><input type="checkbox" className="size-4 accent-primary" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} /></TableCell>}
-                <TableCell className="whitespace-nowrap text-muted-foreground">
+                {onToggleSelection && <TableCell><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} /></TableCell>}
+                <TableCell className="whitespace-nowrap text-text-secondary">
                   {formatDate(expense.expenseDate)}
                 </TableCell>
                 <TableCell className="max-w-50 truncate font-medium">
                   {expense.merchantName ?? (
-                    <span className="text-muted-foreground">ไม่ระบุ</span>
+                    <span className="text-text-secondary">ไม่ระบุ</span>
                   )}
                   <AnalysisBadges analysis={expense.analysis} />
                 </TableCell>
                 <TableCell>{formatCategory(expenseCategory(expense))}</TableCell>
-                <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-danger-strong">
+                <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-feedback-danger-foreground">
                   <span
                     className={cn(
                       expense.status === "cancelled" && "line-through"
@@ -104,19 +104,19 @@ export function ExpenseTable({
             )}
           >
             <div className="flex items-start justify-between gap-3">
-              {onToggleSelection && <input type="checkbox" className="size-4 accent-primary" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} />}
+              {onToggleSelection && <input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} />}
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   {expense.merchantName ?? "ไม่ระบุ"}
                 </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
+                <p className="mt-0.5 text-xs text-text-secondary">
                   {formatDate(expense.expenseDate)} ·{" "}
                   {formatCategory(expenseCategory(expense))}
                 </p>
               </div>
               <span
                 className={cn(
-                  "shrink-0 text-sm font-bold tabular-nums text-danger-strong",
+                  "shrink-0 text-sm font-bold tabular-nums text-feedback-danger-foreground",
                   expense.status === "cancelled" && "line-through"
                 )}
               >

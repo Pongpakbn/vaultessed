@@ -1,7 +1,7 @@
 "use client";
 
-import { RotateCcw } from "lucide-react";
 
+import { RotateCcwIcon } from "@pongpakbn/icons";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -91,7 +91,7 @@ export function IncomeFilters({
             onClick={onReset}
             aria-label="ล้างตัวกรอง"
           >
-            <RotateCcw className="size-4" />
+            <RotateCcwIcon className="size-4" />
           </Button>
         ) : null}
       </div>

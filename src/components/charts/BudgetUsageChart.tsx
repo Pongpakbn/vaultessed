@@ -1,6 +1,6 @@
 "use client";
 
-import { PiggyBank } from "lucide-react";
+import { CardsIcon } from "@pongpakbn/icons";
 import {
   Bar,
   BarChart,
@@ -66,11 +66,11 @@ function BudgetTooltip({
   return (
     <div style={CHART_TOOLTIP_STYLE}>
       <p style={CHART_TOOLTIP_LABEL}>{row.category}</p>
-      <p className="text-muted-foreground">
+      <p className="text-text-secondary">
         งบประมาณ {formatCurrency(row.budget)}
       </p>
       <p>ใช้ไป {formatCurrency(row.used)}</p>
-      <p className="text-muted-foreground">
+      <p className="text-text-secondary">
         {row.remaining < 0
           ? `เกินงบ ${formatCurrency(Math.abs(row.remaining))}`
           : `คงเหลือ ${formatCurrency(row.remaining)}`}
@@ -203,7 +203,7 @@ export function BudgetUsageChart({
           </>
         ) : (
           <EmptyState
-            icon={<PiggyBank className="size-8 text-muted-foreground/60" />}
+            icon={<CardsIcon className="size-8 text-text-secondary/60" />}
             title="ยังไม่มีงบประมาณ"
             description="ตั้งงบรายหมวดในหน้างบประมาณเพื่อดูภาพรวมการใช้งบ"
           />
