@@ -54,9 +54,9 @@ export function BudgetCard({
         </div>
 
         <div>
-          <p className="text-h5 tabular-nums">
+          <p className="text-heading-sm tabular-nums">
             {formatCurrency(used)}
-            <span className="text-sm font-normal text-muted-foreground">
+            <span className="text-sm font-normal text-text-secondary">
               {" "}
               / {formatCurrency(limit)}
             </span>
@@ -64,7 +64,7 @@ export function BudgetCard({
           <p
             className={cn(
               "mt-0.5 text-sm tabular-nums",
-              remaining < 0 ? "text-danger-strong" : "text-muted-foreground"
+              remaining < 0 ? "text-feedback-danger-foreground" : "text-text-secondary"
             )}
           >
             {remaining < 0

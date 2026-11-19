@@ -1,133 +1,37 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "../styles/tokens/colors.css";
-@import "../styles/tokens/typography.css";
-@import "../styles/tokens/spacing.css";
 
-/* The root layout puts `dark` or `light` on <html> for an explicit choice
-   and neither for "system", which then follows the OS setting live. */
-@custom-variant dark {
-  &:where(.dark, .dark *) {
-    @slot;
-  }
-  @media (prefers-color-scheme: dark) {
-    &:where(:root:not(.light), :root:not(.light) *) {
-      @slot;
-    }
-  }
-}
+/* Workspace Design System: tokens (base + brand mono + Thai locale), the
+   component styles and the fonts. <html> carries data-brand="mono" and
+   data-theme="light|dark" (see app/layout.tsx and ThemeProvider).
+   theme-compat (not theme.css) keeps Tailwind's standard spacing scale
+   (p-4, gap-2, h-9); colors, type, radius and shadows all come from tokens. */
+@import "@pongpakbn/tokens/css/base.css";
+@import "@pongpakbn/tokens/css/mono.css";
+@import "@pongpakbn/tokens/css/locale-th.css";
+@import "@pongpakbn/tokens/tailwind/theme-compat.css";
+@import "@pongpakbn/ui/styles.css";
+@import "@pongpakbn/fonts/styles.css";
 
-/* Layer 3: Tailwind utilities and shadcn slots, resolved from the semantic
-   aliases in tokens/colors.css. Components use only these names. */
+/* Dark mode follows the theme attribute: "dark" is set on <html> for an
+   explicit choice, and resolved from the OS for "system" (see ThemeProvider
+   and the no-flash script in layout.tsx). */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-link: var(--text-brand-link-default);
-  --color-brand-strong: var(--text-brand-strong-default);
-  --color-primary-dark: var(--bg-brand-strong-hover);
-  --color-primary-press: var(--bg-brand-strong-press);
-  --color-primary-soft: var(--bg-brand-weak-default);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary-hover: var(--bg-neutral-weak-hover);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-  --color-disabled: var(--bg-neutral-weak-disabled);
-  --color-disabled-foreground: var(--text-neutral-weak-disabled);
-
-  /* base: bars, icons, borders (>= 3:1 on white)
-     soft: badge and tinted backgrounds
-     strong: text, on white or on soft (>= 4.5:1) */
-  --color-success: var(--bg-success-strong-default);
-  --color-success-soft: var(--bg-success-weak-default);
-  --color-success-strong: var(--text-success-strong-default);
-  --color-warning: var(--bg-warning-strong-default);
-  --color-warning-soft: var(--bg-warning-weak-default);
-  --color-warning-strong: var(--text-warning-strong-default);
-  --color-danger: var(--bg-danger-strong-default);
-  --color-danger-soft: var(--bg-danger-weak-default);
-  --color-danger-strong: var(--text-danger-strong-default);
-  --color-info: var(--bg-info-strong-default);
-  --color-info-soft: var(--bg-info-weak-default);
-  --color-info-strong: var(--text-info-strong-default);
-
-  --shadow-card: var(--shadow-sm);
-  --shadow-emphasis: var(--shadow-brand);
-}
-
-:root {
-  --background: var(--bg-neutral-canvas-default);
-  --foreground: var(--text-neutral-strong-default);
-  --card: var(--bg-neutral-surface-default);
-  --card-foreground: var(--text-neutral-strong-default);
-  --popover: var(--bg-neutral-raised-default);
-  --popover-foreground: var(--text-neutral-strong-default);
-  --primary: var(--bg-brand-strong-default);
-  --primary-foreground: var(--text-on-brand-default);
-  --secondary: var(--bg-neutral-weak-default);
-  --secondary-foreground: var(--text-neutral-medium-default);
-  --muted: var(--bg-neutral-weak-default);
-  --muted-foreground: var(--text-neutral-weak-default);
-  --accent: var(--bg-brand-weak-default);
-  --accent-foreground: var(--text-brand-strong-default);
-  /* Destructive is mostly error text, so it takes the text-safe step. */
-  --destructive: var(--text-danger-strong-default);
-  --border: var(--border-neutral-weak-default);
-  --input: var(--border-neutral-medium-default);
-  --ring: var(--border-brand-strong-default);
-  --grid-line: color-mix(in oklab, var(--border) 55%, transparent);
-
-  /* Categorical chart palette in its fixed order (src/lib/chart-theme.ts).
-     The dark set is its own steps of the same hues, chosen with the dataviz
-     palette validator against the dark card: every adjacent pair, and every
-     slot against slot 1 (a donut's last slice touches its first). */
-  --chart-1: #635bff;
-  --chart-2: #c2410c;
-  --chart-3: #0369a1;
-  --chart-4: #a16207;
-  --chart-5: #0f766e;
-  --chart-6: #be185d;
-
-  @variant dark {
-    --chart-1: #6660d9;
-    --chart-2: #c64200;
-    --chart-3: #009eeb;
-    --chart-4: #9d6800;
-    --chart-5: #00ab9c;
-    --chart-6: #c03978;
-  }
-}
-
-/* Faint grid for the app background, masked with a vertical fade so it
-   reads at the top of the page and disappears before dense content. */
-@utility bg-grid-fade {
-  background-image:
-    linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-    linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-  background-size: var(--grid-size) var(--grid-size);
-  -webkit-mask-image: linear-gradient(to bottom, black, transparent);
-  mask-image: linear-gradient(to bottom, black, transparent);
+  /* UI fonts come from the design system (Inter + Noto Sans Thai). */
+  --font-sans: var(--wds-typography-family-body);
+  --font-heading: var(--wds-typography-family-body);
+  --font-mono: var(--wds-typography-family-mono);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border-subtle;
   }
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background-canvas text-text-primary;
   }
   html {
     @apply font-sans;
@@ -135,7 +39,7 @@
   /* Links have no ring of their own (buttons and inputs do); the
      browser default was a faint 1px outline at 50% opacity. */
   a:focus-visible {
-    @apply outline-2 outline-offset-2 outline-ring;
+    @apply outline-2 outline-offset-2 outline-focus-ring;
   }
   /* Recharts makes its SVG and shapes focusable; a mouse click would leave
      a boxy browser ring on the chart. Keyboard focus keeps its ring. */
@@ -144,7 +48,7 @@
   }
 }
 
-/* Set for one frame while ThemeProvider swaps the theme class. */
+/* Set for one frame while ThemeProvider swaps the theme. */
 .theme-switching,
 .theme-switching * {
   transition: none !important;

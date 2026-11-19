@@ -9,6 +9,8 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
+import { DownloadIcon, PlusIcon, SearchIcon } from "@pongpakbn/icons";
+import { TrendingUpIcon } from "@/components/shared/app-icons";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryFilter } from "@/hooks/use-query-filter";
 import { useRouter } from "next/navigation";
@@ -18,7 +20,6 @@ import { TransactionDetailDialog } from "@/components/shared/transaction-detail-
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
 import { incomeCategory } from "@/lib/transaction-analysis";
 import { isStatementRecord } from "@/lib/statement-record";
-import { Download, Plus, SearchX, TrendingUp } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import {
@@ -234,11 +235,11 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
               }
               disabled={status !== "ready" || filtered.length === 0}
             >
-              <Download className="size-4" />
+              <DownloadIcon className="size-4" />
               ส่งออก CSV
             </Button>
             <Button onClick={openAddForm}>
-              <Plus className="size-4" />
+              <PlusIcon className="size-4" />
               เพิ่มรายรับ
             </Button>
           </div>
@@ -282,7 +283,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
           summary={
             <>
               พบ {filtered.length} รายการ · เงินเข้ารวมตามรายการ{" "}
-              <span className="font-bold text-success-strong">
+              <span className="font-bold text-feedback-success-foreground">
                 {formatCurrency(filteredTotal)}
               </span>
             </>
@@ -302,9 +303,9 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
             <EmptyState
               icon={
                 hasActiveFilters ? (
-                  <SearchX className="size-8 text-muted-foreground/60" />
+                  <SearchIcon className="size-8 text-text-secondary/60" />
                 ) : (
-                  <TrendingUp className="size-8 text-muted-foreground/60" />
+                  <TrendingUpIcon className="size-8 text-text-secondary/60" />
                 )
               }
               title={

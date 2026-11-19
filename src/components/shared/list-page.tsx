@@ -5,8 +5,8 @@
 // skeletons and helpers — byte-identical except for one string — so a
 // visual tweak had to be made four times. One home now.
 
-import { AlertTriangle } from "lucide-react";
 
+import { AlertTriangleIcon } from "@pongpakbn/icons";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -27,7 +27,7 @@ export function DemoBanner({
   onSwitchToReal?: () => void;
 }) {
   return (
-    <div className="mb-4 flex flex-col gap-2 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-warning-strong sm:flex-row sm:items-center sm:justify-between">
+    <div className="mb-4 flex flex-col gap-2 rounded-container-sm border border-feedback-warning-border/40 bg-feedback-warning-solid/10 px-4 py-3 text-sm text-feedback-warning-foreground sm:flex-row sm:items-center sm:justify-between">
       <p>
         <span className="font-medium">ตัวอย่างข้อมูล (Demo)</span> — {message}
       </p>
@@ -71,7 +71,7 @@ export function ListErrorCard({
     <Card>
       <CardContent>
         <EmptyState
-          icon={<AlertTriangle className="size-8 text-destructive/70" />}
+          icon={<AlertTriangleIcon className="size-8 text-feedback-danger-foreground/70" />}
           title={title}
           description={description ?? "กรุณาลองอีกครั้ง"}
         />

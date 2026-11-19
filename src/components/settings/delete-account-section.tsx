@@ -4,9 +4,9 @@
 // every record in it. The confirm button stays disabled until the user
 // types their own email; the server checks the same thing again.
 
+import { TrashIcon } from "@pongpakbn/icons";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2 } from "lucide-react";
 
 import { SettingsSection } from "@/components/settings/settings-section";
 import {
@@ -70,7 +70,7 @@ export function DeleteAccountSection({ email }: { email: string }) {
       description="ลบบัญชีและข้อมูลทั้งหมดถาวร ทั้งรายจ่าย รายรับ บิล งบประมาณ และการตั้งค่า · กู้คืนไม่ได้"
     >
       <Button variant="destructive" onClick={() => changeOpen(true)}>
-        <Trash2 className="size-4" />
+        <TrashIcon className="size-4" />
         ลบบัญชีนี้
       </Button>
 

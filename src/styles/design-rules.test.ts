@@ -3,8 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const SRC = path.resolve(__dirname, "..");
-// The specimen page renders raw values on purpose.
-const EXEMPT = [path.join("components", "design-system")];
+const EXEMPT: string[] = [];
 
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -30,26 +29,13 @@ const RULES: { name: string; pattern: RegExp }[] = [
   { name: "native date input (use DatePicker)", pattern: /type=["']date["']/ },
 ];
 
-describe("buttons and text fields use the md radius, never a pill", () => {
-  const CONTROLS = [
-    ["button.tsx", /const buttonVariants = cva\(\s*"([^"]+)"/],
-    ["input.tsx", /data-slot="input"[\s\S]*?cn\(\s*"([^"]+)"/],
-    ["textarea.tsx", /data-slot="textarea"[\s\S]*?cn\(\s*"([^"]+)"/],
-    ["select.tsx", /data-slot="select-trigger"[\s\S]*?cn\(\s*"([^"]+)"/],
-  ] as const;
-
-  for (const [file, base] of CONTROLS) {
-    it(file, () => {
-      const source = readFileSync(path.join(SRC, "components", "ui", file), "utf8");
-      const classes = source.match(base)?.[1].split(/\s+/) ?? [];
-      expect(classes.filter((c) => c.startsWith("rounded-"))).toEqual(["rounded-md"]);
-    });
-  }
-
+describe("controls keep the design system's radius", () => {
+  // Button, Input, Textarea and Select come from @pongpakbn/ui (src/components/ui adapters),
+  // so their radius is the token's; call sites must not override it.
   it("no call site overrides a Button, Input, Textarea, or SelectTrigger radius", () => {
     const callSites = files.filter((file) => !file.includes(path.join("components", "ui")));
     const hits = callSites.flatMap((file) =>
-      [...readFileSync(file, "utf8").matchAll(/<(?:Button|Input|Textarea|SelectTrigger)\b[^>]*?className=["{`][^>]*?\brounded-/g)].map(
+      [...readFileSync(file, "utf8").matchAll(/<(?:Button|Input|Textarea|SelectTrigger)[^>]*?className=["{`][^>]*?rounded-/g)].map(
         () => path.relative(SRC, file)
       )
     );
@@ -57,7 +43,7 @@ describe("buttons and text fields use the md radius, never a pill", () => {
   });
 });
 
-describe("DESIGN.md rules hold in components and pages", () => {
+describe("design rules hold in components and pages", () => {
   for (const rule of RULES) {
     it(`no ${rule.name}`, () => {
       const hits = files.flatMap((file) =>

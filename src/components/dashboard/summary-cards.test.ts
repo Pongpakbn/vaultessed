@@ -36,22 +36,22 @@ describe("SummaryCards month change", () => {
     const income = cardOf(html, "รายรับเดือนนี้");
     const expense = cardOf(html, "รายจ่ายเดือนนี้");
     expect(income).toContain("+12% เทียบกับเดือนที่แล้ว");
-    expect(income).toContain("text-success-strong");
+    expect(income).toContain("text-feedback-success-foreground");
     expect(expense).toContain("+12% เทียบกับเดือนที่แล้ว");
-    expect(expense).toContain("text-danger-strong");
+    expect(expense).toContain("text-feedback-danger-foreground");
   });
 
   it("colours a fall red on income and green on expense", () => {
     const html = render(-0.5, -0.5);
-    expect(cardOf(html, "รายรับเดือนนี้")).toContain("text-danger-strong");
-    expect(cardOf(html, "รายจ่ายเดือนนี้")).toContain("text-success-strong");
+    expect(cardOf(html, "รายรับเดือนนี้")).toContain("text-feedback-danger-foreground");
+    expect(cardOf(html, "รายจ่ายเดือนนี้")).toContain("text-feedback-success-foreground");
     expect(html).toContain("−50% เทียบกับเดือนที่แล้ว");
   });
 
   it("stays neutral when the month before had nothing to compare", () => {
     const html = render(null, null);
     expect(html).toContain("เดือนที่แล้วไม่มียอดให้เทียบ");
-    expect(cardOf(html, "รายรับเดือนนี้")).not.toContain("text-success-strong");
-    expect(cardOf(html, "รายรับเดือนนี้")).not.toContain("text-danger-strong");
+    expect(cardOf(html, "รายรับเดือนนี้")).not.toContain("text-feedback-success-foreground");
+    expect(cardOf(html, "รายรับเดือนนี้")).not.toContain("text-feedback-danger-foreground");
   });
 });

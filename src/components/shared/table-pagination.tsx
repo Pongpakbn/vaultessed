@@ -27,25 +27,24 @@ export function TablePagination({ pagination }: { pagination: PaginationState })
 
   return (
     <div className="flex flex-col gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-      <p className="text-sm text-muted-foreground tabular-nums" aria-live="polite">
+      <p className="text-sm text-text-secondary tabular-nums" aria-live="polite">
         {pageRangeLabel(pagination, total)}
       </p>
       <div className="flex items-center justify-between gap-4 sm:justify-end">
         <div className="flex items-center gap-2">
-          <span id={labelId} className="text-sm text-muted-foreground">
+          <span id={labelId} className="text-sm text-text-secondary">
             ต่อหน้า
           </span>
           <Select
-            value={pageSize}
-            onValueChange={(value) => setPageSize(value as PageSize)}
-            items={PAGE_SIZES.map((size) => ({ value: size, label: String(size) }))}
+            value={String(pageSize)}
+            onValueChange={(value) => setPageSize(Number(value) as PageSize)}
           >
-            <SelectTrigger aria-labelledby={labelId} className="w-20">
+            <SelectTrigger aria-label="ต่อหน้า" className="w-20">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               {PAGE_SIZES.map((size) => (
-                <SelectItem key={size} value={size}>
+                <SelectItem key={size} value={String(size)}>
                   {size}
                 </SelectItem>
               ))}

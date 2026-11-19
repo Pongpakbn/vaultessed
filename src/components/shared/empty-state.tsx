@@ -23,7 +23,7 @@ export function EmptyState({
       {icon}
       <p className="mt-2 text-sm font-medium">{title}</p>
       {description ? (
-        <p className="text-xs text-muted-foreground">{description}</p>
+        <p className="text-xs text-text-secondary">{description}</p>
       ) : null}
     </div>
   );

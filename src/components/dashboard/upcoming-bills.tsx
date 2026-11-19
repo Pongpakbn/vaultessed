@@ -1,5 +1,5 @@
+import { ArrowRightIcon, CalendarClockIcon } from "@pongpakbn/icons";
 import Link from "next/link";
-import { ArrowRight, CalendarClock } from "lucide-react";
 
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -30,10 +30,10 @@ export function UpcomingBills({
         {hasBills ? (
           <Link
             href="/bills"
-            className="flex items-center gap-1 text-sm text-link hover:underline"
+            className="flex items-center gap-1 text-sm text-text-link hover:underline"
           >
             ดูทั้งหมด
-            <ArrowRight className="size-3.5" />
+            <ArrowRightIcon className="size-3.5" />
           </Link>
         ) : null}
       </CardHeader>
@@ -48,7 +48,7 @@ export function UpcomingBills({
                 >
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{bill.name}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
+                    <p className="mt-0.5 text-xs text-text-secondary">
                       ครบกำหนด {formatDate(bill.nextDueDate)}
                     </p>
                   </div>
@@ -78,7 +78,7 @@ export function UpcomingBills({
           </ul>
         ) : (
           <EmptyState
-            icon={<CalendarClock className="size-8 text-muted-foreground/60" />}
+            icon={<CalendarClockIcon className="size-8 text-text-secondary/60" />}
             title="ไม่มีบิลที่กำลังจะถึงกำหนด"
             description="บิลประจำที่เปิดใช้งานจะแสดงที่นี่"
           />

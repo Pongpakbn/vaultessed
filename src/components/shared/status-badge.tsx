@@ -1,15 +1,16 @@
-import type { LucideIcon } from "lucide-react";
+import { type IconProps } from "@pongpakbn/icons";
+import type { ComponentType } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import type { StatusTone } from "@/lib/status-tone";
 import { cn } from "@/lib/utils";
 
 const TONE_CLASS: Record<StatusTone, { badge: string; mark: string }> = {
-  success: { badge: "bg-success-soft text-success-strong", mark: "bg-success" },
-  warning: { badge: "bg-warning-soft text-warning-strong", mark: "bg-warning" },
-  danger: { badge: "bg-danger-soft text-danger-strong", mark: "bg-danger" },
-  info: { badge: "bg-info-soft text-info-strong", mark: "bg-info" },
-  neutral: { badge: "bg-muted text-muted-foreground", mark: "bg-current" },
+  success: { badge: "bg-feedback-success-background text-feedback-success-foreground", mark: "bg-feedback-success-solid" },
+  warning: { badge: "bg-feedback-warning-background text-feedback-warning-foreground", mark: "bg-feedback-warning-solid" },
+  danger: { badge: "bg-feedback-danger-background text-feedback-danger-foreground", mark: "bg-feedback-danger-solid" },
+  info: { badge: "bg-feedback-info-background text-feedback-info-foreground", mark: "bg-feedback-info-solid" },
+  neutral: { badge: "bg-background-subtle text-text-secondary", mark: "bg-current" },
 };
 
 /** A count in a tone, e.g. the pending number beside a nav label. The
@@ -32,7 +33,7 @@ export function CountBadge({
       aria-label={label}
       aria-hidden={label ? undefined : true}
       className={cn(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-md px-1.5 text-label-xs tabular-nums",
+        "inline-flex h-5 min-w-5 items-center justify-center rounded-control-md px-1.5 text-label-sm tabular-nums",
         TONE_CLASS[tone].badge,
         className
       )}
@@ -53,7 +54,7 @@ export function StatusBadge({
   className,
 }: {
   tone: StatusTone;
-  icon?: LucideIcon;
+  icon?: ComponentType<IconProps>;
   children: React.ReactNode;
   className?: string;
 }) {

@@ -5,8 +5,8 @@
 // bills, and by the budget cards. One implementation, one a11y rule:
 // callers pass item-specific accessible labels.
 
-import { Pencil, Trash2 } from "lucide-react";
 
+import { EditIcon, TrashIcon } from "@pongpakbn/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -32,22 +32,22 @@ export function RowActions({
   return (
     <div className={cn("flex flex-wrap items-center gap-1", className)}>
       {onAnalyze && <Button variant="outline" size="sm" onClick={onAnalyze}>จัดการรายการ</Button>}
-      {readOnly ? <span className="text-xs text-muted-foreground">Statement · อ่านอย่างเดียว</span> : <Button
+      {readOnly ? <span className="text-xs text-text-secondary">Statement · อ่านอย่างเดียว</span> : <Button
         variant="ghost"
         size="icon"
         onClick={onEdit}
         aria-label={editLabel}
       >
-        <Pencil className="size-4" />
+        <EditIcon className="size-4" />
       </Button>}
       <Button
         variant="ghost"
         size="icon"
-        className="text-destructive"
+        className="text-feedback-danger-foreground"
         onClick={onDelete}
         aria-label={deleteLabel}
       >
-        <Trash2 className="size-4" />
+        <TrashIcon className="size-4" />
       </Button>
     </div>
   );

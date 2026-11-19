@@ -10,8 +10,8 @@
 // confirms a mutation. Duplicate categories in one month are blocked
 // both in the UI and by the DB's UNIQUE constraint (error 23505).
 
+import { CardsIcon, PlusIcon } from "@pongpakbn/icons";
 import { useMemo, useState } from "react";
-import { PiggyBank, Plus } from "lucide-react";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { BudgetCard } from "@/components/budgets/budget-card";
@@ -191,7 +191,7 @@ export function BudgetsContent() {
         description="วงเงินต่อเดือนแยกตามหมวดหมู่ — ยอดใช้ไปคำนวณจากรายจ่ายที่ยืนยันแล้วของเดือนที่เลือก"
         action={
           <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={previewCopy} disabled={copyLoading || status !== "ready" || allCategoriesTaken}>{copyLoading ? "กำลังโหลด…" : "คัดลอกจากเดือนก่อน"}</Button><Button onClick={openAddForm} disabled={allCategoriesTaken}>
-            <Plus className="size-4" />
+            <PlusIcon className="size-4" />
             เพิ่มงบประมาณ
           </Button></div>
         }
@@ -249,17 +249,17 @@ export function BudgetsContent() {
         />
       ) : budgets.length > 0 ? (
         <>
-          <p className="mb-4 text-sm text-muted-foreground">
+          <p className="mb-4 text-sm text-text-secondary">
             {monthLabel} · งบรวม{" "}
-            <span className="font-medium text-foreground">
+            <span className="font-medium text-text-primary">
               {formatCurrency(totalLimit)}
             </span>{" "}
             · ใช้ไป{" "}
-            <span className="font-medium text-foreground">
+            <span className="font-medium text-text-primary">
               {formatCurrency(totalUsed)}
             </span>{" "}
             · คงเหลือ{" "}
-            <span className="font-medium text-foreground">
+            <span className="font-medium text-text-primary">
               {formatCurrency(totalLimit - totalUsed)}
             </span>
             <span className="mt-1 block text-xs">ยอดนี้ครอบคลุมเฉพาะหมวดที่ตั้งงบ ไม่ใช่เงินคงเหลือในบัญชี และหักเงินคืนที่ได้รับในเดือนนี้แล้ว</span>
@@ -292,7 +292,7 @@ export function BudgetsContent() {
         <Card>
           <CardContent>
             <EmptyState
-              icon={<PiggyBank className="size-8 text-muted-foreground/60" />}
+              icon={<CardsIcon className="size-8 text-text-secondary/60" />}
               title={`ยังไม่มีงบประมาณของเดือน${monthLabel}`}
               description="กำหนดงบรายเดือนเพื่อคุมค่าใช้จ่ายแยกตามหมวดหมู่"
             />

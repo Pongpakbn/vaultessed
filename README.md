@@ -6,7 +6,7 @@ Safe-to-Spend ภาระผ่อน และนำเข้ารายก�
 ## Stack
 
 - **Next.js 16 (App Router)** + React 19 + TypeScript
-- **Tailwind CSS 4** + design tokens ใน `src/styles/tokens/` (colors, typography, spacing)
+- **Tailwind CSS 4** + Workspace Design System (`@pongpakbn/tokens` · `ui` · `icons` · `fonts`, แบรนด์ `mono`) — แพ็กเกจ private บน GitHub Packages ต้องมี token `read:packages` ใน `~/.npmrc` (ดู `.npmrc`); บน CI ใช้ secret `GH_PACKAGES_TOKEN`, บน Vercel ใช้ env `NPM_RC`
 - **Supabase** (Postgres + Auth + RLS — ทุกตารางกรองตาม `auth.uid()`)
 - **recharts** (โหลดแบบ lazy ต่อกราฟ), **@base-ui/react** primitives
 

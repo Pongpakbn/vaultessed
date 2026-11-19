@@ -1,8 +1,8 @@
 "use client";
 
+import { LockIcon, UploadIcon } from "@pongpakbn/icons";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { FileLock2, Upload } from "lucide-react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -142,10 +142,10 @@ export function StatementImport() {
       <PageHeader title="นำเข้า SCB Statement" description="เลือก PDF จาก SCB EASY กรอกรหัสเปิดไฟล์ แล้วตรวจสอบรายการก่อนบันทึก" />
       <div className="space-y-6">
         <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><FileLock2 className="size-5" aria-hidden="true" /> เปิด Statement</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2"><LockIcon className="size-5" aria-hidden="true" /> เปิด Statement</CardTitle></CardHeader>
           <CardContent>
             <form onSubmit={read} className="space-y-4">
-              <p className="text-sm text-muted-foreground">ไฟล์และรหัสผ่านใช้เปิด PDF ในเบราว์เซอร์เท่านั้น เมื่อกดบันทึก ระบบจะส่งเฉพาะรายการที่เลือกไปยังบัญชีของคุณ</p>
+              <p className="text-sm text-text-secondary">ไฟล์และรหัสผ่านใช้เปิด PDF ในเบราว์เซอร์เท่านั้น เมื่อกดบันทึก ระบบจะส่งเฉพาะรายการที่เลือกไปยังบัญชีของคุณ</p>
               <div className="space-y-1.5">
                 <Label htmlFor="statement-file">ไฟล์ PDF จาก SCB EASY (ไม่เกิน 20 MB / 100 หน้า)</Label>
                 <Input id="statement-file" type="file" accept=".pdf,application/pdf" disabled={reading || saving} onChange={e => {
@@ -157,28 +157,28 @@ export function StatementImport() {
               <div className="space-y-1.5">
                 <Label htmlFor="statement-password">รหัสเปิดไฟล์ PDF</Label>
                 <Input ref={passwordRef} id="statement-password" type={showPassword ? "text" : "password"} autoComplete="off" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} disabled={reading || saving} aria-invalid={passwordError} aria-describedby={passwordError ? "statement-error" : "statement-password-help"} />
-                <p id="statement-password-help" className="text-xs text-muted-foreground">เว้นว่างได้ถ้าไฟล์ไม่ติดรหัส ใช้รหัสเปิดเอกสารที่ธนาคารแจ้ง ไม่ใช่ PIN เข้าแอป SCB EASY</p>
-                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} disabled={reading || saving} className="size-4 accent-primary" />แสดงรหัสผ่าน</label>
+                <p id="statement-password-help" className="text-xs text-text-secondary">เว้นว่างได้ถ้าไฟล์ไม่ติดรหัส ใช้รหัสเปิดเอกสารที่ธนาคารแจ้ง ไม่ใช่ PIN เข้าแอป SCB EASY</p>
+                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} disabled={reading || saving} className="size-4 accent-action-primary-default" />แสดงรหัสผ่าน</label>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={!file || reading || saving}><Upload className="size-4" aria-hidden="true" />{reading ? "กำลังอ่าน…" : "อ่าน Statement"}</Button>
+                <Button type="submit" disabled={!file || reading || saving}><UploadIcon className="size-4" aria-hidden="true" />{reading ? "กำลังอ่าน…" : "อ่าน Statement"}</Button>
                 {reading ? <Button type="button" variant="outline" onClick={() => controller.current?.abort()}>ยกเลิกการอ่าน</Button> : null}
               </div>
             </form>
           </CardContent>
         </Card>
-        <p role="status" className="text-sm text-muted-foreground">{progress}</p>
-        {error ? <p id="statement-error" role="alert" className="rounded-lg bg-danger-soft p-4 text-sm text-danger-strong">{error}</p> : null}
+        <p role="status" className="text-sm text-text-secondary">{progress}</p>
+        {error ? <p id="statement-error" role="alert" className="rounded-container-sm bg-feedback-danger-background p-4 text-sm text-feedback-danger-foreground">{error}</p> : null}
         {preview ? (
           <>
             <div className="space-y-3">
-              <h2 ref={reviewRef} tabIndex={-1} className="text-h6 outline-none">ตรวจสอบรายการ ({rows.length})</h2>
-              <p className="text-sm text-muted-foreground">รายการแสดงตามข้อมูลจาก Statement และแก้ไขไม่ได้ เลือกเฉพาะรายการที่ต้องการนำเข้า เงินโอนระหว่างบัญชีของคุณอาจไม่ใช่รายรับหรือรายจ่าย</p>
-              {preview.warnings.map(w => <p key={w} className="rounded-lg bg-warning-soft p-3 text-sm text-warning-strong">{w}</p>)}
+              <h2 ref={reviewRef} tabIndex={-1} className="text-heading-sm outline-none">ตรวจสอบรายการ ({rows.length})</h2>
+              <p className="text-sm text-text-secondary">รายการแสดงตามข้อมูลจาก Statement และแก้ไขไม่ได้ เลือกเฉพาะรายการที่ต้องการนำเข้า เงินโอนระหว่างบัญชีของคุณอาจไม่ใช่รายรับหรือรายจ่าย</p>
+              {preview.warnings.map(w => <p key={w} className="rounded-container-sm bg-feedback-warning-background p-3 text-sm text-feedback-warning-foreground">{w}</p>)}
             </div>
             {preview.validation ? <Card><CardContent className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-h6">ผลตรวจรายการ</h3>
+                <h3 className="text-heading-sm">ผลตรวจรายการ</h3>
                 <StatusBadge tone={preview.validation.status === "matched" ? "success" : preview.validation.status === "mismatch" ? "danger" : "warning"}>{preview.validation.status === "matched" ? "ยอดที่ตรวจได้ตรงกัน" : preview.validation.status === "mismatch" ? "พบข้อมูลไม่ตรงกัน" : "ยังตรวจยอดได้ไม่ครบ"}</StatusBadge>
               </div>
               <p className="text-sm">พบแถวรายการ {preview.validation.detectedRows} แถว · อ่านได้ {rows.length} แถว · อ่านไม่ได้ {preview.validation.unreadRows} แถว</p>
@@ -190,12 +190,12 @@ export function StatementImport() {
                 <p>ยอดยกไปตามไฟล์ {preview.validation.closingBalance === null ? "ไม่พบในไฟล์" : formatCurrency(preview.validation.closingBalance)}</p>
                 <p>ยอดปลายงวดที่คำนวณได้ {preview.validation.expectedClosingBalance === null ? "ยังคำนวณไม่ได้" : formatCurrency(preview.validation.expectedClosingBalance)}</p>
               </div>
-              <p className="text-xs text-muted-foreground">ผลตรวจครอบคลุมข้อความและรูปแบบตารางที่ตัวอ่านรองรับ ยังต้องตรวจเทียบกับ PDF ต้นฉบับ โดยเฉพาะเมื่อไม่พบยอดยกมาหรือยอดยกไป</p>
+              <p className="text-xs text-text-secondary">ผลตรวจครอบคลุมข้อความและรูปแบบตารางที่ตัวอ่านรองรับ ยังต้องตรวจเทียบกับ PDF ต้นฉบับ โดยเฉพาะเมื่อไม่พบยอดยกมาหรือยอดยกไป</p>
             </CardContent></Card> : null}
             {rows.length ? <Card className="gap-0 py-0">
               <div className="border-b p-4">
-                <label className="mb-3 grid gap-1 text-sm">แสดงรายการ<select className="rounded-md border bg-background p-2" disabled={saving || reading} value={filter} onChange={event => { setFilter(event.target.value as typeof filter); setFocusRowKey(""); }}><option value="all">ทั้งหมด ({rows.length})</option><option value="possible">อาจซ้ำ ({rows.filter(row => !row.outcome && possibleDuplicates[row.key]?.length).length})</option><option value="unselected">ยังไม่เลือก ({rows.filter(row => !row.outcome && !row.selected).length})</option><option value="saved">ดำเนินการแล้ว ({saved + duplicates})</option></select></label>
-                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected)} onChange={e => {
+                <label className="mb-3 grid gap-1 text-sm">แสดงรายการ<select className="rounded-control-md border bg-background-canvas p-2" disabled={saving || reading} value={filter} onChange={event => { setFilter(event.target.value as typeof filter); setFocusRowKey(""); }}><option value="all">ทั้งหมด ({rows.length})</option><option value="possible">อาจซ้ำ ({rows.filter(row => !row.outcome && possibleDuplicates[row.key]?.length).length})</option><option value="unselected">ยังไม่เลือก ({rows.filter(row => !row.outcome && !row.selected).length})</option><option value="saved">ดำเนินการแล้ว ({saved + duplicates})</option></select></label>
+                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-action-primary-default" disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected)} onChange={e => {
                   const checked = e.target.checked;
                   setConfirmed(false); setRows(current => current.map(r => !r.outcome && r.direction !== "unknown" ? { ...r, selected: checked } : r));
                 }} />เลือกทั้งหมดที่แยกเงินเข้า–ออกได้ ({eligible.length})</label>
@@ -203,16 +203,16 @@ export function StatementImport() {
               <ul className="divide-y">{pagination.rows.map(row => (
                 <li key={row.key} className="space-y-3 p-4">
                   <div className="flex items-start gap-3">
-                    <label className="flex min-h-11 min-w-11 items-start justify-center pt-1"><input type="checkbox" className="size-4 accent-primary" aria-label={`เลือกรายการ ${formatDate(row.date)} ${row.description}`} checked={row.selected} disabled={!canImport || saving || !!row.outcome || row.direction === "unknown"} onChange={e => selectRow(row.key, e.target.checked)} /></label>
-                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{row.description}</p><p className="text-xs text-muted-foreground">{formatDate(row.date)} · หน้า {row.page}</p></div>
-                    <p className={`shrink-0 text-sm font-bold tabular-nums ${row.direction === "income" ? "text-success-strong" : row.direction === "expense" ? "text-danger-strong" : "text-muted-foreground"}`}><SignedAmount sign={row.direction === "income" ? "+" : row.direction === "expense" ? "−" : ""} amount={row.amount} /></p>
+                    <label className="flex min-h-11 min-w-11 items-start justify-center pt-1"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายการ ${formatDate(row.date)} ${row.description}`} checked={row.selected} disabled={!canImport || saving || !!row.outcome || row.direction === "unknown"} onChange={e => selectRow(row.key, e.target.checked)} /></label>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{row.description}</p><p className="text-xs text-text-secondary">{formatDate(row.date)} · หน้า {row.page}</p></div>
+                    <p className={`shrink-0 text-sm font-bold tabular-nums ${row.direction === "income" ? "text-feedback-success-foreground" : row.direction === "expense" ? "text-feedback-danger-foreground" : "text-text-secondary"}`}><SignedAmount sign={row.direction === "income" ? "+" : row.direction === "expense" ? "−" : ""} amount={row.amount} /></p>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <StatusBadge tone={row.direction === "income" ? "success" : row.direction === "expense" ? "danger" : "warning"}>{row.direction === "income" ? "เงินเข้า" : row.direction === "expense" ? "เงินออก" : "ยังแยกเงินเข้า–ออกไม่ได้"}</StatusBadge>
-                    {row.balance !== null ? <p className="text-xs text-muted-foreground tabular-nums">ยอดคงเหลือ {formatCurrency(row.balance)}</p> : null}
+                    {row.balance !== null ? <p className="text-xs text-text-secondary tabular-nums">ยอดคงเหลือ {formatCurrency(row.balance)}</p> : null}
                   </div>
-                  {row.outcome ? <p className="text-sm text-success-strong">{row.outcome === "saved" ? "บันทึกสำเร็จ" : "ข้ามรายการที่เคยนำเข้าจากไฟล์นี้แล้ว"}</p> : null}
-                  {!row.outcome && possibleDuplicates[row.key]?.length ? <div className="space-y-2 rounded-lg bg-warning-soft p-3 text-sm text-warning-strong">
+                  {row.outcome ? <p className="text-sm text-feedback-success-foreground">{row.outcome === "saved" ? "บันทึกสำเร็จ" : "ข้ามรายการที่เคยนำเข้าจากไฟล์นี้แล้ว"}</p> : null}
+                  {!row.outcome && possibleDuplicates[row.key]?.length ? <div className="space-y-2 rounded-container-sm bg-feedback-warning-background p-3 text-sm text-feedback-warning-foreground">
                     <p className="font-medium">อาจซ้ำกับรายการเดิม: วันที่ ทิศทางเงิน และยอดตรงกัน</p>
                     <ul className="space-y-1">{possibleDuplicates[row.key].map(item => <li key={item.id} className="break-words">{formatDate(item.date)} · {formatCurrency(item.amount)} · {item.description} · {formatSourceLabel(item.source)}</li>)}</ul>
                     <p>อาจเป็นคนละธุรกรรม ตรวจรายละเอียดก่อนเลือก</p>
@@ -227,18 +227,18 @@ export function StatementImport() {
                   </div> : null}
                 </li>
               ))}</ul>
-              {visibleRows.length === 0 ? <p className="p-4 text-sm text-muted-foreground">ไม่มีรายการในตัวกรองนี้</p> : null}
+              {visibleRows.length === 0 ? <p className="p-4 text-sm text-text-secondary">ไม่มีรายการในตัวกรองนี้</p> : null}
               <TablePagination pagination={pagination} />
             </Card> : null}
-            <details className="rounded-xl border bg-card p-4"><summary className="cursor-pointer text-sm font-medium">ดูข้อความต้นฉบับที่อ่านได้ ({preview.pages} หน้า)</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{preview.text}</pre></details>
+            <details className="rounded-container-md border bg-surface-card p-4"><summary className="cursor-pointer text-sm font-medium">ดูข้อความต้นฉบับที่อ่านได้ ({preview.pages} หน้า)</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{preview.text}</pre></details>
             {rows.length ? <Card><CardContent className="space-y-3">
-              {!user && ready ? <p className="text-sm text-muted-foreground">อ่านตัวอย่างได้โดยไม่เข้าสู่ระบบ หากต้องการบันทึกให้ <Link href="/login?next=/statements" className="text-link underline">เข้าสู่ระบบ</Link> แล้วเลือกไฟล์อีกครั้ง</p> : null}
+              {!user && ready ? <p className="text-sm text-text-secondary">อ่านตัวอย่างได้โดยไม่เข้าสู่ระบบ หากต้องการบันทึกให้ <Link href="/login?next=/statements" className="text-text-link underline">เข้าสู่ระบบ</Link> แล้วเลือกไฟล์อีกครั้ง</p> : null}
               <p role="status" className="text-sm">บันทึกสำเร็จ {saved} รายการ · ข้ามรายการเดิม {duplicates} รายการ · เลือกไว้ {selected.length} รายการ</p>
               <p className="text-sm tabular-nums">รายรับที่เลือก {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · รายจ่ายที่เลือก {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
-              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-primary" checked={confirmed} disabled={saving || !selected.length} onChange={e => setConfirmed(e.target.checked)} />ตรวจสอบวันที่ จำนวนเงิน และเงินเข้า–ออกเทียบกับ PDF แล้ว</label>
-              <p className="text-xs text-muted-foreground">ไฟล์เดิมจะข้ามรายการที่เคยนำเข้าโดยอัตโนมัติ ส่วนรายการจากช่องทางอื่นจะแจ้งเมื่อวันที่ ทิศทางเงิน และยอดตรงกัน การตรวจนี้อาจไม่พบรายการที่ลงวันที่ต่างกัน และไม่รวมรายการที่ยกเลิก หากบันทึกสะดุดสามารถลองรายการที่เหลือต่อได้</p>
-              {user && checkedOwner !== user.id ? <div className="space-y-2"><p className="text-sm text-warning-strong">ต้องตรวจรายการซ้ำก่อนบันทึก</p><Button variant="outline" disabled={saving || reading} onClick={() => void checkDuplicates()}>ตรวจรายการซ้ำ</Button></div> : null}
-              {unresolvedDuplicates ? <div className="space-y-2"><p role="status" className="text-sm text-warning-strong">มีรายการที่อาจซ้ำในชุดที่เลือก กรุณาเลือกข้ามหรือเก็บทั้งคู่ที่รายการนั้น</p><Button variant="outline" disabled={saving || reading} onClick={() => showUnresolved(possibleDuplicates)}>ไปยังรายการที่ต้องตรวจ</Button></div> : null}
+              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-action-primary-default" checked={confirmed} disabled={saving || !selected.length} onChange={e => setConfirmed(e.target.checked)} />ตรวจสอบวันที่ จำนวนเงิน และเงินเข้า–ออกเทียบกับ PDF แล้ว</label>
+              <p className="text-xs text-text-secondary">ไฟล์เดิมจะข้ามรายการที่เคยนำเข้าโดยอัตโนมัติ ส่วนรายการจากช่องทางอื่นจะแจ้งเมื่อวันที่ ทิศทางเงิน และยอดตรงกัน การตรวจนี้อาจไม่พบรายการที่ลงวันที่ต่างกัน และไม่รวมรายการที่ยกเลิก หากบันทึกสะดุดสามารถลองรายการที่เหลือต่อได้</p>
+              {user && checkedOwner !== user.id ? <div className="space-y-2"><p className="text-sm text-feedback-warning-foreground">ต้องตรวจรายการซ้ำก่อนบันทึก</p><Button variant="outline" disabled={saving || reading} onClick={() => void checkDuplicates()}>ตรวจรายการซ้ำ</Button></div> : null}
+              {unresolvedDuplicates ? <div className="space-y-2"><p role="status" className="text-sm text-feedback-warning-foreground">มีรายการที่อาจซ้ำในชุดที่เลือก กรุณาเลือกข้ามหรือเก็บทั้งคู่ที่รายการนั้น</p><Button variant="outline" disabled={saving || reading} onClick={() => showUnresolved(possibleDuplicates)}>ไปยังรายการที่ต้องตรวจ</Button></div> : null}
               <div className="flex flex-wrap gap-2"><Button disabled={!canImport || !user || checkedOwner !== user.id || unresolvedDuplicates || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} onClick={save}>{saving ? "กำลังตรวจและบันทึก…" : `บันทึก ${selected.length} รายการ`}</Button><Link href="/expenses" className={buttonVariants({ variant: "outline" })}>ดูรายจ่าย</Link><Link href="/incomes" className={buttonVariants({ variant: "outline" })}>ดูรายรับ</Link></div>
             </CardContent></Card> : null}
           </>

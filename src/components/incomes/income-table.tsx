@@ -50,17 +50,17 @@ export function IncomeTable({
           <TableBody>
             {incomes.map((income) => (
               <TableRow key={income.id}>
-                {onToggleSelection && <TableCell><input type="checkbox" className="size-4 accent-primary" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></TableCell>}
-                <TableCell className="whitespace-nowrap text-muted-foreground">
+                {onToggleSelection && <TableCell><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></TableCell>}
+                <TableCell className="whitespace-nowrap text-text-secondary">
                   {formatDate(income.incomeDate)}
                 </TableCell>
                 <TableCell className="font-medium">{incomeCategory(income)}</TableCell>
-                <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-success-strong">
+                <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-feedback-success-foreground">
                   <SignedAmount sign="+" amount={income.amount} />
                 </TableCell>
-                <TableCell className="max-w-55 truncate text-muted-foreground">
+                <TableCell className="max-w-55 truncate text-text-secondary">
                   {income.note ?? (
-                    <span className="text-muted-foreground/60">—</span>
+                    <span className="text-text-secondary/60">—</span>
                   )}
                   <AnalysisBadges analysis={income.analysis} />
                 </TableCell>
@@ -78,22 +78,22 @@ export function IncomeTable({
         {incomes.map((income) => (
           <li key={income.id} className="p-4">
             <div className="flex items-start justify-between gap-3">
-              {onToggleSelection && <input type="checkbox" className="size-4 accent-primary" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} />}
+              {onToggleSelection && <input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} />}
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   {incomeCategory(income)}
                 </p>
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                <p className="mt-0.5 truncate text-xs text-text-secondary">
                   {formatDate(income.incomeDate)}
                 </p>
               </div>
-              <span className="shrink-0 text-sm font-bold tabular-nums text-success-strong">
+              <span className="shrink-0 text-sm font-bold tabular-nums text-feedback-success-foreground">
                 <SignedAmount sign="+" amount={income.amount} />
               </span>
             </div>
 
             {income.note ? (
-              <p className="mt-1.5 truncate text-xs text-muted-foreground">
+              <p className="mt-1.5 truncate text-xs text-text-secondary">
                 {income.note}
               </p>
             ) : null}

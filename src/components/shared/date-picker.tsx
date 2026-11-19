@@ -1,7 +1,7 @@
 "use client";
 
+import { CalendarIcon } from "@pongpakbn/icons";
 import { useRef, useState } from "react";
-import { CalendarIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -52,8 +52,8 @@ export function DatePicker({
             id={id}
             variant="outline"
             className={cn(
-              "w-full justify-between border-input bg-transparent px-2.5 font-normal hover:bg-transparent aria-expanded:bg-transparent",
-              !selected && "text-muted-foreground",
+              "w-full justify-between border-control-border bg-transparent px-2.5 font-normal hover:bg-transparent aria-expanded:bg-transparent",
+              !selected && "text-text-secondary",
               className
             )}
             {...aria}
@@ -61,7 +61,7 @@ export function DatePicker({
         }
       >
         {selected ? formatDate(value) : placeholder}
-        <CalendarIcon className="text-muted-foreground" />
+        <CalendarIcon className="text-text-secondary" />
       </PopoverTrigger>
       <PopoverContent
         ref={contentRef}

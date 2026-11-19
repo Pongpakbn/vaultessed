@@ -156,12 +156,12 @@ export function BillForm({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {saveError ? <p role="alert" className="text-sm text-destructive">{saveError}</p> : null}
+          {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
           <fieldset disabled={submitting} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
               <Label htmlFor="bill-name">
-                ชื่อบิล <span className="text-destructive">*</span>
+                ชื่อบิล <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Input
                 id="bill-name"
@@ -172,13 +172,13 @@ export function BillForm({
                 aria-describedby={errors.name ? "bill-name-error" : undefined}
               />
               {errors.name ? (
-                <p id="bill-name-error" className="text-xs text-destructive">{errors.name}</p>
+                <p id="bill-name-error" className="text-xs text-feedback-danger-foreground">{errors.name}</p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="bill-amount">
-                จำนวนเงิน <span className="text-destructive">*</span>
+                จำนวนเงิน <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Input
                 id="bill-amount"
@@ -193,13 +193,13 @@ export function BillForm({
                 aria-describedby={errors.amount ? "bill-amount-error" : undefined}
               />
               {errors.amount ? (
-                <p id="bill-amount-error" className="text-xs text-destructive">{errors.amount}</p>
+                <p id="bill-amount-error" className="text-xs text-feedback-danger-foreground">{errors.amount}</p>
               ) : null}
             </div>
 
             <div className="space-y-1.5">
               <Label htmlFor="bill-frequency">
-                ความถี่ <span className="text-destructive">*</span>
+                ความถี่ <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Select
                 value={frequency}
@@ -227,7 +227,7 @@ export function BillForm({
             {frequency === "weekly" ? (
               <div className="space-y-1.5">
                 <Label htmlFor="bill-due-day">
-                  ครบกำหนดทุกวัน <span className="text-destructive">*</span>
+                  ครบกำหนดทุกวัน <span className="text-feedback-danger-foreground">*</span>
                 </Label>
                 <Select
                   value={dueDay}
@@ -246,7 +246,7 @@ export function BillForm({
                   </SelectContent>
                 </Select>
                 {errors.dueDay ? (
-                  <p id="bill-due-day-error" className="text-xs text-destructive">{errors.dueDay}</p>
+                  <p id="bill-due-day-error" className="text-xs text-feedback-danger-foreground">{errors.dueDay}</p>
                 ) : null}
               </div>
             ) : (
@@ -254,7 +254,7 @@ export function BillForm({
                 {frequency === "yearly" ? (
                   <div className="space-y-1.5">
                     <Label htmlFor="bill-due-month">
-                      เดือน <span className="text-destructive">*</span>
+                      เดือน <span className="text-feedback-danger-foreground">*</span>
                     </Label>
                     <Select
                       value={dueMonth}
@@ -276,7 +276,7 @@ export function BillForm({
                 ) : null}
                 <div className="space-y-1.5">
                   <Label htmlFor="bill-due-day">
-                    วันที่ครบกำหนด <span className="text-destructive">*</span>
+                    วันที่ครบกำหนด <span className="text-feedback-danger-foreground">*</span>
                   </Label>
                   <Select
                     value={dueDay}
@@ -295,7 +295,7 @@ export function BillForm({
                     </SelectContent>
                   </Select>
                   {errors.dueDay ? (
-                    <p id="bill-due-day-error" className="text-xs text-destructive">{errors.dueDay}</p>
+                    <p id="bill-due-day-error" className="text-xs text-feedback-danger-foreground">{errors.dueDay}</p>
                   ) : null}
                 </div>
               </div>
@@ -303,7 +303,7 @@ export function BillForm({
 
             <div className="space-y-1.5">
               <Label htmlFor="bill-category">
-                หมวดหมู่ <span className="text-destructive">*</span>
+                หมวดหมู่ <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Select
                 value={category}
@@ -331,7 +331,7 @@ export function BillForm({
                   checked={isActive}
                   onCheckedChange={(checked) => setIsActive(Boolean(checked))}
                 />
-                <span className="text-sm text-muted-foreground">
+                <span className="text-sm text-text-secondary">
                   {isActive ? "เปิดใช้งาน" : "ปิดใช้งาน"}
                 </span>
               </div>

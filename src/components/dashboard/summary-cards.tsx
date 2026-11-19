@@ -1,5 +1,6 @@
-import { Minus, TrendingDown, TrendingUp } from "lucide-react";
 
+import { MinusIcon } from "@pongpakbn/icons";
+import { TrendingDownIcon, TrendingUpIcon } from "@/components/shared/app-icons";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,16 +22,16 @@ function MonthChange({
   const ratio = flow?.changeRatio ?? null;
   const direction = monthChangeDirection(ratio);
   const Icon =
-    direction === "up" ? TrendingUp : direction === "down" ? TrendingDown : Minus;
+    direction === "up" ? TrendingUpIcon : direction === "down" ? TrendingDownIcon : MinusIcon;
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1 tabular-nums",
         direction === null || direction === "flat"
-          ? "text-muted-foreground"
+          ? "text-text-secondary"
           : direction === goodWhen
-            ? "text-success-strong"
-            : "text-danger-strong"
+            ? "text-feedback-success-foreground"
+            : "text-feedback-danger-foreground"
       )}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden="true" />
@@ -60,18 +61,18 @@ function StatCard({
   mock: boolean;
   loading: boolean;
 }) {
-  const skeletonTone = hero ? "bg-primary-foreground/20" : undefined;
+  const skeletonTone = hero ? "bg-action-primary-foreground/20" : undefined;
   return (
     <Card
       className={cn(
         "h-full",
         className,
-        hero && "bg-card text-card-foreground"
+        hero && "bg-surface-card text-text-primary"
       )}
     >
       <CardContent className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <p className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
             {label}
             {mock && !loading ? (
               <StatusBadge tone="warning" className="ml-1.5 align-middle">
@@ -79,14 +80,14 @@ function StatCard({
               </StatusBadge>
             ) : null}
           </p>
-          <div className="text-h3 tabular-nums">
+          <div className="text-heading-lg tabular-nums">
             {loading ? (
               <Skeleton className={cn("inline-block h-[0.8em] w-36 align-middle", skeletonTone)} />
             ) : (
               formatCurrency(amount)
             )}
           </div>
-          <div className={cn("text-xs", !hero && "text-muted-foreground")}>
+          <div className={cn("text-xs", !hero && "text-text-secondary")}>
             {loading ? (
               <Skeleton className={cn("inline-block h-[1em] w-44 align-middle", skeletonTone)} />
             ) : (

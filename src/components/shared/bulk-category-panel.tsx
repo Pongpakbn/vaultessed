@@ -51,7 +51,7 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
       },
     });
   }
-  return <section aria-label="จัดหมวดหลายรายการ" className="mb-4 space-y-3 rounded-xl border bg-card p-4">
+  return <section aria-label="จัดหมวดหลายรายการ" className="mb-4 space-y-3 rounded-container-md border bg-surface-card p-4">
     <details open={picked.length > 0}>
       <summary className="cursor-pointer text-sm font-medium">จัดหมวดหลายรายการ{picked.length ? ` · เลือก ${picked.length} รายการ` : ""}</summary>
       <div className="mt-3 space-y-3">
@@ -61,22 +61,22 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
       <Button variant="outline" disabled={demo || confirmation.busy || !eligible.some(row => !row.analysis?.category)} onClick={() => onSelect(eligible.filter(row => !row.analysis?.category).slice(0, 500).map(row => row.id))}>เลือกที่ยังไม่จัดหมวด</Button>
       <Button variant="ghost" disabled={!picked.length || confirmation.busy} onClick={() => onSelect([])}>ล้างที่เลือก</Button>
     </div>
-    <p className="text-xs text-muted-foreground">เลือกข้ามหน้าได้ ครั้งละไม่เกิน 500 รายการ · “ยังไม่จัดหมวด” คือยังไม่มีหมวดวิเคราะห์ · เว้นรายการเงินโอน เงินคืน และรายการยกเลิก</p>
+    <p className="text-xs text-text-secondary">เลือกข้ามหน้าได้ ครั้งละไม่เกิน 500 รายการ · “ยังไม่จัดหมวด” คือยังไม่มีหมวดวิเคราะห์ · เว้นรายการเงินโอน เงินคืน และรายการยกเลิก</p>
     <div className="flex flex-wrap items-end gap-3">
-      <label className="grid gap-1 text-sm">หมวดที่ต้องการ<select className="rounded-md border bg-background p-2" value={category} disabled={confirmation.busy} onChange={event => setCategory(event.target.value)}><option value="">เลือกหมวด</option>{(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => <option key={value}>{value}</option>)}</select></label>
+      <label className="grid gap-1 text-sm">หมวดที่ต้องการ<select className="rounded-control-md border bg-background-canvas p-2" value={category} disabled={confirmation.busy} onChange={event => setCategory(event.target.value)}><option value="">เลือกหมวด</option>{(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => <option key={value}>{value}</option>)}</select></label>
       <Button disabled={demo || !category || !picked.length || confirmation.busy} onClick={save}>จัดหมวด {picked.length} รายการ</Button>
     </div>
-    <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={remember && canRemember} disabled={!canRemember || demo || confirmation.busy} onChange={event => setRemember(event.target.checked)} />จำหมวดนี้สำหรับ Statement ถัดไปที่ชื่อร้านหรือรายละเอียดตรงกัน</label>
-    {picked.length > 0 && !canRemember && <p className="text-xs text-muted-foreground">บางรายการไม่มีชื่อร้านหรือรายละเอียด หรือยาวเกิน 2,000 ตัวอักษร จัดหมวดครั้งนี้ได้ แต่ยังจำกฎให้ไม่ได้</p>}
+    <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-action-primary-default" checked={remember && canRemember} disabled={!canRemember || demo || confirmation.busy} onChange={event => setRemember(event.target.checked)} />จำหมวดนี้สำหรับ Statement ถัดไปที่ชื่อร้านหรือรายละเอียดตรงกัน</label>
+    {picked.length > 0 && !canRemember && <p className="text-xs text-text-secondary">บางรายการไม่มีชื่อร้านหรือรายละเอียด หรือยาวเกิน 2,000 ตัวอักษร จัดหมวดครั้งนี้ได้ แต่ยังจำกฎให้ไม่ได้</p>}
     <details onToggle={event => { if (event.currentTarget.open && rules === null && !demo && !loading) void loadRules(); }}>
       <summary className="cursor-pointer text-sm font-medium">กฎจำหมวดของฉัน</summary>
-      <p className="mt-2 text-xs text-muted-foreground">ใช้กับรายการใหม่จาก SCB ที่รายละเอียดตรงกันเท่านั้น การปิดกฎไม่เปลี่ยนรายการที่จัดไปแล้ว หากต้องการเปลี่ยนกฎ ให้เลือกชื่อเดิมและบันทึกหมวดใหม่พร้อมจำกฎ</p>
+      <p className="mt-2 text-xs text-text-secondary">ใช้กับรายการใหม่จาก SCB ที่รายละเอียดตรงกันเท่านั้น การปิดกฎไม่เปลี่ยนรายการที่จัดไปแล้ว หากต้องการเปลี่ยนกฎ ให้เลือกชื่อเดิมและบันทึกหมวดใหม่พร้อมจำกฎ</p>
       {loading && <p role="status">กำลังโหลดกฎ…</p>}
       {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => void loadRules()}>ลองใหม่</Button></div>}
-      {rules?.length === 0 && <p className="mt-2 text-sm text-muted-foreground">ยังไม่มีกฎที่บันทึกไว้</p>}
+      {rules?.length === 0 && <p className="mt-2 text-sm text-text-secondary">ยังไม่มีกฎที่บันทึกไว้</p>}
       <ul className="mt-2 divide-y">{rules?.map(rule => <li key={rule.id} className="flex items-center gap-3 py-2"><p className="min-w-0 flex-1 break-words text-sm">{rule.match_text} · {rule.category}</p><Button variant="outline" disabled={confirmation.busy} onClick={() => confirmation.request({ title: "ปิดกฎจำหมวดนี้?", description: `${rule.match_text} · ${rule.category}\nรายการที่จัดไว้แล้วจะยังคงเดิม`, confirmLabel: "ปิดกฎ", successMessage: "ปิดกฎแล้ว", action: async () => { await removeCategoryRule(rule.id); setRules(previous => previous?.filter(item => item.id !== rule.id) ?? null); } })}>ปิดกฎ</Button></li>)}</ul>
     </details>
-    {demo && <p className="text-xs text-muted-foreground">เข้าสู่ระบบเพื่อจัดหมวดหลายรายการและบันทึกกฎ</p>}
+    {demo && <p className="text-xs text-text-secondary">เข้าสู่ระบบเพื่อจัดหมวดหลายรายการและบันทึกกฎ</p>}
       </div>
     </details>
     {confirmation.confirmation}

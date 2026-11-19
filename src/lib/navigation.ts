@@ -1,14 +1,6 @@
-import {
-  CalendarClock,
-  LayoutDashboard,
-  PiggyBank,
-  Receipt,
-  Settings,
-  TrendingUp,
-  Wallet,
-  ChartNoAxesColumn,
-  type LucideIcon,
-} from "lucide-react";
+import { CalendarClockIcon, CardsIcon, GridIcon, ListIcon, SettingsIcon, SignalIcon, type IconProps } from "@pongpakbn/icons";
+import { TrendingUpIcon } from "@/components/shared/app-icons";
+import type { ComponentType } from "react";
 
 /** App name shown in the sidebar and mobile header. */
 export const APP_NAME = "vaultessed";
@@ -16,7 +8,7 @@ export const APP_NAME = "vaultessed";
 export type NavItem = {
   href: string;
   label: string;
-  icon: LucideIcon;
+  icon: ComponentType<IconProps>;
   /** Shown in the mobile bottom bar (two each side of the add button). */
   mobileTab: boolean;
   secondary?: true;
@@ -24,10 +16,10 @@ export type NavItem = {
 
 /** Single source of truth for navigation — shared by Sidebar and MobileNavigation. */
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "วันนี้", icon: LayoutDashboard, mobileTab: true },
-  { href: "/expenses", label: "รายการ", icon: Receipt, mobileTab: true },
-  { href: "/plans", label: "แผนการเงิน", icon: CalendarClock, mobileTab: true },
-  { href: "/reports", label: "รายงาน", icon: ChartNoAxesColumn, mobileTab: true },
+  { href: "/", label: "วันนี้", icon: GridIcon, mobileTab: true },
+  { href: "/expenses", label: "รายการ", icon: ListIcon, mobileTab: true },
+  { href: "/plans", label: "แผนการเงิน", icon: CalendarClockIcon, mobileTab: true },
+  { href: "/reports", label: "รายงาน", icon: SignalIcon, mobileTab: true },
 ];
 
 /** "/" is active only on exact match; other routes match by prefix. */
@@ -39,14 +31,14 @@ export function isActivePath(pathname: string, href: string): boolean {
 }
 
 export const RECORD_LINKS = [
-  { href: "/expenses", label: "รายจ่าย", icon: Receipt },
-  { href: "/incomes", label: "รายรับ", icon: TrendingUp },
-  { href: "/accounts", label: "บัญชี / โอนเงิน", icon: Wallet },
-  { href: "/statements", label: "นำเข้า SCB", icon: Receipt },
+  { href: "/expenses", label: "รายจ่าย", icon: ListIcon },
+  { href: "/incomes", label: "รายรับ", icon: TrendingUpIcon },
+  { href: "/accounts", label: "บัญชี / โอนเงิน", icon: CardsIcon },
+  { href: "/statements", label: "นำเข้า SCB", icon: ListIcon },
 ];
 export const PLAN_LINKS = [
-  { href: "/plans", label: "ภาพรวมแผน", icon: CalendarClock },
-  { href: "/bills", label: "บิลและผ่อนชำระ", icon: CalendarClock },
-  { href: "/budgets", label: "งบประมาณ", icon: PiggyBank },
-  { href: "/settings/finance", label: "ยอดเงิน / เงินสำรอง", icon: Settings },
+  { href: "/plans", label: "ภาพรวมแผน", icon: CalendarClockIcon },
+  { href: "/bills", label: "บิลและผ่อนชำระ", icon: CalendarClockIcon },
+  { href: "/budgets", label: "งบประมาณ", icon: CardsIcon },
+  { href: "/settings/finance", label: "ยอดเงิน / เงินสำรอง", icon: SettingsIcon },
 ];

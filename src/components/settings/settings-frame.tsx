@@ -44,10 +44,10 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
                 prefetch
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "flex shrink-0 items-center gap-3 rounded-md px-3 py-2 text-sm whitespace-nowrap transition-colors",
+                  "flex shrink-0 items-center gap-3 rounded-control-md px-3 py-2 text-sm whitespace-nowrap transition-colors",
                   active
-                    ? "bg-primary-soft font-medium text-brand-strong"
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground"
+                    ? "bg-action-primary-subtle font-medium text-text-brand"
+                    : "text-text-secondary hover:bg-interactive-selected hover:text-text-primary"
                 )}
               >
                 <Icon className="size-4 shrink-0" />
@@ -65,7 +65,7 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
       >
         {current ? (
           <CardHeader className="border-b">
-            <h2 id="settings-panel-title" className="font-heading text-h6">
+            <h2 id="settings-panel-title" className="font-heading text-heading-sm">
               {current.label}
             </h2>
             <CardDescription>{current.description}</CardDescription>

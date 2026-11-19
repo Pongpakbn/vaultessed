@@ -122,11 +122,11 @@ export function BudgetForm({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {saveError ? <p role="alert" className="text-sm text-destructive">{saveError}</p> : null}
+          {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
           <fieldset disabled={submitting} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="budget-category">
-              หมวดหมู่ <span className="text-destructive">*</span>
+              หมวดหมู่ <span className="text-feedback-danger-foreground">*</span>
             </Label>
             <Select
               value={category}
@@ -145,13 +145,13 @@ export function BudgetForm({
               </SelectContent>
             </Select>
             {errors.category ? (
-              <p className="text-xs text-destructive">{errors.category}</p>
+              <p className="text-xs text-feedback-danger-foreground">{errors.category}</p>
             ) : null}
           </div>
 
           <div className="space-y-1.5">
             <Label htmlFor="budget-amount">
-              งบประมาณต่อเดือน <span className="text-destructive">*</span>
+              งบประมาณต่อเดือน <span className="text-feedback-danger-foreground">*</span>
             </Label>
             <Input
               id="budget-amount"
@@ -166,7 +166,7 @@ export function BudgetForm({
               aria-describedby={errors.amount ? "budget-amount-error" : undefined}
             />
             {errors.amount ? (
-              <p id="budget-amount-error" className="text-xs text-destructive">{errors.amount}</p>
+              <p id="budget-amount-error" className="text-xs text-feedback-danger-foreground">{errors.amount}</p>
             ) : null}
           </div>
 

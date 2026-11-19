@@ -15,9 +15,9 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
       <div className="min-w-64 flex-1">
-        <h1 className="text-h4 sm:text-h3">{title}</h1>
+        <h1 className="text-heading-md sm:text-heading-lg">{title}</h1>
         {description ? (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
+          <p className="mt-1 text-sm text-text-secondary">{description}</p>
         ) : null}
       </div>
       {action ? <div className="max-w-full shrink-0">{action}</div> : null}

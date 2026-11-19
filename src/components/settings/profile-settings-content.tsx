@@ -76,19 +76,19 @@ function ProfileSettingsForm() {
                   : (user.email ?? "ไม่ทราบอีเมล")}
               </p>
               {profile.username && user.email ? (
-                <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                <p className="mt-0.5 truncate text-xs text-text-secondary">
                   อีเมล: {user.email}
                 </p>
               ) : null}
-              <p className="mt-0.5 text-xs text-muted-foreground">
+              <p className="mt-0.5 text-xs text-text-secondary">
                 รหัสผู้ใช้: {user.id}
               </p>
             </div>
           ) : (
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-text-secondary">
               สมัครสมาชิกหรือเข้าสู่ระบบเพื่อบันทึกข้อมูลจริง
-              <Link href="/login?next=/settings" className="ml-2 inline-flex min-h-11 items-center text-primary underline">เข้าสู่ระบบ</Link>
-              <Link href="/register" className="ml-2 inline-flex min-h-11 items-center text-primary underline">สมัครสมาชิก</Link>
+              <Link href="/login?next=/settings" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">เข้าสู่ระบบ</Link>
+              <Link href="/register" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">สมัครสมาชิก</Link>
             </p>
           )}
           {user ? <LogoutButton /> : null}
@@ -106,7 +106,7 @@ function ProfileSettingsForm() {
         >
           <div className="flex-1 space-y-1.5">
             <Label htmlFor="display-name">
-              ชื่อที่แสดง <span className="text-destructive">*</span>
+              ชื่อที่แสดง <span className="text-feedback-danger-foreground">*</span>
             </Label>
             <Input
               id="display-name"
@@ -116,7 +116,7 @@ function ProfileSettingsForm() {
               aria-describedby={nameError ? "display-name-error" : undefined}
             />
             {nameError ? (
-              <p id="display-name-error" className="text-xs text-destructive">{nameError}</p>
+              <p id="display-name-error" className="text-xs text-feedback-danger-foreground">{nameError}</p>
             ) : null}
           </div>
           <Button type="submit" disabled={saving}>

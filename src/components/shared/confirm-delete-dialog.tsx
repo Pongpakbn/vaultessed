@@ -62,7 +62,7 @@ export function ConfirmDeleteDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>ยกเลิก</AlertDialogCancel>
           <AlertDialogAction onClick={handleConfirm} disabled={busy}>

@@ -7,8 +7,8 @@
 // the date and time the user checked their accounts; preference writes
 // preserve that anchor.
 
+import { AlertTriangleIcon, CardsIcon } from "@pongpakbn/icons";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { PiggyBank, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -106,7 +106,7 @@ export function FinanceSettingsContent() {
     <div className="space-y-1.5"><Label htmlFor="balance-date">วันที่ตรวจยอด</Label><DatePicker id="balance-date" value={balanceDate} onChange={setBalanceDate} /></div>
     <div className="space-y-1.5"><Label htmlFor="balance-time">เวลาที่ตรวจยอด</Label><Input id="balance-time" type="time" step="1" value={balanceTime} onChange={event => setBalanceTime(event.target.value)} required /></div>
     <Button type="button" variant="outline" onClick={() => { const now = new Date(); setBalanceDate(toBangkokISODate(now)); setBalanceTime(new Date(now.getTime() + 7 * 3600000).toISOString().slice(11, 19)); }}>ใช้วันเวลาปัจจุบัน</Button>
-    <p className="text-xs text-muted-foreground sm:col-span-2">ใช้เวลาไทย ณ ตอนที่คุณตรวจยอดจากบัญชี รายการที่เกิดหลังเวลานี้จะปรับเงินคงเหลือต่อจากยอดที่กรอก</p>
+    <p className="text-xs text-text-secondary sm:col-span-2">ใช้เวลาไทย ณ ตอนที่คุณตรวจยอดจากบัญชี รายการที่เกิดหลังเวลานี้จะปรับเงินคงเหลือต่อจากยอดที่กรอก</p>
   </div>;
 
   // Load the user's settings + bills once (mock mode without env never
@@ -278,7 +278,7 @@ export function FinanceSettingsContent() {
     return (
       <div className="space-y-3">
       <EmptyState
-        icon={<TriangleAlert className="size-8 text-destructive/70" />}
+        icon={<AlertTriangleIcon className="size-8 text-feedback-danger-foreground/70" />}
         title="โหลดข้อมูลไม่สำเร็จ"
         description={loadError}
       />
@@ -293,7 +293,7 @@ export function FinanceSettingsContent() {
         <Skeleton className="mx-auto h-6 w-48" />
         <Skeleton className="h-10 w-full" />
         <Skeleton className="h-10 w-full" />
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="text-center text-sm text-text-secondary">
           กำลังโหลดการตั้งค่า…
         </p>
       </div>
@@ -302,11 +302,11 @@ export function FinanceSettingsContent() {
 
   return (
     <>
-      <ol className="flex flex-wrap gap-3 text-sm text-muted-foreground" aria-label="ขั้นตอนตั้งยอดเงิน"><li>1. กรอกเงินรวมทุกบัญชีและเงินสด</li><li>2. ระบุเวลาที่ตรวจยอด</li><li>3. ตรวจรายการที่ยังไม่ทราบเวลา</li></ol>
+      <ol className="flex flex-wrap gap-3 text-sm text-text-secondary" aria-label="ขั้นตอนตั้งยอดเงิน"><li>1. กรอกเงินรวมทุกบัญชีและเงินสด</li><li>2. ระบุเวลาที่ตรวจยอด</li><li>3. ตรวจรายการที่ยังไม่ทราบเวลา</li></ol>
       {loaded.financialSettings ? <SettingsSection title="อัปเดตยอดเงินจริง" description="รวมเงินในบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอด การบันทึกนี้จะเปลี่ยนจุดอ้างอิงของเงินคงเหลือ">
         <form onSubmit={handleBalanceSave} className="space-y-3">
           <fieldset disabled={savingBalance || saving} className="space-y-3">
-          <p className="text-sm text-muted-foreground">ยอดอ้างอิงเดิม {formatCurrency(loaded.financialSettings.currentBalance)} ณ {new Date(loaded.financialSettings.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>
+          <p className="text-sm text-text-secondary">ยอดอ้างอิงเดิม {formatCurrency(loaded.financialSettings.currentBalance)} ณ {new Date(loaded.financialSettings.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>
           <Label htmlFor="actual-balance">เงินรวมที่ตรวจสอบแล้ว</Label>
           <Input id="actual-balance" type="number" step="0.01" inputMode="decimal" value={actualBalance} onChange={e => setActualBalance(e.target.value)} placeholder="กรอกยอดที่ตรวจสอบแล้ว" disabled={savingBalance || saving} required />
           {balanceTimeFields}
@@ -327,7 +327,7 @@ export function FinanceSettingsContent() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {!loaded.financialSettings ? <div className="space-y-1.5">
               <Label htmlFor="current-balance">
-                ยอดเงินปัจจุบัน <span className="text-destructive">*</span>
+                ยอดเงินปัจจุบัน <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Input
                 id="current-balance"
@@ -341,17 +341,17 @@ export function FinanceSettingsContent() {
                 aria-describedby={errors.currentBalance ? "current-balance-error current-balance-hint" : "current-balance-hint"}
               />
               {errors.currentBalance ? (
-                <p id="current-balance-error" className="text-xs text-destructive">
+                <p id="current-balance-error" className="text-xs text-feedback-danger-foreground">
                   {errors.currentBalance}
                 </p>
               ) : null}
-              <p id="current-balance-hint" className="text-xs text-muted-foreground">รวมเงินทุกบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอดด้านล่าง</p>
+              <p id="current-balance-hint" className="text-xs text-text-secondary">รวมเงินทุกบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอดด้านล่าง</p>
               {balanceTimeFields}
             </div> : null}
 
             <div className="space-y-1.5">
               <Label htmlFor="safety-buffer">
-                เงินสำรองขั้นต่ำ <span className="text-destructive">*</span>
+                เงินสำรองขั้นต่ำ <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Input
                 id="safety-buffer"
@@ -366,7 +366,7 @@ export function FinanceSettingsContent() {
                 aria-describedby={errors.safetyBuffer ? "safety-buffer-error" : undefined}
               />
               {errors.safetyBuffer ? (
-                <p id="safety-buffer-error" className="text-xs text-destructive">
+                <p id="safety-buffer-error" className="text-xs text-feedback-danger-foreground">
                   {errors.safetyBuffer}
                 </p>
               ) : null}
@@ -387,11 +387,11 @@ export function FinanceSettingsContent() {
                 aria-describedby={errors.plannedSavings ? "planned-savings-error planned-savings-hint" : "planned-savings-hint"}
               />
               {errors.plannedSavings ? (
-                <p id="planned-savings-error" className="text-xs text-destructive">
+                <p id="planned-savings-error" className="text-xs text-feedback-danger-foreground">
                   {errors.plannedSavings}
                 </p>
               ) : null}
-              <p id="planned-savings-hint" className="text-xs text-muted-foreground">
+              <p id="planned-savings-hint" className="text-xs text-text-secondary">
                 เงินที่ตั้งใจเก็บไว้ก่อนรับเงินครั้งถัดไป หักออกจากยอดที่ใช้ได้
               </p>
             </div>
@@ -442,9 +442,9 @@ export function FinanceSettingsContent() {
                     </SelectContent>
                   </Select>
                   {errors.incomeDay ? (
-                    <p id="income-day-error" className="text-xs text-destructive">{errors.incomeDay}</p>
+                    <p id="income-day-error" className="text-xs text-feedback-danger-foreground">{errors.incomeDay}</p>
                   ) : null}
-                  <p id="income-day-hint" className="text-xs text-muted-foreground">
+                  <p id="income-day-hint" className="text-xs text-text-secondary">
                     {preview?.nextIncomeDate
                       ? `ครั้งถัดไป ${formatDate(preview.nextIncomeDate)} · ตรวจเงินเข้าจากรายการประเภทเงินเดือนที่รวมครบยอดในช่วง 7 วันก่อน–หลังวันรับเงินเท่านั้น`
                       : "เลื่อนไปเดือนถัดไปเองทุกเดือน ไม่ต้องแก้มือ"}
@@ -460,7 +460,7 @@ export function FinanceSettingsContent() {
                     aria-describedby={errors.nextIncomeDate ? "next-income-date-error" : undefined}
                   />
                   {errors.nextIncomeDate ? (
-                    <p id="next-income-date-error" className="text-xs text-destructive">
+                    <p id="next-income-date-error" className="text-xs text-feedback-danger-foreground">
                       {errors.nextIncomeDate}
                     </p>
                   ) : null}
@@ -487,7 +487,7 @@ export function FinanceSettingsContent() {
                 aria-describedby={errors.nextIncomeAmount ? "next-income-amount-error" : undefined}
               />
               {errors.nextIncomeAmount ? (
-                <p id="next-income-amount-error" className="text-xs text-destructive">
+                <p id="next-income-amount-error" className="text-xs text-feedback-danger-foreground">
                   {errors.nextIncomeAmount}
                 </p>
               ) : null}
@@ -506,18 +506,18 @@ export function FinanceSettingsContent() {
       {/* Breakdown — from the shared pure function */}
       <section
         aria-labelledby="safe-to-spend-breakdown-title"
-        className="space-y-4 rounded-lg bg-muted/50 p-4"
+        className="space-y-4 rounded-container-sm bg-background-subtle/50 p-4"
       >
         <div>
           <h3 id="safe-to-spend-breakdown-title" className="text-label-md">
             ผลการคำนวณ
           </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <p className="mt-1 text-sm text-text-secondary">
             สูตร: เงินปัจจุบัน − บิลและงวดผ่อนที่กำลังจะถึงหรือค้างชำระ
             − เงินสำรอง − เงินออมตามแผน · เป็นค่าประมาณ ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
           </p>
         </div>
-        {preview?.balanceReviewCount ? <p className="text-sm text-warning-strong">มี {preview.balanceReviewCount} รายการต้องตรวจจุดตัดยอด <Link href="/balance-review" className="underline">ตรวจรายการก่อนคำนวณยอดใช้ได้</Link></p> : preview ? (
+        {preview?.balanceReviewCount ? <p className="text-sm text-feedback-warning-foreground">มี {preview.balanceReviewCount} รายการต้องตรวจจุดตัดยอด <Link href="/balance-review" className="underline">ตรวจรายการก่อนคำนวณยอดใช้ได้</Link></p> : preview ? (
           <div className="space-y-2">
             <Row label="เงินคงเหลือโดยประมาณ" amount={preview.liveBalance} />
             <Row label="เงินที่กันไว้รวมบิล เงินสำรอง และเงินออม" amount={preview.upcomingBills + preview.safetyBuffer + preview.plannedSavings} />
@@ -525,35 +525,35 @@ export function FinanceSettingsContent() {
               label="บิล/งวดผ่อนถึงรอบรับเงินถัดไปหรือสิ้นเดือน"
               amount={preview.upcomingBills}
               sign="−"
-              tone="text-danger-strong"
+              tone="text-feedback-danger-foreground"
             />
             <Row
               label="เงินสำรองขั้นต่ำ"
               amount={preview.safetyBuffer}
               sign="−"
-              tone="text-danger-strong"
+              tone="text-feedback-danger-foreground"
             />
             {preview.plannedSavings > 0 ? (
               <Row
                 label="เงินออมตามแผน"
                 amount={preview.plannedSavings}
                 sign="−"
-                tone="text-danger-strong"
+                tone="text-feedback-danger-foreground"
               />
             ) : null}
             <div className="mt-2 flex items-center justify-between border-t pt-2">
               <span className="font-medium">ยอดใช้ได้อย่างปลอดภัย</span>
               <span
-                className={`text-h6 tabular-nums ${
-                  preview.safeToSpend < 0 ? "text-danger-strong" : ""
+                className={`text-heading-sm tabular-nums ${
+                  preview.safeToSpend < 0 ? "text-feedback-danger-foreground" : ""
                 }`}
               >
                 {formatCurrency(preview.safeToSpend)}
               </span>
             </div>
-            {preview.expectedIncome > 0 ? <p className="text-sm text-muted-foreground">คาดการณ์หลังรายรับเข้า {formatCurrency(preview.projectedAfterIncome ?? preview.safeToSpend + preview.expectedIncome)} · รายรับที่คาดไว้ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
+            {preview.expectedIncome > 0 ? <p className="text-sm text-text-secondary">คาดการณ์หลังรายรับเข้า {formatCurrency(preview.projectedAfterIncome ?? preview.safeToSpend + preview.expectedIncome)} · รายรับที่คาดไว้ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
             {preview.safeToSpend < 0 ? (
-              <p className="text-sm text-danger-strong">
+              <p className="text-sm text-feedback-danger-foreground">
                 ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรองและเงินออมมากกว่าเงินที่มี
                 ตอนนี้ —{" "}
                 <Link
@@ -568,13 +568,13 @@ export function FinanceSettingsContent() {
           </div>
         ) : (
           <EmptyState
-            icon={<PiggyBank className="size-8 text-muted-foreground/60" />}
+            icon={<CardsIcon className="size-8 text-text-secondary/60" />}
             title="กรอกตัวเลขในฟอร์มเพื่อดูผลการคำนวณ"
             description="ยอดใช้ได้อย่างปลอดภัยจะแสดงที่นี่และบนแดชบอร์ด"
           />
         )}
       </section>
-      <Link href="/accounts" className="inline-flex min-h-11 items-center text-sm text-primary underline">จัดการบัญชีและเชื่อมเงินโอน</Link>
+      <Link href="/accounts" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">จัดการบัญชีและเชื่อมเงินโอน</Link>
     </>
   );
 }
@@ -592,7 +592,7 @@ function Row({
 }) {
   return (
     <div className="flex items-center justify-between text-sm">
-      <span className="text-muted-foreground">{label}</span>
+      <span className="text-text-secondary">{label}</span>
       <span className={`shrink-0 font-medium whitespace-nowrap tabular-nums ${tone}`}>
         <SignedAmount sign={sign} amount={amount} />
       </span>

@@ -2,8 +2,8 @@
 
 // Route-level error boundary: shown when a page throws during render.
 
+import { AlertTriangleIcon } from "@pongpakbn/icons";
 import { useEffect } from "react";
-import { TriangleAlert } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,10 +22,10 @@ export default function Error({
   return (
     <Card>
       <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-        <TriangleAlert className="size-10 text-warning" />
+        <AlertTriangleIcon className="size-10 text-feedback-warning-foreground" />
         <div>
-          <h2 className="text-h5">เกิดข้อผิดพลาด</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          <h2 className="text-heading-sm">เกิดข้อผิดพลาด</h2>
+          <p className="mt-1 text-sm text-text-secondary">
             ไม่สามารถแสดงหน้านี้ได้ กรุณาลองอีกครั้ง
           </p>
         </div>

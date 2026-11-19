@@ -1,6 +1,6 @@
 "use client";
 
-import { LineChart as LineChartIcon } from "lucide-react";
+import { SignalIcon } from "@pongpakbn/icons";
 import {
   CartesianGrid,
   Line,
@@ -130,7 +130,7 @@ export function DailyExpenseTrendChart({
           </>
         ) : (
           <EmptyState
-            icon={<LineChartIcon className="size-8 text-muted-foreground/60" />}
+            icon={<SignalIcon className="size-8 text-text-secondary/60" />}
             title="ยังไม่มีข้อมูลรายจ่ายรายวัน"
             description="กราฟจะแสดงเมื่อมีรายจ่ายที่ยืนยันแล้ว"
           />
