@@ -6,10 +6,10 @@
 --
 -- How to run: Supabase Dashboard → SQL Editor → paste → Run.
 -- Run AFTER 001–004.
--- ⚠ NOT safe to re-run: the drop table below deletes every row.
+-- WARNING: NOT safe to re-run: the drop table below deletes every row.
 --   Run once, on a project that has never had this table.
 --
--- ⚠ Replaces the demo recurring_bills table (text ids, user_id
+-- WARNING: Replaces the demo recurring_bills table (text ids, user_id
 --   'user-001'). It was empty at migration time — nothing to migrate.
 --
 -- No secrets in migrations, ever.
