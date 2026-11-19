@@ -6,7 +6,7 @@
 --
 -- How to run: Supabase Dashboard → SQL Editor → paste → Run.
 -- Run AFTER 001–006.
--- ⚠ NOT safe to re-run: the drop table below deletes every row.
+-- WARNING: NOT safe to re-run: the drop table below deletes every row.
 --   Run once, on a project that has never had this table.
 --
 -- One row per user (user_id UNIQUE) holding the manual inputs of the

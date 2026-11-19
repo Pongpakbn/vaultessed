@@ -4,10 +4,10 @@
 -- How to run (project has no Supabase CLI setup yet):
 --   Supabase Dashboard → SQL Editor → paste this whole file → Run.
 --   The statements run as one atomic batch — all or nothing.
--- ⚠ NOT safe to re-run: the drop table below deletes every expense.
+-- WARNING: NOT safe to re-run: the drop table below deletes every expense.
 --   Run once, on a project that has never had this table.
 --
--- ⚠ This REPLACES the demo expenses table from the old
+-- WARNING: This REPLACES the demo expenses table from the old
 --   supabase/schema.sql (text ids, user_id 'user-001'). Existing
 --   demo rows cannot be cast to uuid user_id, so they are DROPPED.
 --   Check what you would lose first:

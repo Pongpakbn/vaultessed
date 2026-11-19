@@ -3,10 +3,10 @@
 --
 -- How to run: Supabase Dashboard → SQL Editor → paste → Run.
 -- Run AFTER 001_create_expenses.sql and 002_expenses_rls_policies.sql.
--- ⚠ NOT safe to re-run: the drop table below deletes every profile
+-- WARNING: NOT safe to re-run: the drop table below deletes every profile
 --   (or errors once later migrations reference profiles). Run once.
 --
--- ⚠ This REPLACES the demo profiles table (text id, row 'user-001').
+-- WARNING: This REPLACES the demo profiles table (text id, row 'user-001').
 --   The demo profile row cannot move to a uuid id, so it is DROPPED.
 --   Check what you would lose first:
 --     select * from public.profiles;
