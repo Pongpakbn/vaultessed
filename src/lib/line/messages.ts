@@ -126,7 +126,7 @@ const FLEX = {
   white: "#FFFFFF",
 } as const;
 
-/** Colored header band: emoji + bold white title + white date line. */
+/** Colored header band: bold white title + white date line. */
 function flexHeader(bg: string, title: string, caption?: string): FlexBubble["header"] {
   const contents: FlexComponent[] = [
     { type: "text", text: title, size: "lg", weight: "bold", color: FLEX.white },
@@ -235,7 +235,6 @@ const NOTICE_COLOR: Record<NoticeTone, string> = {
  *  user at a glance whether it worked. */
 function noticeMessage(input: {
   tone: NoticeTone;
-  icon: string;
   title: string;
   body: FlexComponent[];
   buttons?: FlexAction[];
@@ -245,7 +244,7 @@ function noticeMessage(input: {
     altText: input.title,
     contents: {
       type: "bubble",
-      header: flexHeader(NOTICE_COLOR[input.tone], `${input.icon} ${input.title}`),
+      header: flexHeader(NOTICE_COLOR[input.tone], input.title),
       body: { type: "box", layout: "vertical", spacing: "8px", contents: input.body },
       ...(input.buttons?.length ? { footer: flexButtons(input.buttons) } : {}),
     },
@@ -282,7 +281,7 @@ export function usageMessage(): LineMessage {
     altText: "รูปแบบที่รองรับ — กดปุ่มด้านล่างเพื่อลองเลย",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.slate, "💬 รูปแบบที่รองรับ"),
+      header: flexHeader(FLEX.slate, "รูปแบบที่รองรับ"),
       body: {
         type: "box",
         layout: "vertical",
@@ -312,7 +311,7 @@ export function accountNotLinkedMessage(appUrl: string): LineMessage {
     altText: "ยังไม่ได้เชื่อมบัญชี LINE กับ Dashboard",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, "🔗 เชื่อมบัญชี LINE กับ Dashboard"),
+      header: flexHeader(FLEX.emerald, "เชื่อมบัญชี LINE กับ Dashboard"),
       body: {
         type: "box",
         layout: "vertical",
@@ -320,8 +319,8 @@ export function accountNotLinkedMessage(appUrl: string): LineMessage {
         contents: [
           { type: "text", text: "เชื่อมครั้งเดียว ใช้ได้ทั้งบันทึกผ่านแชทและรับการแจ้งเตือน", size: "sm", color: FLEX.slate, wrap: true },
           flexDivider(),
-          flexRow("1️⃣", "กดปุ่มด้านล่างเพื่อรับรหัส 6 หลัก"),
-          flexRow("2️⃣", "ส่ง /link <รหัส> กลับมาที่แชทนี้"),
+          flexRow("1.", "กดปุ่มด้านล่างเพื่อรับรหัส 6 หลัก"),
+          flexRow("2.", "ส่ง /link <รหัส> กลับมาที่แชทนี้"),
         ],
       },
       footer: flexButtons([
@@ -335,7 +334,6 @@ export function accountNotLinkedMessage(appUrl: string): LineMessage {
 export function linkSuccessMessage(): LineMessage {
   return noticeMessage({
     tone: "success",
-    icon: "🎉",
     title: "เชื่อมต่อ LINE กับบัญชีสำเร็จแล้ว",
     body: [flexLine("ลองบันทึกรายการแรกเลย ส่งข้อความหรือรูปใบเสร็จมาได้เลย")],
     buttons: [
@@ -348,7 +346,6 @@ export function linkSuccessMessage(): LineMessage {
 export function linkInvalidCodeMessage(appUrl: string): LineMessage {
   return noticeMessage({
     tone: "warning",
-    icon: "🔑",
     title: "รหัสเชื่อมต่อไม่ถูกต้องหรือหมดอายุ",
     body: [
       flexLine("รหัสมีอายุ 10 นาที"),
@@ -361,7 +358,6 @@ export function linkInvalidCodeMessage(appUrl: string): LineMessage {
 export function linkAlreadyLinkedMessage(): LineMessage {
   return noticeMessage({
     tone: "success",
-    icon: "✅",
     title: "LINE นี้เชื่อมต่อกับบัญชีของคุณอยู่แล้ว",
     body: [flexLine("ใช้งานได้เลย")],
     buttons: [{ type: "message", label: "ดูวิธีใช้งาน", text: "/help" }],
@@ -371,7 +367,6 @@ export function linkAlreadyLinkedMessage(): LineMessage {
 export function linkLineTakenMessage(): LineMessage {
   return noticeMessage({
     tone: "error",
-    icon: "⛔",
     title: "LINE นี้ถูกเชื่อมต่อกับบัญชีอื่นอยู่",
     body: [flexLine("ยกเลิกการเชื่อมต่อจากบัญชีเดิมก่อน แล้วลองอีกครั้ง")],
   });
@@ -380,7 +375,6 @@ export function linkLineTakenMessage(): LineMessage {
 export function linkRateLimitedMessage(appUrl: string): LineMessage {
   return noticeMessage({
     tone: "error",
-    icon: "⏳",
     title: "ใส่รหัสผิดหลายครั้งเกินไป",
     body: [
       flexLine("กรุณารอ 15 นาทีแล้วลองใหม่"),
@@ -393,7 +387,6 @@ export function linkRateLimitedMessage(appUrl: string): LineMessage {
 export function linkUsageMessage(appUrl: string): LineMessage {
   return noticeMessage({
     tone: "info",
-    icon: "💬",
     title: "รูปแบบ /link ไม่ถูกต้อง",
     body: [
       flexLine("ใช้ /link <รหัส 6 หลัก> เช่น /link 123456"),
@@ -407,7 +400,6 @@ export function linkUsageMessage(appUrl: string): LineMessage {
 export function genericErrorMessage(): LineMessage {
   return noticeMessage({
     tone: "error",
-    icon: "⚠️",
     title: "เกิดข้อผิดพลาดชั่วคราว",
     body: [flexLine("ขออภัย กรุณาลองใหม่อีกครั้ง")],
   });
@@ -417,7 +409,6 @@ export function genericErrorMessage(): LineMessage {
 export function invalidInputMessage(reason: string): LineMessage {
   return noticeMessage({
     tone: "info",
-    icon: "💬",
     title: "ข้อมูลไม่ถูกต้อง",
     body: [flexLine(reason)],
   });
@@ -437,7 +428,7 @@ export function expenseSavedMessage(expense: Expense, appUrl?: string): LineMess
     altText: "บันทึกรายจ่ายแล้ว",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, "✅ บันทึกรายจ่ายแล้ว", formatThaiDate(expense.expenseDate)),
+      header: flexHeader(FLEX.emerald, "บันทึกรายจ่ายแล้ว", formatThaiDate(expense.expenseDate)),
       body: {
         type: "box",
         layout: "vertical",
@@ -465,11 +456,11 @@ export function pendingReviewMessage(
   options: { resent?: boolean } = {}
 ): LineMessage {
   const title = options.resent
-    ? "📄 สลิปนี้ส่งมาแล้ว — รอตรวจสอบ"
-    : "📄 รายการจากสลิป — รอตรวจสอบ";
+    ? "สลิปนี้ส่งมาแล้ว — รอตรวจสอบ"
+    : "รายการจากสลิป — รอตรวจสอบ";
   return {
     type: "flex",
-    altText: title.replace("📄 ", ""),
+    altText: title,
     contents: {
       type: "bubble",
       header: flexHeader(FLEX.amber, title, formatThaiDate(expense.expenseDate)),
@@ -505,7 +496,6 @@ export function resentReceiptMessage(expense: Expense): LineMessage {
   }
   return noticeMessage({
     tone: "info",
-    icon: "📄",
     title: "สลิปนี้บันทึกไปแล้ว",
     body: [
       flexAmount(baht(expense.amount), FLEX.ink),
@@ -524,7 +514,7 @@ export function amountUnreadableMessage(): LineMessage {
     altText: "อ่านยอดรวมจากสลิปไม่ได้ — ยังไม่ได้บันทึกรายการ",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.amber, "🧾 อ่านยอดรวมจากสลิปไม่ได้"),
+      header: flexHeader(FLEX.amber, "อ่านยอดรวมจากสลิปไม่ได้"),
       body: {
         type: "box",
         layout: "vertical",
@@ -546,7 +536,6 @@ export function amountUnreadableMessage(): LineMessage {
 export function ocrFailedMessage(): LineMessage {
   return noticeMessage({
     tone: "error",
-    icon: "🧾",
     title: "อ่านสลิปไม่สำเร็จในขณะนี้",
     body: [flexLine("กรุณาลองส่งรูปใหม่อีกครั้ง หรือพิมพ์รายการด้วยตัวเอง")],
     buttons: [{ type: "message", label: "พิมพ์เองเลย: อาหาร 120", text: "อาหาร 120" }],
@@ -557,7 +546,6 @@ export function ocrFailedMessage(): LineMessage {
 export function slipLimitMessage(): LineMessage {
   return noticeMessage({
     tone: "warning",
-    icon: "🧾",
     title: `ส่งสลิปได้ครั้งละไม่เกิน ${MAX_SLIPS_PER_SEND} ใบ`,
     body: [
       flexLine(`ระบบอ่านเฉพาะ ${MAX_SLIPS_PER_SEND} ใบแรก ใบที่เหลือยังไม่ได้อ่าน`),
@@ -570,7 +558,6 @@ export function slipLimitMessage(): LineMessage {
 export function invalidImageTypeMessage(): LineMessage {
   return noticeMessage({
     tone: "warning",
-    icon: "🖼",
     title: "ไฟล์รูปนี้ไม่รองรับ",
     body: [
       flexLine("รองรับเฉพาะรูป JPG, PNG หรือ WEBP เท่านั้น"),
@@ -588,7 +575,7 @@ export function expenseConfirmedMessage(expense: Expense): LineMessage {
     altText: "บันทึกรายจ่ายแล้ว",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, "✅ บันทึกรายจ่ายแล้ว", formatThaiDate(expense.expenseDate)),
+      header: flexHeader(FLEX.emerald, "บันทึกรายจ่ายแล้ว", formatThaiDate(expense.expenseDate)),
       body: {
         type: "box",
         layout: "vertical",
@@ -612,7 +599,7 @@ export function expenseCancelledMessage(expense: Expense): LineMessage {
     altText: "ยกเลิกรายการแล้ว",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.slate, "🚫 ยกเลิกรายการแล้ว", formatThaiDate(expense.expenseDate)),
+      header: flexHeader(FLEX.slate, "ยกเลิกรายการแล้ว", formatThaiDate(expense.expenseDate)),
       body: {
         type: "box",
         layout: "vertical",
@@ -666,7 +653,7 @@ export function pendingListMessage(expenses: Expense[]): LineMessage {
       altText: "ไม่มีรายการรอตรวจสอบ",
       contents: {
         type: "bubble",
-        header: flexHeader(FLEX.emerald, "✅ ไม่มีรายการรอตรวจสอบ"),
+        header: flexHeader(FLEX.emerald, "ไม่มีรายการรอตรวจสอบ"),
         body: {
           type: "box",
           layout: "vertical",
@@ -681,7 +668,7 @@ export function pendingListMessage(expenses: Expense[]): LineMessage {
 
   const bubbles: FlexBubble[] = expenses.map((expense, index) => ({
     type: "bubble",
-    header: flexHeader(FLEX.amber, `⏳ รอตรวจสอบ (${index + 1}/${expenses.length})`, formatThaiDate(expense.expenseDate)),
+    header: flexHeader(FLEX.amber, `รอตรวจสอบ (${index + 1}/${expenses.length})`, formatThaiDate(expense.expenseDate)),
     body: {
       type: "box",
       layout: "vertical",
@@ -744,7 +731,6 @@ export function editPromptMessage(expense: Expense): LineMessage {
 export function invalidEditUsageMessage(): LineMessage {
   return noticeMessage({
     tone: "info",
-    icon: "💬",
     title: "รูปแบบแก้ไขไม่ถูกต้อง",
     body: [
       flexLine("ใช้ /edit <id> <ยอด> <หมวด> [ไปยัง]"),
@@ -758,7 +744,6 @@ export function invalidEditUsageMessage(): LineMessage {
 export function expenseNotFoundMessage(): LineMessage {
   return noticeMessage({
     tone: "warning",
-    icon: "🔍",
     title: "ไม่พบรายการนี้",
     body: [flexNote("หรือไม่ใช่รายการของคุณ")],
     buttons: [PENDING_BUTTON],
@@ -769,7 +754,6 @@ export function expenseNotFoundMessage(): LineMessage {
 export function expenseAlreadyActionedMessage(): LineMessage {
   return noticeMessage({
     tone: "info",
-    icon: "ℹ️",
     title: "รายการนี้ถูกดำเนินการไปแล้ว",
     body: [flexNote("ยืนยันหรือยกเลิกไปก่อนหน้านี้แล้ว ไม่มีอะไรเปลี่ยน")],
     buttons: [PENDING_BUTTON],
@@ -800,12 +784,12 @@ export function helpMessage(appUrl: string): LineMessage {
 
   return {
     type: "flex",
-    altText: "📖 วิธีใช้งาน — เลื่อนดูการ์ด",
+    altText: "วิธีใช้งาน — เลื่อนดูการ์ด",
     contents: {
       type: "carousel",
       contents: [
         card(
-          "📖 วิธีใช้งาน (1/4)",
+          "วิธีใช้งาน (1/4)",
           ["บันทึกรายจ่ายด้วยข้อความ ยืนยันทันที:", "• อาหาร 120", "• อาหาร 120 ร้านกาแฟ"],
           [
             { type: "message", label: "ลองเลย: อาหาร 120", text: "อาหาร 120" },
@@ -813,12 +797,12 @@ export function helpMessage(appUrl: string): LineMessage {
           ]
         ),
         card(
-          "💰 รายรับ และสลิป (2/4)",
+          "รายรับ และสลิป (2/4)",
           ["บันทึกรายรับ:", "• รายรับ 45000 เงินเดือน", "", "ส่งรูปใบเสร็จ/สลิปมาได้เลย — ระบบอ่านแล้วให้กดยืนยัน"],
           [{ type: "message", label: "ลองเลย: รายรับ 45000 เงินเดือน", text: "รายรับ 45000 เงินเดือน" }]
         ),
         card(
-          "⚡ คำสั่งอื่น ๆ (3/4)",
+          "คำสั่งอื่น ๆ (3/4)",
           [
             "• /summary — สรุปเดือนนี้",
             "• /bills — บิลใกล้ถึงกำหนด",
@@ -833,7 +817,7 @@ export function helpMessage(appUrl: string): LineMessage {
           ]
         ),
         card(
-          "🖥 เว็บแอป (4/4)",
+          "เว็บแอป (4/4)",
           ["ดูข้อมูลทั้งหมดบนหน้าเว็บ หรือกดปุ่มที่แถบเมนูด้านล่างแทนก็ได้"],
           appUrl
             ? [{ type: "uri", uri: appUrl, label: "เปิดเว็บแอป" }]
@@ -851,7 +835,7 @@ export function addExpensePromptMessage(): LineMessage {
     altText: "กรอกรายจ่ายจากข้อความเลย",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, "🧾 กรอกรายจ่ายจากข้อความเลย"),
+      header: flexHeader(FLEX.emerald, "กรอกรายจ่ายจากข้อความเลย"),
       body: {
         type: "box",
         layout: "vertical",
@@ -878,7 +862,7 @@ export function addIncomePromptMessage(): LineMessage {
     altText: "กรอกรายรับจากข้อความเลย",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, "💰 กรอกรายรับจากข้อความเลย"),
+      header: flexHeader(FLEX.emerald, "กรอกรายรับจากข้อความเลย"),
       body: {
         type: "box",
         layout: "vertical",
@@ -910,7 +894,7 @@ export function summaryMessage(snap: FinanceSnapshot, appUrl?: string): LineMess
       altText: monthLabel,
       contents: {
         type: "bubble",
-        header: flexHeader(FLEX.emerald, `📊 ${monthLabel}`),
+        header: flexHeader(FLEX.emerald, monthLabel),
         body: {
           type: "box",
           layout: "vertical",
@@ -969,7 +953,7 @@ export function summaryMessage(snap: FinanceSnapshot, appUrl?: string): LineMess
     altText: monthLabel,
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, `📊 ${monthLabel}`),
+      header: flexHeader(FLEX.emerald, monthLabel),
       body: { type: "box", layout: "vertical", spacing: "10px", contents: rows },
       ...(footer ? { footer } : {}),
     },
@@ -991,7 +975,6 @@ export function billsMessage(bills: UpcomingBill[]): LineMessage {
   if (bills.length === 0) {
     return noticeMessage({
       tone: "success",
-      icon: "🔔",
       title: "ไม่มีบิลที่กำลังจะถึงกำหนด",
       body: [flexNote("เพิ่มบิลรายเดือนได้บนหน้าเว็บ → บิลรายเดือน")],
     });
@@ -1026,7 +1009,7 @@ export function billsMessage(bills: UpcomingBill[]): LineMessage {
     altText: "บิลใกล้ถึงกำหนด",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.amber, "🔔 บิลใกล้ถึงกำหนด"),
+      header: flexHeader(FLEX.amber, "บิลใกล้ถึงกำหนด"),
       body: { type: "box", layout: "vertical", spacing: "14px", contents: rows },
     },
   };
@@ -1042,7 +1025,7 @@ export function incomeSavedMessage(income: Income, appUrl?: string): LineMessage
     altText: "บันทึกรายรับแล้ว",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, "💰 บันทึกรายรับแล้ว", formatThaiDate(income.incomeDate)),
+      header: flexHeader(FLEX.emerald, "บันทึกรายรับแล้ว", formatThaiDate(income.incomeDate)),
       body: {
         type: "box",
         layout: "vertical",
@@ -1065,7 +1048,7 @@ export function incomeUsageMessage(): LineMessage {
     altText: "รูปแบบรายรับไม่ถูกต้อง",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.slate, "💬 รูปแบบรายรับไม่ถูกต้อง"),
+      header: flexHeader(FLEX.slate, "รูปแบบรายรับไม่ถูกต้อง"),
       body: {
         type: "box",
         layout: "vertical",
@@ -1084,8 +1067,8 @@ export function incomeUsageMessage(): LineMessage {
 
 function notifySwitchRows(prefs: LineNotificationPrefs): FlexComponent[] {
   return [
-    flexRow("🔔 บิลใกล้ถึงกำหนด", prefs.billsEnabled ? "เปิด" : "ปิด", prefs.billsEnabled ? FLEX.emeraldInk : FLEX.slate),
-    flexRow("⏰ เตือนสลิปที่รอตรวจสอบ", prefs.pendingEnabled ? "เปิด" : "ปิด", prefs.pendingEnabled ? FLEX.emeraldInk : FLEX.slate),
+    flexRow("บิลใกล้ถึงกำหนด", prefs.billsEnabled ? "เปิด" : "ปิด", prefs.billsEnabled ? FLEX.emeraldInk : FLEX.slate),
+    flexRow("เตือนสลิปที่รอตรวจสอบ", prefs.pendingEnabled ? "เปิด" : "ปิด", prefs.pendingEnabled ? FLEX.emeraldInk : FLEX.slate),
   ];
 }
 
@@ -1095,10 +1078,10 @@ export function notifyStatusMessage(
 ): LineMessage {
   return {
     type: "flex",
-    altText: "🔔 การแจ้งเตือน",
+    altText: "การแจ้งเตือน",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, "🔔 การแจ้งเตือน"),
+      header: flexHeader(FLEX.emerald, "การแจ้งเตือน"),
       body: {
         type: "box",
         layout: "vertical",
@@ -1126,7 +1109,7 @@ export function notifyUpdatedMessage(
     altText: "ตั้งค่าการแจ้งเตือนแล้ว",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, "✅ ตั้งค่าการแจ้งเตือนแล้ว"),
+      header: flexHeader(FLEX.emerald, "ตั้งค่าการแจ้งเตือนแล้ว"),
       body: {
         type: "box",
         layout: "vertical",
@@ -1144,7 +1127,7 @@ export function notifyUsageMessage(): LineMessage {
     altText: "รูปแบบ /notify ไม่ถูกต้อง",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.slate, "💬 รูปแบบ /notify ไม่ถูกต้อง"),
+      header: flexHeader(FLEX.slate, "รูปแบบ /notify ไม่ถูกต้อง"),
       body: {
         type: "box",
         layout: "vertical",
@@ -1182,7 +1165,7 @@ export function dailySummaryMessage(input: {
     altText: `สรุปประจำวัน — รายจ่ายวันนี้ ${baht(input.todayTotal)}`,
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, "📊 สรุปประจำวัน", formatThaiDate(input.dateISO)),
+      header: flexHeader(FLEX.emerald, "สรุปประจำวัน", formatThaiDate(input.dateISO)),
       body: {
         type: "box",
         layout: "vertical",
@@ -1219,7 +1202,7 @@ export function monthlySummaryMessage(input: {
     altText: label,
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, `📊 ${label}`),
+      header: flexHeader(FLEX.emerald, label),
       body: {
         type: "box",
         layout: "vertical",
@@ -1254,7 +1237,7 @@ export function billReminderMessage(
     altText: `บิลใกล้ครบกำหนด: ${bill.name} ${baht(bill.amount)}`,
     contents: {
       type: "bubble",
-      header: flexHeader(dueToday ? FLEX.coral : FLEX.amber, "🔔 บิลใกล้ครบกำหนด", when),
+      header: flexHeader(dueToday ? FLEX.coral : FLEX.amber, "บิลใกล้ครบกำหนด", when),
       body: {
         type: "box",
         layout: "vertical",
@@ -1281,7 +1264,7 @@ export function billPaidMessage(expense: Expense, dueDate: string): LineMessage 
     altText: `บันทึกจ่ายบิลแล้ว: ${expense.merchantName ?? expense.category} ${baht(expense.amount)}`,
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.emerald, "✅ บันทึกจ่ายบิลแล้ว", `งวด ${formatThaiDate(dueDate)}`),
+      header: flexHeader(FLEX.emerald, "บันทึกจ่ายบิลแล้ว", `งวด ${formatThaiDate(dueDate)}`),
       body: {
         type: "box",
         layout: "vertical",
@@ -1301,7 +1284,6 @@ export function billPaidMessage(expense: Expense, dueDate: string): LineMessage 
 export function billAlreadyPaidMessage(): LineMessage {
   return noticeMessage({
     tone: "success",
-    icon: "✅",
     title: "บิลงวดนี้บันทึกว่าจ่ายแล้ว",
     body: [flexNote("ระบบไม่ได้บันทึกซ้ำ")],
   });
@@ -1310,7 +1292,6 @@ export function billAlreadyPaidMessage(): LineMessage {
 export function billNotFoundMessage(): LineMessage {
   return noticeMessage({
     tone: "warning",
-    icon: "🔍",
     title: "ไม่พบบิลนี้",
     body: [flexNote("อาจถูกลบไปแล้ว")],
     buttons: [{ type: "message", label: "ดูบิลล่าสุด", text: "/bills" }],
@@ -1336,7 +1317,7 @@ export function budgetWarningMessage(input: {
     altText: `งบประมาณหมวด ${input.category}: ใช้ไป ${percentUsed}%`,
     contents: {
       type: "bubble",
-      header: flexHeader(barColor, input.over ? "🚨 เกินงบประมาณ" : "⚠️ งบใกล้เต็ม", `หมวด ${input.category}`),
+      header: flexHeader(barColor, input.over ? "เกินงบประมาณ" : "งบใกล้เต็ม", `หมวด ${input.category}`),
       body: {
         type: "box",
         layout: "vertical",
@@ -1367,7 +1348,7 @@ export function pendingReminderMessage(
     altText: `มีสลิปรอตรวจสอบ ${pendingCount} รายการ`,
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.amber, "⏰ มีสลิปที่รอตรวจสอบ"),
+      header: flexHeader(FLEX.amber, "มีสลิปที่รอตรวจสอบ"),
       body: {
         type: "box",
         layout: "vertical",
