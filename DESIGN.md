@@ -1,7 +1,11 @@
 # vaultessed design
 
-The visual language is the **Workspace Design System** (`workspace-design-system`, published as
+The visual language is the **Workspace Design System** (`workspace-design-system`, packages named
 `@pongpakbn/*`). This repo does not define its own tokens or primitives any more.
+
+The packages are vendored: `vendor/*.tgz` (about 170 KB) are installed as `file:` dependencies, so there is
+no registry or token to manage. To update, run `npm run vendor:ds -- <path to workspace-design-system>`
+and commit the new tarballs.
 
 - **Tokens**: `@pongpakbn/tokens` (base, brand `mono`, Thai locale) imported in `src/app/globals.css`.
   `<html>` carries `data-brand="mono"` and `data-theme="light|dark"`; `ThemeProvider` keeps it in step with
