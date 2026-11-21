@@ -48,9 +48,32 @@ async function rpc(name: string, args: Record<string, unknown>) {
   }
   return data;
 }
+type AccountRow = { id: string; name: string; opening_balance?: number | string | null; opening_balance_date?: string | null };
+
+/** Postgres "undefined column" / PostgREST "column not found": the database predates a migration. */
+export const isMissingColumn = (error: unknown) => {
+  const e = error as { code?: string; message?: string } | null;
+  return e?.code === "42703" || e?.code === "PGRST204" || /column .* does not exist/i.test(e?.message ?? "");
+};
+
 export async function getFinancialAccounts(): Promise<FinancialAccount[]> {
   const { supabase } = await context();
-  return readAllRows<FinancialAccount>((from, to) => supabase.from("financial_accounts").select("id,name").order("id", { ascending: true }).range(from, to));
+  const read = (columns: string) => readAllRows<AccountRow>((from, to) => supabase.from("financial_accounts").select(columns).order("id", { ascending: true }).range(from, to));
+  // Opening balances arrive with migration 037. Before it runs, keep listing accounts without them.
+  const rows = await read("id,name,opening_balance,opening_balance_date").catch(error => {
+    if (isMissingColumn(error)) return read("id,name");
+    throw error;
+  });
+  return rows.map(r => ({ id: r.id, name: r.name, openingBalance: r.opening_balance == null ? null : Number(r.opening_balance), openingBalanceDate: r.opening_balance_date ?? null }));
+}
+
+/** Set (or clear, with null) an account's balance as of the end of `date`. Needs migration 037. */
+export async function setAccountOpeningBalance(id: string, balance: number | null, date: string | null): Promise<void> {
+  if (balance !== null && (!Number.isFinite(balance) || Math.abs(balance) > 10_000_000 || Math.round(balance * 100) !== balance * 100)) throw new Error("ยอดเงินต้องอยู่ระหว่าง −10,000,000 ถึง 10,000,000 บาท และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
+  if (balance !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) throw new Error("กรุณาเลือกวันที่ของยอดเงิน");
+  const { supabase } = await context();
+  const { error } = await supabase.from("financial_accounts").update({ opening_balance: balance, opening_balance_date: balance === null ? null : date }).eq("id", id);
+  if (error) throw new Error(isMissingColumn(error) ? "ยังตั้งยอดเงินต่อบัญชีไม่ได้ ต้องติดตั้ง migration 037 ก่อน" : "บันทึกยอดเงินของบัญชีไม่สำเร็จ กรุณาลองใหม่");
 }
 export async function createFinancialAccount(name: string): Promise<void> {
   if (!name.trim() || name.trim().length > 60) throw new Error("ชื่อบัญชีต้องยาว 1–60 ตัวอักษร");

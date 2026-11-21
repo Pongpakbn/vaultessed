@@ -54,3 +54,23 @@ export function accountActivity(
   const unassigned = monthExpenses.filter(row => !row.analysis?.accountId).length + monthIncomes.filter(row => !row.analysis?.accountId).length;
   return { rows, unassigned };
 }
+
+/**
+ * Current balance of one account: its opening balance (end of openingBalanceDate) plus tagged incomes,
+ * minus tagged confirmed expenses, plus transfers in and minus transfers out, all dated after that day.
+ * Null when the account has no opening balance (it would only be a guess).
+ */
+export function accountBalance(
+  account: FinancialAccount,
+  expenses: Expense[],
+  incomes: Income[],
+  transfers: AccountTransfer[],
+): number | null {
+  if (account.openingBalance == null || !account.openingBalanceDate) return null;
+  const since = account.openingBalanceDate;
+  const out = expenses.filter(row => row.status === "confirmed" && !isInternalTransfer(row) && row.analysis?.accountId === account.id && row.expenseDate > since);
+  const into = incomes.filter(row => !isInternalTransfer(row) && row.analysis?.accountId === account.id && row.incomeDate > since);
+  const tIn = transfers.filter(row => row.toAccountId === account.id && row.date > since);
+  const tOut = transfers.filter(row => row.fromAccountId === account.id && row.date > since);
+  return sum([account.openingBalance, ...into.map(r => r.amount), ...out.map(r => -r.amount), ...tIn.map(r => r.amount), ...tOut.map(r => -r.amount)]);
+}

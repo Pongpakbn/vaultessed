@@ -1,4 +1,4 @@
-import { CalendarClockIcon, CardsIcon, HomeIcon, ListIcon, MoreHorizontalIcon, SettingsIcon, SignalIcon, TagsIcon, UploadIcon, type IconProps } from "@pongpakbn/icons";
+import { CalendarClockIcon, CardsIcon, FlagIcon, HomeIcon, ListIcon, MoreHorizontalIcon, SettingsIcon, SignalIcon, TagsIcon, UploadIcon, type IconProps } from "@pongpakbn/icons";
 import { TrendingUpIcon } from "@/components/shared/app-icons";
 import type { ComponentType } from "react";
 
@@ -24,6 +24,7 @@ export const NAV_ITEMS: NavItem[] = [
 
 /** Desktop sidebar, "plan and data" group; also listed on the mobile More page. */
 export const SECONDARY_NAV_ITEMS: NavItem[] = [
+  { href: "/goals", label: "เป้าหมายออม", icon: FlagIcon, description: "ยอดที่อยากเก็บ และเดือนละเท่าไร" },
   { href: "/statements", label: "นำเข้า Statement", icon: UploadIcon, description: "อ่าน PDF จาก SCB EASY" },
   { href: "/accounts", label: "บัญชีและเงินโอน", icon: CardsIcon, description: "เงินโอนระหว่างบัญชีตัวเอง" },
 ];
@@ -48,7 +49,7 @@ export const MOBILE_TABS: NavItem[] = [
 const RECORD_ROUTES = ["/expenses", "/incomes"];
 // /balance-review checks rows against the balance set in ตั้งค่า > ข้อมูลการเงิน, so it belongs to settings.
 const SETTINGS_ROUTES = ["/settings", "/balance-review"];
-const MORE_ROUTES = ["/more", "/budgets", "/reports", "/balance-review", "/statements", "/accounts", "/settings"];
+const MORE_ROUTES = ["/more", "/budgets", "/reports", "/goals", "/balance-review", "/statements", "/accounts", "/settings"];
 
 const under = (pathname: string, route: string) => pathname === route || pathname.startsWith(`${route}/`);
 

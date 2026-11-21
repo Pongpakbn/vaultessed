@@ -13,7 +13,22 @@ export type TransactionAnalysis = {
   balanceTreatment: "auto" | "included" | "after";
   balanceAnchor: string | null;
 };
-export type FinancialAccount = { id: string; name: string };
+export type FinancialAccount = {
+  id: string;
+  name: string;
+  /** Balance at the end of openingBalanceDate (migration 037). Null when not set or before 037. */
+  openingBalance?: number | null;
+  openingBalanceDate?: string | null;
+};
+export type SavingsGoal = {
+  id: string;
+  name: string;
+  targetAmount: number;
+  /** Money already put aside, kept by the user. May exceed the target. */
+  savedAmount: number;
+  targetDate: string | null;
+  isArchived: boolean;
+};
 export type AccountTransfer = { id: string; fromAccountId: string; toAccountId: string; amount: number; date: string; expenseId: string | null; incomeId: string | null };
 
 export type ExpenseSource =

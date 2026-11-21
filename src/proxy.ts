@@ -31,6 +31,7 @@ const PROTECTED_PREFIXES = [
   "/accounts",
   "/balance-review",
   "/plans",
+  "/goals",
   "/reports",
   "/more",
 ];
