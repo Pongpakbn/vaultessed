@@ -1,5 +1,7 @@
 "use client"
 
+import { useLayoutEffect, useRef, useState } from "react"
+
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 
 /** Radix selects cannot hold "" as an item value, so the empty choice is stored as this. */
@@ -40,11 +42,26 @@ export function FieldSelect({
   "aria-label": ariaLabel,
 }: FieldSelectProps) {
   const current = value === "" ? (emptyLabel !== undefined ? EMPTY : undefined) : value
+
+  // A native <select> greys out inside <fieldset disabled>, but the design-system Select does not
+  // read the fieldset, so it looked usable while locked. Check the nearest disabled fieldset after
+  // each render (its `disabled` is state of an ancestor) and pass it on as the Select's own `disabled`.
+  const marker = useRef<HTMLSpanElement>(null)
+  const [lockedByFieldset, setLockedByFieldset] = useState(false)
+  // No dependency list on purpose, and the update is a no-op unless the value changed, so it cannot loop.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => {
+    const locked = !!marker.current?.parentElement?.closest("fieldset:disabled")
+    setLockedByFieldset((previous) => (previous === locked ? previous : locked))
+  })
+
   return (
+    <>
+    <span ref={marker} hidden aria-hidden="true" />
     <Select
       value={current ?? ""}
       onValueChange={(next) => onValueChange(next === EMPTY ? "" : next)}
-      disabled={disabled}
+      disabled={disabled || lockedByFieldset}
       required={required}
     >
       <SelectTrigger id={id} className={className} aria-label={ariaLabel}>
@@ -59,5 +76,6 @@ export function FieldSelect({
         ))}
       </SelectContent>
     </Select>
+    </>
   )
 }
