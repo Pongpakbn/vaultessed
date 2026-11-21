@@ -11,6 +11,7 @@
 // both in the UI and by the DB's UNIQUE constraint (error 23505).
 
 import { PlusIcon, TagsIcon } from "@pongpakbn/icons";
+import { UsageMeter } from "@pongpakbn/ui";
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
@@ -46,8 +47,7 @@ import {
   updateBudget,
 } from "@/lib/data/budgets";
 import { CATEGORIES } from "@/lib/constants";
-import { getBudgetStatus, recentMonthOptions } from "@/lib/finance-calc";
-import { BudgetProgress } from "@/components/budgets/budget-progress";
+import { recentMonthOptions } from "@/lib/finance-calc";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
@@ -265,7 +265,7 @@ export function BudgetsContent() {
                 {totalLimit - totalUsed < 0 ? `เกินงบรวม ${formatCurrency(totalUsed - totalLimit)}` : `คงเหลือ ${formatCurrency(totalLimit - totalUsed)}`}
               </p>
             </div>
-            <div className="mt-4"><BudgetProgress percent={totalPercent} status={getBudgetStatus(totalPercent)} /></div>
+            <div className="mt-4"><UsageMeter label={totalPercent < 0 ? "เงินคืนสุทธิ" : "ใช้ไปแล้ว"} value={totalPercent} max={100} /></div>
             <p className="mt-3 text-xs text-text-secondary">ครอบคลุมเฉพาะหมวดที่ตั้งงบ ไม่ใช่เงินคงเหลือในบัญชี และหักเงินคืนที่ได้รับในเดือนนี้แล้ว</p>
           </section>
 

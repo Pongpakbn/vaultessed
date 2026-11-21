@@ -1,5 +1,6 @@
 "use client";
 import { expenseCategory } from "@/lib/transaction-analysis";
+import { SignedAmount } from "@pongpakbn/ui";
 import { canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
 
@@ -16,7 +17,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { SignedAmount } from "@/components/shared/signed-amount";
 import {
   formatCategory,
   formatDate,
@@ -80,7 +80,7 @@ export function ExpenseTable({
                       expense.status === "cancelled" && "line-through"
                     )}
                   >
-                    <SignedAmount sign="−" amount={expense.amount} />
+                    <SignedAmount sign="-" amount={expense.amount} />
                   </span>
                 </TableCell>
                 <TableCell>
@@ -123,7 +123,7 @@ export function ExpenseTable({
                   expense.status === "cancelled" && "line-through"
                 )}
               >
-                <SignedAmount sign="−" amount={expense.amount} />
+                <SignedAmount sign="-" amount={expense.amount} />
               </span>
             </div>
 

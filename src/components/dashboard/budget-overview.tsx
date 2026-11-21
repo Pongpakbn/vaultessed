@@ -1,9 +1,8 @@
 import { TagsIcon } from "@pongpakbn/icons";
+import { SectionCard, SectionCardLink, UsageMeter } from "@pongpakbn/ui";
 import Link from "next/link";
 
-import { BudgetProgress } from "@/components/budgets/budget-progress";
 import { EmptyState } from "@/components/shared/empty-state";
-import { SectionCard, SectionLink } from "@/components/shared/section-card";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { getBudgetStatus } from "@/lib/finance-calc";
@@ -17,7 +16,7 @@ import type { BudgetSummary } from "@/types/finance";
 export function BudgetOverview({ summaries, limit = 3 }: { summaries: BudgetSummary[]; limit?: number }) {
   if (!summaries.length) {
     return (
-      <SectionCard title="งบเดือนนี้" titleId="budget-overview-title">
+      <SectionCard title="งบเดือนนี้">
         <EmptyState
           size="sm"
           icon={<TagsIcon className="size-6" />}
@@ -34,9 +33,9 @@ export function BudgetOverview({ summaries, limit = 3 }: { summaries: BudgetSumm
   return (
     <SectionCard
       title="งบเดือนนี้"
-      titleId="budget-overview-title"
+     
       description={`ใช้ไป ${formatCurrency(totalSpent)} จาก ${formatCurrency(totalBudget)}`}
-      action={<SectionLink href="/budgets" />}
+      action={<SectionCardLink as={Link} href="/budgets" />}
     >
       <ul className="space-y-4">
         {top.map(row => {
@@ -47,7 +46,7 @@ export function BudgetOverview({ summaries, limit = 3 }: { summaries: BudgetSumm
                 <span className="text-sm font-medium">{row.category}</span>
                 {status !== "ok" ? <StatusBadge tone={row.percentageUsed > 100 ? "danger" : "warning"}>{row.percentageUsed > 100 ? "เกินงบ" : "ใกล้หมด"}</StatusBadge> : null}
               </div>
-              <BudgetProgress percent={row.percentageUsed} status={status} />
+              <UsageMeter label={(row.percentageUsed) < 0 ? "เงินคืนสุทธิ" : "ใช้ไปแล้ว"} value={row.percentageUsed} max={100} />
               <p className="text-xs tabular-nums text-text-secondary">
                 {row.remainingAmount < 0 ? "เกินวงเงิน" : "เหลือ"} {formatCurrency(Math.abs(row.remainingAmount))} จาก {formatCurrency(row.budgetAmount)}
               </p>

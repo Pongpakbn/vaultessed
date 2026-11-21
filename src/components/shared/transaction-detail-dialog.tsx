@@ -1,12 +1,12 @@
 "use client";
 
 import { EditIcon, SettingsIcon, TrashIcon } from "@pongpakbn/icons";
+import { SignedAmount } from "@pongpakbn/ui";
 import { useRef } from "react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
-import { SignedAmount } from "@/components/shared/signed-amount";
 import { StatementOriginDetails } from "@/components/shared/statement-origin-details";
 import { formatCategory, formatDate, formatSourceLabel } from "@/lib/format";
 import { isStatementRecord } from "@/lib/statement-record";
@@ -42,7 +42,7 @@ export function TransactionDetails({ row, onEdit, onAnalyze, onDelete }: {
   return <div className="space-y-5">
     <div className="rounded-container-sm border bg-background-subtle/30 p-4">
       <div className="mb-2 flex flex-wrap items-center gap-2"><span className="text-xs text-text-secondary">{expense ? "เงินออก" : "เงินเข้า"}</span>{expense && <ExpenseStatusBadge status={row.status} />}</div>
-      <p className={`text-heading-lg tabular-nums ${expense ? "text-feedback-danger-foreground" : "text-feedback-success-foreground"}`}><SignedAmount sign={expense ? "−" : "+"} amount={row.amount} /></p>
+      <p className={`text-heading-lg tabular-nums ${expense ? "text-feedback-danger-foreground" : "text-feedback-success-foreground"}`}><SignedAmount sign={expense ? "-" : "+"} amount={row.amount} /></p>
       <p className="mt-2 break-words font-medium">{expense ? row.merchantName || row.statementOrigin?.description || "ไม่ระบุผู้รับเงิน" : row.incomeType}</p>
       <AnalysisBadges analysis={row.analysis} />
     </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { SignedAmount, ActionMenu } from "@pongpakbn/ui";
 import { InfoIcon } from "@pongpakbn/icons";
 import Link from "next/link";
 import { SegmentedControl } from "@/components/shared/segmented-control";
@@ -14,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
-import { SignedAmount } from "@/components/shared/signed-amount";
 import { createFinancialAccount, getFinancialAccounts, getAccountTransfers, recordAccountTransfer, removeAccountTransfer, setAccountOpeningBalance } from "@/lib/data/transaction-analysis";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -24,7 +24,6 @@ import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { todayInBangkok } from "@/lib/dates";
 import { accountActivity, accountBalance } from "@/lib/account-activity";
 import { OpeningBalanceDialog } from "@/components/accounts/opening-balance-dialog";
-import { RowMenu } from "@/components/shared/row-menu";
 import { notify } from "@/lib/notify";
 import { getDemoLedger } from "@/lib/demo-ledger";
 import { addDemoAccount, addDemoTransfer, getDemoAccounts, getDemoTransfers, removeDemoTransfer, setDemoOpeningBalance } from "@/lib/demo-accounts";
@@ -148,9 +147,9 @@ function AccountRow({ account, balance, activity, onSetBalance, onClearBalance }
     </span>
     <span className="shrink-0 text-right">
       {balance !== null ? <><span className="block font-semibold tabular-nums">{balance < 0 ? "−" : ""}{formatCurrency(Math.abs(balance))}</span><span className="block text-xs text-text-secondary">ยอดคงเหลือ</span></>
-        : activity ? <><SignedAmount amount={Math.abs(activity.net)} sign={activity.net < 0 ? "−" : activity.net > 0 ? "+" : ""} /><span className="block text-xs text-text-secondary">{activity.entries} รายการเดือนนี้</span></> : null}
+        : activity ? <><SignedAmount amount={Math.abs(activity.net)} sign={activity.net < 0 ? "-" : activity.net > 0 ? "+" : "none"} /><span className="block text-xs text-text-secondary">{activity.entries} รายการเดือนนี้</span></> : null}
     </span>
-    <RowMenu label={`ตัวเลือกของบัญชี ${account.name}`} items={[
+    <ActionMenu label={`ตัวเลือกของบัญชี ${account.name}`} items={[
       { label: hasOpening ? "แก้ยอดตั้งต้น" : "ตั้งยอดตั้งต้น", onSelect: onSetBalance },
       ...(hasOpening ? [{ label: "ล้างยอดตั้งต้น", destructive: true, onSelect: onClearBalance }] : []),
     ]} />

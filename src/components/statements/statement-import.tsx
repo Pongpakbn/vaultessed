@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon, LockIcon, UploadIcon } from "@pongpakbn/icons";
+import { SignedAmount, FileDropzone } from "@pongpakbn/ui";
 import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -11,9 +12,7 @@ import { FieldSelect } from "@/components/shared/field-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
-import { FileDropzone } from "@/components/shared/file-dropzone";
 import { Label } from "@/components/ui/label";
-import { SignedAmount } from "@/components/shared/signed-amount";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { TablePagination } from "@/components/shared/table-pagination";
 import { usePagination } from "@/hooks/use-pagination";
@@ -163,7 +162,7 @@ export function StatementImport() {
               <p className="text-sm text-text-secondary">ไฟล์และรหัสผ่านใช้เปิด PDF ในเบราว์เซอร์เท่านั้น เมื่อกดบันทึก ระบบจะส่งเฉพาะรายการที่เลือกไปยังบัญชีของคุณ</p>
               <div className="space-y-1.5">
                 <Label htmlFor="statement-file">ไฟล์ PDF จาก SCB EASY</Label>
-                <FileDropzone id="statement-file" accept=".pdf,application/pdf" file={file} hint="PDF ไม่เกิน 20 MB / 100 หน้า" disabled={reading || saving} onFile={picked => {
+                <FileDropzone id="statement-file" accept=".pdf,application/pdf" file={file} hint="PDF ไม่เกิน 20 MB / 100 หน้า" disabled={reading || saving} onFileChange={picked => {
                   setFile(picked); setPassword(""); setShowPassword(false); setPasswordError(false);
                   setPreview(null); setRows([]); setError(""); setProgress(""); setConfirmed(false);
                   setPossibleDuplicates({}); setKeptDuplicates({}); setCheckedOwner(null);
@@ -220,7 +219,7 @@ export function StatementImport() {
                   <div className="flex items-start gap-3">
                     <label className="flex min-h-11 min-w-11 items-start justify-center pt-1"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายการ ${formatDate(row.date)} ${row.description}`} checked={row.selected} disabled={!canImport || saving || !!row.outcome || row.direction === "unknown"} onChange={e => selectRow(row.key, e.target.checked)} /></label>
                     <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{row.description}</p><p className="text-xs text-text-secondary">{formatDate(row.date)} · หน้า {row.page}</p></div>
-                    <p className={`shrink-0 text-sm font-bold tabular-nums ${row.direction === "income" ? "text-feedback-success-foreground" : row.direction === "expense" ? "text-feedback-danger-foreground" : "text-text-secondary"}`}><SignedAmount sign={row.direction === "income" ? "+" : row.direction === "expense" ? "−" : ""} amount={row.amount} /></p>
+                    <p className={`shrink-0 text-sm font-bold tabular-nums ${row.direction === "income" ? "text-feedback-success-foreground" : row.direction === "expense" ? "text-feedback-danger-foreground" : "text-text-secondary"}`}><SignedAmount sign={row.direction === "income" ? "+" : row.direction === "expense" ? "-" : "auto"} amount={row.amount} /></p>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <StatusBadge tone={row.direction === "income" ? "success" : row.direction === "expense" ? "danger" : "warning"}>{row.direction === "income" ? "เงินเข้า" : row.direction === "expense" ? "เงินออก" : "ยังแยกเงินเข้า–ออกไม่ได้"}</StatusBadge>
