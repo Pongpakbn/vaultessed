@@ -1,6 +1,6 @@
 "use client"
 
-import { Children, isValidElement, type ReactElement, type ReactNode } from "react"
+import { Children, isValidElement, useSyncExternalStore, type ReactElement, type ReactNode } from "react"
 import {
   Select as WdsSelect,
   SelectGroup as WdsSelectGroup,
@@ -72,6 +72,29 @@ function SelectSeparator() {
   return <WdsSelectSeparator />
 }
 
+/** Text of the SelectItem whose value is `value`, searched through groups. */
+function findItemLabel(nodes: ReactNode, value: string): string | undefined {
+  let found: string | undefined
+  Children.forEach(nodes, (child) => {
+    if (found !== undefined || !isValidElement(child)) return
+    const props = child.props as { value?: string; children?: ReactNode }
+    if (child.type === SelectItem && props.value === value) {
+      const text = Children.toArray(props.children).filter((part) => typeof part === "string" || typeof part === "number").join("")
+      found = text || undefined
+    } else if (props.children) {
+      found = findItemLabel(props.children, value)
+    }
+  })
+  return found
+}
+
+const noopSubscribe = () => () => {}
+
+/** false on the server and during hydration, true once the component has mounted in the browser. */
+function useMounted() {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false)
+}
+
 type SelectProps = {
   value?: string | null
   defaultValue?: string
@@ -102,9 +125,14 @@ function Select({ value, defaultValue, onValueChange, disabled, required, name, 
   })
 
   const invalid = triggerProps?.["aria-invalid"] === true || triggerProps?.["aria-invalid"] === "true"
+  // Radix shows the chosen item's text only after its item list mounts in the browser, so the
+  // server HTML (and the page until hydration) had an empty trigger. Until mounted, render no value
+  // and use the chosen item's label as the placeholder, so the trigger already reads correctly.
+  const mounted = useMounted()
+  const selectedLabel = !mounted && value ? findItemLabel(content, value) : undefined
   return (
     <WdsSelect
-      value={value ?? undefined}
+      value={selectedLabel !== undefined ? "" : value ?? undefined}
       defaultValue={defaultValue}
       onValueChange={(next) => onValueChange?.(next)}
       disabled={disabled || triggerProps?.disabled}
@@ -114,7 +142,7 @@ function Select({ value, defaultValue, onValueChange, disabled, required, name, 
       className={triggerProps?.className}
       aria-label={triggerProps?.["aria-label"]}
       invalid={invalid}
-      placeholder={placeholder}
+      placeholder={selectedLabel ?? placeholder}
     >
       {content}
     </WdsSelect>

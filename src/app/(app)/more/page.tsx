@@ -3,7 +3,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { MORE_ITEMS, SETTINGS_NAV_ITEM } from "@/lib/navigation";
 
 export const metadata: Metadata = { title: "เพิ่มเติม" };
@@ -45,10 +44,6 @@ export default function MorePage() {
         </span>
         <ChevronRightIcon className="size-4 text-text-secondary" aria-hidden="true" />
       </Link>
-      <div className="mt-3 flex items-center justify-between gap-4 rounded-container-md border bg-surface-card p-4">
-        <span className="font-medium">ธีม</span>
-        <ThemeToggle size="md" className="max-w-56" />
-      </div>
     </div>
   );
 }

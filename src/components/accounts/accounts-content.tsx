@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import { createFinancialAccount, getFinancialAccounts, getAccountTransfers, recordAccountTransfer, removeAccountTransfer } from "@/lib/data/transaction-analysis";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -21,6 +22,13 @@ import type { AccountTransfer, FinancialAccount } from "@/types/finance";
 import { DemoBanner } from "@/components/shared/list-page";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { todayInBangkok } from "@/lib/dates";
+import { accountActivity } from "@/lib/account-activity";
+import { getDemoLedger } from "@/lib/demo-ledger";
+import { getExpenses } from "@/lib/data/expenses";
+import { getIncomes } from "@/lib/data/incomes";
+import type { Expense, Income } from "@/types/finance";
+
+const thisMonth = () => `${todayInBangkok().slice(0, 7)}-01` as `${number}-${number}-01`;
 
 // Sample mode (no Supabase): in-memory accounts and transfers so the page shows what it does instead
 // of an empty screen. Kept at module level like the demo ledger: survives client navigation, resets on reload.
@@ -33,6 +41,7 @@ let demoTransfers: AccountTransfer[] = [
   { id: "trf-demo-1", fromAccountId: "acc-demo-2", toAccountId: "acc-demo-1", amount: 10_000, date: todayInBangkok().slice(0, 8) + "01", expenseId: null, incomeId: null },
 ];
 const demoApi = {
+  getMonthRows: async (): Promise<{ expenses: Expense[]; incomes: Income[] }> => ({ expenses: getDemoLedger().expenses, incomes: getDemoLedger().incomes }),
   getFinancialAccounts: async () => demoAccounts,
   getAccountTransfers: async () => demoTransfers,
   createFinancialAccount: async (name: string) => { demoAccounts = [...demoAccounts, { id: `acc-demo-${crypto.randomUUID().slice(0, 8)}`, name: name.trim() }]; },
@@ -42,6 +51,7 @@ const demoApi = {
   removeAccountTransfer: async (id: string) => { demoTransfers = demoTransfers.filter(t => t.id !== id); },
 };
 const realApi = {
+  getMonthRows: async () => { const month = thisMonth(); const [expenses, incomes] = await Promise.all([getExpenses(month), getIncomes(month)]); return { expenses, incomes }; },
   getFinancialAccounts,
   getAccountTransfers,
   createFinancialAccount: (name: string) => createFinancialAccount(name),
@@ -55,6 +65,7 @@ export function AccountsContent() {
   const api = demo ? demoApi : realApi;
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [transfers, setTransfers] = useState<AccountTransfer[]>([]);
+  const [monthRows, setMonthRows] = useState<{ expenses: Expense[]; incomes: Income[] } | null>(null);
   const confirmation = useConfirmedAction();
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState(""); const [loaded, setLoaded] = useState(false);
@@ -67,6 +78,8 @@ export function AccountsContent() {
   const load = useCallback(async () => {
     const [a, t] = await Promise.all([api.getFinancialAccounts(), api.getAccountTransfers()]);
     setAccounts(a); setTransfers(t); setLoaded(true);
+    // Activity is extra: if the month's rows fail to load, the accounts and transfers still work.
+    api.getMonthRows().then(setMonthRows, () => setMonthRows(null));
   }, [api]);
   // Synchronize the signed-in account with an asynchronous database read.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -79,17 +92,19 @@ export function AccountsContent() {
       finally { lock.current = false; setBusy(false); }
     } });
   }
+  const activity = monthRows ? accountActivity(accounts, monthRows.expenses, monthRows.incomes, transfers, thisMonth()) : null;
+  const activityOf = (id: string) => activity?.rows.find(row => row.accountId === id);
   const accountName = (id: string) => accounts.find(a => a.id === id)?.name ?? "บัญชี";
   return <>
     <ActionFeedback message={feedback} />
     <PageHeader title="บัญชีและเงินโอน" description="บัญชีทั้งหมดเป็นของคุณ เงินโอนระหว่างกันจึงไม่ใช่รายรับหรือรายจ่าย" />
-    <p className="mb-5 flex gap-3 rounded-container-md bg-background-subtle p-4 text-sm text-text-secondary"><InfoIcon className="mt-0.5 size-4 shrink-0 text-text-primary" aria-hidden="true" /><span>ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี หน้านี้เก็บชื่อบัญชีและรายการโอน ยังไม่แสดงยอดคงเหลือแยกบัญชี หากรายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้นและเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></span></p>
+    <p className="mb-5 flex gap-3 rounded-container-md bg-background-subtle p-4 text-sm text-text-secondary"><InfoIcon className="mt-0.5 size-4 shrink-0 text-text-primary" aria-hidden="true" /><span>ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี ตัวเลขต่อบัญชีในหน้านี้คือเงินเข้า–ออกของเดือนนี้ ไม่ใช่ยอดคงเหลือ (ยังไม่มียอดตั้งต้นแยกบัญชี) นับเฉพาะรายการที่ระบุบัญชีไว้ หากรายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้นและเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></span></p>
     {demo ? <DemoBanner message="บัญชีและเงินโอนในหน้านี้เป็นตัวอย่าง การเปลี่ยนแปลงหายเมื่อรีเฟรช" /> : null}
     {!ready ? <p role="status">กำลังตรวจสอบบัญชี…</p> : !user && !demo ? <p>เข้าสู่ระบบและเชื่อมต่อฐานข้อมูลเพื่อจัดการบัญชี <Link href="/login?next=/accounts" className="text-text-brand underline">เข้าสู่ระบบ</Link></p> : <>
       {error && <div role="alert" className="mb-4 text-sm text-feedback-danger-foreground">{error} <Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง")); }}>ลองอีกครั้ง</Button></div>}
       {!loaded && !error && <p role="status">กำลังโหลด…</p>}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บัญชีของฉัน</h2>{accounts.length ? <ul className="divide-y rounded-container-sm border">{accounts.map(a => <li key={a.id} className="flex items-center gap-3 p-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-sm font-semibold" aria-hidden="true">{a.name.trim().charAt(0)}</span><span className="font-medium">{a.name}</span></li>)}</ul> : loaded ? <EmptyState size="sm" title="ยังไม่มีบัญชี" description="เพิ่มบัญชีแรก เช่น ธนาคาร เงินสด หรือบัตร แล้วใช้บันทึกเงินโอนระหว่างกันได้" /> : null}
+        <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บัญชีของฉัน</h2>{activity && activity.unassigned > 0 ? <p className="text-xs text-text-secondary">เดือนนี้มี {activity.unassigned} รายการที่ยังไม่ระบุบัญชี ระบุได้ที่ปุ่มจัดหมวด/เชื่อมในรายละเอียดรายการ</p> : null}{accounts.length ? <ul className="divide-y rounded-container-sm border">{accounts.map(a => <li key={a.id} className="flex items-center gap-3 p-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-sm font-semibold" aria-hidden="true">{a.name.trim().charAt(0)}</span><span className="min-w-0 flex-1"><span className="block font-medium">{a.name}</span>{activityOf(a.id) ? <span className="block text-xs tabular-nums text-text-secondary">เดือนนี้ เข้า {formatCurrency(activityOf(a.id)!.moneyIn + activityOf(a.id)!.transferIn)} · ออก {formatCurrency(activityOf(a.id)!.moneyOut + activityOf(a.id)!.transferOut)}</span> : null}</span>{activityOf(a.id) ? <span className="shrink-0 text-right"><SignedAmount amount={Math.abs(activityOf(a.id)!.net)} sign={activityOf(a.id)!.net < 0 ? "−" : activityOf(a.id)!.net > 0 ? "+" : ""} /><span className="block text-xs text-text-secondary">{activityOf(a.id)!.entries} รายการ</span></span> : null}</li>)}</ul> : loaded ? <EmptyState size="sm" title="ยังไม่มีบัญชี" description="เพิ่มบัญชีแรก เช่น ธนาคาร เงินสด หรือบัตร แล้วใช้บันทึกเงินโอนระหว่างกันได้" /> : null}
           <form onSubmit={e => { e.preventDefault(); void run("เพิ่มบัญชี", async () => { await api.createFinancialAccount(name); setName(""); }); }} className="flex flex-wrap gap-2"><Input aria-label="ชื่อบัญชีใหม่" placeholder="เช่น SCB ออมทรัพย์ หรือเงินสด" required maxLength={60} value={name} onChange={e => setName(e.target.value)} disabled={!loaded || busy} /><Button type="submit" disabled={!loaded || busy}>เพิ่มบัญชี</Button></form>
         </CardContent></Card>
         <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บันทึกเงินโอนระหว่างบัญชี</h2><p className="text-xs text-text-secondary">เก็บประวัติการโอน โดยไม่สร้างรายรับ–รายจ่ายเพิ่ม ภายหลังเชื่อมรายการจาก Statement เข้าประวัตินี้ได้</p>

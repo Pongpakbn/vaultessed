@@ -1,4 +1,4 @@
-import { CalendarClockIcon, CardsIcon, FlagIcon, HomeIcon, ListIcon, MoreHorizontalIcon, SettingsIcon, SignalIcon, TagsIcon, UploadIcon, type IconProps } from "@pongpakbn/icons";
+import { CalendarClockIcon, CardsIcon, HomeIcon, ListIcon, MoreHorizontalIcon, SettingsIcon, SignalIcon, TagsIcon, UploadIcon, type IconProps } from "@pongpakbn/icons";
 import { TrendingUpIcon } from "@/components/shared/app-icons";
 import type { ComponentType } from "react";
 
@@ -24,7 +24,6 @@ export const NAV_ITEMS: NavItem[] = [
 
 /** Desktop sidebar, "plan and data" group; also listed on the mobile More page. */
 export const SECONDARY_NAV_ITEMS: NavItem[] = [
-  { href: "/plans", label: "แผนการเงิน", icon: FlagIcon, description: "เป้าหมายออมและงวดผ่อน" },
   { href: "/statements", label: "นำเข้า Statement", icon: UploadIcon, description: "อ่าน PDF จาก SCB EASY" },
   { href: "/accounts", label: "บัญชีและเงินโอน", icon: CardsIcon, description: "เงินโอนระหว่างบัญชีตัวเอง" },
 ];
@@ -47,8 +46,9 @@ export const MOBILE_TABS: NavItem[] = [
 ];
 
 const RECORD_ROUTES = ["/expenses", "/incomes"];
-const PLAN_ROUTES = ["/plans", "/balance-review"];
-const MORE_ROUTES = ["/more", "/budgets", "/reports", "/plans", "/balance-review", "/statements", "/accounts", "/settings"];
+// /balance-review checks rows against the balance set in ตั้งค่า > ข้อมูลการเงิน, so it belongs to settings.
+const SETTINGS_ROUTES = ["/settings", "/balance-review"];
+const MORE_ROUTES = ["/more", "/budgets", "/reports", "/balance-review", "/statements", "/accounts", "/settings"];
 
 const under = (pathname: string, route: string) => pathname === route || pathname.startsWith(`${route}/`);
 
@@ -56,7 +56,7 @@ const under = (pathname: string, route: string) => pathname === route || pathnam
 export function isActivePath(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
   if (href === "/expenses") return RECORD_ROUTES.some(route => under(pathname, route));
-  if (href === "/plans") return PLAN_ROUTES.some(route => under(pathname, route));
+  if (href === "/settings") return SETTINGS_ROUTES.some(route => under(pathname, route));
   if (href === "/more") return MORE_ROUTES.some(route => under(pathname, route));
   return under(pathname, href);
 }

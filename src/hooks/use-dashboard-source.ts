@@ -82,6 +82,7 @@ function mockDashboardData(monthStart: string, expenses: Expense[] = mockExpense
     ...summarizeMonth(expenses, incomes, monthStart),
     pendingExpenses: newest.filter((e) => e.status === "pending"),
     upcomingBills: upcomingBills(mockRecurringBills, now, 4),
+    bills: mockRecurringBills,
     budgetSummary: demoBudgetSummaries(monthStart),
     expenses,
     incomes,

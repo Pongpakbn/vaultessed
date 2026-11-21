@@ -95,7 +95,7 @@ export function ExpenseFilters({
             <SelectItem value="all">ทุกหมวดหมู่</SelectItem>
             {CATEGORIES.map((c) => (
               <SelectItem key={c} value={c}>
-                {c}
+                {c === "อื่น ๆ" ? "อื่น ๆ (ยังไม่จัดหมวด)" : c}
               </SelectItem>
             ))}
           </SelectContent>
