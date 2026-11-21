@@ -89,7 +89,8 @@ try {
   await page.waitForSelector(`li[data-sonner-toast]:has-text('บันทึกจ่าย "${TAG} overdue" แล้ว')`, { timeout: 15_000 });
   assert(!(await row(`${TAG} overdue`).innerText()).includes("เลยกำหนด"), "paying the overdue occurrence clears the overdue label");
 
-  await row(`${TAG} overdue`).locator("button:has-text('ประวัติ')").click();
+  await row(`${TAG} overdue`).locator("button[aria-label^='ตัวเลือกของบิล']").click();
+  await page.getByRole("menuitem", { name: "ประวัติการจ่าย" }).click();
   await page.waitForSelector("div[role=dialog] li", { timeout: 15_000 });
   const history = await page.locator("div[role=dialog]").innerText();
   assert(history.includes("฿250.00") && history.includes("เว็บ"), `history lists the payment (${history.replace(/\s+/g, " ").slice(0, 160)})`);

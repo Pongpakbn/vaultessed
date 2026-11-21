@@ -1,7 +1,6 @@
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
 import { Sidebar } from "@/components/layout/sidebar";
 import { FinanceProvider } from "@/components/providers/finance-provider";
-import { SectionNavigation } from "@/components/layout/section-navigation";
 import { AccountEntryDrafts } from "@/components/providers/entry-drafts-provider";
 
 /**
@@ -23,7 +22,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <MobileNavigation />
           <main id="main-content" tabIndex={-1} className="outline-none lg:pl-60">
             <div className="mx-auto w-full max-w-page px-4 pt-6 pb-24 md:px-6 lg:px-8 lg:pt-8 lg:pb-12">
-              <SectionNavigation />
               {children}
             </div>
           </main>

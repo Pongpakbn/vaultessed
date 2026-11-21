@@ -8,12 +8,11 @@
 // — real and mock are never silently blended.
 
 import { AlertTriangleIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { EmptyState } from "@/components/shared/empty-state";
 
-import { RecentExpenses } from "@/components/dashboard/recent-expenses";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
 import { PageHeader } from "@/components/layout/page-header";
 import {
@@ -31,6 +30,7 @@ import {
 } from "@/components/ui/select";
 import { PageSkeleton, WidgetSkeleton } from "@/components/skeletons/page-skeleton";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { DemoBanner } from "@/components/shared/list-page";
 import {
   cashFlowSeries,
   dailyExpenseSeries,
@@ -38,7 +38,6 @@ import {
   monthKeyOf,
   reportDateForMonth,
   monthOpeningBalance,
-  recentExpensesInMonth,
   recentMonthOptions,
 } from "@/lib/finance-calc";
 import { formatMonthLabel } from "@/lib/format";
@@ -118,8 +117,6 @@ export default function DashboardPage() {
     switchToMock,
     switchToReal,
   } = useDashboardSource();
-  /** Bill occurrence awaiting the "paid" confirmation dialog. */
-  const [showDetailedReports, setShowDetailedReports] = useState(false);
   const now = useMemo(() => new Date(), []);
   const months = useMemo(() => recentMonthOptions(), []);
 
@@ -127,12 +124,8 @@ export default function DashboardPage() {
   const isDemoMode = mode === "mock";
   // Demo fallback for one source can only happen in development; the
   // tag marks whichever number then comes from mock data.
-  const mockTag = isDemoMode && CAN_FALLBACK_TO_DASHBOARD_MOCK;
-
-  const recentExpenses = useMemo(
-    () => recentExpensesInMonth(data?.expenses ?? [], monthStart),
-    [data?.expenses, monthStart]
-  );
+  // The page-level DemoBanner already says the whole page is sample data; no per-card badge.
+  const mockTag = false;
 
   // Historical reports include the whole month; current reports stop today.
   const isCurrentMonth = monthStart.slice(0, 7) === monthKeyOf(now);
@@ -203,17 +196,10 @@ export default function DashboardPage() {
 
       {/* Data-source banner — always visible, never silent */}
       {isDemoMode ? (
-        <div className="mb-4 flex flex-col gap-2 rounded-container-sm border border-feedback-warning-border/40 bg-feedback-warning-solid/10 px-4 py-3 text-sm text-feedback-warning-foreground sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            <span className="font-medium">ตัวอย่างข้อมูล (Demo)</span> — ทั้งหน้า
-            รายงานแสดงข้อมูลสมมุติ ไม่ได้เชื่อมต่อฐานข้อมูลจริง
-          </p>
-          {isSupabaseConfigured ? (
-            <Button variant="outline" size="sm" onClick={switchToReal}>
-              เชื่อมต่อฐานข้อมูลจริง
-            </Button>
-          ) : null}
-        </div>
+        <DemoBanner
+          message="ทั้งหน้ารายงานแสดงข้อมูลสมมุติ ไม่ได้เชื่อมต่อฐานข้อมูลจริง"
+          onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
+        />
       ) : (
         <p className="mb-4 text-xs text-text-secondary">
           ยอดรายจ่ายนับเฉพาะรายการที่ยืนยันแล้ว{lastLoadedAt ? ` · โหลดล่าสุด ${lastLoadedAt.toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}` : ""}
@@ -245,7 +231,7 @@ export default function DashboardPage() {
       {status !== "error" ? (
         <div className="space-y-6">
 
-          <h2 className="text-heading-sm">รายงานเดือน{monthLabel}</h2>
+          <h2 className="text-heading-sm">รายงานเดือน {monthLabel}</h2>
           <SummaryCards
             monthIncome={data?.monthlyIncome ?? 0}
             monthExpense={data?.monthlyExpense ?? 0}
@@ -258,7 +244,6 @@ export default function DashboardPage() {
             mock={mockTag}
             loading={loading}
           />
-          {loading ? <WidgetSkeleton /> : <RecentExpenses expenses={recentExpenses} />}
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
             {/* Row 2 — monthly comparison + category share */}
@@ -295,11 +280,8 @@ export default function DashboardPage() {
             )}
 
           </div>
-          <section className="space-y-4" aria-label="รายงานเพิ่มเติม">
-            <Button variant="outline" aria-expanded={showDetailedReports} aria-controls="detailed-reports" onClick={() => setShowDetailedReports(value => !value)}>
-              {showDetailedReports ? "ซ่อนรายงานเพิ่มเติม" : "ดูรายงานเพิ่มเติม"}
-            </Button>
-            {showDetailedReports ? <div id="detailed-reports" className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
+          {/* The page exists to show reports: every chart is visible, none behind a toggle. */}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
             {/* Daily trend (selected month), full width */}
             {loading ? (
               <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
@@ -357,8 +339,7 @@ export default function DashboardPage() {
                 className="md:col-span-2 lg:col-span-12"
               />
             )}
-            </div> : null}
-          </section>
+          </div>
         </div>
       ) : null}
     </>

@@ -117,7 +117,7 @@ export function BudgetForm({
         <DialogHeader>
           <DialogTitle>{budget ? "แก้ไขงบประมาณ" : "เพิ่มงบประมาณ"}</DialogTitle>
           <DialogDescription>
-            งบของเดือน{formatMonthLabel(monthStart.slice(0, 7))} · กำหนดวงเงินของแต่ละหมวดหมู่
+            งบของเดือน {formatMonthLabel(monthStart.slice(0, 7))} · กำหนดวงเงินของแต่ละหมวดหมู่
           </DialogDescription>
         </DialogHeader>
 

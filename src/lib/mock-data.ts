@@ -4,6 +4,7 @@
 // is the single source of truth — real data replaces all of this on
 // load, and an empty database shows the app's empty states.
 
+import { todayInBangkok } from "@/lib/dates";
 import type {
   Budget,
   Expense,
@@ -20,7 +21,7 @@ export const mockProfile: Profile = {
   username: null,
 };
 
-export const mockExpenses: Expense[] = [
+const baseExpenses: Expense[] = [
   {
     id: "exp-001",
     userId: MOCK_USER_ID,
@@ -166,7 +167,7 @@ export const mockExpenses: Expense[] = [
   },
 ];
 
-export const mockIncomes: Income[] = [
+const baseIncomes: Income[] = [
   {
     id: "inc-001",
     userId: MOCK_USER_ID,
@@ -174,7 +175,7 @@ export const mockIncomes: Income[] = [
     incomeDate: "2026-09-01",
     incomeType: "เงินเดือน",
     source: "บริษัทสมมุติ จำกัด",
-    note: "เงินเดือนเดือนกันยายน",
+    note: "เงินเดือนประจำเดือน",
     createdAt: "2026-09-01T10:00:00",
   },
   {
@@ -257,7 +258,7 @@ export const mockRecurringBills: RecurringBill[] = [
   },
 ];
 
-export const mockBudgets: Budget[] = [
+const baseBudgets: Budget[] = [
   {
     id: "budget-001",
     userId: MOCK_USER_ID,
@@ -301,3 +302,44 @@ export const mockBudgets: Budget[] = [
     amount: 1_500,
   },
 ];
+
+// The rows above were written for September 2026 (the "anchor" month). Shift them so that month
+// lands on the current Bangkok month, or the demo dashboard, budgets and reports show ฿0 for
+// "this month" as soon as the calendar moves on. Days are clamped to today and to the month length,
+// so no demo row is dated in the future.
+const ANCHOR_YEAR = 2026;
+const ANCHOR_MONTH = 9;
+
+function shiftDemoDate(iso: string, today: string = todayInBangkok()): string {
+  const [ty, tm, td] = today.split("-").map(Number);
+  const offset = (ty - ANCHOR_YEAR) * 12 + (tm - ANCHOR_MONTH);
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  const total = y * 12 + (m - 1) + offset;
+  const year = Math.floor(total / 12);
+  const month = (total % 12) + 1;
+  const monthLength = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const isCurrentMonth = year === ty && month === tm;
+  const day = Math.min(d, monthLength, isCurrentMonth ? td : monthLength);
+  const date = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+  return date + iso.slice(10);
+}
+
+/** Exported for tests: shift any anchor-month ISO date (or timestamp) relative to `today`. */
+export { shiftDemoDate };
+
+export const mockExpenses: Expense[] = baseExpenses.map(row => ({
+  ...row,
+  expenseDate: shiftDemoDate(row.expenseDate),
+  createdAt: shiftDemoDate(row.createdAt),
+}));
+
+export const mockIncomes: Income[] = baseIncomes.map(row => ({
+  ...row,
+  incomeDate: shiftDemoDate(row.incomeDate),
+  createdAt: shiftDemoDate(row.createdAt),
+}));
+
+export const mockBudgets: Budget[] = baseBudgets.map(row => ({
+  ...row,
+  monthStart: shiftDemoDate(row.monthStart),
+}));

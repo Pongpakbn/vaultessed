@@ -4,6 +4,7 @@ import { canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
 
 
+import { ChevronRightIcon } from "@pongpakbn/icons";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -44,13 +45,13 @@ export function IncomeTable({
               <TableHead>ประเภทรายรับ</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
               <TableHead>หมายเหตุ</TableHead>
-              <TableHead className="w-32 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
+              <TableHead className="w-12 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {incomes.map((income) => (
-              <TableRow key={income.id}>
-                {onToggleSelection && <TableCell><label className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></label></TableCell>}
+              <TableRow key={income.id} onClick={() => onView(income)} className="cursor-pointer transition-colors hover:bg-interactive-hover">
+                {onToggleSelection && <TableCell><label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></label></TableCell>}
                 <TableCell className="whitespace-nowrap text-text-secondary">
                   {formatDate(income.incomeDate)}
                 </TableCell>
@@ -65,7 +66,7 @@ export function IncomeTable({
                   <AnalysisBadges analysis={income.analysis} />
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button variant="outline" size="sm" onClick={() => onView(income)} aria-label={`ดูรายละเอียดรายรับ ${incomeCategory(income)} วันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`}>ดูรายละเอียด</Button>
+                  <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(income); }} aria-label={`ดูรายละเอียดรายรับ ${incomeCategory(income)} วันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -76,9 +77,9 @@ export function IncomeTable({
       {/* Mobile cards */}
       <ul className="divide-y md:hidden">
         {incomes.map((income) => (
-          <li key={income.id} className="p-4">
+          <li key={income.id} onClick={() => onView(income)} className="p-4 cursor-pointer transition-colors hover:bg-interactive-hover">
             <div className="flex items-start justify-between gap-3">
-              {onToggleSelection && <label className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></label>}
+              {onToggleSelection && <label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></label>}
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   {incomeCategory(income)}
@@ -98,7 +99,7 @@ export function IncomeTable({
               </p>
             ) : null}
 
-            <Button variant="outline" size="sm" onClick={() => onView(income)} aria-label={`ดูรายละเอียดรายรับ ${incomeCategory(income)} วันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`}>ดูรายละเอียด</Button>
+            <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(income); }} aria-label={`ดูรายละเอียดรายรับ ${incomeCategory(income)} วันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
             <AnalysisBadges analysis={income.analysis} />
           </li>
         ))}

@@ -29,6 +29,7 @@ import {
 import { IncomeForm } from "@/components/incomes/income-form";
 import { IncomeTable } from "@/components/incomes/income-table";
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionNavigation } from "@/components/layout/section-navigation";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
   DemoBanner,
@@ -45,7 +46,6 @@ import {
 } from "@/hooks/use-incomes-source";
 import { usePagination } from "@/hooks/use-pagination";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createIncome,
@@ -223,6 +223,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
       <PageHeader
         title="รายการ"
         description="ดู เพิ่ม และแก้ไขรายการรายรับทั้งหมด"
+        tabs={<SectionNavigation />}
         action={
           <div className="flex flex-wrap gap-2">
             <Button
@@ -256,6 +257,8 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
       <ActionFeedback message={feedback} />
 
       <IncomeFilters
+        search={search}
+        onSearchChange={value => { setSelection({ key: "", ids: [] }); setSearch(value); }}
         incomeType={typeFilter}
         onTypeChange={value => { setSelection({ key: "", ids: [] }); setTypeFilter(value); }}
         month={monthFilter}
@@ -265,7 +268,6 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         onReset={resetFilters}
       />
 
-      <label className="mb-4 grid gap-1 text-sm">ค้นหาชื่อหรือรายละเอียดรายรับ<Input placeholder="ค้นหาจากรายละเอียด Statement หรือหมายเหตุ" value={search} onChange={event => { setSelection({ key: "", ids: [] }); setSearch(event.target.value); }} /></label>
 
       {status === "ready" && <BulkCategoryPanel direction="income" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={mode === "mock"} onSaved={message => { setFeedback(message); retryLoad(); }} />}
 

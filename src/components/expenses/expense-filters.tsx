@@ -54,9 +54,9 @@ export function ExpenseFilters({
         <Input
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="ค้นหา ไปยัง…"
+          placeholder="ค้นหาชื่อร้านหรือผู้รับเงิน…"
           className="pl-8"
-          aria-label="ค้นหา ไปยัง"
+          aria-label="ค้นหาชื่อร้านหรือผู้รับเงิน"
         />
       </div>
 

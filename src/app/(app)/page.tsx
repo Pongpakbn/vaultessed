@@ -19,11 +19,14 @@ import { expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis"
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { notify } from "@/lib/notify";
 import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error";
+import { DemoBanner } from "@/components/shared/list-page";
+import { SectionCard, SectionLink } from "@/components/shared/section-card";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
 
 export default function TodayPage() {
   const source = useDashboardSource();
   const { profile } = useFinance();
-  const { data, mode, status, lastLoadedAt, retryLoad } = source;
+  const { data, mode, status, lastLoadedAt, retryLoad, switchToReal } = source;
   const now = useMemo(() => new Date(), []);
   const today = toBangkokISODate(now);
   const entries = (data?.expenses ?? []).filter(row => row.expenseDate === today && row.status !== "cancelled")
@@ -38,15 +41,15 @@ export default function TodayPage() {
   // First load, with nothing to show yet: the same skeleton the route's loading.tsx drew, with the real greeting.
   if (loading && !data) return <PageSkeleton layout="dashboard" title={name ? `${greeting} ${name}` : greeting} description={formatDate(now)} />;
   return <div className="space-y-6">
-    <PageHeader title={name ? `${greeting} ${name}` : greeting} description={formatDate(now)} action={mode === "mock" ? <p className="hidden rounded-container-sm bg-background-subtle px-4 py-2 text-xs text-text-secondary lg:block">โหมดตัวอย่าง · ไม่บันทึกข้อมูลจริง</p> : mode === "real" ? <div className="hidden items-center gap-2 lg:flex">{lastLoadedAt ? <p className="text-xs text-text-secondary">อัปเดต {lastLoadedAt.toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" })}</p> : null}<Button variant="outline" size="sm" disabled={loading} onClick={retryLoad}><RefreshCwIcon className="size-4" aria-hidden="true" /> โหลดล่าสุด</Button></div> : null} />
-    {mode === "mock" ? <p className="rounded-container-sm bg-background-subtle px-4 py-2 text-xs text-text-secondary lg:hidden"><span className="font-medium text-text-primary">โหมดตัวอย่าง</span> · ไม่บันทึกข้อมูลจริง</p> : null}
+    <PageHeader title={name ? `${greeting} ${name}` : greeting} description={formatDate(now)} action={mode === "real" ? <div className="hidden items-center gap-2 lg:flex">{lastLoadedAt ? <p className="text-xs text-text-secondary">อัปเดต {lastLoadedAt.toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" })}</p> : null}<Button variant="outline" size="sm" disabled={loading} onClick={retryLoad}><RefreshCwIcon className="size-4" aria-hidden="true" /> โหลดล่าสุด</Button></div> : null} />
+    {mode === "mock" ? <DemoBanner className="mb-0" message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง" onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined} /> : null}
 
     {status !== "error" ? <section aria-label="ภาพรวมการเงิน" className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <SafeToSpendCard result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} />
+      <SafeToSpendCard result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} />
       <div className="grid gap-4">
         {pendingCount > 0 ? <Link href="/expenses?status=pending" className="flex min-h-16 items-center gap-3 rounded-container-md bg-feedback-warning-background p-4 text-feedback-warning-foreground">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-surface-card"><ClockIcon className="size-5" aria-hidden="true" /></span>
-          <span className="min-w-0 flex-1"><span className="block text-sm font-medium">มี {pendingCount} รายการรอยืนยัน</span><span className="block text-xs">ตรวจหมวดและยอด แล้วยืนยันทีละรายการ</span></span>
+          <span className="min-w-0 flex-1"><span className="block text-sm font-medium">มี {pendingCount} รายการรอตรวจสอบ</span><span className="block text-xs">ตรวจหมวดและยอด แล้วยืนยันทีละรายการ</span></span>
           <ChevronRightIcon className="size-4 shrink-0" aria-hidden="true" />
         </Link> : null}
         <div className="grid grid-cols-2 gap-4">
@@ -59,12 +62,11 @@ export default function TodayPage() {
 
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-6">
-        <Link href="/statements" className="flex min-h-14 items-center justify-between gap-3 rounded-container-md border bg-surface-card p-4 text-text-primary"><span><span className="block text-sm font-medium">นำเข้า Statement</span><span className="block text-xs text-text-secondary">ทางหลักในการเพิ่มรายการ อ่าน PDF จาก SCB EASY ในเบราว์เซอร์ ไฟล์ไม่ถูกส่งออกไป</span></span><ArrowRightIcon className="size-4 shrink-0" aria-hidden="true" /></Link>
+        <Link href="/statements" className="flex min-h-14 items-center justify-between gap-3 rounded-container-md border bg-surface-card p-4 text-text-primary"><span><span className="block text-sm font-medium">นำเข้า Statement</span><span className="block text-xs text-text-secondary">เพิ่มทีละหลายรายการจาก PDF ของ SCB EASY อ่านในเบราว์เซอร์ ไฟล์ไม่ถูกส่งออกไป</span></span><ArrowRightIcon className="size-4 shrink-0" aria-hidden="true" /></Link>
         <QuickEntry demo={mode === "mock"} onExpense={source.recordExpense} onIncome={source.recordIncome} onSaved={() => notify.success(mode === "mock" ? "บันทึกรายการตัวอย่างแล้ว" : "บันทึกรายการแล้ว")} />
-        <section aria-labelledby="today-entries-title" className="rounded-container-md border bg-surface-card p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="today-entries-title" className="text-heading-sm">รายจ่ายวันนี้</h2><Link href="/expenses" className="inline-flex min-h-11 items-center gap-2 text-xs text-text-link">ดูทั้งหมด <ArrowRightIcon aria-hidden="true" className="size-4" /></Link></div>{status === "ready" ? <p className="text-sm text-text-secondary">ยืนยันแล้ว {formatCurrency(total)}</p> : null}
-          <div className="mt-2">{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || expenseCategory(row)}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="−" /></span></li>)}</ul> : <div className="rounded-container-sm border border-dashed p-5"><p className="font-medium">เริ่มจากรายการแรกของวันนี้</p><p className="mt-1 text-sm text-text-secondary">กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากฟอร์มบันทึกรายการ</p></div>}</div>
-        </section>
+        <SectionCard title="รายจ่ายวันนี้" titleId="today-entries-title" description={status === "ready" ? `ยืนยันแล้ว ${formatCurrency(total)}` : undefined} action={<SectionLink href="/expenses" />}>
+          <div>{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || expenseCategory(row)}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="−" /></span></li>)}</ul> : <div className="rounded-container-sm border border-dashed p-5"><p className="font-medium">เริ่มจากรายการแรกของวันนี้</p><p className="mt-1 text-sm text-text-secondary">กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากฟอร์มบันทึกรายการ</p></div>}</div>
+        </SectionCard>
       </div>
       <div className="min-w-0 space-y-6">
         {status !== "error" ? <>

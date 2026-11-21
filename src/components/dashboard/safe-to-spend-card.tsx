@@ -34,10 +34,13 @@ export function SafeToSpendCard({
   result,
   calculatedAt,
   loading = false,
+  demo = false,
 }: {
   result: SafeToSpendResult | null;
   calculatedAt: Date;
   loading?: boolean;
+  /** Sample mode cannot save finance settings, so the setup link would lead to a locked page. */
+  demo?: boolean;
 }) {
   const r = result; // narrowed copy for JSX guards below
   const isSetup = !loading && r === null;
@@ -55,13 +58,17 @@ export function SafeToSpendCard({
       <section aria-label="เงินที่ยังใช้ได้" className="space-y-4 rounded-container-md border bg-surface-card p-5 text-text-primary">
         <h3 className="flex items-center gap-2 font-medium"><InfoIcon className="size-5 shrink-0 text-text-brand" aria-hidden="true" />เงินที่ยังใช้ได้</h3>
         <p className="text-sm text-text-secondary">ระบุยอดเงินจริงและเงินที่ต้องกันไว้ แล้วดูได้ทันทีว่าเหลือใช้ได้ประมาณเท่าไร</p>
-        <Link
-          href="/settings/finance"
-          className={buttonVariants({ variant: "outline" })}
-        >
-          <SettingsIcon className="size-4" />
-          เริ่มตั้งค่าการเงิน
-        </Link>
+        {demo ? (
+          <p className="text-sm text-text-secondary">โหมดตัวอย่างยังตั้งยอดเงินจริงไม่ได้ เมื่อใช้งานจริงและตั้งยอดเงินแล้ว การ์ดนี้จะคำนวณเงินที่ใช้ได้ให้</p>
+        ) : (
+          <Link
+            href="/settings/finance"
+            className={buttonVariants({ variant: "outline" })}
+          >
+            <SettingsIcon className="size-4" />
+            เริ่มตั้งค่าการเงิน
+          </Link>
+        )}
       </section>
     );
   }

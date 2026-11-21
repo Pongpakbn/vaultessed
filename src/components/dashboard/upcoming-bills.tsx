@@ -1,9 +1,8 @@
-import { ArrowRightIcon, CalendarClockIcon } from "@pongpakbn/icons";
-import Link from "next/link";
+import { CalendarClockIcon } from "@pongpakbn/icons";
 
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { SectionCard, SectionLink } from "@/components/shared/section-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import type { UpcomingBill } from "@/lib/finance-calc";
 import { formatCurrency, formatDate, formatDueIn } from "@/lib/format";
@@ -24,20 +23,7 @@ export function UpcomingBills({
   const hasBills = bills.length > 0;
 
   return (
-    <Card className={cn("h-full", className)}>
-      <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle>บิลที่ใกล้ถึงกำหนด</CardTitle>
-        {hasBills ? (
-          <Link
-            href="/bills"
-            className="flex min-h-10 items-center gap-1 text-sm text-text-link hover:underline"
-          >
-            ดูทั้งหมด
-            <ArrowRightIcon className="size-3.5" />
-          </Link>
-        ) : null}
-      </CardHeader>
-      <CardContent>
+    <SectionCard title="บิลที่ใกล้ถึงกำหนด" titleId="upcoming-bills-title" className={cn("h-full", className)} action={hasBills ? <SectionLink href="/bills" /> : undefined}>
         {hasBills ? (
           <ul className="divide-y">
             {bills.map((bill) => {
@@ -83,7 +69,6 @@ export function UpcomingBills({
             description="บิลประจำที่เปิดใช้งานจะแสดงที่นี่"
           />
         )}
-      </CardContent>
-    </Card>
+    </SectionCard>
   );
 }

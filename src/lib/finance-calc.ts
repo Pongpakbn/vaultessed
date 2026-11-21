@@ -410,6 +410,19 @@ export function monthlySeries(
       add(expense.expenseDate.slice(0, 7), 0, expense.amount);
     }
   }
+  // A month with no rows is still a month: fill the gaps between the first and last month with
+  // zeros, or the chart jumps from ส.ค. straight to พ.ย. and hides that nothing was recorded.
+  const keys = [...months.keys()].sort();
+  if (keys.length > 1) {
+    const [lastYear, lastMonth] = keys[keys.length - 1].split("-").map(Number);
+    let [year, month] = keys[0].split("-").map(Number);
+    while (year < lastYear || (year === lastYear && month < lastMonth)) {
+      month += 1;
+      if (month > 12) { month = 1; year += 1; }
+      const key = `${year}-${String(month).padStart(2, "0")}`;
+      if (!months.has(key)) months.set(key, { income: 0, expense: 0 });
+    }
+  }
   return [...months.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([monthKey, totals]) => ({

@@ -25,6 +25,7 @@ import { ExpenseFilters } from "@/components/expenses/expense-filters";
 import { ExpenseForm } from "@/components/expenses/expense-form";
 import { ExpenseTable } from "@/components/expenses/expense-table";
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionNavigation } from "@/components/layout/section-navigation";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
@@ -257,6 +258,7 @@ export function ExpensesContent({
       <PageHeader
         title="รายการ"
         description="ดู เพิ่ม และแก้ไขรายการรายจ่ายทั้งหมด"
+        tabs={<SectionNavigation />}
         action={
           <div className="flex flex-wrap gap-2">
             <Button

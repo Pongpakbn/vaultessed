@@ -1,12 +1,14 @@
 "use client";
 
-import { AlertCircleIcon, ArrowRightIcon, CalendarClockIcon, RefreshCwIcon, TagsIcon } from "@pongpakbn/icons";
+import { AlertCircleIcon, CalendarClockIcon, RefreshCwIcon, TagsIcon } from "@pongpakbn/icons";
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
 import { ErrorState } from "@pongpakbn/ui";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
+import { DemoBanner } from "@/components/shared/list-page";
+import { SectionCard, SectionLink } from "@/components/shared/section-card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { BudgetProgress } from "@/components/budgets/budget-progress";
@@ -24,7 +26,7 @@ export function PlanningState({ section, children }: { section: PlanningSection<
 }
 
 function Panel({ title, description, href, action, children }: { title: string; description: string; href: string; action: string; children: React.ReactNode }) {
-  return <section className="rounded-container-md border bg-surface-card p-5"><div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-heading-sm">{title}</h2><p className="mt-1 text-xs text-text-secondary">{description}</p></div><Link href={href} className={buttonVariants({ variant: "outline", size: "sm" })}>{action}<ArrowRightIcon aria-hidden="true" /></Link></div>{children}</section>;
+  return <SectionCard title={title} description={description} action={<SectionLink href={href}>{action}</SectionLink>}>{children}</SectionCard>;
 }
 
 function PaymentRows({ rows, today, href, empty }: { rows: PlannedPayment[]; today: string; href: string; empty: string }) {
@@ -46,7 +48,7 @@ export function PlansContent() {
   ];
   return <div className="space-y-5">
     <PageHeader title="แผนการเงิน" description={`เช็กสิ่งที่ต้องจ่าย แล้ววางแผนเงินที่เหลือ · ${date(plan.today)}`} action={<Button variant="outline" onClick={source.refresh}><RefreshCwIcon aria-hidden="true" />อัปเดตข้อมูล</Button>} />
-    {source.demo && <p className="rounded-container-sm border border-feedback-info-border/30 bg-feedback-info-background px-4 py-3 text-sm text-feedback-info-foreground">ตัวอย่างข้อมูล · ยังไม่ได้เชื่อมต่อข้อมูลจริง บางส่วนยังไม่มีรายการตัวอย่างสำหรับเดือนนี้</p>}
+    {source.demo && <DemoBanner className="mb-0" message="ยังไม่ได้เชื่อมต่อข้อมูลจริง ตัวเลขในหน้านี้คำนวณจากรายการตัวอย่าง" />}
     <StatGrid>{summary.map(item => <StatCard key={item.label} label={item.label} icon={item.icon} className={item.danger ? "border-feedback-danger-border/40" : undefined} value={<span className={item.danger ? "text-feedback-danger-foreground" : undefined}>{item.value}</span>} hint={item.detail} />)}</StatGrid>
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"><div className="space-y-5">
       <Panel title="บิลที่ยังต้องจ่าย" description="เรียงจากเก่าสุด · รวมรอบที่ค้างและบิลถัดไป" href="/bills" action="จัดการบิล"><PlanningState section={bills}><PaymentRows rows={plan.bills} today={plan.today} href="/bills" empty={!bills.data?.length ? "ยังไม่มีบิล เริ่มเพิ่มค่าใช้จ่ายประจำได้ที่จัดการบิล" : "บิลทั้งหมดพักใช้งานอยู่ เปิดใช้งานได้ที่จัดการบิล"} /></PlanningState></Panel>

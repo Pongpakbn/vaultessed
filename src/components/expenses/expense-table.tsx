@@ -6,6 +6,7 @@ import { AnalysisBadges } from "@/components/shared/analysis-badges";
 
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { Badge } from "@/components/ui/badge";
+import { ChevronRightIcon } from "@pongpakbn/icons";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -52,16 +53,17 @@ export function ExpenseTable({
               <TableHead>หมวดหมู่</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
               <TableHead>สถานะ</TableHead>
-              <TableHead className="w-32 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
+              <TableHead className="w-12 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {expenses.map((expense) => (
               <TableRow
                 key={expense.id}
-                className={cn(expense.status === "cancelled" && "opacity-60")}
+                onClick={() => onView(expense)}
+                className={cn("cursor-pointer transition-colors hover:bg-interactive-hover", expense.status === "cancelled" && "opacity-60")}
               >
-                {onToggleSelection && <TableCell><label className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} /></label></TableCell>}
+                {onToggleSelection && <TableCell><label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} /></label></TableCell>}
                 <TableCell className="whitespace-nowrap text-text-secondary">
                   {formatDate(expense.expenseDate)}
                 </TableCell>
@@ -85,7 +87,7 @@ export function ExpenseTable({
                   <ExpenseStatusBadge status={expense.status} />
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button variant="outline" size="sm" onClick={() => onView(expense)} aria-label={`ดูรายละเอียดรายจ่าย ${expense.merchantName ?? "ไม่ระบุ"} วันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`}>ดูรายละเอียด</Button>
+                  <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(expense); }} aria-label={`ดูรายละเอียดรายจ่าย ${expense.merchantName ?? "ไม่ระบุ"} วันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -98,13 +100,14 @@ export function ExpenseTable({
         {expenses.map((expense) => (
           <li
             key={expense.id}
+            onClick={() => onView(expense)}
             className={cn(
-              "p-4",
+              "p-4 cursor-pointer transition-colors hover:bg-interactive-hover",
               expense.status === "cancelled" && "opacity-60"
             )}
           >
             <div className="flex items-start justify-between gap-3">
-              {onToggleSelection && <label className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} /></label>}
+              {onToggleSelection && <label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} /></label>}
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   {expense.merchantName ?? "ไม่ระบุ"}
@@ -130,7 +133,7 @@ export function ExpenseTable({
               {expense.paymentMethod ? (
                 <Badge variant="secondary">{expense.paymentMethod}</Badge>
               ) : null}
-              <Button variant="outline" size="sm" onClick={() => onView(expense)} aria-label={`ดูรายละเอียดรายจ่าย ${expense.merchantName ?? "ไม่ระบุ"} วันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`}>ดูรายละเอียด</Button>
+              <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(expense); }} aria-label={`ดูรายละเอียดรายจ่าย ${expense.merchantName ?? "ไม่ระบุ"} วันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
             </div>
             <AnalysisBadges analysis={expense.analysis} />
           </li>

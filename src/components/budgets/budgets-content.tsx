@@ -297,7 +297,7 @@ export function BudgetsContent() {
           <CardContent>
             <EmptyState
               icon={<CardsIcon className="size-8 text-text-secondary/60" />}
-              title={`ยังไม่มีงบประมาณของเดือน${monthLabel}`}
+              title={`ยังไม่มีงบประมาณของเดือน ${monthLabel}`}
               description="กำหนดงบรายเดือนเพื่อคุมค่าใช้จ่ายแยกตามหมวดหมู่"
               action={<Button onClick={openAddForm}>เพิ่มงบประมาณ</Button>}
             />
@@ -328,7 +328,7 @@ export function BudgetsContent() {
           deleting
             ? `ต้องการลบงบหมวด "${deleting.category}" วงเงิน ${formatCurrency(
                 deleting.amount
-              )} ของเดือน${formatMonthLabel(deleting.monthStart.slice(0, 7))} หรือไม่? การลบไม่สามารถย้อนกลับได้`
+              )} ของเดือน ${formatMonthLabel(deleting.monthStart.slice(0, 7))} หรือไม่? การลบไม่สามารถย้อนกลับได้`
             : ""
         }
         onConfirm={confirmDelete}
