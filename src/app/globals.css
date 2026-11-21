@@ -84,3 +84,13 @@
   --wds-color-text-inverse: var(--wds-color-text-primary);
   border: 1px solid var(--wds-color-border-subtle);
 }
+
+/* The design-system Select is a Radix button, and its disabled colours only match native inputs, so a
+   disabled Select looked enabled. Radix marks a disabled trigger with data-disabled: give it the same
+   disabled colours the inputs get. */
+button[data-slot="control"][data-disabled] {
+  cursor: not-allowed;
+  border-color: var(--wds-color-disabled-border);
+  background-color: var(--wds-color-disabled-background);
+  color: var(--wds-color-disabled-foreground);
+}
