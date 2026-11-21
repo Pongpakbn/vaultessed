@@ -27,36 +27,21 @@ import { OpeningBalanceDialog } from "@/components/accounts/opening-balance-dial
 import { RowMenu } from "@/components/shared/row-menu";
 import { notify } from "@/lib/notify";
 import { getDemoLedger } from "@/lib/demo-ledger";
+import { addDemoAccount, addDemoTransfer, getDemoAccounts, getDemoTransfers, removeDemoTransfer, setDemoOpeningBalance } from "@/lib/demo-accounts";
 import { getExpenses } from "@/lib/data/expenses";
 import { getIncomes } from "@/lib/data/incomes";
 import type { Expense, Income } from "@/types/finance";
 
-function lastDayOfPreviousMonth() {
-  const [y, m] = todayInBangkok().split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10);
-}
 const thisMonth = () => `${todayInBangkok().slice(0, 7)}-01` as `${number}-${number}-01`;
 
-// Sample mode (no Supabase): in-memory accounts and transfers so the page shows what it does instead
-// of an empty screen. Kept at module level like the demo ledger: survives client navigation, resets on reload.
-let demoAccounts: FinancialAccount[] = [
-  { id: "acc-demo-1", name: "SCB ออมทรัพย์", openingBalance: 25_000, openingBalanceDate: lastDayOfPreviousMonth() },
-  { id: "acc-demo-2", name: "กสิกร เงินเดือน" },
-  { id: "acc-demo-3", name: "เงินสด" },
-];
-let demoTransfers: AccountTransfer[] = [
-  { id: "trf-demo-1", fromAccountId: "acc-demo-2", toAccountId: "acc-demo-1", amount: 10_000, date: todayInBangkok().slice(0, 8) + "01", expenseId: null, incomeId: null },
-];
 const demoApi = {
   getRows: async (): Promise<{ expenses: Expense[]; incomes: Income[] }> => ({ expenses: getDemoLedger().expenses, incomes: getDemoLedger().incomes }),
-  setOpeningBalance: async (id: string, balance: number | null, date: string | null) => { demoAccounts = demoAccounts.map(a => a.id === id ? { ...a, openingBalance: balance, openingBalanceDate: balance === null ? null : date } : a); },
-  getFinancialAccounts: async () => demoAccounts,
-  getAccountTransfers: async () => demoTransfers,
-  createFinancialAccount: async (name: string) => { demoAccounts = [...demoAccounts, { id: `acc-demo-${crypto.randomUUID().slice(0, 8)}`, name: name.trim() }]; },
-  recordAccountTransfer: async (from: string, to: string, amount: number, date: string) => {
-    demoTransfers = [{ id: `trf-demo-${crypto.randomUUID().slice(0, 8)}`, fromAccountId: from, toAccountId: to, amount, date, expenseId: null, incomeId: null }, ...demoTransfers];
-  },
-  removeAccountTransfer: async (id: string) => { demoTransfers = demoTransfers.filter(t => t.id !== id); },
+  setOpeningBalance: async (id: string, balance: number | null, date: string | null) => setDemoOpeningBalance(id, balance, date),
+  getFinancialAccounts: async () => getDemoAccounts(),
+  getAccountTransfers: async () => getDemoTransfers(),
+  createFinancialAccount: async (name: string) => addDemoAccount(name),
+  recordAccountTransfer: async (from: string, to: string, amount: number, date: string) => addDemoTransfer(from, to, amount, date),
+  removeAccountTransfer: async (id: string) => removeDemoTransfer(id),
 };
 const realApi = {
   // Balances need every row since the earliest opening date, so read all rows when any account has one;

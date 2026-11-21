@@ -17,6 +17,10 @@ vi.mock("@/hooks/use-dashboard-source", () => ({
   }),
 }));
 
+vi.mock("@/hooks/use-account-total", () => ({
+  useAccountTotal: () => ({ status: "hidden" }),
+}));
+
 vi.mock("@/components/providers/finance-provider", () => ({
   useFinance: () => ({ profile: { displayName: "ทดสอบ" } }),
 }));

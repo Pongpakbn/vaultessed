@@ -53,6 +53,8 @@ export type DashboardData = {
   monthlyBalance: number;
   /** Metric 4 — confirmed expenses grouped by category, desc. */
   categoryExpense: CoreCategoryExpenseSummary[];
+  /** Same totals for the previous month (month-over-month by category). */
+  previousCategoryExpense?: CoreCategoryExpenseSummary[];
   /** Entry counts and the change against the previous month. */
   incomeFlow: MonthFlow;
   expenseFlow: MonthFlow;
@@ -120,6 +122,7 @@ export async function getDashboardData(
     monthlyRefund: snapshot.monthlyRefund,
     monthlyBalance: snapshot.monthlyBalance,
     categoryExpense: snapshot.categoryExpense,
+    previousCategoryExpense: snapshot.previousCategoryExpense,
     incomeFlow: snapshot.incomeFlow,
     expenseFlow: snapshot.expenseFlow,
     pendingExpenses: snapshot.pendingExpenses,
