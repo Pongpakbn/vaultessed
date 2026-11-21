@@ -29,7 +29,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { PageSkeleton, WidgetSkeleton } from "@/components/skeletons/page-skeleton";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import {
   cashFlowSeries,
@@ -42,7 +42,6 @@ import {
   recentMonthOptions,
 } from "@/lib/finance-calc";
 import { formatMonthLabel } from "@/lib/format";
-import { cn } from "@/lib/utils";
 
 // recharts is the heaviest dependency in the app — each chart loads in
 // its own lazily-fetched chunk with the widget skeleton (same grid
@@ -83,19 +82,6 @@ const BudgetUsageChart = dynamic(
 );
 
 /** Placeholder card shown while a widget's data loads. */
-function WidgetSkeleton({ className }: { className?: string }) {
-  return (
-    <Card className={cn("h-full", className)}>
-      <CardContent className="space-y-3">
-        <Skeleton className="h-5 w-40" />
-        {Array.from({ length: 4 }).map((_, index) => (
-          <Skeleton key={index} className="h-8 w-full" />
-        ))}
-      </CardContent>
-    </Card>
-  );
-}
-
 /** Slim note shown instead of a chart whose data is not there yet —
  *  an honest hint beats an empty plot area. */
 /** A chart slot with nothing to draw yet: say why and, when there is one, what to do next. */
@@ -175,6 +161,10 @@ export default function DashboardPage() {
     () => monthlySeries(data?.incomes ?? [], data?.expenses ?? []),
     [data?.incomes, data?.expenses]
   );
+
+  // First load, with nothing to show yet: draw the same skeleton the route's loading.tsx did, so the
+  // page does not change shape. A reload (month change, refresh, save) keeps the data and the page.
+  if (loading && !data) return <PageSkeleton layout="reports" title="รายงาน" />;
 
   return (
     <>

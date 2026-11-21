@@ -9,6 +9,7 @@ import { QuickEntry } from "@/components/dashboard/quick-entry";
 import { SafeToSpendCard } from "@/components/dashboard/safe-to-spend-card";
 import { UpcomingBills } from "@/components/dashboard/upcoming-bills";
 import { PageHeader } from "@/components/layout/page-header";
+import { PageSkeleton } from "@/components/skeletons/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboardSource } from "@/hooks/use-dashboard-source";
@@ -34,6 +35,8 @@ export default function TodayPage() {
   const hour = Number(now.toLocaleString("en-US", { timeZone: "Asia/Bangkok", hour: "numeric", hourCycle: "h23" }));
   const greeting = hour < 12 ? "สวัสดีตอนเช้า" : hour < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น";
   const name = profile.displayName.trim();
+  // First load, with nothing to show yet: the same skeleton the route's loading.tsx drew, with the real greeting.
+  if (loading && !data) return <PageSkeleton layout="dashboard" title={name ? `${greeting} ${name}` : greeting} description={formatDate(now)} />;
   return <div className="space-y-6">
     <PageHeader title={name ? `${greeting} ${name}` : greeting} description={formatDate(now)} action={mode === "mock" ? <p className="hidden rounded-container-sm bg-background-subtle px-4 py-2 text-xs text-text-secondary lg:block">โหมดตัวอย่าง · ไม่บันทึกข้อมูลจริง</p> : mode === "real" ? <div className="hidden items-center gap-2 lg:flex">{lastLoadedAt ? <p className="text-xs text-text-secondary">อัปเดต {lastLoadedAt.toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" })}</p> : null}<Button variant="outline" size="sm" disabled={loading} onClick={retryLoad}><RefreshCwIcon className="size-4" aria-hidden="true" /> โหลดล่าสุด</Button></div> : null} />
     {mode === "mock" ? <p className="rounded-container-sm bg-background-subtle px-4 py-2 text-xs text-text-secondary lg:hidden"><span className="font-medium text-text-primary">โหมดตัวอย่าง</span> · ไม่บันทึกข้อมูลจริง</p> : null}

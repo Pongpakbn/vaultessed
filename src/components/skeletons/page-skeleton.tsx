@@ -1,14 +1,33 @@
 import { LoadingState } from "@pongpakbn/ui";
 
 import { PageHeader } from "@/components/layout/page-header";
+import { ListLoadingCard } from "@/components/shared/list-page";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-export type PageSkeletonLayout = "dashboard" | "list" | "cards" | "form";
+export type PageSkeletonLayout = "dashboard" | "list" | "cards" | "reports" | "form";
 
 /** A neutral block the size of a card. Never use the inverse "hero" surface here: it is white in dark mode. */
 function Block({ className }: { className: string }) {
   return <Skeleton className={cn("w-full", className)} />;
+}
+
+/**
+ * A card-sized placeholder for one chart or list widget. The Reports page uses the same piece
+ * while a month reloads, so the first load and a reload look alike.
+ */
+export function WidgetSkeleton({ className }: { className?: string }) {
+  return (
+    <Card className={cn("h-full", className)}>
+      <CardContent className="space-y-3">
+        <Skeleton className="h-5 w-40" />
+        {Array.from({ length: 4 }).map((_, index) => (
+          <Skeleton key={index} className="h-8 w-full" />
+        ))}
+      </CardContent>
+    </Card>
+  );
 }
 
 function Body({ layout }: { layout: PageSkeletonLayout }) {
@@ -34,13 +53,26 @@ function Body({ layout }: { layout: PageSkeletonLayout }) {
     );
   }
   if (layout === "list") {
+    // The real list page shows its filters while it loads, so only the rows are a skeleton there.
     return (
       <div className="space-y-4">
         <Block className="h-10" />
-        <div className="space-y-2 rounded-container-md border p-4">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <Block key={index} className="h-10" />
-          ))}
+        <ListLoadingCard rows={6} />
+      </div>
+    );
+  }
+  if (layout === "reports") {
+    return (
+      <div className="space-y-6">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Block className="h-24" />
+          <Block className="h-24" />
+          <Block className="h-24" />
+        </div>
+        <WidgetSkeleton />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <WidgetSkeleton className="lg:col-span-8" />
+          <WidgetSkeleton className="lg:col-span-4" />
         </div>
       </div>
     );
@@ -72,6 +104,7 @@ function Body({ layout }: { layout: PageSkeletonLayout }) {
  * Loading placeholder shaped like the page it stands in for, so the page does not
  * jump when the real content arrives. Pass `title` (and `description`) when the page
  * heading is fixed text: it is then drawn for real and only the data area is a skeleton.
+ * The route's loading.tsx and the page's own first-load state render this same piece.
  */
 export function PageSkeleton({
   layout,
