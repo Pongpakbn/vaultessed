@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { FieldSelect } from "@/components/shared/field-select";
 import { CATEGORIES, INCOME_TYPES } from "@/lib/constants";
 import { bulkCategorize, getCategoryRules, removeCategoryRule, type CategoryRule } from "@/lib/data/transaction-analysis";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
@@ -63,7 +64,7 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
     </div>
     <p className="text-xs text-text-secondary">เลือกข้ามหน้าได้ ครั้งละไม่เกิน 500 รายการ · “ยังไม่จัดหมวด” คือยังไม่มีหมวดวิเคราะห์ · เว้นรายการเงินโอน เงินคืน และรายการยกเลิก</p>
     <div className="flex flex-wrap items-end gap-3">
-      <label className="grid gap-1 text-sm">หมวดที่ต้องการ<select className="rounded-control-md border bg-background-canvas p-2" value={category} disabled={confirmation.busy} onChange={event => setCategory(event.target.value)}><option value="">เลือกหมวด</option>{(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => <option key={value}>{value}</option>)}</select></label>
+      <div className="grid gap-1 text-sm"><label htmlFor="bulk-category">หมวดที่ต้องการ</label><FieldSelect id="bulk-category" className="w-full" value={category} disabled={confirmation.busy} onValueChange={setCategory} emptyLabel="เลือกหมวด" options={(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => ({ value, label: value }))} /></div>
       <Button disabled={demo || !category || !picked.length || confirmation.busy} onClick={save}>จัดหมวด {picked.length} รายการ</Button>
     </div>
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-action-primary-default" checked={remember && canRemember} disabled={!canRemember || demo || confirmation.busy} onChange={event => setRemember(event.target.checked)} />จำหมวดนี้สำหรับ Statement ถัดไปที่ชื่อร้านหรือรายละเอียดตรงกัน</label>

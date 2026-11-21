@@ -480,9 +480,9 @@ export function pendingReviewMessage(
         ],
       },
       footer: flexButtons([
-        { type: "postback", label: "✓ ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
-        { type: "postback", label: "✎ แก้ไข", data: buildPostbackData("edit", expense.id), displayText: "แก้ไขรายการ" },
-        danger({ type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" }),
+        { type: "postback", label: "ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
+        { type: "postback", label: "แก้ไข", data: buildPostbackData("edit", expense.id), displayText: "แก้ไขรายการ" },
+        danger({ type: "postback", label: "ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" }),
       ]),
     },
   };
@@ -622,7 +622,7 @@ export function expenseEditedMessage(expense: Expense): LineMessage {
     altText: "แก้ไขรายการแล้ว — ยังรอตรวจสอบ",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.amber, "✎ แก้ไขรายการแล้ว — ยังรอตรวจสอบ", formatThaiDate(expense.expenseDate)),
+      header: flexHeader(FLEX.amber, "แก้ไขรายการแล้ว — ยังรอตรวจสอบ", formatThaiDate(expense.expenseDate)),
       body: {
         type: "box",
         layout: "vertical",
@@ -637,8 +637,8 @@ export function expenseEditedMessage(expense: Expense): LineMessage {
         ],
       },
       footer: flexButtons([
-        { type: "postback", label: "✓ ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
-        danger({ type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" }),
+        { type: "postback", label: "ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
+        danger({ type: "postback", label: "ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" }),
       ]),
     },
   };
@@ -685,9 +685,9 @@ export function pendingListMessage(expenses: Expense[]): LineMessage {
       ],
     },
     footer: flexButtons([
-      { type: "postback", label: "✓ ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
-      { type: "postback", label: "✎ แก้ไข", data: buildPostbackData("edit", expense.id), displayText: "แก้ไขรายการ" },
-      danger({ type: "postback", label: "✕ ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" }),
+      { type: "postback", label: "ยืนยัน", data: buildPostbackData("confirm", expense.id), displayText: "ยืนยันรายการ" },
+      { type: "postback", label: "แก้ไข", data: buildPostbackData("edit", expense.id), displayText: "แก้ไขรายการ" },
+      danger({ type: "postback", label: "ยกเลิก", data: buildPostbackData("cancel", expense.id), displayText: "ยกเลิกรายการ" }),
     ]),
   }));
 
@@ -706,7 +706,7 @@ export function editPromptMessage(expense: Expense): LineMessage {
     altText: "แก้ไขรายการด้วยการพิมพ์ข้อความ",
     contents: {
       type: "bubble",
-      header: flexHeader(FLEX.amber, "✎ วิธีแก้ไขรายการ"),
+      header: flexHeader(FLEX.amber, "วิธีแก้ไขรายการ"),
       body: {
         type: "box",
         layout: "vertical",
@@ -734,7 +734,7 @@ export function invalidEditUsageMessage(): LineMessage {
     title: "รูปแบบแก้ไขไม่ถูกต้อง",
     body: [
       flexLine("ใช้ /edit <id> <ยอด> <หมวด> [ไปยัง]"),
-      flexNote("ง่ายกว่า: กดปุ่ม ✎ แก้ไข บนการ์ดรายการ ระบบจะเตรียมคำสั่งพร้อม id ให้"),
+      flexNote("ง่ายกว่า: กดปุ่ม แก้ไข บนการ์ดรายการ ระบบจะเตรียมคำสั่งพร้อม id ให้"),
     ],
     buttons: [PENDING_BUTTON],
   });
@@ -965,7 +965,7 @@ export function summaryMessage(snap: FinanceSnapshot, appUrl?: string): LineMess
 function billPayAction(bill: UpcomingBill): FlexAction {
   return {
     type: "postback",
-    label: "✓ บันทึกจ่าย",
+    label: "บันทึกจ่าย",
     data: buildBillPayPostbackData(bill.id, bill.nextDueDate),
     displayText: `จ่าย${bill.name}แล้ว`,
   };

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { FieldSelect } from "@/components/shared/field-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -206,7 +207,7 @@ export function StatementImport() {
             </CardContent></Card> : null}
             {rows.length ? <Card className="gap-0 py-0">
               <div className="border-b p-4">
-                <label className="mb-3 grid gap-1 text-sm">แสดงรายการ<select className="rounded-control-md border bg-background-canvas p-2" disabled={saving || reading} value={filter} onChange={event => { setFilter(event.target.value as typeof filter); setFocusRowKey(""); }}><option value="all">ทั้งหมด ({rows.length})</option><option value="possible">อาจซ้ำ ({rows.filter(row => !row.outcome && possibleDuplicates[row.key]?.length).length})</option><option value="unselected">ยังไม่เลือก ({rows.filter(row => !row.outcome && !row.selected).length})</option><option value="saved">ดำเนินการแล้ว ({saved + duplicates})</option></select></label>
+                <div className="mb-3 grid gap-1 text-sm"><label htmlFor="statement-filter">แสดงรายการ</label><FieldSelect id="statement-filter" className="w-full" disabled={saving || reading} value={filter} onValueChange={value => { setFilter(value as typeof filter); setFocusRowKey(""); }} options={[{ value: "all", label: `ทั้งหมด (${rows.length})` }, { value: "possible", label: `อาจซ้ำ (${rows.filter(row => !row.outcome && possibleDuplicates[row.key]?.length).length})` }, { value: "unselected", label: `ยังไม่เลือก (${rows.filter(row => !row.outcome && !row.selected).length})` }, { value: "saved", label: `ดำเนินการแล้ว (${saved + duplicates})` }]} /></div>
                 <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-action-primary-default" disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected)} onChange={e => {
                   const checked = e.target.checked;
                   setConfirmed(false); setRows(current => current.map(r => !r.outcome && r.direction !== "unknown" ? { ...r, selected: checked } : r));

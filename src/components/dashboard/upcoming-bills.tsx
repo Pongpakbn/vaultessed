@@ -30,7 +30,7 @@ export function UpcomingBills({
         {hasBills ? (
           <Link
             href="/bills"
-            className="flex items-center gap-1 text-sm text-text-link hover:underline"
+            className="flex min-h-10 items-center gap-1 text-sm text-text-link hover:underline"
           >
             ดูทั้งหมด
             <ArrowRightIcon className="size-3.5" />

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatBillSchedule,
+  formatCurrency,
   formatDueIn,
   formatMonthChange,
   monthChangeDirection,
@@ -68,5 +69,22 @@ describe("formatBillSchedule", () => {
     expect(formatBillSchedule({ frequency: "weekly", dueDay: 1, dueMonth: null })).toBe("ทุกวันจันทร์");
     expect(formatBillSchedule({ frequency: "weekly", dueDay: 7, dueMonth: null })).toBe("ทุกวันอาทิตย์");
     expect(formatBillSchedule({ frequency: "yearly", dueDay: 29, dueMonth: 2 })).toBe("ทุกปี วันที่ 29 กุมภาพันธ์");
+  });
+});
+
+describe("formatCurrency", () => {
+  it("groups thousands and always shows two decimals", () => {
+    expect(formatCurrency(1250)).toBe("฿1,250.00");
+    expect(formatCurrency(0)).toBe("฿0.00");
+  });
+
+  it("puts the minus before the symbol", () => {
+    expect(formatCurrency(-31.17)).toBe("−฿31.17");
+    expect(formatCurrency(-1234.5)).toBe("−฿1,234.50");
+  });
+
+  it("never shows an amount that rounds to zero as negative", () => {
+    expect(formatCurrency(-0)).toBe("฿0.00");
+    expect(formatCurrency(-0.001)).toBe("฿0.00");
   });
 });

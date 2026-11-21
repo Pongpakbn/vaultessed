@@ -50,7 +50,7 @@ export function IncomeTable({
           <TableBody>
             {incomes.map((income) => (
               <TableRow key={income.id}>
-                {onToggleSelection && <TableCell><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></TableCell>}
+                {onToggleSelection && <TableCell><label className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></label></TableCell>}
                 <TableCell className="whitespace-nowrap text-text-secondary">
                   {formatDate(income.incomeDate)}
                 </TableCell>
@@ -78,7 +78,7 @@ export function IncomeTable({
         {incomes.map((income) => (
           <li key={income.id} className="p-4">
             <div className="flex items-start justify-between gap-3">
-              {onToggleSelection && <input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} />}
+              {onToggleSelection && <label className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></label>}
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">
                   {incomeCategory(income)}

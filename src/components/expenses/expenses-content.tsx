@@ -255,7 +255,7 @@ export function ExpensesContent({
   return (
     <>
       <PageHeader
-        title="รายจ่าย"
+        title="รายการ"
         description="ดู เพิ่ม และแก้ไขรายการรายจ่ายทั้งหมด"
         action={
           <div className="flex flex-wrap gap-2">

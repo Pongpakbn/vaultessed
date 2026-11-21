@@ -68,3 +68,10 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Small buttons are 32px tall; on touch screens give fingers a 40px target. */
+@media (pointer: coarse) {
+  [data-slot="button"] {
+    min-height: 2.5rem;
+  }
+}

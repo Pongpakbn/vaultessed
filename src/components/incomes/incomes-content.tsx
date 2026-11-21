@@ -221,7 +221,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   return (
     <>
       <PageHeader
-        title="รายรับ"
+        title="รายการ"
         description="ดู เพิ่ม และแก้ไขรายการรายรับทั้งหมด"
         action={
           <div className="flex flex-wrap gap-2">
