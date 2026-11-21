@@ -20,12 +20,18 @@ const THAI_MONTHS_SHORT = [
 
 const BUDDHIST_YEAR_OFFSET = 543;
 
-/** Formats an amount as Thai Baht, e.g. 1250 -> "฿1,250.00" */
+/**
+ * Formats an amount as Thai Baht, e.g. 1250 -> "฿1,250.00". A negative amount
+ * puts the minus before the symbol ("−฿31.17", the same form SignedAmount uses),
+ * and an amount that rounds to zero is never shown as negative.
+ */
 export function formatCurrency(amount: number): string {
-  return `฿${amount.toLocaleString("en-US", {
+  const digits = Math.abs(amount).toLocaleString("en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
-  })}`;
+  });
+  const negative = amount < 0 && Number(digits.replace(/,/g, "")) !== 0;
+  return `${negative ? "−" : ""}฿${digits}`;
 }
 
 export type AmountSign = "+" | "−" | "";

@@ -56,14 +56,14 @@ export default function TodayPage() {
 
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-6">
-        <Link href="/statements" className="flex min-h-14 items-center justify-between gap-3 rounded-container-md border bg-surface-card p-4 text-text-primary"><span><span className="block text-sm font-medium">นำเข้า SCB Statement</span><span className="block text-xs text-text-secondary">ทางหลักในการเพิ่มรายการ ไฟล์ PDF อ่านในเบราว์เซอร์และไม่ถูกส่งออกไป</span></span><ArrowRightIcon className="size-4 shrink-0" aria-hidden="true" /></Link>
+        <Link href="/statements" className="flex min-h-14 items-center justify-between gap-3 rounded-container-md border bg-surface-card p-4 text-text-primary"><span><span className="block text-sm font-medium">นำเข้า Statement</span><span className="block text-xs text-text-secondary">ทางหลักในการเพิ่มรายการ อ่าน PDF จาก SCB EASY ในเบราว์เซอร์ ไฟล์ไม่ถูกส่งออกไป</span></span><ArrowRightIcon className="size-4 shrink-0" aria-hidden="true" /></Link>
         <QuickEntry demo={mode === "mock"} onExpense={source.recordExpense} onIncome={source.recordIncome} onSaved={() => notify.success(mode === "mock" ? "บันทึกรายการตัวอย่างแล้ว" : "บันทึกรายการแล้ว")} />
-      </div>
-      <div className="min-w-0 space-y-6">
         <section aria-labelledby="today-entries-title" className="rounded-container-md border bg-surface-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="today-entries-title" className="text-heading-sm">รายจ่ายวันนี้</h2><Link href="/expenses" className="inline-flex min-h-11 items-center gap-2 text-xs text-text-link">ดูทั้งหมด <ArrowRightIcon aria-hidden="true" className="size-4" /></Link></div>{status === "ready" ? <p className="text-sm text-text-secondary">ยืนยันแล้ว {formatCurrency(total)}</p> : null}
           <div className="mt-2">{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || expenseCategory(row)}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="−" /></span></li>)}</ul> : <div className="rounded-container-sm border border-dashed p-5"><p className="font-medium">เริ่มจากรายการแรกของวันนี้</p><p className="mt-1 text-sm text-text-secondary">กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากฟอร์มบันทึกรายการ</p></div>}</div>
         </section>
+      </div>
+      <div className="min-w-0 space-y-6">
         {status !== "error" ? <>
           {loading ? <Skeleton className="h-40 w-full" /> : <UpcomingBills bills={(data?.upcomingBills ?? []).slice(0, 3)} />}
           {(data?.installmentDues?.length ?? 0) > 0 ? <Link href="/bills#installments" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-link">ดูงวดผ่อนที่ยังไม่จ่าย {data!.installmentDues!.length} งวด <ArrowRightIcon className="size-4" aria-hidden="true" /></Link> : null}

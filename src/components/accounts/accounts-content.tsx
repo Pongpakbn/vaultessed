@@ -9,6 +9,7 @@ import { ActionFeedback } from "@/components/shared/action-feedback";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { FieldSelect } from "@/components/shared/field-select";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Card, CardContent } from "@/components/ui/card";
@@ -59,8 +60,8 @@ export function AccountsContent() {
         </CardContent></Card>
         <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บันทึกเงินโอนระหว่างบัญชี</h2><p className="text-xs text-text-secondary">เก็บประวัติการโอน โดยไม่สร้างรายรับ–รายจ่ายเพิ่ม ภายหลังเชื่อมรายการจาก Statement เข้าประวัตินี้ได้</p>
           <form onSubmit={e => { e.preventDefault(); void run("บันทึกเงินโอน", async () => { await recordAccountTransfer(from, to, Number(amount), date); setAmount(""); }); }}><fieldset disabled={busy || !loaded || accounts.length < 2} className="space-y-3">
-            <label className="block text-sm">จากบัญชี<select required className="mt-1 w-full rounded-control-md border bg-background-canvas p-2" value={from} onChange={e => setFrom(e.target.value)}><option value="">เลือกต้นทาง</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-            <label className="block text-sm">ไปบัญชี<select required className="mt-1 w-full rounded-control-md border bg-background-canvas p-2" value={to} onChange={e => setTo(e.target.value)}><option value="">เลือกปลายทาง</option>{accounts.filter(a => a.id !== from).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
+            <div className="block text-sm"><label htmlFor="transfer-from">จากบัญชี</label><FieldSelect id="transfer-from" required className="mt-1 w-full" value={from} onValueChange={setFrom} placeholder="เลือกต้นทาง" options={accounts.map(a => ({ value: a.id, label: a.name }))} /></div>
+            <div className="block text-sm"><label htmlFor="transfer-to">ไปบัญชี</label><FieldSelect id="transfer-to" required className="mt-1 w-full" value={to} onValueChange={setTo} placeholder="เลือกปลายทาง" options={accounts.filter(a => a.id !== from).map(a => ({ value: a.id, label: a.name }))} /></div>
             <label className="block text-sm">จำนวนเงิน<Input required type="number" min="0.01" max="10000000" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} /></label>
             <label className="block text-sm">วันที่โอน<DatePicker value={date} onChange={setDate} /></label><Button>บันทึกเงินโอน</Button>
           </fieldset></form>{accounts.length < 2 && <p className="text-xs text-text-secondary">เพิ่มอย่างน้อย 2 บัญชีก่อนบันทึกเงินโอน</p>}

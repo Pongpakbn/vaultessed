@@ -18,6 +18,7 @@ import { DatabaseUnavailable } from "@/components/shared/database-unavailable";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { TimeField } from "@/components/shared/time-field";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -104,7 +105,7 @@ export function FinanceSettingsContent() {
   const balanceAsOf = balanceDate && balanceTime ? `${balanceDate}T${balanceTime}+07:00` : "";
   const balanceTimeFields = <div className="grid gap-3 sm:grid-cols-2">
     <div className="space-y-1.5"><Label htmlFor="balance-date">วันที่ตรวจยอด</Label><DatePicker id="balance-date" value={balanceDate} onChange={setBalanceDate} /></div>
-    <div className="space-y-1.5"><Label htmlFor="balance-time">เวลาที่ตรวจยอด</Label><Input id="balance-time" type="time" step="1" value={balanceTime} onChange={event => setBalanceTime(event.target.value)} required /></div>
+    <div className="space-y-1.5"><Label htmlFor="balance-time">เวลาที่ตรวจยอด</Label><TimeField id="balance-time" value={balanceTime} onChange={setBalanceTime} required /></div>
     <Button type="button" variant="outline" onClick={() => { const now = new Date(); setBalanceDate(toBangkokISODate(now)); setBalanceTime(new Date(now.getTime() + 7 * 3600000).toISOString().slice(11, 19)); }}>ใช้วันเวลาปัจจุบัน</Button>
     <p className="text-xs text-text-secondary sm:col-span-2">ใช้เวลาไทย ณ ตอนที่คุณตรวจยอดจากบัญชี รายการที่เกิดหลังเวลานี้จะปรับเงินคงเหลือต่อจากยอดที่กรอก</p>
   </div>;
