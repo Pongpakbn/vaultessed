@@ -17,6 +17,10 @@ vi.mock("@/hooks/use-dashboard-source", () => ({
   }),
 }));
 
+vi.mock("@/components/providers/finance-provider", () => ({
+  useFinance: () => ({ profile: { displayName: "ทดสอบ" } }),
+}));
+
 import DashboardPage from "@/app/(app)/page";
 import { EntryDraftsProvider } from "@/components/providers/entry-drafts-provider";
 

@@ -10,7 +10,9 @@
 // the previous list and surface a readable Thai error; successes show
 // a brief confirmation toast.
 
-import { CalendarClockIcon, PlusIcon } from "@pongpakbn/icons";
+import { AlertCircleIcon, CalendarClockIcon, CheckCircleIcon, PlusIcon } from "@pongpakbn/icons";
+import { SegmentedControl } from "@/components/shared/segmented-control";
+import { StatCard, StatGrid } from "@/components/shared/stat-card";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 
@@ -179,11 +181,11 @@ export function BillsContent() {
   return (
     <>
       <PageHeader
-        title="บิลประจำ"
-        description="บิลที่เกิดขึ้นซ้ำ รายเดือน รายสัปดาห์ หรือรายปี เช่น ค่าเช่า ค่าไฟ ค่าประกัน"
+        title="บิล"
+        description="บิลประจำและงวดผ่อน เรียงจากที่ต้องจ่ายก่อน"
         action={
           <div className="flex flex-wrap gap-2">
-          <Link href="#installments" className={buttonVariants({ variant: "outline" })}>SPayLater / ผ่อนชำระ</Link>
+          <Link href="#installments" className={buttonVariants({ variant: "outline" })}>งวดผ่อน</Link>
           <Button onClick={openAddForm}>
             <PlusIcon className="size-4" />
             เพิ่มบิลประจำ
@@ -199,17 +201,15 @@ export function BillsContent() {
         />
       ) : null}
 
-      {status === "ready" && bills.length > 0 ? <div className="mb-4 space-y-3">
-        <div className="grid gap-3 sm:grid-cols-3">
-          {[
-            ["ค้างจากก่อนเดือนนี้", totals.overdueBeforeMonth],
-            ["งวดเดือนนี้ที่ยังไม่จ่าย", totals.unpaidThisMonth],
-            ["เฉลี่ยต่อเดือน", totals.averageMonthly],
-          ].map(([label, value]) => <Card key={String(label)}><CardContent><p className="text-xs text-text-secondary">{label}</p><p className="text-heading-sm tabular-nums">{formatCurrency(Number(value))}</p></CardContent></Card>)}
-        </div>
-        <p className="text-xs text-text-secondary">ยอดที่ต้องจ่ายใช้ยอดประมาณการของบิลที่เปิดติดตาม ยอดเฉลี่ยรายเดือนกระจายบิลรายปีและรายสัปดาห์เพื่อวางแผน</p>
-        <div role="group" aria-label="กรองสถานะบิล" className="flex flex-wrap gap-2">
-          {([['all', 'ทั้งหมด'], ['active', 'เปิดติดตาม'], ['paused', 'พักติดตาม']] as const).map(([value, label]) => <Button key={value} variant={filter === value ? "default" : "outline"} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</Button>)}
+      {status === "ready" && bills.length > 0 ? <div className="mb-5 space-y-4">
+        <StatGrid>
+          <StatCard label="ค้างจากก่อนเดือนนี้" icon={<AlertCircleIcon />} value={formatCurrency(totals.overdueBeforeMonth)} hint={totals.overdueBeforeMonth > 0 ? "ควรบันทึกจ่ายก่อน" : "ไม่มีบิลค้าง"} />
+          <StatCard label="งวดเดือนนี้ที่ยังไม่จ่าย" icon={<CalendarClockIcon />} value={formatCurrency(totals.unpaidThisMonth)} hint={`เปิดติดตาม ${activeBills.length} จาก ${bills.length} บิล`} />
+          <StatCard label="เฉลี่ยต่อเดือน" icon={<CheckCircleIcon />} value={formatCurrency(totals.averageMonthly)} hint="รวมบิลรายปีและรายสัปดาห์" />
+        </StatGrid>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <SegmentedControl label="กรองสถานะบิล" value={filter} onChange={setFilter} options={[["all", "ทั้งหมด"], ["active", "เปิดติดตาม"], ["paused", "พักติดตาม"]] as const} />
+          <p className="text-xs text-text-secondary">ยอดที่ต้องจ่ายใช้ยอดประมาณการของบิลที่เปิดติดตาม</p>
         </div>
       </div> : null}
       {status === "loading" ? (

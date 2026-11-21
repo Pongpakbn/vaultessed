@@ -24,6 +24,8 @@
   --font-sans: var(--wds-typography-family-body);
   --font-heading: var(--wds-typography-family-body);
   --font-mono: var(--wds-typography-family-mono);
+  /* One content width for every app page (`max-w-page` in AppShell). */
+  --container-page: 80rem;
 }
 
 @layer base {

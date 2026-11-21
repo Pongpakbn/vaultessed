@@ -32,6 +32,7 @@ const PROTECTED_PREFIXES = [
   "/balance-review",
   "/plans",
   "/reports",
+  "/more",
 ];
 
 /** Pages meant only for signed-out users. */

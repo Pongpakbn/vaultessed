@@ -1,4 +1,4 @@
-import { CalendarClockIcon, CardsIcon, GridIcon, ListIcon, SettingsIcon, SignalIcon, type IconProps } from "@pongpakbn/icons";
+import { CalendarClockIcon, CardsIcon, FlagIcon, HomeIcon, ListIcon, MoreHorizontalIcon, SettingsIcon, SignalIcon, TagsIcon, UploadIcon, type IconProps } from "@pongpakbn/icons";
 import { TrendingUpIcon } from "@/components/shared/app-icons";
 import type { ComponentType } from "react";
 
@@ -9,36 +9,60 @@ export type NavItem = {
   href: string;
   label: string;
   icon: ComponentType<IconProps>;
-  /** Shown in the mobile bottom bar (two each side of the add button). */
-  mobileTab: boolean;
-  secondary?: true;
+  /** One-line hint shown on the mobile "More" page. */
+  description?: string;
 };
 
-/** Single source of truth for navigation — shared by Sidebar and MobileNavigation. */
+/** Desktop sidebar, main group. */
 export const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "วันนี้", icon: GridIcon, mobileTab: true },
-  { href: "/expenses", label: "รายการ", icon: ListIcon, mobileTab: true },
-  { href: "/plans", label: "แผนการเงิน", icon: CalendarClockIcon, mobileTab: true },
-  { href: "/reports", label: "รายงาน", icon: SignalIcon, mobileTab: true },
+  { href: "/", label: "ภาพรวม", icon: HomeIcon },
+  { href: "/expenses", label: "รายการ", icon: ListIcon },
+  { href: "/bills", label: "บิล", icon: CalendarClockIcon },
+  { href: "/budgets", label: "งบประมาณ", icon: TagsIcon },
+  { href: "/reports", label: "รายงาน", icon: SignalIcon },
 ];
+
+/** Desktop sidebar, "plan and data" group; also listed on the mobile More page. */
+export const SECONDARY_NAV_ITEMS: NavItem[] = [
+  { href: "/plans", label: "แผนการเงิน", icon: FlagIcon, description: "เป้าหมายออมและงวดผ่อน" },
+  { href: "/statements", label: "นำเข้า Statement", icon: UploadIcon, description: "อ่าน PDF จาก SCB EASY" },
+  { href: "/accounts", label: "บัญชีและเงินโอน", icon: CardsIcon, description: "เงินโอนระหว่างบัญชีตัวเอง" },
+];
+
+export const SETTINGS_NAV_ITEM: NavItem = { href: "/settings", label: "ตั้งค่า", icon: SettingsIcon, description: "ยอดเงินจริง รอบเงินเดือน ธีม" };
+
+/** Mobile "More" page: everything that is not a bottom tab. */
+export const MORE_ITEMS: NavItem[] = [
+  { href: "/budgets", label: "งบประมาณ", icon: TagsIcon, description: "ตั้งงบรายหมวด ดูว่าเหลือเท่าไร" },
+  { href: "/reports", label: "รายงาน", icon: SignalIcon, description: "สรุปรายเดือนและแนวโน้ม" },
+  ...SECONDARY_NAV_ITEMS,
+];
+
+/** Mobile bottom bar: two tabs each side of the add button. */
+export const MOBILE_TABS: NavItem[] = [
+  { href: "/", label: "หน้าหลัก", icon: HomeIcon },
+  { href: "/expenses", label: "รายการ", icon: ListIcon },
+  { href: "/bills", label: "บิล", icon: CalendarClockIcon },
+  { href: "/more", label: "เพิ่มเติม", icon: MoreHorizontalIcon },
+];
+
+const RECORD_ROUTES = ["/expenses", "/incomes"];
+const PLAN_ROUTES = ["/plans", "/balance-review"];
+const MORE_ROUTES = ["/more", "/budgets", "/reports", "/plans", "/balance-review", "/statements", "/accounts", "/settings"];
+
+const under = (pathname: string, route: string) => pathname === route || pathname.startsWith(`${route}/`);
 
 /** "/" is active only on exact match; other routes match by prefix. */
 export function isActivePath(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
-  if (href === "/expenses" && ["/expenses", "/incomes", "/accounts", "/statements"].some(route => pathname === route || pathname.startsWith(`${route}/`))) return true;
-  if (href === "/plans" && ["/plans", "/bills", "/budgets", "/balance-review", "/settings/finance"].some(route => pathname === route || pathname.startsWith(`${route}/`))) return true;
-  return pathname === href || pathname.startsWith(`${href}/`);
+  if (href === "/expenses") return RECORD_ROUTES.some(route => under(pathname, route));
+  if (href === "/plans") return PLAN_ROUTES.some(route => under(pathname, route));
+  if (href === "/more") return MORE_ROUTES.some(route => under(pathname, route));
+  return under(pathname, href);
 }
 
+/** Tabs inside the "รายการ" section. */
 export const RECORD_LINKS = [
   { href: "/expenses", label: "รายจ่าย", icon: ListIcon },
   { href: "/incomes", label: "รายรับ", icon: TrendingUpIcon },
-  { href: "/accounts", label: "บัญชี / โอนเงิน", icon: CardsIcon },
-  { href: "/statements", label: "นำเข้า SCB", icon: ListIcon },
-];
-export const PLAN_LINKS = [
-  { href: "/plans", label: "ภาพรวมแผน", icon: CalendarClockIcon },
-  { href: "/bills", label: "บิลและผ่อนชำระ", icon: CalendarClockIcon },
-  { href: "/budgets", label: "งบประมาณ", icon: CardsIcon },
-  { href: "/settings/finance", label: "ยอดเงิน / เงินสำรอง", icon: SettingsIcon },
 ];

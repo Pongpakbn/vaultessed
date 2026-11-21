@@ -1,16 +1,15 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { RECORD_LINKS, PLAN_LINKS, isActivePath } from "@/lib/navigation";
+import { RECORD_LINKS, isActivePath } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
+/** Expense / income switch shown at the top of the "รายการ" section. */
 export function SectionNavigation() {
   const pathname = usePathname();
-  const records = isActivePath(pathname, "/expenses");
-  const plans = isActivePath(pathname, "/plans");
-  if (!records && !plans) return null;
-  return <nav aria-label={records ? "หมวดรายการ" : "หมวดแผนการเงิน"} className="mb-7 grid grid-cols-2 gap-2 border-b pb-4 sm:flex sm:flex-wrap">{(records ? RECORD_LINKS : PLAN_LINKS).map(item => {
+  if (!isActivePath(pathname, "/expenses")) return null;
+  return <nav aria-label="หมวดรายการ" className="mb-6 inline-flex gap-1 rounded-container-sm bg-background-subtle p-1">{RECORD_LINKS.map(item => {
     const active = pathname === item.href;
-    return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn("inline-flex min-h-11 items-center gap-2 rounded-control-md px-3 py-2 text-xs transition-colors", active ? "bg-action-primary-subtle font-medium text-text-brand" : "text-text-secondary hover:bg-background-subtle")}><item.icon className="hidden size-4 shrink-0 sm:block" aria-hidden="true" />{item.label}</Link>;
+    return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined} className={cn("inline-flex min-h-10 items-center gap-2 rounded-control-md px-4 py-2 text-sm transition-colors", active ? "bg-surface-card font-medium text-text-primary shadow-sm" : "text-text-secondary hover:text-text-primary")}><item.icon className="size-4 shrink-0" aria-hidden="true" />{item.label}</Link>;
   })}</nav>;
 }

@@ -1,6 +1,6 @@
 
-import { MinusIcon } from "@pongpakbn/icons";
-import { TrendingDownIcon, TrendingUpIcon } from "@/components/shared/app-icons";
+import { CardsIcon, MinusIcon } from "@pongpakbn/icons";
+import { ArrowDownLeftIcon, ArrowUpRightIcon, TrendingDownIcon, TrendingUpIcon } from "@/components/shared/app-icons";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -49,30 +49,32 @@ function StatCard({
   amount,
   subtitle,
   hero = false,
+  icon,
   mock,
   loading,
 }: {
   label: string;
   amount: number;
   subtitle: React.ReactNode;
-  icon: string;
+  icon: React.ReactNode;
   className?: string;
   hero?: boolean;
   mock: boolean;
   loading: boolean;
 }) {
-  const skeletonTone = hero ? "bg-action-primary-foreground/20" : undefined;
+  const skeletonTone = hero ? "bg-text-inverse/20" : undefined;
   return (
     <Card
       className={cn(
         "h-full",
         className,
-        hero && "bg-surface-card text-text-primary"
+        hero && "border-transparent bg-surface-inverse text-text-inverse"
       )}
     >
       <CardContent className="flex items-center gap-4">
         <div className="min-w-0 flex-1">
-          <p className="flex flex-wrap items-center gap-2 text-sm text-text-secondary">
+          <p className={cn("flex flex-wrap items-center gap-2 text-sm", hero ? "text-text-inverse/70" : "text-text-secondary")}>
+            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-container-sm [&_svg]:size-4", hero ? "bg-text-inverse/10" : "bg-background-subtle text-text-primary")} aria-hidden="true">{icon}</span>
             {label}
             {mock && !loading ? (
               <StatusBadge tone="warning" className="ml-1.5 align-middle">
@@ -87,7 +89,7 @@ function StatCard({
               formatCurrency(amount)
             )}
           </div>
-          <div className={cn("text-xs", !hero && "text-text-secondary")}>
+          <div className={cn("text-xs", hero ? "text-text-inverse/70" : "text-text-secondary")}>
             {loading ? (
               <Skeleton className={cn("inline-block h-[1em] w-44 align-middle", skeletonTone)} />
             ) : (
@@ -137,7 +139,7 @@ export function SummaryCards({
         label="คงเหลือจากรายการที่บันทึก"
         amount={monthBalance}
         subtitle="รายรับ − รายจ่าย · ไม่ใช่ยอดในบัญชีจริง"
-        icon="/icons/money-bag.webp"
+        icon={<CardsIcon />}
         mock={mock}
         loading={loading}
       />
@@ -145,7 +147,7 @@ export function SummaryCards({
         label={periodLabel ? `รายรับ · ${periodLabel}` : "รายรับเดือนนี้"}
         amount={monthIncome}
         subtitle={<MonthChange flow={incomeFlow} goodWhen="up" />}
-        icon="/icons/money.webp"
+        icon={<ArrowDownLeftIcon />}
         mock={mock}
         loading={loading}
       />
@@ -153,7 +155,7 @@ export function SummaryCards({
         label={monthRefund > 0 ? `รายจ่ายสุทธิ${periodLabel ? ` · ${periodLabel}` : "เดือนนี้"}` : periodLabel ? `รายจ่าย · ${periodLabel}` : "รายจ่ายเดือนนี้"}
         amount={monthExpense}
         subtitle={monthRefund > 0 ? `จ่ายจริง ${formatCurrency(monthGrossExpense ?? monthExpense + monthRefund)} − เงินคืน ${formatCurrency(monthRefund)}` : <MonthChange flow={expenseFlow} goodWhen="down" />}
-        icon="/icons/money-wings.webp"
+        icon={<ArrowUpRightIcon />}
         mock={mock}
         loading={loading}
       />
