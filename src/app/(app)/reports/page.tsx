@@ -272,9 +272,14 @@ export default function DashboardPage() {
               />
             ) : (
               <ExpenseByCategoryChart
-                data={(data?.categoryExpense ?? []).map(
-                  ({ category, total }) => ({ category, amount: total })
-                )}
+                data={(data?.categoryExpense ?? []).map(({ category, total }) => ({
+                  category,
+                  amount: total,
+                  // Only compare when last month's totals were loaded; a missing category last month counts as 0.
+                  previous: data?.previousCategoryExpense
+                    ? data.previousCategoryExpense.find((row) => row.category === category)?.total ?? 0
+                    : undefined,
+                }))}
                 className="md:col-span-2 lg:col-span-4"
               />
             )}

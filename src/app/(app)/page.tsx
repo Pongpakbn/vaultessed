@@ -13,6 +13,7 @@ import { PageSkeleton } from "@/components/skeletons/page-skeleton";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboardSource } from "@/hooks/use-dashboard-source";
+import { useAccountTotal } from "@/hooks/use-account-total";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
@@ -28,6 +29,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/client";
 export default function TodayPage() {
   const source = useDashboardSource();
   const { profile } = useFinance();
+  const accountTotal = useAccountTotal();
   const { data, mode, status, lastLoadedAt, retryLoad, switchToReal } = source;
   const now = useMemo(() => new Date(), []);
   const today = toBangkokISODate(now);
@@ -59,6 +61,10 @@ export default function TodayPage() {
           <MonthStat label="รายรับเดือนนี้" icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={data?.monthlyIncome ?? 0} loading={loading} />
           <MonthStat label="รายจ่ายเดือนนี้" icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={data?.monthlyExpense ?? 0} loading={loading} />
         </div>
+        {accountTotal.status === "ready" ? <Link href="/accounts" className="flex min-h-14 items-center justify-between gap-3 rounded-container-md border bg-surface-card p-4">
+          <span><span className="block text-xs text-text-secondary">เงินในบัญชีทั้งหมด · {accountTotal.accounts} บัญชี</span><span className="mt-1 block text-heading-sm tabular-nums">{accountTotal.total < 0 ? "−" : ""}{formatCurrency(Math.abs(accountTotal.total))}</span></span>
+          <ChevronRightIcon className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+        </Link> : accountTotal.status === "partial" ? <Link href="/accounts" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-link">ตั้งยอดตั้งต้นอีก {accountTotal.missing} บัญชีเพื่อดูเงินรวมทุกบัญชี <ArrowRightIcon className="size-4" aria-hidden="true" /></Link> : null}
         <Link href="/reports" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-link">ดูรายงานและแนวโน้ม <ArrowRightIcon className="size-4" aria-hidden="true" /></Link>
       </div>
     </section> : null}

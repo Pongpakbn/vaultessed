@@ -102,6 +102,8 @@ export type MonthSummary = {
   monthlyBalance: number;
   /** Confirmed expenses of the month grouped by category, desc. */
   categoryExpense: CategoryExpenseSummary[];
+  /** The previous month's categoryExpense, same rules, for the month-over-month comparison. */
+  previousCategoryExpense?: CategoryExpenseSummary[];
   incomeFlow: MonthFlow;
   /** Counts confirmed expenses only, like monthlyExpense. */
   expenseFlow: MonthFlow;
@@ -184,6 +186,10 @@ export function summarizeMonth(
     monthlyRefund,
     monthlyBalance: monthlyIncome - monthlyExpense,
     categoryExpense: categoryTotals(monthExpenses, monthIncomes.filter(isRefund)),
+    previousCategoryExpense: categoryTotals(
+      confirmed.filter((e) => isSameMonth(e.expenseDate, previous)),
+      incomes.filter((i) => isSameMonth(i.incomeDate, previous) && isRefund(i))
+    ),
     incomeFlow: monthFlow(
       monthlyIncome,
       monthIncomes.filter(i => !isInternalTransfer(i) && !isRefund(i)).length,
