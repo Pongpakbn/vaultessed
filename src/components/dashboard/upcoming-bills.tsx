@@ -14,8 +14,11 @@ export function UpcomingBills({
   bills,
   onPay,
   className,
+  description,
 }: {
   bills: UpcomingBill[];
+  /** One line under the title, e.g. the total due in the next 14 days. */
+  description?: React.ReactNode;
   /** Records this occurrence as paid; omitted in demo mode. */
   onPay?: (bill: UpcomingBill) => void;
   className?: string;
@@ -23,7 +26,7 @@ export function UpcomingBills({
   const hasBills = bills.length > 0;
 
   return (
-    <SectionCard title="บิลที่ใกล้ถึงกำหนด" titleId="upcoming-bills-title" className={cn("h-full", className)} action={hasBills ? <SectionLink href="/bills" /> : undefined}>
+    <SectionCard title="บิลที่ใกล้ถึงกำหนด" titleId="upcoming-bills-title" description={description} className={cn("h-full", className)} action={hasBills ? <SectionLink href="/bills" /> : undefined}>
         {hasBills ? (
           <ul className="divide-y">
             {bills.map((bill) => {

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 import { BrandMark } from "@/components/layout/brand-mark";
-import { ThemeToggle } from "@/components/layout/theme-toggle";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { APP_NAME, isActivePath, NAV_ITEMS, SECONDARY_NAV_ITEMS, SETTINGS_NAV_ITEM, type NavItem } from "@/lib/navigation";
@@ -66,7 +65,6 @@ export function Sidebar() {
       </nav>
 
       <div className="border-t p-3">
-        <ThemeToggle className="mb-2" />
         <Link
           href="/settings"
           className="flex items-center gap-3 rounded-control-md p-2 transition-colors hover:bg-interactive-selected"

@@ -10,7 +10,7 @@
 // confirms a mutation. Duplicate categories in one month are blocked
 // both in the UI and by the DB's UNIQUE constraint (error 23505).
 
-import { CardsIcon, PlusIcon } from "@pongpakbn/icons";
+import { PlusIcon, TagsIcon } from "@pongpakbn/icons";
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
@@ -296,7 +296,7 @@ export function BudgetsContent() {
         <Card>
           <CardContent>
             <EmptyState
-              icon={<CardsIcon className="size-8 text-text-secondary/60" />}
+              icon={<TagsIcon className="size-8 text-text-secondary/60" />}
               title={`ยังไม่มีงบประมาณของเดือน ${monthLabel}`}
               description="กำหนดงบรายเดือนเพื่อคุมค่าใช้จ่ายแยกตามหมวดหมู่"
               action={<Button onClick={openAddForm}>เพิ่มงบประมาณ</Button>}

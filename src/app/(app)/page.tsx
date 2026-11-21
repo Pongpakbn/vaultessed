@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, ChevronRightIcon, ClockIcon, RefreshCwIcon } from "@pongpakbn/icons";
+import { ArrowRightIcon, ChevronRightIcon, ClockIcon, RefreshCwIcon, TagsIcon } from "@pongpakbn/icons";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { useFinance } from "@/components/providers/finance-provider";
 import { useMemo } from "react";
@@ -20,6 +20,8 @@ import { SignedAmount } from "@/components/shared/signed-amount";
 import { notify } from "@/lib/notify";
 import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error";
 import { DemoBanner } from "@/components/shared/list-page";
+import { BudgetOverview } from "@/components/dashboard/budget-overview";
+import { paymentTotal, planPaymentsFromTerms } from "@/lib/planning";
 import { SectionCard, SectionLink } from "@/components/shared/section-card";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
@@ -34,7 +36,11 @@ export default function TodayPage() {
   const total = entries.filter(row => row.status === "confirmed" && !isInternalTransfer(row))
     .reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
   const loading = status === "loading";
+  // Bills plus installment terms due by today + 14 days, and anything already overdue (was the Plans page summary).
+  const obligations = useMemo(() => data ? planPaymentsFromTerms(data.bills ?? [], data.installmentDues ?? [], now) : null, [data, now]);
   const pendingCount = data?.pendingExpenses.length ?? 0;
+  // Rows still in the default "อื่น ๆ" category this month (statement imports land there): the review queue.
+  const uncategorizedCount = (data?.expenses ?? []).filter(row => row.status !== "cancelled" && !isInternalTransfer(row) && row.expenseDate.slice(0, 7) === data?.monthStart.slice(0, 7) && expenseCategory(row) === UNCATEGORIZED).length;
   const hour = Number(now.toLocaleString("en-US", { timeZone: "Asia/Bangkok", hour: "numeric", hourCycle: "h23" }));
   const greeting = hour < 12 ? "สวัสดีตอนเช้า" : hour < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น";
   const name = profile.displayName.trim();
@@ -47,11 +53,8 @@ export default function TodayPage() {
     {status !== "error" ? <section aria-label="ภาพรวมการเงิน" className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
       <SafeToSpendCard result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} />
       <div className="grid gap-4">
-        {pendingCount > 0 ? <Link href="/expenses?status=pending" className="flex min-h-16 items-center gap-3 rounded-container-md bg-feedback-warning-background p-4 text-feedback-warning-foreground">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-surface-card"><ClockIcon className="size-5" aria-hidden="true" /></span>
-          <span className="min-w-0 flex-1"><span className="block text-sm font-medium">มี {pendingCount} รายการรอตรวจสอบ</span><span className="block text-xs">ตรวจหมวดและยอด แล้วยืนยันทีละรายการ</span></span>
-          <ChevronRightIcon className="size-4 shrink-0" aria-hidden="true" />
-        </Link> : null}
+        {pendingCount > 0 ? <AttentionLink href="/expenses?status=pending" title={`มี ${pendingCount} รายการรอตรวจสอบ`} detail="ตรวจหมวดและยอด แล้วยืนยันทีละรายการ" /> : null}
+        {uncategorizedCount > 0 ? <AttentionLink href={`/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data!.monthStart}`} title={`เดือนนี้มี ${uncategorizedCount} รายการยังไม่จัดหมวด`} detail="ส่วนใหญ่มาจาก Statement ที่นำเข้า จัดหมวดทีละหลายรายการได้ในหน้ารายการ" icon={<TagsIcon className="size-5" aria-hidden="true" />} /> : null}
         <div className="grid grid-cols-2 gap-4">
           <MonthStat label="รายรับเดือนนี้" icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={data?.monthlyIncome ?? 0} loading={loading} />
           <MonthStat label="รายจ่ายเดือนนี้" icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={data?.monthlyExpense ?? 0} loading={loading} />
@@ -70,13 +73,25 @@ export default function TodayPage() {
       </div>
       <div className="min-w-0 space-y-6">
         {status !== "error" ? <>
-          {loading ? <Skeleton className="h-40 w-full" /> : <UpcomingBills bills={(data?.upcomingBills ?? []).slice(0, 3)} />}
+          {loading ? <Skeleton className="h-40 w-full" /> : <UpcomingBills bills={(data?.upcomingBills ?? []).slice(0, 3)} description={obligations ? <>ต้องจ่ายใน 14 วัน <span className="font-medium text-text-primary tabular-nums">{formatCurrency(paymentTotal(obligations.soon))}</span>{obligations.overdue.length ? <> · <span className="font-medium text-feedback-danger-foreground tabular-nums">เกินกำหนด {formatCurrency(paymentTotal(obligations.overdue))}</span></> : null} · รวมงวดผ่อน</> : undefined} />}
+          {loading ? <Skeleton className="h-40 w-full" /> : <BudgetOverview summaries={data?.budgetSummary ?? []} />}
           {(data?.installmentDues?.length ?? 0) > 0 ? <Link href="/bills#installments" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-link">ดูงวดผ่อนที่ยังไม่จ่าย {data!.installmentDues!.length} งวด <ArrowRightIcon className="size-4" aria-hidden="true" /></Link> : null}
         </> : null}
         {mode === "real" ? <div className="flex flex-wrap items-center gap-2 lg:hidden"><Button variant="ghost" size="sm" disabled={loading} onClick={retryLoad}><RefreshCwIcon className="size-4" aria-hidden="true" /> โหลดล่าสุด</Button>{lastLoadedAt ? <p className="text-xs text-text-secondary">{lastLoadedAt.toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" })}</p> : null}</div> : null}
       </div>
     </div>
   </div>;
+}
+
+const UNCATEGORIZED = "อื่น ๆ";
+
+/** A "needs your attention" row on the home page: one line, one link, warning colours. */
+function AttentionLink({ href, title, detail, icon = <ClockIcon className="size-5" aria-hidden="true" /> }: { href: string; title: string; detail: string; icon?: React.ReactNode }) {
+  return <Link href={href} className="flex min-h-16 items-center gap-3 rounded-container-md bg-feedback-warning-background p-4 text-feedback-warning-foreground">
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-surface-card">{icon}</span>
+    <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{title}</span><span className="block text-xs">{detail}</span></span>
+    <ChevronRightIcon className="size-4 shrink-0" aria-hidden="true" />
+  </Link>;
 }
 
 function MonthStat({ label, icon, value, loading }: { label: string; icon: React.ReactNode; value: number; loading: boolean }) {

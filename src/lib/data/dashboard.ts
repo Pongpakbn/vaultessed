@@ -32,6 +32,7 @@ import type {
   Expense,
   FinancialSettings,
   Income,
+  RecurringBill,
   SafeToSpendResult,
 } from "@/types/finance";
 
@@ -59,6 +60,8 @@ export type DashboardData = {
   pendingExpenses: Expense[];
   /** Metric 7 — active bills by next due date (due_day 28–31 safe). */
   upcomingBills: UpcomingBill[];
+  /** All own bills, for the 14-day obligations total (includes arrears). */
+  bills?: RecurringBill[];
   /** Metric 8 — budgets vs confirmed spend per category. */
   budgetSummary: BudgetSummary[];
   /** Full own lists for the current-month chart series (daily trend,
@@ -122,6 +125,7 @@ export async function getDashboardData(
     pendingExpenses: snapshot.pendingExpenses,
     installmentDues: snapshot.installmentDues,
     upcomingBills: snapshot.upcomingBills,
+    bills: snapshot.bills,
     budgetSummary: computeBudgetSummaries(budgets, snapshot.expenses, month, snapshot.incomes),
     expenses: snapshot.expenses,
     incomes: snapshot.incomes,

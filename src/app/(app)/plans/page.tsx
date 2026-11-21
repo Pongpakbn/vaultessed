@@ -1,4 +1,7 @@
-import type { Metadata } from "next";
-import { PlansContent } from "@/components/plans/plans-content";
-export const metadata: Metadata = { title: "แผนการเงิน" };
-export default function PlansPage() { return <PlansContent />; }
+import { redirect } from "next/navigation";
+
+// The Plans page repeated the bills, installments and budget pages. Its one summary of its own (what is
+// due in the next 14 days, overdue items, budgets at risk) now lives on the home page, so old links land there.
+export default function PlansPage() {
+  redirect("/");
+}
