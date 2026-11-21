@@ -69,7 +69,10 @@ function Button({ variant = "default", size = "default", render, className, chil
       </WdsButton>
     )
   }
-  return <WdsButton {...shared}>{children}</WdsButton>
+  // The design system Button defaults to type="button", but a plain HTML <button> (and the shadcn
+  // Button this app was written against) submits its form. Keep that default, or a form button with
+  // no explicit type silently stops submitting on click. Pass type="button" for a non-submit button.
+  return <WdsButton {...shared} type={props.type ?? "submit"}>{children}</WdsButton>
 }
 
 export { Button, buttonVariants }
