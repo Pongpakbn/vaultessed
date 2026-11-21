@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { InfoIcon } from "@pongpakbn/icons";
 import Link from "next/link";
+import { SegmentedControl } from "@/components/shared/segmented-control";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { ActionFeedback } from "@/components/shared/action-feedback";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -47,15 +49,15 @@ export function AccountsContent() {
   return <>
     <ActionFeedback message={feedback} />
     <PageHeader title="บัญชีและเงินโอน" description="บัญชีทั้งหมดเป็นของคุณ เงินโอนระหว่างกันจึงไม่ใช่รายรับหรือรายจ่าย" />
-    <p className="mb-4 text-sm text-text-secondary">ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี หน้านี้เก็บชื่อบัญชีและรายการโอน ยังไม่แสดงยอดคงเหลือแยกบัญชี หากรายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้นและเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน</p>
+    <p className="mb-5 flex gap-3 rounded-container-md bg-background-subtle p-4 text-sm text-text-secondary"><InfoIcon className="mt-0.5 size-4 shrink-0 text-text-primary" aria-hidden="true" /><span>ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี หน้านี้เก็บชื่อบัญชีและรายการโอน ยังไม่แสดงยอดคงเหลือแยกบัญชี หากรายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้นและเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></span></p>
     {!ready ? <p role="status">กำลังตรวจสอบบัญชี…</p> : !user ? <p>เข้าสู่ระบบและเชื่อมต่อฐานข้อมูลเพื่อจัดการบัญชี <Link href="/login?next=/accounts" className="text-text-brand underline">เข้าสู่ระบบ</Link></p> : <>
       {error && <div role="alert" className="mb-4 text-sm text-feedback-danger-foreground">{error} <Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง")); }}>ลองอีกครั้ง</Button></div>}
       {!loaded && !error && <p role="status">กำลังโหลด…</p>}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card><CardContent className="space-y-4 pt-5"><h2 className="font-medium">บัญชีของฉัน</h2><ul className="space-y-2">{accounts.map(a => <li key={a.id} className="rounded-control-md border p-3">{a.name}</li>)}</ul>
+        <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บัญชีของฉัน</h2><ul className="divide-y rounded-container-sm border">{accounts.map(a => <li key={a.id} className="flex items-center gap-3 p-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-sm font-semibold" aria-hidden="true">{a.name.trim().charAt(0)}</span><span className="font-medium">{a.name}</span></li>)}</ul>
           <form onSubmit={e => { e.preventDefault(); void run("เพิ่มบัญชี", async () => { await createFinancialAccount(name); setName(""); }); }} className="flex flex-wrap gap-2"><Input aria-label="ชื่อบัญชีใหม่" placeholder="เช่น SCB ออมทรัพย์ หรือเงินสด" required maxLength={60} value={name} onChange={e => setName(e.target.value)} disabled={!loaded || busy} /><Button disabled={!loaded || busy}>เพิ่มบัญชี</Button></form>
         </CardContent></Card>
-        <Card><CardContent className="space-y-4 pt-5"><h2 className="font-medium">บันทึกเงินโอนระหว่างบัญชี</h2><p className="text-xs text-text-secondary">เก็บประวัติการโอน โดยไม่สร้างรายรับ–รายจ่ายเพิ่ม ภายหลังเชื่อมรายการจาก Statement เข้าประวัตินี้ได้</p>
+        <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บันทึกเงินโอนระหว่างบัญชี</h2><p className="text-xs text-text-secondary">เก็บประวัติการโอน โดยไม่สร้างรายรับ–รายจ่ายเพิ่ม ภายหลังเชื่อมรายการจาก Statement เข้าประวัตินี้ได้</p>
           <form onSubmit={e => { e.preventDefault(); void run("บันทึกเงินโอน", async () => { await recordAccountTransfer(from, to, Number(amount), date); setAmount(""); }); }}><fieldset disabled={busy || !loaded || accounts.length < 2} className="space-y-3">
             <label className="block text-sm">จากบัญชี<select required className="mt-1 w-full rounded-control-md border bg-background-canvas p-2" value={from} onChange={e => setFrom(e.target.value)}><option value="">เลือกต้นทาง</option>{accounts.map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
             <label className="block text-sm">ไปบัญชี<select required className="mt-1 w-full rounded-control-md border bg-background-canvas p-2" value={to} onChange={e => setTo(e.target.value)}><option value="">เลือกปลายทาง</option>{accounts.filter(a => a.id !== from).map(a => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
@@ -64,8 +66,8 @@ export function AccountsContent() {
           </fieldset></form>{accounts.length < 2 && <p className="text-xs text-text-secondary">เพิ่มอย่างน้อย 2 บัญชีก่อนบันทึกเงินโอน</p>}
         </CardContent></Card>
       </div>
-      <h2 className="mb-3 mt-6 font-medium">ประวัติเงินโอน ({transfers.length})</h2>
-      <div role="group" aria-label="กรองการเชื่อมเงินโอน" className="mb-3 flex flex-wrap gap-2">{([['incomplete', 'ยังเชื่อมไม่ครบ'], ['complete', 'เชื่อมครบแล้ว'], ['all', 'ทั้งหมด']] as const).map(([value, label]) => <Button key={value} variant={filter === value ? "default" : "outline"} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</Button>)}</div>
+      <h2 className="mb-3 mt-8 text-heading-sm">ประวัติเงินโอน ({transfers.length})</h2>
+      <SegmentedControl label="กรองการเชื่อมเงินโอน" className="mb-3" value={filter} onChange={setFilter} options={[["incomplete", "ยังเชื่อมไม่ครบ"], ["complete", "เชื่อมครบแล้ว"], ["all", "ทั้งหมด"]] as const} />
       {loaded && !transfers.length && <p className="text-sm text-text-secondary">ยังไม่มีรายการโอน</p>}
       {loaded && transfers.length > 0 && !visibleTransfers.length ? <p className="text-sm text-text-secondary">ไม่มีเงินโอนในสถานะนี้</p> : null}
       <ul className="space-y-3">{visibleTransfers.map(t => <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-container-sm border bg-surface-card p-4"><div><p>{accountName(t.fromAccountId)} → {accountName(t.toAccountId)}</p><p className="text-sm text-text-secondary">{formatDate(t.date)} · {formatCurrency(t.amount)} · ขาออก {t.expenseId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"} · ขาเข้า {t.incomeId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"}</p><div className="mt-2 flex flex-wrap gap-3 text-sm">{!t.expenseId ? <Link href="/expenses" className="text-text-brand underline">เลือกขาเงินออกจากรายจ่าย</Link> : null}{!t.incomeId ? <Link href="/incomes" className="text-text-brand underline">เลือกขาเงินเข้าจากรายรับ</Link> : null}</div><p className="mt-1 text-xs text-text-secondary">ที่รายการ กดจัดหมวด/เชื่อม → เงินโอน → เลือกเงินโอนเดิม</p></div>

@@ -1,6 +1,7 @@
 "use client";
 
-import { LockIcon, UploadIcon } from "@pongpakbn/icons";
+import { CheckIcon, LockIcon, UploadIcon } from "@pongpakbn/icons";
+import { cn } from "@/lib/utils";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -137,9 +138,20 @@ export function StatementImport() {
     finally { busyRef.current = false; setSaving(false); setConfirmed(false); }
   }
 
+  const step = !preview ? 1 : rows.some(row => row.outcome) ? 3 : 2;
+
   return (
     <>
-      <PageHeader title="นำเข้า SCB Statement" description="เลือก PDF จาก SCB EASY กรอกรหัสเปิดไฟล์ แล้วตรวจสอบรายการก่อนบันทึก" />
+      <PageHeader title="นำเข้า Statement" description="อ่านรายการจาก PDF ของ SCB EASY แล้วเลือกบันทึกเฉพาะที่ต้องการ" />
+      <ol aria-label="ขั้นตอนนำเข้า" className="mb-6 grid gap-2 sm:grid-cols-3">
+        {(["เลือกไฟล์และเปิด PDF", "ตรวจรายการ", "บันทึกแล้ว"] as const).map((label, index) => {
+          const state = index + 1 < step ? "done" : index + 1 === step ? "current" : "todo";
+          return <li key={label} aria-current={state === "current" ? "step" : undefined} className={cn("flex min-h-12 items-center gap-3 rounded-container-md border bg-surface-card px-4 text-sm", state === "current" ? "font-medium text-text-primary" : "text-text-secondary")}>
+            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold", state === "current" ? "bg-action-primary-default text-action-primary-foreground" : "bg-background-subtle")}>{state === "done" ? <CheckIcon className="size-4" aria-hidden="true" /> : index + 1}</span>
+            {label}
+          </li>;
+        })}
+      </ol>
       <div className="space-y-6">
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><LockIcon className="size-5" aria-hidden="true" /> เปิด Statement</CardTitle></CardHeader>

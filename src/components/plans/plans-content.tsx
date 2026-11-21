@@ -1,6 +1,7 @@
 "use client";
 
-import { ArrowRightIcon, RefreshCwIcon } from "@pongpakbn/icons";
+import { AlertCircleIcon, ArrowRightIcon, CalendarClockIcon, RefreshCwIcon, TagsIcon } from "@pongpakbn/icons";
+import { StatCard, StatGrid } from "@/components/shared/stat-card";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -36,14 +37,14 @@ export function PlansContent() {
   const risks = budgetsAtRisk(budget.data?.summaries ?? []);
   const hasError = bills.status === "error" || installments.status === "error";
   const summary = [
-    { label: "เกินกำหนด · ควรจัดการก่อน", value: paymentsReady ? `฿${money(paymentTotal(plan.overdue))}` : "—", detail: paymentsReady ? `${plan.overdue.length} งวดที่ยังไม่บันทึกจ่าย` : hasError ? "โหลดไม่ครบ ยังสรุปไม่ได้" : "กำลังโหลดบิลและงวดผ่อน", danger: paymentsReady && plan.overdue.length > 0 },
-    { label: "ต้องจ่ายภายใน 14 วันข้างหน้า", value: paymentsReady ? `฿${money(paymentTotal(plan.soon))}` : "—", detail: `รวมวันนี้ ถึง ${date(plan.through)} · ไม่รวมยอดเกินกำหนด`, danger: false },
-    { label: "งบใกล้หมดหรือเกินวงเงิน", value: budget.status === "ready" ? `${risks.length} หมวด` : "—", detail: budget.status === "error" ? "โหลดไม่สำเร็จ ยังสรุปไม่ได้" : budget.status === "loading" ? "กำลังโหลดงบเดือนนี้" : !budget.data?.budgets.length ? "ยังไม่ได้ตั้งงบสำหรับเดือนนี้" : "ตั้งแต่ 80% ของวงเงินเดือนนี้", danger: risks.some(row => row.percentageUsed > 100) },
+    { label: "เกินกำหนด · ควรจัดการก่อน", value: paymentsReady ? `฿${money(paymentTotal(plan.overdue))}` : "—", detail: paymentsReady ? `${plan.overdue.length} งวดที่ยังไม่บันทึกจ่าย` : hasError ? "โหลดไม่ครบ ยังสรุปไม่ได้" : "กำลังโหลดบิลและงวดผ่อน", danger: paymentsReady && plan.overdue.length > 0, icon: <AlertCircleIcon /> },
+    { label: "ต้องจ่ายภายใน 14 วันข้างหน้า", value: paymentsReady ? `฿${money(paymentTotal(plan.soon))}` : "—", detail: `รวมวันนี้ ถึง ${date(plan.through)} · ไม่รวมยอดเกินกำหนด`, danger: false, icon: <CalendarClockIcon /> },
+    { label: "งบใกล้หมดหรือเกินวงเงิน", value: budget.status === "ready" ? `${risks.length} หมวด` : "—", detail: budget.status === "error" ? "โหลดไม่สำเร็จ ยังสรุปไม่ได้" : budget.status === "loading" ? "กำลังโหลดงบเดือนนี้" : !budget.data?.budgets.length ? "ยังไม่ได้ตั้งงบสำหรับเดือนนี้" : "ตั้งแต่ 80% ของวงเงินเดือนนี้", danger: risks.some(row => row.percentageUsed > 100), icon: <TagsIcon /> },
   ];
-  return <div className="mx-auto max-w-6xl space-y-5">
+  return <div className="space-y-5">
     <PageHeader title="แผนการเงิน" description={`เช็กสิ่งที่ต้องจ่าย แล้ววางแผนเงินที่เหลือ · ${date(plan.today)}`} action={<Button variant="outline" onClick={source.refresh}><RefreshCwIcon aria-hidden="true" />อัปเดตข้อมูล</Button>} />
     {source.demo && <p className="rounded-container-sm border border-feedback-info-border/30 bg-feedback-info-background px-4 py-3 text-sm text-feedback-info-foreground">ตัวอย่างข้อมูล · ยังไม่ได้เชื่อมต่อข้อมูลจริง บางส่วนยังไม่มีรายการตัวอย่างสำหรับเดือนนี้</p>}
-    <div className="grid gap-3 md:grid-cols-3">{summary.map(item => <div key={item.label} className={`rounded-container-md border bg-surface-card p-5 ${item.danger ? "border-feedback-danger-border/40" : ""}`}><p className="text-sm text-text-secondary">{item.label}</p><p className={`my-2 text-heading-md font-semibold tabular-nums ${item.danger ? "text-feedback-danger-foreground" : ""}`}>{item.value}</p><p className="text-xs text-text-secondary">{item.detail}</p></div>)}</div>
+    <StatGrid>{summary.map(item => <StatCard key={item.label} label={item.label} icon={item.icon} className={item.danger ? "border-feedback-danger-border/40" : undefined} value={<span className={item.danger ? "text-feedback-danger-foreground" : undefined}>{item.value}</span>} hint={item.detail} />)}</StatGrid>
     <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]"><div className="space-y-5">
       <Panel title="บิลที่ยังต้องจ่าย" description="เรียงจากเก่าสุด · รวมรอบที่ค้างและบิลถัดไป" href="/bills" action="จัดการบิล"><PlanningState section={bills}><PaymentRows rows={plan.bills} today={plan.today} href="/bills" empty={!bills.data?.length ? "ยังไม่มีบิล เริ่มเพิ่มค่าใช้จ่ายประจำได้ที่จัดการบิล" : "บิลทั้งหมดพักใช้งานอยู่ เปิดใช้งานได้ที่จัดการบิล"} /></PlanningState></Panel>
       <Panel title="งวดผ่อนที่ยังไม่จ่าย" description="รวมงวดค้าง · เรียงตามวันครบกำหนด" href="/bills#installments" action="จัดการงวดผ่อน"><PlanningState section={installments}><PaymentRows rows={plan.installments} today={plan.today} href="/bills#installments" empty={!installments.data?.plans.length ? "ยังไม่มีแผนผ่อนชำระ" : !installments.data.plans.some(row => row.isActive) ? "แผนผ่อนทั้งหมดพักใช้งานอยู่" : "แผนที่เปิดใช้งานบันทึกจ่ายครบทุกงวดแล้ว"} /></PlanningState></Panel>

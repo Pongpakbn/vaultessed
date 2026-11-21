@@ -46,7 +46,8 @@ import {
   updateBudget,
 } from "@/lib/data/budgets";
 import { CATEGORIES } from "@/lib/constants";
-import { recentMonthOptions } from "@/lib/finance-calc";
+import { getBudgetStatus, recentMonthOptions } from "@/lib/finance-calc";
+import { BudgetProgress } from "@/components/budgets/budget-progress";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
@@ -184,11 +185,13 @@ export function BudgetsContent() {
 
   // ---------- Render ----------
 
+  const totalPercent = totalLimit > 0 ? (totalUsed / totalLimit) * 100 : 0;
+
   return (
     <>
       <PageHeader
         title="งบประมาณ"
-        description="วงเงินต่อเดือนแยกตามหมวดหมู่ — ยอดใช้ไปคำนวณจากรายจ่ายที่ยืนยันแล้วของเดือนที่เลือก"
+        description="วงเงินต่อเดือนแยกตามหมวด ยอดใช้ไปคำนวณจากรายจ่ายที่ยืนยันแล้ว"
         action={
           <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={previewCopy} disabled={copyLoading || status !== "ready" || allCategoriesTaken}>{copyLoading ? "กำลังโหลด…" : "คัดลอกจากเดือนก่อน"}</Button><Button onClick={openAddForm} disabled={allCategoriesTaken}>
             <PlusIcon className="size-4" />
@@ -249,21 +252,22 @@ export function BudgetsContent() {
         />
       ) : budgets.length > 0 ? (
         <>
-          <p className="mb-4 text-sm text-text-secondary">
-            {monthLabel} · งบรวม{" "}
-            <span className="font-medium text-text-primary">
-              {formatCurrency(totalLimit)}
-            </span>{" "}
-            · ใช้ไป{" "}
-            <span className="font-medium text-text-primary">
-              {formatCurrency(totalUsed)}
-            </span>{" "}
-            · คงเหลือ{" "}
-            <span className="font-medium text-text-primary">
-              {formatCurrency(totalLimit - totalUsed)}
-            </span>
-            <span className="mt-1 block text-xs">ยอดนี้ครอบคลุมเฉพาะหมวดที่ตั้งงบ ไม่ใช่เงินคงเหลือในบัญชี และหักเงินคืนที่ได้รับในเดือนนี้แล้ว</span>
-          </p>
+          <section aria-label={`สรุปงบ${monthLabel}`} className="mb-5 rounded-container-md border bg-surface-card p-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs text-text-secondary">ใช้ไปแล้ว {monthLabel}</p>
+                <p className="mt-1 text-heading-md tabular-nums">
+                  {formatCurrency(totalUsed)}
+                  <span className="text-sm font-normal text-text-secondary"> จาก {formatCurrency(totalLimit)}</span>
+                </p>
+              </div>
+              <p className={totalLimit - totalUsed < 0 ? "text-sm font-medium text-feedback-danger-foreground" : "text-sm text-text-secondary"}>
+                {totalLimit - totalUsed < 0 ? `เกินงบรวม ${formatCurrency(totalUsed - totalLimit)}` : `คงเหลือ ${formatCurrency(totalLimit - totalUsed)}`}
+              </p>
+            </div>
+            <div className="mt-4"><BudgetProgress percent={totalPercent} status={getBudgetStatus(totalPercent)} /></div>
+            <p className="mt-3 text-xs text-text-secondary">ครอบคลุมเฉพาะหมวดที่ตั้งงบ ไม่ใช่เงินคงเหลือในบัญชี และหักเงินคืนที่ได้รับในเดือนนี้แล้ว</p>
+          </section>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {summaries.map((summary) => (

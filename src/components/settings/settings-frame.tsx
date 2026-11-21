@@ -27,7 +27,7 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   return (
-    <div className="mx-auto grid w-full max-w-6xl grid-cols-1 items-start gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-6">
+    <div className="grid w-full grid-cols-1 items-start gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-6">
       <Card className="gap-0 px-2 py-2 lg:sticky lg:top-8">
         <nav
           aria-label="หมวดการตั้งค่า"

@@ -1,0 +1,52 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+
+import { SafeToSpendCard } from "./safe-to-spend-card";
+import type { SafeToSpendResult } from "@/types/finance";
+
+const result: SafeToSpendResult = {
+  currentBalance: 22150,
+  balanceAsOf: "2026-11-20T14:30:00.000Z",
+  spentSinceBalance: 0,
+  receivedSinceBalance: 0,
+  liveBalance: 22150,
+  expectedIncome: 0,
+  upcomingBills: 4880,
+  safetyBuffer: 3000,
+  plannedSavings: 5850,
+  nextIncomeDate: null,
+  windowEnd: "2026-11-25",
+  safeToSpend: 8420,
+  status: "safe",
+};
+
+const render = (r: SafeToSpendResult | null, loading = false) =>
+  renderToStaticMarkup(createElement(SafeToSpendCard, { result: r, calculatedAt: new Date("2026-11-21T03:00:00Z"), loading }));
+
+describe("safe-to-spend hero", () => {
+  it("shows the amount with every reserved part beside it, not hidden behind a toggle", () => {
+    const html = render(result);
+    const visible = html.split("<details")[0];
+    expect(visible).toContain("฿8,420");
+    expect(visible).toContain("บิลและงวดผ่อน");
+    expect(visible).toContain("เงินสำรอง");
+    expect(visible).toContain("เงินออมตามแผน");
+    expect(visible).toContain("ยอดเงินโดยประมาณ");
+  });
+
+  it("leaves out the savings row when no savings are planned", () => {
+    expect(render({ ...result, plannedSavings: 0, safeToSpend: 14270 })).not.toContain("เงินออมตามแผน");
+  });
+
+  it("still explains a shortfall when the amount is negative", () => {
+    const html = render({ ...result, safeToSpend: -1200, status: "at_risk" });
+    expect(html).toContain("ขาดอยู่");
+  });
+
+  it("asks for setup instead of showing a number when there is no balance", () => {
+    const html = render(null);
+    expect(html).toContain("เริ่มตั้งค่าการเงิน");
+    expect(html).not.toContain("฿");
+  });
+});

@@ -7,7 +7,7 @@
 // While this source uses the demo dataset, the banner says so
 // — real and mock are never silently blended.
 
-import { AlertTriangleIcon } from "@pongpakbn/icons";
+import { AlertTriangleIcon, RefreshCwIcon } from "@pongpakbn/icons";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -168,13 +168,15 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader
-        title="รายงานการเงิน"
+        title="รายงาน"
         description={
           isDemoMode
             ? "สรุปจากรายการที่บันทึก · ข้อมูลตัวอย่าง"
             : "เลือกเดือนเพื่อดูรายรับ รายจ่าย และแนวโน้มของคุณ"
         }
         action={
+          <div className="flex flex-wrap items-center gap-2">
+          {!isDemoMode ? <Button variant="outline" disabled={loading} onClick={retryLoad} aria-label="โหลดข้อมูลล่าสุด"><RefreshCwIcon className="size-4" aria-hidden="true" /><span className="hidden sm:inline">โหลดล่าสุด</span></Button> : null}
           <Select
             value={monthStart}
             onValueChange={(value) => switchMonth(String(value))}
@@ -194,13 +196,10 @@ export default function DashboardPage() {
               ))}
             </SelectContent>
           </Select>
+          </div>
         }
       />
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Link href="/#quick-entry" className={buttonVariants({ variant: "outline" })}>บันทึกรายการ</Link>
-        {!isDemoMode ? <><Button variant="ghost" disabled={loading} onClick={retryLoad}>โหลดข้อมูลล่าสุด</Button>{lastLoadedAt ? <p className="text-xs text-text-secondary">โหลดล่าสุด {lastLoadedAt.toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p> : null}</> : null}
-      </div>
       {/* Data-source banner — always visible, never silent */}
       {isDemoMode ? (
         <div className="mb-4 flex flex-col gap-2 rounded-container-sm border border-feedback-warning-border/40 bg-feedback-warning-solid/10 px-4 py-3 text-sm text-feedback-warning-foreground sm:flex-row sm:items-center sm:justify-between">
@@ -216,7 +215,7 @@ export default function DashboardPage() {
         </div>
       ) : (
         <p className="mb-4 text-xs text-text-secondary">
-          แสดงข้อมูลจริงจากฐานข้อมูลของคุณ · ยอดรายจ่ายนับเฉพาะรายการที่ยืนยันแล้วเท่านั้น
+          ยอดรายจ่ายนับเฉพาะรายการที่ยืนยันแล้ว{lastLoadedAt ? ` · โหลดล่าสุด ${lastLoadedAt.toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}` : ""}
         </p>
       )}
 

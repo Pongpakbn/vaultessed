@@ -66,149 +66,84 @@ export function SafeToSpendCard({
     );
   }
 
-  return (
-    <Card className="overflow-hidden">
-      <CardContent className="space-y-4">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div className="min-w-0">
-            <p className="text-sm text-text-secondary">
-              คุณยังใช้ได้ประมาณ หลังกันภาระและเงินที่ต้องเก็บไว้
-              {r?.windowEnd
-                ? ` ถึง ${formatDate(r.windowEnd)}`
-                : ""}
-            </p>
-            {isLoading ? (
-              <p className="mt-1 text-heading-xl tabular-nums text-text-secondary/40">
-                ฿ — — —
-              </p>
-            ) : r ? (
-              <p
-                className={cn(
-                  "mt-1 text-heading-xl tabular-nums",
-                  r.safeToSpend < 0 ? "text-feedback-danger-foreground" : "text-text-primary"
-                )}
-              >
-                {formatCurrency(r.safeToSpend)}
-              </p>
-            ) : null}
-            <p className="mt-0.5 text-xs text-text-secondary">
-              เป็นค่าประมาณจากข้อมูลที่คุณบันทึก ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
-            </p>
-            {r ? <p className="mt-2 text-xs text-text-secondary">อ้างอิงยอดที่อัปเดต {new Date(r.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}</p> : null}
-          </div>
+  const reserved = r ? [
+    { label: "บิลและงวดผ่อน", amount: r.upcomingBills, tone: "bg-text-inverse/45" },
+    { label: "เงินสำรอง", amount: r.safetyBuffer, tone: "bg-text-inverse/25" },
+    ...(r.plannedSavings > 0 ? [{ label: "เงินออมตามแผน", amount: r.plannedSavings, tone: "bg-text-inverse/12" }] : []),
+  ] : [];
+  const meterTotal = r ? Math.max(r.liveBalance, Math.max(r.safeToSpend, 0) + reserved.reduce((sum, row) => sum + row.amount, 0)) : 0;
+  const pct = (value: number) => (meterTotal > 0 ? `${Math.max(0, (value / meterTotal) * 100)}%` : "0%");
 
-          <div className="flex shrink-0 items-center gap-2">
+  return (
+    <section aria-label="เงินที่ยังใช้ได้" className="rounded-container-xl bg-surface-inverse p-6 text-text-inverse sm:p-7">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-text-inverse/70">
+              ใช้ได้อีก{r?.windowEnd ? ` ถึง ${formatDate(r.windowEnd)}` : ""}
+            </p>
             {isLoading ? (
               <Badge variant="outline">กำลังโหลด…</Badge>
             ) : r ? (
-              <StatusBadge
-                tone={SAFE_TO_SPEND_TONE[r.status]}
-                icon={STATUS_META[r.status].icon}
-              >
+              <StatusBadge tone={SAFE_TO_SPEND_TONE[r.status]} icon={STATUS_META[r.status].icon}>
                 {STATUS_META[r.status].label}
               </StatusBadge>
             ) : null}
-            <Link
-              href="/settings/finance"
-              className={buttonVariants({ variant: "outline", size: "sm" })}
-            >
-              <SettingsIcon className="size-4" />
-              แก้ไขข้อมูล
-            </Link>
           </div>
+          {isLoading ? (
+            <p className="mt-2 text-display-md tabular-nums text-text-inverse/40">฿ — — —</p>
+          ) : r ? (
+            <p className="mt-2 break-words text-display-md tabular-nums">{formatCurrency(r.safeToSpend)}</p>
+          ) : null}
+          <p className="mt-1 text-xs text-text-inverse/70">ค่าประมาณจากข้อมูลที่บันทึก ไม่ใช่ยอดจากบัญชีธนาคาร</p>
+          {r ? (
+            <div className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-text-inverse/10" aria-hidden="true">
+              <span className="bg-text-inverse" style={{ width: pct(r.safeToSpend) }} />
+              {reserved.map(row => <span key={row.label} className={row.tone} style={{ width: pct(row.amount) }} />)}
+            </div>
+          ) : null}
         </div>
 
         {r ? (
-          <details className="border-t pt-3">
-            <summary className="min-h-11 cursor-pointer py-2 text-sm text-text-link">ยอดนี้คำนวณอย่างไร</summary>
-            <div
-              className={`grid grid-cols-1 gap-4 rounded-container-sm border bg-background-subtle/40 p-3 text-sm sm:grid-cols-2 ${
-                r.plannedSavings > 0 ? "xl:grid-cols-4" : "xl:grid-cols-3"
-              }`}
-            >
-              <BreakdownItem label="ยอดเงินโดยประมาณ" amount={r.liveBalance} />
-              <BreakdownItem
-                label="บิลและงวดผ่อนที่ต้องกันเงิน"
-                amount={r.upcomingBills}
-                negative
-              />
-              <BreakdownItem
-                label="เงินสำรองขั้นต่ำ"
-                amount={r.safetyBuffer}
-                negative
-              />
-              {r.plannedSavings > 0 ? (
-                <BreakdownItem
-                  label="เงินออมตามแผน"
-                  amount={r.plannedSavings}
-                  negative
-                />
-              ) : null}
+          <dl className="space-y-2 text-sm md:border-l md:border-text-inverse/15 md:pl-6">
+            <div className="flex justify-between gap-3 text-text-inverse/75"><dt>ยอดเงินโดยประมาณ</dt><dd className="tabular-nums"><SignedAmount sign="" amount={r.liveBalance} /></dd></div>
+            {reserved.map(row => (
+              <div key={row.label} className="flex justify-between gap-3 text-text-inverse/75">
+                <dt className="flex items-center gap-2"><span className={cn("size-2 rounded-full", row.tone)} aria-hidden="true" />{row.label}</dt>
+                <dd className="tabular-nums"><SignedAmount sign="−" amount={row.amount} /></dd>
+              </div>
+            ))}
+            <div className="flex justify-between gap-3 border-t border-text-inverse/15 pt-2 font-semibold">
+              <dt className="flex items-center gap-2"><span className="size-2 rounded-full bg-text-inverse" aria-hidden="true" />ใช้ได้</dt>
+              <dd className="tabular-nums">{formatCurrency(r.safeToSpend)}</dd>
             </div>
-            {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-feedback-danger-foreground">รวมบิลและงวดผ่อนค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
-            {r.expectedIncome > 0 ? <p className="rounded-container-sm bg-background-subtle p-3 text-sm">คาดการณ์หลังรายรับเข้า{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · รายรับที่คาดไว้ {formatCurrency(r.expectedIncome)} ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
-            <p className="text-xs text-text-secondary">
-              ยอดเงินโดยประมาณ = ยอดที่บันทึกไว้ {formatCurrency(r.currentBalance)} เมื่อ{" "}
-              {formatDate(toBangkokISODate(new Date(r.balanceAsOf)))}
-              {r.spentSinceBalance > 0
-                ? ` − ใช้ไปหลังจากนั้น ${formatCurrency(r.spentSinceBalance)}`
-                : ""}
-              {r.receivedSinceBalance > 0
-                ? ` + รับเข้าหลังจากนั้น ${formatCurrency(r.receivedSinceBalance)}`
-                : ""}
-              {" · "}
-              <Link href="/settings/finance" className="underline">
-                อัปเดตยอดจริง
-              </Link>
-            </p>
-            <p className="text-xs text-text-secondary">
-              {r.safeToSpend < 0
-                ? `ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรอง${
-                    r.plannedSavings > 0 ? "และเงินออม" : ""
-                  } (${formatCurrency(
-                    r.upcomingBills + r.safetyBuffer + r.plannedSavings
-                  )}) มากกว่าเงินที่มีตอนนี้ (${formatCurrency(
-                    r.liveBalance
-                  )}) — ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))}`
-                : `คำนวณเมื่อ ${formatDate(
-                    toBangkokISODate(calculatedAt)
-                  )} · สูตร: ยอดเงินโดยประมาณ − บิลและงวดผ่อนที่กำลังจะถึงหรือค้างชำระ − เงินสำรอง${
-                    r.plannedSavings > 0 ? " − เงินออมตามแผน" : ""
-                  }`}
-            </p>
-          </details>
+          </dl>
         ) : null}
-      </CardContent>
-    </Card>
-  );
-}
+      </div>
 
-function BreakdownItem({
-  label,
-  amount,
-  positive = false,
-  negative = false,
-}: {
-  label: string;
-  amount: number;
-  positive?: boolean;
-  negative?: boolean;
-}) {
-  return (
-    <div className="min-w-0">
-      <p className="text-xs text-text-secondary">{label}</p>
-      <p
-        className={cn(
-          "break-words font-medium tabular-nums",
-          positive && "text-feedback-success-foreground",
-          negative && "text-feedback-danger-foreground"
-        )}
-      >
-        <SignedAmount
-          sign={negative ? "−" : positive ? "+" : ""}
-          amount={amount}
-        />
-      </p>
-    </div>
+      {r ? (
+        <details className="mt-5 border-t border-text-inverse/15 pt-3 text-text-inverse/75">
+          <summary className="min-h-11 cursor-pointer py-2 text-sm text-text-inverse">ยอดนี้คำนวณอย่างไร</summary>
+          <div className="space-y-2 pb-1 text-xs">
+            {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-text-inverse">รวมบิลและงวดผ่อนค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
+            {r.expectedIncome > 0 ? <p className="rounded-container-sm bg-text-inverse/10 p-3 text-sm">คาดการณ์หลังรายรับเข้า{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · รายรับที่คาดไว้ {formatCurrency(r.expectedIncome)} ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
+            <p>
+              ยอดเงินโดยประมาณ = ยอดที่บันทึกไว้ {formatCurrency(r.currentBalance)} เมื่อ{" "}
+              {new Date(r.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}
+              {r.spentSinceBalance > 0 ? ` − ใช้ไปหลังจากนั้น ${formatCurrency(r.spentSinceBalance)}` : ""}
+              {r.receivedSinceBalance > 0 ? ` + รับเข้าหลังจากนั้น ${formatCurrency(r.receivedSinceBalance)}` : ""}
+            </p>
+            <p>
+              {r.safeToSpend < 0
+                ? `ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรอง${r.plannedSavings > 0 ? "และเงินออม" : ""} (${formatCurrency(r.upcomingBills + r.safetyBuffer + r.plannedSavings)}) มากกว่าเงินที่มีตอนนี้ (${formatCurrency(r.liveBalance)}) — ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))}`
+                : `คำนวณเมื่อ ${formatDate(toBangkokISODate(calculatedAt))} · สูตร: ยอดเงินโดยประมาณ − บิลและงวดผ่อนที่กำลังจะถึงหรือค้างชำระ − เงินสำรอง${r.plannedSavings > 0 ? " − เงินออมตามแผน" : ""}`}
+            </p>
+            <Link href="/settings/finance" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-inverse underline">
+              <SettingsIcon className="size-4" aria-hidden="true" />อัปเดตยอดเงินจริงและเงินที่กันไว้
+            </Link>
+          </div>
+        </details>
+      ) : null}
+    </section>
   );
 }
