@@ -57,7 +57,7 @@ export function AccountsContent() {
       {!loaded && !error && <p role="status">กำลังโหลด…</p>}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
         <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บัญชีของฉัน</h2>{accounts.length ? <ul className="divide-y rounded-container-sm border">{accounts.map(a => <li key={a.id} className="flex items-center gap-3 p-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-sm font-semibold" aria-hidden="true">{a.name.trim().charAt(0)}</span><span className="font-medium">{a.name}</span></li>)}</ul> : loaded ? <EmptyState size="sm" title="ยังไม่มีบัญชี" description="เพิ่มบัญชีแรก เช่น ธนาคาร เงินสด หรือบัตร แล้วใช้บันทึกเงินโอนระหว่างกันได้" /> : null}
-          <form onSubmit={e => { e.preventDefault(); void run("เพิ่มบัญชี", async () => { await createFinancialAccount(name); setName(""); }); }} className="flex flex-wrap gap-2"><Input aria-label="ชื่อบัญชีใหม่" placeholder="เช่น SCB ออมทรัพย์ หรือเงินสด" required maxLength={60} value={name} onChange={e => setName(e.target.value)} disabled={!loaded || busy} /><Button disabled={!loaded || busy}>เพิ่มบัญชี</Button></form>
+          <form onSubmit={e => { e.preventDefault(); void run("เพิ่มบัญชี", async () => { await createFinancialAccount(name); setName(""); }); }} className="flex flex-wrap gap-2"><Input aria-label="ชื่อบัญชีใหม่" placeholder="เช่น SCB ออมทรัพย์ หรือเงินสด" required maxLength={60} value={name} onChange={e => setName(e.target.value)} disabled={!loaded || busy} /><Button type="submit" disabled={!loaded || busy}>เพิ่มบัญชี</Button></form>
         </CardContent></Card>
         <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บันทึกเงินโอนระหว่างบัญชี</h2><p className="text-xs text-text-secondary">เก็บประวัติการโอน โดยไม่สร้างรายรับ–รายจ่ายเพิ่ม ภายหลังเชื่อมรายการจาก Statement เข้าประวัตินี้ได้</p>
           {loaded && accounts.length < 2 ? <p role="status" className="rounded-container-sm bg-background-subtle p-3 text-sm text-text-secondary">ต้องมีอย่างน้อย 2 บัญชีถึงจะบันทึกเงินโอนได้ เพิ่มบัญชีที่การ์ด “บัญชีของฉัน” ก่อน</p> : null}
@@ -65,7 +65,7 @@ export function AccountsContent() {
             <div className="block text-sm"><label htmlFor="transfer-from">จากบัญชี</label><FieldSelect id="transfer-from" required className="mt-1 w-full" value={from} onValueChange={setFrom} placeholder="เลือกต้นทาง" options={accounts.map(a => ({ value: a.id, label: a.name }))} /></div>
             <div className="block text-sm"><label htmlFor="transfer-to">ไปบัญชี</label><FieldSelect id="transfer-to" required className="mt-1 w-full" value={to} onValueChange={setTo} placeholder="เลือกปลายทาง" options={accounts.filter(a => a.id !== from).map(a => ({ value: a.id, label: a.name }))} /></div>
             <label className="block text-sm">จำนวนเงิน<Input required type="number" min="0.01" max="10000000" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} /></label>
-            <label className="block text-sm">วันที่โอน<DatePicker value={date} onChange={setDate} /></label><Button>บันทึกเงินโอน</Button>
+            <label className="block text-sm">วันที่โอน<DatePicker value={date} onChange={setDate} /></label><Button type="submit">บันทึกเงินโอน</Button>
           </fieldset></form>
         </CardContent></Card>
       </div>
