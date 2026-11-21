@@ -15,25 +15,32 @@ import { DatePicker } from "@/components/shared/date-picker";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SignedAmount } from "@/components/shared/signed-amount";
-import { createFinancialAccount, getFinancialAccounts, getAccountTransfers, recordAccountTransfer, removeAccountTransfer } from "@/lib/data/transaction-analysis";
+import { createFinancialAccount, getFinancialAccounts, getAccountTransfers, recordAccountTransfer, removeAccountTransfer, setAccountOpeningBalance } from "@/lib/data/transaction-analysis";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { AccountTransfer, FinancialAccount } from "@/types/finance";
 import { DemoBanner } from "@/components/shared/list-page";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { todayInBangkok } from "@/lib/dates";
-import { accountActivity } from "@/lib/account-activity";
+import { accountActivity, accountBalance } from "@/lib/account-activity";
+import { OpeningBalanceDialog } from "@/components/accounts/opening-balance-dialog";
+import { RowMenu } from "@/components/shared/row-menu";
+import { notify } from "@/lib/notify";
 import { getDemoLedger } from "@/lib/demo-ledger";
 import { getExpenses } from "@/lib/data/expenses";
 import { getIncomes } from "@/lib/data/incomes";
 import type { Expense, Income } from "@/types/finance";
 
+function lastDayOfPreviousMonth() {
+  const [y, m] = todayInBangkok().split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10);
+}
 const thisMonth = () => `${todayInBangkok().slice(0, 7)}-01` as `${number}-${number}-01`;
 
 // Sample mode (no Supabase): in-memory accounts and transfers so the page shows what it does instead
 // of an empty screen. Kept at module level like the demo ledger: survives client navigation, resets on reload.
 let demoAccounts: FinancialAccount[] = [
-  { id: "acc-demo-1", name: "SCB ออมทรัพย์" },
+  { id: "acc-demo-1", name: "SCB ออมทรัพย์", openingBalance: 25_000, openingBalanceDate: lastDayOfPreviousMonth() },
   { id: "acc-demo-2", name: "กสิกร เงินเดือน" },
   { id: "acc-demo-3", name: "เงินสด" },
 ];
@@ -41,7 +48,8 @@ let demoTransfers: AccountTransfer[] = [
   { id: "trf-demo-1", fromAccountId: "acc-demo-2", toAccountId: "acc-demo-1", amount: 10_000, date: todayInBangkok().slice(0, 8) + "01", expenseId: null, incomeId: null },
 ];
 const demoApi = {
-  getMonthRows: async (): Promise<{ expenses: Expense[]; incomes: Income[] }> => ({ expenses: getDemoLedger().expenses, incomes: getDemoLedger().incomes }),
+  getRows: async (): Promise<{ expenses: Expense[]; incomes: Income[] }> => ({ expenses: getDemoLedger().expenses, incomes: getDemoLedger().incomes }),
+  setOpeningBalance: async (id: string, balance: number | null, date: string | null) => { demoAccounts = demoAccounts.map(a => a.id === id ? { ...a, openingBalance: balance, openingBalanceDate: balance === null ? null : date } : a); },
   getFinancialAccounts: async () => demoAccounts,
   getAccountTransfers: async () => demoTransfers,
   createFinancialAccount: async (name: string) => { demoAccounts = [...demoAccounts, { id: `acc-demo-${crypto.randomUUID().slice(0, 8)}`, name: name.trim() }]; },
@@ -51,7 +59,14 @@ const demoApi = {
   removeAccountTransfer: async (id: string) => { demoTransfers = demoTransfers.filter(t => t.id !== id); },
 };
 const realApi = {
-  getMonthRows: async () => { const month = thisMonth(); const [expenses, incomes] = await Promise.all([getExpenses(month), getIncomes(month)]); return { expenses, incomes }; },
+  // Balances need every row since the earliest opening date, so read all rows when any account has one;
+  // otherwise only this month (for the in/out line).
+  getRows: async (all: boolean) => {
+    const month = thisMonth();
+    const [expenses, incomes] = await Promise.all([getExpenses(all ? "all" : month), getIncomes(all ? undefined : month)]);
+    return { expenses, incomes };
+  },
+  setOpeningBalance: (id: string, balance: number | null, date: string | null) => setAccountOpeningBalance(id, balance, date),
   getFinancialAccounts,
   getAccountTransfers,
   createFinancialAccount: (name: string) => createFinancialAccount(name),
@@ -73,13 +88,14 @@ export function AccountsContent() {
   const [name, setName] = useState(""); const [from, setFrom] = useState(""); const [to, setTo] = useState("");
   const [amount, setAmount] = useState(""); const [date, setDate] = useState(toBangkokISODate(new Date()));
   const [removing, setRemoving] = useState<string | null>(null);
+  const [balancing, setBalancing] = useState<FinancialAccount | null>(null);
   const [filter, setFilter] = useState<"all" | "incomplete" | "complete">("incomplete");
   const visibleTransfers = transfers.filter(t => filter === "all" || (filter === "complete" ? !!t.expenseId && !!t.incomeId : !t.expenseId || !t.incomeId));
   const load = useCallback(async () => {
     const [a, t] = await Promise.all([api.getFinancialAccounts(), api.getAccountTransfers()]);
     setAccounts(a); setTransfers(t); setLoaded(true);
     // Activity is extra: if the month's rows fail to load, the accounts and transfers still work.
-    api.getMonthRows().then(setMonthRows, () => setMonthRows(null));
+    api.getRows(a.some(account => account.openingBalance != null)).then(setMonthRows, () => setMonthRows(null));
   }, [api]);
   // Synchronize the signed-in account with an asynchronous database read.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -94,17 +110,20 @@ export function AccountsContent() {
   }
   const activity = monthRows ? accountActivity(accounts, monthRows.expenses, monthRows.incomes, transfers, thisMonth()) : null;
   const activityOf = (id: string) => activity?.rows.find(row => row.accountId === id);
+  const balanceOf = (account: FinancialAccount) => monthRows ? accountBalance(account, monthRows.expenses, monthRows.incomes, transfers) : null;
+  const balances = accounts.map(balanceOf);
+  const knownTotal = balances.length && balances.every(b => b !== null) ? balances.reduce<number>((sum, b) => sum + Math.round(b! * 100), 0) / 100 : null;
   const accountName = (id: string) => accounts.find(a => a.id === id)?.name ?? "บัญชี";
   return <>
     <ActionFeedback message={feedback} />
     <PageHeader title="บัญชีและเงินโอน" description="บัญชีทั้งหมดเป็นของคุณ เงินโอนระหว่างกันจึงไม่ใช่รายรับหรือรายจ่าย" />
-    <p className="mb-5 flex gap-3 rounded-container-md bg-background-subtle p-4 text-sm text-text-secondary"><InfoIcon className="mt-0.5 size-4 shrink-0 text-text-primary" aria-hidden="true" /><span>ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี ตัวเลขต่อบัญชีในหน้านี้คือเงินเข้า–ออกของเดือนนี้ ไม่ใช่ยอดคงเหลือ (ยังไม่มียอดตั้งต้นแยกบัญชี) นับเฉพาะรายการที่ระบุบัญชีไว้ หากรายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้นและเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></span></p>
+    <p className="mb-5 flex gap-3 rounded-container-md bg-background-subtle p-4 text-sm text-text-secondary"><InfoIcon className="mt-0.5 size-4 shrink-0 text-text-primary" aria-hidden="true" /><span>ตั้ง “ยอดตั้งต้น” ของแต่ละบัญชีจากเมนู … แล้วหน้านี้จะคำนวณยอดคงเหลือจากรายการที่ระบุบัญชีไว้และเงินโอน บัญชีที่ยังไม่ตั้งยอดจะแสดงแค่เงินเข้า–ออกของเดือนนี้ ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี หากรายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้นและเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></span></p>
     {demo ? <DemoBanner message="บัญชีและเงินโอนในหน้านี้เป็นตัวอย่าง การเปลี่ยนแปลงหายเมื่อรีเฟรช" /> : null}
     {!ready ? <p role="status">กำลังตรวจสอบบัญชี…</p> : !user && !demo ? <p>เข้าสู่ระบบและเชื่อมต่อฐานข้อมูลเพื่อจัดการบัญชี <Link href="/login?next=/accounts" className="text-text-brand underline">เข้าสู่ระบบ</Link></p> : <>
       {error && <div role="alert" className="mb-4 text-sm text-feedback-danger-foreground">{error} <Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง")); }}>ลองอีกครั้ง</Button></div>}
       {!loaded && !error && <p role="status">กำลังโหลด…</p>}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บัญชีของฉัน</h2>{activity && activity.unassigned > 0 ? <p className="text-xs text-text-secondary">เดือนนี้มี {activity.unassigned} รายการที่ยังไม่ระบุบัญชี ระบุได้ที่ปุ่มจัดหมวด/เชื่อมในรายละเอียดรายการ</p> : null}{accounts.length ? <ul className="divide-y rounded-container-sm border">{accounts.map(a => <li key={a.id} className="flex items-center gap-3 p-3"><span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-sm font-semibold" aria-hidden="true">{a.name.trim().charAt(0)}</span><span className="min-w-0 flex-1"><span className="block font-medium">{a.name}</span>{activityOf(a.id) ? <span className="block text-xs tabular-nums text-text-secondary">เดือนนี้ เข้า {formatCurrency(activityOf(a.id)!.moneyIn + activityOf(a.id)!.transferIn)} · ออก {formatCurrency(activityOf(a.id)!.moneyOut + activityOf(a.id)!.transferOut)}</span> : null}</span>{activityOf(a.id) ? <span className="shrink-0 text-right"><SignedAmount amount={Math.abs(activityOf(a.id)!.net)} sign={activityOf(a.id)!.net < 0 ? "−" : activityOf(a.id)!.net > 0 ? "+" : ""} /><span className="block text-xs text-text-secondary">{activityOf(a.id)!.entries} รายการ</span></span> : null}</li>)}</ul> : loaded ? <EmptyState size="sm" title="ยังไม่มีบัญชี" description="เพิ่มบัญชีแรก เช่น ธนาคาร เงินสด หรือบัตร แล้วใช้บันทึกเงินโอนระหว่างกันได้" /> : null}
+        <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บัญชีของฉัน</h2>{activity && activity.unassigned > 0 ? <p className="text-xs text-text-secondary">เดือนนี้มี {activity.unassigned} รายการที่ยังไม่ระบุบัญชี ระบุได้ที่ปุ่มจัดหมวด/เชื่อมในรายละเอียดรายการ</p> : null}{knownTotal !== null ? <p className="text-sm">ยอดรวมทุกบัญชี <span className="font-semibold tabular-nums">{formatCurrency(knownTotal)}</span></p> : null}{accounts.length ? <ul className="divide-y rounded-container-sm border">{accounts.map((a, index) => <AccountRow key={a.id} account={a} balance={balances[index]} activity={activityOf(a.id)} onSetBalance={() => setBalancing(a)} onClearBalance={() => confirmation.request({ title: `ล้างยอดตั้งต้นของ ${a.name}?`, description: "บัญชีนี้จะกลับไปแสดงแค่เงินเข้า–ออกของเดือนนี้ ตั้งยอดใหม่ได้ทุกเมื่อ", confirmLabel: "ล้างยอด", successMessage: "ล้างยอดตั้งต้นแล้ว", action: async () => { await api.setOpeningBalance(a.id, null, null); await load(); } })} />)}</ul> : loaded ? <EmptyState size="sm" title="ยังไม่มีบัญชี" description="เพิ่มบัญชีแรก เช่น ธนาคาร เงินสด หรือบัตร แล้วใช้บันทึกเงินโอนระหว่างกันได้" /> : null}
           <form onSubmit={e => { e.preventDefault(); void run("เพิ่มบัญชี", async () => { await api.createFinancialAccount(name); setName(""); }); }} className="flex flex-wrap gap-2"><Input aria-label="ชื่อบัญชีใหม่" placeholder="เช่น SCB ออมทรัพย์ หรือเงินสด" required maxLength={60} value={name} onChange={e => setName(e.target.value)} disabled={!loaded || busy} /><Button type="submit" disabled={!loaded || busy}>เพิ่มบัญชี</Button></form>
         </CardContent></Card>
         <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บันทึกเงินโอนระหว่างบัญชี</h2><p className="text-xs text-text-secondary">เก็บประวัติการโอน โดยไม่สร้างรายรับ–รายจ่ายเพิ่ม ภายหลังเชื่อมรายการจาก Statement เข้าประวัตินี้ได้</p>
@@ -125,6 +144,30 @@ export function AccountsContent() {
         {removing === t.id ? <div className="space-y-2"><p className="text-sm">ยกเลิกแล้วรายการที่เคยเชื่อมจะกลับมานับเป็นรายรับ–รายจ่าย</p><Button disabled={busy} variant="destructive" onClick={() => void run("ยกเลิกการโอน", async () => { await api.removeAccountTransfer(t.id); setRemoving(null); })}>ยืนยันยกเลิก</Button> <Button disabled={busy} variant="outline" onClick={() => setRemoving(null)}>เก็บไว้</Button></div> : <Button variant="outline" disabled={busy} onClick={() => setRemoving(t.id)}>ยกเลิกการโอน</Button>}
       </li>)}</ul>
     </>}
+    {balancing ? <OpeningBalanceDialog account={balancing} onClose={() => setBalancing(null)} onSave={async (balance, day) => { await api.setOpeningBalance(balancing.id, balance, day); notify.success(`ตั้งยอดของ ${balancing.name} แล้ว`); await load(); }} /> : null}
     {confirmation.confirmation}
   </>;
+}
+
+type Activity = ReturnType<typeof accountActivity>["rows"][number];
+
+/** One account: name, current balance when an opening balance is set, otherwise this month's in/out. */
+function AccountRow({ account, balance, activity, onSetBalance, onClearBalance }: { account: FinancialAccount; balance: number | null; activity: Activity | undefined; onSetBalance: () => void; onClearBalance: () => void }) {
+  const hasOpening = account.openingBalance != null;
+  return <li className="flex items-center gap-3 p-3">
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-sm font-semibold" aria-hidden="true">{account.name.trim().charAt(0)}</span>
+    <span className="min-w-0 flex-1">
+      <span className="block font-medium">{account.name}</span>
+      {activity ? <span className="block text-xs tabular-nums text-text-secondary">เดือนนี้ เข้า {formatCurrency(activity.moneyIn + activity.transferIn)} · ออก {formatCurrency(activity.moneyOut + activity.transferOut)}</span> : null}
+      {hasOpening ? <span className="block text-xs text-text-secondary">ตั้งต้น {formatCurrency(account.openingBalance!)} ณ สิ้นวัน {formatDate(account.openingBalanceDate!)}</span> : null}
+    </span>
+    <span className="shrink-0 text-right">
+      {balance !== null ? <><span className="block font-semibold tabular-nums">{balance < 0 ? "−" : ""}{formatCurrency(Math.abs(balance))}</span><span className="block text-xs text-text-secondary">ยอดคงเหลือ</span></>
+        : activity ? <><SignedAmount amount={Math.abs(activity.net)} sign={activity.net < 0 ? "−" : activity.net > 0 ? "+" : ""} /><span className="block text-xs text-text-secondary">{activity.entries} รายการเดือนนี้</span></> : null}
+    </span>
+    <RowMenu label={`ตัวเลือกของบัญชี ${account.name}`} items={[
+      { label: hasOpening ? "แก้ยอดตั้งต้น" : "ตั้งยอดตั้งต้น", onSelect: onSetBalance },
+      ...(hasOpening ? [{ label: "ล้างยอดตั้งต้น", destructive: true, onSelect: onClearBalance }] : []),
+    ]} />
+  </li>;
 }

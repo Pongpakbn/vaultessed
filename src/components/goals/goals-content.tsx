@@ -1,0 +1,209 @@
+"use client";
+
+import { BookmarkIcon, EditIcon, FlagIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+
+import { GoalForm } from "@/components/goals/goal-form";
+import { PageHeader } from "@/components/layout/page-header";
+import { useAuth } from "@/components/providers/auth-provider";
+import { EmptyState } from "@/components/shared/empty-state";
+import { DemoBanner } from "@/components/shared/list-page";
+import { RowMenu } from "@/components/shared/row-menu";
+import { SegmentedControl } from "@/components/shared/segmented-control";
+import { StatusBadge } from "@/components/shared/status-badge";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Progress } from "@/components/ui/progress";
+import { useConfirmedAction } from "@/hooks/use-confirmed-action";
+import { todayInBangkok } from "@/lib/dates";
+import {
+  createSavingsGoal, deleteSavingsGoal, getSavingsGoals, GoalsMigrationMissingError, setSavingsGoalArchived, updateSavingsGoal, validateGoal, type SavingsGoalInput,
+} from "@/lib/data/savings-goals";
+import { formatCurrency, formatDate } from "@/lib/format";
+import { notify } from "@/lib/notify";
+import { goalProgress } from "@/lib/savings-goal-progress";
+import { isSupabaseConfigured } from "@/lib/supabase/client";
+import type { SavingsGoal } from "@/types/finance";
+
+// Sample mode: in-memory goals, reset on reload (same approach as the demo ledger and demo accounts).
+let demoGoals: SavingsGoal[] = [
+  { id: "goal-demo-1", name: "เงินสำรองฉุกเฉิน 3 เดือน", targetAmount: 60_000, savedAmount: 27_500, targetDate: null, isArchived: false },
+  { id: "goal-demo-2", name: "เที่ยวญี่ปุ่น", targetAmount: 45_000, savedAmount: 12_000, targetDate: `${Number(todayInBangkok().slice(0, 4)) + 1}-04-01`, isArchived: false },
+];
+const demoApi = {
+  list: async () => demoGoals,
+  create: async (input: SavingsGoalInput) => { demoGoals = [...demoGoals, { id: `goal-demo-${crypto.randomUUID().slice(0, 8)}`, ...input, isArchived: false }]; },
+  update: async (id: string, input: SavingsGoalInput) => { demoGoals = demoGoals.map(g => g.id === id ? { ...g, ...input } : g); },
+  archive: async (id: string, isArchived: boolean) => { demoGoals = demoGoals.map(g => g.id === id ? { ...g, isArchived } : g); },
+  remove: async (id: string) => { demoGoals = demoGoals.filter(g => g.id !== id); },
+};
+const realApi = { list: getSavingsGoals, create: createSavingsGoal, update: updateSavingsGoal, archive: setSavingsGoalArchived, remove: deleteSavingsGoal };
+
+type LoadState = "loading" | "ready" | "error" | "migration";
+
+export function GoalsContent() {
+  const { user, ready } = useAuth();
+  const demo = ready && !user && !isSupabaseConfigured;
+  const api = demo ? demoApi : realApi;
+  const [goals, setGoals] = useState<SavingsGoal[]>([]);
+  const [state, setState] = useState<LoadState>("loading");
+  const [view, setView] = useState<"active" | "archived">("active");
+  const [editing, setEditing] = useState<SavingsGoal | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [moving, setMoving] = useState<SavingsGoal | null>(null);
+  const confirmation = useConfirmedAction();
+  const today = todayInBangkok();
+
+  const load = useCallback(async () => {
+    try {
+      setGoals(await api.list());
+      setState("ready");
+    } catch (error) {
+      setState(error instanceof GoalsMigrationMissingError ? "migration" : "error");
+    }
+  }, [api]);
+  // Synchronize with the signed-in account (or sample mode) once auth is known.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(() => { if (ready && (user || demo)) void load(); }, [ready, user, demo, load]);
+
+  async function save(input: SavingsGoalInput) {
+    if (editing) await api.update(editing.id, input); else await api.create(input);
+    notify.success(editing ? "แก้ไขเป้าหมายแล้ว" : "เพิ่มเป้าหมายแล้ว");
+    await load();
+  }
+
+  const visible = goals.filter(g => (view === "archived") === g.isArchived);
+  const active = goals.filter(g => !g.isArchived);
+  const totalTarget = active.reduce((s, g) => s + Math.round(g.targetAmount * 100), 0) / 100;
+  const totalSaved = active.reduce((s, g) => s + Math.round(g.savedAmount * 100), 0) / 100;
+  const canAdd = state === "ready";
+
+  return <>
+    <PageHeader
+      title="เป้าหมายออม"
+      description={state === "ready" && active.length ? `เก็บแล้ว ${formatCurrency(totalSaved)} จาก ${formatCurrency(totalTarget)} รวม ${active.length} เป้าหมาย` : "ตั้งยอดที่อยากเก็บ แล้วดูว่าต้องเก็บเดือนละเท่าไร"}
+      action={<Button disabled={!canAdd} onClick={() => { setEditing(null); setFormOpen(true); }}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มเป้าหมาย</Button>}
+    />
+    {demo ? <DemoBanner message="เป้าหมายในหน้านี้เป็นตัวอย่าง การเปลี่ยนแปลงหายเมื่อรีเฟรช" /> : null}
+
+    {!ready || state === "loading" ? <p role="status" className="text-sm text-text-secondary">กำลังโหลดเป้าหมาย…</p>
+      : !user && !demo ? <p className="text-sm">เข้าสู่ระบบเพื่อจัดการเป้าหมายออม</p>
+      : state === "migration" ? <MigrationNotice />
+      : state === "error" ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-feedback-danger-foreground">โหลดเป้าหมายไม่สำเร็จ<Button variant="outline" size="sm" onClick={() => { setState("loading"); void load(); }}>ลองอีกครั้ง</Button></div>
+      : <>
+        {goals.some(g => g.isArchived) ? <SegmentedControl label="แสดงเป้าหมาย" className="mb-4" value={view} onChange={setView} options={[["active", "กำลังเก็บ"], ["archived", "เก็บเข้าคลังแล้ว"]] as const} /> : null}
+        {!visible.length ? (
+          <div className="rounded-container-md border bg-surface-card p-5">
+            <EmptyState
+              icon={<FlagIcon className="size-8 text-text-secondary/60" />}
+              title={view === "archived" ? "ไม่มีเป้าหมายในคลัง" : "ยังไม่มีเป้าหมายออม"}
+              description={view === "archived" ? "เป้าหมายที่เก็บเข้าคลังจะแสดงที่นี่" : "เช่น เงินสำรองฉุกเฉิน 3 เดือน ค่าเทอม หรือทริปปีหน้า"}
+              action={view === "active" ? <Button onClick={() => { setEditing(null); setFormOpen(true); }}>เพิ่มเป้าหมายแรก</Button> : undefined}
+            />
+          </div>
+        ) : (
+          <ul className="grid gap-4 md:grid-cols-2">
+            {visible.map(goal => {
+              const p = goalProgress(goal, today);
+              return (
+                <li key={goal.id} className="flex flex-col gap-4 rounded-container-md border bg-surface-card p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h2 className="break-words text-heading-sm">{goal.name}</h2>
+                      <p className="mt-1 text-xs text-text-secondary">{goal.targetDate ? `ภายใน ${formatDate(goal.targetDate)}` : "ไม่กำหนดวันที่"}</p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {p.done ? <StatusBadge tone="success">ครบแล้ว</StatusBadge> : p.overdue ? <StatusBadge tone="danger">เลยกำหนด</StatusBadge> : null}
+                      <RowMenu label={`ตัวเลือกของเป้าหมาย ${goal.name}`} items={[
+                        { label: "แก้ไข", icon: <EditIcon />, onSelect: () => { setEditing(goal); setFormOpen(true); } },
+                        { label: goal.isArchived ? "นำกลับมาเก็บต่อ" : "เก็บเข้าคลัง", icon: <BookmarkIcon />, onSelect: () => void api.archive(goal.id, !goal.isArchived).then(load, error => notify.error(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ")) },
+                        { label: "ลบเป้าหมาย", icon: <TrashIcon />, destructive: true, onSelect: () => confirmation.request({ title: `ลบเป้าหมาย “${goal.name}”?`, description: "ลบแล้วกู้คืนไม่ได้ ยอดที่บันทึกไว้ในเป้าหมายนี้จะหายไป (ไม่กระทบรายรับรายจ่าย)", confirmLabel: "ลบเป้าหมาย", successMessage: "ลบเป้าหมายแล้ว", action: async () => { await api.remove(goal.id); await load(); } }) },
+                      ]} />
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-heading-md tabular-nums">{formatCurrency(goal.savedAmount)}</span>
+                      <span className="text-sm tabular-nums text-text-secondary">จาก {formatCurrency(goal.targetAmount)}</span>
+                    </div>
+                    <Progress value={Math.min(100, Math.max(0, p.percent))} aria-label={`เก็บได้ ${Math.round(p.percent)} เปอร์เซ็นต์ของเป้าหมาย ${goal.name}`} />
+                    <p className="text-xs tabular-nums text-text-secondary">
+                      {Math.round(p.percent)}% · {p.done ? "ถึงเป้าหมายแล้ว" : `เหลือ ${formatCurrency(p.remaining)}`}
+                      {!p.done && p.perMonth !== null ? ` · ต้องเก็บเดือนละ ${formatCurrency(p.perMonth)}${p.monthsLeft && p.monthsLeft > 1 ? ` (${p.monthsLeft} เดือน)` : ""}` : ""}
+                    </p>
+                  </div>
+                  {!goal.isArchived ? <Button variant="outline" className="mt-auto self-start" onClick={() => setMoving(goal)}>เพิ่ม/ถอนเงิน</Button> : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="mt-4 text-xs text-text-secondary">ยอดเก็บแล้วเป็นตัวเลขที่คุณบันทึกเอง ไม่ได้ดึงจากธนาคาร และไม่ถูกนับเป็นรายจ่าย · เงินออมที่ต้องกันไว้ก่อนใช้จ่ายตั้งได้ที่ ตั้งค่า &gt; ข้อมูลการเงิน</p>
+      </>}
+
+    <GoalForm open={formOpen} onOpenChange={setFormOpen} goal={editing} onSubmit={save} />
+    {moving ? <MoveMoneyDialog goal={moving} onClose={() => setMoving(null)} onSave={async savedAmount => {
+      await api.update(moving.id, { name: moving.name, targetAmount: moving.targetAmount, targetDate: moving.targetDate, savedAmount });
+      notify.success("บันทึกยอดเป้าหมายแล้ว");
+      await load();
+    }} /> : null}
+    {confirmation.confirmation}
+  </>;
+}
+
+function MigrationNotice() {
+  return (
+    <div role="status" className="space-y-2 rounded-container-md border border-feedback-warning-border/40 bg-feedback-warning-background p-5 text-sm text-feedback-warning-foreground">
+      <p className="font-medium">ฐานข้อมูลยังไม่มีตารางเป้าหมายออม</p>
+      <p>ผู้ดูแลระบบต้องรัน <code>supabase/migrations/037_savings_goals_account_balances.sql</code> ใน Supabase SQL Editor แล้วตรวจด้วย <code>supabase/verify/037_savings_goals_account_balances.sql</code> จากนั้นรีเฟรชหน้านี้</p>
+    </div>
+  );
+}
+
+/** Add to or take money out of a goal; stores the new saved total. */
+function MoveMoneyDialog({ goal, onClose, onSave }: { goal: SavingsGoal; onClose: () => void; onSave: (savedAmount: number) => Promise<void> }) {
+  const [direction, setDirection] = useState<"add" | "withdraw">("add");
+  const [amount, setAmount] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const lock = useRef(false);
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (lock.current) return;
+    const value = Number(amount);
+    if (!amount.trim() || !Number.isFinite(value) || value <= 0 || Math.round(value * 100) !== value * 100) { setError("กรุณาระบุจำนวนเงินมากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง"); return; }
+    const next = (Math.round(goal.savedAmount * 100) + (direction === "add" ? 1 : -1) * Math.round(value * 100)) / 100;
+    if (next < 0) { setError(`ถอนได้ไม่เกิน ${formatCurrency(goal.savedAmount)}`); return; }
+    try { validateGoal({ name: goal.name, targetAmount: goal.targetAmount, savedAmount: next, targetDate: goal.targetDate }); } catch (cause) { setError(cause instanceof Error ? cause.message : "ข้อมูลไม่ถูกต้อง"); return; }
+    lock.current = true; setBusy(true); setError("");
+    try { await onSave(next); onClose(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); }
+    finally { lock.current = false; setBusy(false); }
+  }
+  return (
+    <Dialog open onOpenChange={next => { if (!next && !busy) onClose(); }}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>{goal.name}</DialogTitle>
+          <DialogDescription>ตอนนี้เก็บแล้ว {formatCurrency(goal.savedAmount)} จาก {formatCurrency(goal.targetAmount)}</DialogDescription>
+        </DialogHeader>
+        <form onSubmit={submit} noValidate className="space-y-4">
+          {error ? <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p> : null}
+          <fieldset disabled={busy} className="space-y-4">
+            <SegmentedControl label="เพิ่มหรือถอน" value={direction} onChange={setDirection} options={[["add", "เพิ่มเงิน"], ["withdraw", "ถอนออก"]] as const} />
+            <div className="space-y-1.5">
+              <Label htmlFor="goal-move-amount">จำนวนเงิน (บาท)</Label>
+              <Input id="goal-move-amount" autoFocus type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} />
+            </div>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
+              <Button type="submit">{busy ? "กำลังบันทึก…" : direction === "add" ? "เพิ่มเงิน" : "ถอนเงิน"}</Button>
+            </DialogFooter>
+          </fieldset>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

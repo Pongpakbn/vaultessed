@@ -19,7 +19,8 @@
 
 ## ฐานข้อมูล
 
-ติดตั้ง migration ตามลำดับถึง **036** ก่อน deploy frontend ชุดนี้
+ติดตั้ง migration ตามลำดับถึง **037** ก่อน deploy frontend ชุดนี้ (037 = เป้าหมายออมและยอดตั้งต้นต่อบัญชี ดู [คู่มือ](docs/goals-account-balances.md); frontend ยังทำงานได้ถ้ายังไม่รัน 037 แต่สองฟีเจอร์นั้นจะใช้ไม่ได้)
+ตรวจ 037 ด้วย supabase/verify/037_savings_goals_account_balances.sql
 ตรวจ SPayLater ด้วย supabase/verify/035_installment_plans.sql และ supabase/verify/036_installment_statement_reconciliation.sql
 ไม่มี migration ลบรายการเงินหรือข้อมูลเชื่อมต่อเดิมในรอบถอดช่องทางแชท
 

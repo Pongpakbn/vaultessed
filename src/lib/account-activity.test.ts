@@ -32,3 +32,27 @@ describe("accountActivity", () => {
     expect(rows[0].moneyOut).toBe(0);
   });
 });
+
+import { accountBalance } from "@/lib/account-activity";
+
+describe("accountBalance", () => {
+  const transfers: AccountTransfer[] = [
+    { id: "t1", fromAccountId: "a", toAccountId: "b", amount: 500, date: "2026-11-03", expenseId: null, incomeId: null },
+    { id: "t0", fromAccountId: "b", toAccountId: "a", amount: 999, date: "2026-10-31", expenseId: null, incomeId: null },
+  ];
+  it("is null without an opening balance", () => {
+    expect(accountBalance({ id: "a", name: "SCB" }, [], [], transfers)).toBeNull();
+  });
+  it("adds only rows dated after the opening day", () => {
+    const account = { id: "a", name: "SCB", openingBalance: 1000, openingBalanceDate: "2026-10-31" };
+    const balance = accountBalance(account,
+      [expense(120.5, "2026-11-02", "a"), expense(70, "2026-10-31", "a"), expense(5, "2026-11-02", "a", { status: "pending" })],
+      [income(3000, "2026-11-01", "a")],
+      transfers);
+    // 1000 + 3000 − 120.50 − 500 (t1); the 2026-10-31 expense and transfer are already in the opening balance.
+    expect(balance).toBe(3379.5);
+  });
+  it("can go negative (credit card)", () => {
+    expect(accountBalance({ id: "b", name: "บัตร", openingBalance: -200, openingBalanceDate: "2026-11-01" }, [expense(80, "2026-11-04", "b")], [], [])).toBe(-280);
+  });
+});
