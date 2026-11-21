@@ -1,6 +1,7 @@
 "use client";
 
 import { ArrowRightIcon, ChevronRightIcon, ClockIcon, RefreshCwIcon, TagsIcon } from "@pongpakbn/icons";
+import { SignedAmount, SectionCard, SectionCardLink } from "@pongpakbn/ui";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { useFinance } from "@/components/providers/finance-provider";
 import { useMemo } from "react";
@@ -17,13 +18,11 @@ import { useAccountTotal } from "@/hooks/use-account-total";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
-import { SignedAmount } from "@/components/shared/signed-amount";
 import { notify } from "@/lib/notify";
 import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error";
 import { DemoBanner } from "@/components/shared/list-page";
 import { BudgetOverview } from "@/components/dashboard/budget-overview";
 import { paymentTotal, planPaymentsFromTerms } from "@/lib/planning";
-import { SectionCard, SectionLink } from "@/components/shared/section-card";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 
 export default function TodayPage() {
@@ -73,8 +72,8 @@ export default function TodayPage() {
       <div className="min-w-0 space-y-6">
         <Link href="/statements" className="flex min-h-14 items-center justify-between gap-3 rounded-container-md border bg-surface-card p-4 text-text-primary"><span><span className="block text-sm font-medium">นำเข้า Statement</span><span className="block text-xs text-text-secondary">เพิ่มทีละหลายรายการจาก PDF ของ SCB EASY อ่านในเบราว์เซอร์ ไฟล์ไม่ถูกส่งออกไป</span></span><ArrowRightIcon className="size-4 shrink-0" aria-hidden="true" /></Link>
         <QuickEntry demo={mode === "mock"} onExpense={source.recordExpense} onIncome={source.recordIncome} onSaved={() => notify.success(mode === "mock" ? "บันทึกรายการตัวอย่างแล้ว" : "บันทึกรายการแล้ว")} />
-        <SectionCard title="รายจ่ายวันนี้" titleId="today-entries-title" description={status === "ready" ? `ยืนยันแล้ว ${formatCurrency(total)}` : undefined} action={<SectionLink href="/expenses" />}>
-          <div>{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || expenseCategory(row)}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="−" /></span></li>)}</ul> : <div className="rounded-container-sm border border-dashed p-5"><p className="font-medium">เริ่มจากรายการแรกของวันนี้</p><p className="mt-1 text-sm text-text-secondary">กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากฟอร์มบันทึกรายการ</p></div>}</div>
+        <SectionCard title="รายจ่ายวันนี้" description={status === "ready" ? `ยืนยันแล้ว ${formatCurrency(total)}` : undefined} action={<SectionCardLink as={Link} href="/expenses" />}>
+          <div>{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || expenseCategory(row)}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="-" /></span></li>)}</ul> : <div className="rounded-container-sm border border-dashed p-5"><p className="font-medium">เริ่มจากรายการแรกของวันนี้</p><p className="mt-1 text-sm text-text-secondary">กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากฟอร์มบันทึกรายการ</p></div>}</div>
         </SectionCard>
       </div>
       <div className="min-w-0 space-y-6">

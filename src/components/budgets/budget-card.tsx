@@ -1,9 +1,9 @@
 "use client";
 
 import { RowActions } from "@/components/shared/row-actions";
+import { UsageMeter } from "@pongpakbn/ui";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { BudgetProgress } from "@/components/budgets/budget-progress";
 import { getBudgetStatus, type BudgetStatus } from "@/lib/finance-calc";
 import { formatCategory, formatCurrency } from "@/lib/format";
 import { BUDGET_STATUS_TONE } from "@/lib/status-tone";
@@ -73,7 +73,7 @@ export function BudgetCard({
           </p>
         </div>
 
-        <BudgetProgress percent={percent} status={status} />
+        <UsageMeter label={(percent) < 0 ? "เงินคืนสุทธิ" : "ใช้ไปแล้ว"} value={percent} max={100} />
       </CardContent>
     </Card>
   );

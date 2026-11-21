@@ -1,7 +1,7 @@
 "use client";
 
 import { EditIcon, HistoryIcon, TrashIcon } from "@pongpakbn/icons";
-import { RowMenu } from "@/components/shared/row-menu";
+import { ActionMenu } from "@pongpakbn/ui";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -84,7 +84,7 @@ export function BillTable({
       </Button>
     ) : null;
   const menu = (bill: RecurringBill) => (
-    <RowMenu
+    <ActionMenu
       label={`ตัวเลือกของบิล ${bill.name}`}
       items={[
         { label: "ประวัติการจ่าย", icon: <HistoryIcon />, onSelect: () => onHistory(bill) },

@@ -1,6 +1,7 @@
 "use client";
 
 import { BookmarkIcon, EditIcon, FlagIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
+import { ActionMenu } from "@pongpakbn/ui";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { GoalForm } from "@/components/goals/goal-form";
@@ -8,7 +9,6 @@ import { PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/components/providers/auth-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import { DemoBanner } from "@/components/shared/list-page";
-import { RowMenu } from "@/components/shared/row-menu";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -116,7 +116,7 @@ export function GoalsContent() {
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
                       {p.done ? <StatusBadge tone="success">ครบแล้ว</StatusBadge> : p.overdue ? <StatusBadge tone="danger">เลยกำหนด</StatusBadge> : null}
-                      <RowMenu label={`ตัวเลือกของเป้าหมาย ${goal.name}`} items={[
+                      <ActionMenu label={`ตัวเลือกของเป้าหมาย ${goal.name}`} items={[
                         { label: "แก้ไข", icon: <EditIcon />, onSelect: () => { setEditing(goal); setFormOpen(true); } },
                         { label: goal.isArchived ? "นำกลับมาเก็บต่อ" : "เก็บเข้าคลัง", icon: <BookmarkIcon />, onSelect: () => void api.archive(goal.id, !goal.isArchived).then(load, error => notify.error(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ")) },
                         { label: "ลบเป้าหมาย", icon: <TrashIcon />, destructive: true, onSelect: () => confirmation.request({ title: `ลบเป้าหมาย “${goal.name}”?`, description: "ลบแล้วกู้คืนไม่ได้ ยอดที่บันทึกไว้ในเป้าหมายนี้จะหายไป (ไม่กระทบรายรับรายจ่าย)", confirmLabel: "ลบเป้าหมาย", successMessage: "ลบเป้าหมายแล้ว", action: async () => { await api.remove(goal.id); await load(); } }) },

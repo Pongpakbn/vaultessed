@@ -8,7 +8,7 @@
 // preserve that anchor.
 
 import { CardsIcon } from "@pongpakbn/icons";
-import { ErrorState } from "@pongpakbn/ui";
+import { ErrorState, SignedAmount, type AmountSign } from "@pongpakbn/ui";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 
@@ -16,7 +16,6 @@ import { SettingsSection } from "@/components/settings/settings-section";
 import { DatePicker } from "@/components/shared/date-picker";
 import { EmptyState } from "@/components/shared/empty-state";
 import { DatabaseUnavailable } from "@/components/shared/database-unavailable";
-import { SignedAmount } from "@/components/shared/signed-amount";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/shared/time-field";
@@ -42,7 +41,7 @@ import {
 } from "@/lib/data/financial-settings";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
-import { formatCurrency, formatDate, type AmountSign } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import {
   describeError,
@@ -525,20 +524,20 @@ export function FinanceSettingsContent() {
             <Row
               label="บิล/งวดผ่อนถึงรอบรับเงินถัดไปหรือสิ้นเดือน"
               amount={preview.upcomingBills}
-              sign="−"
+              sign="-"
               tone="text-feedback-danger-foreground"
             />
             <Row
               label="เงินสำรองขั้นต่ำ"
               amount={preview.safetyBuffer}
-              sign="−"
+              sign="-"
               tone="text-feedback-danger-foreground"
             />
             {preview.plannedSavings > 0 ? (
               <Row
                 label="เงินออมตามแผน"
                 amount={preview.plannedSavings}
-                sign="−"
+                sign="-"
                 tone="text-feedback-danger-foreground"
               />
             ) : null}
@@ -583,7 +582,7 @@ export function FinanceSettingsContent() {
 function Row({
   label,
   amount,
-  sign = "",
+  sign = "auto",
   tone = "",
 }: {
   label: string;

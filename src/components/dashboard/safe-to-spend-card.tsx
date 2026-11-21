@@ -8,9 +8,9 @@
 //   • null + not loading    → setup state (never fake numbers)
 
 import { AlertCircleIcon, CheckCircleIcon, InfoIcon, SettingsIcon } from "@pongpakbn/icons";
+import { SignedAmount } from "@pongpakbn/ui";
 import Link from "next/link";
 
-import { SignedAmount } from "@/components/shared/signed-amount";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
@@ -122,11 +122,11 @@ export function SafeToSpendCard({
 
         {r ? (
           <dl className="space-y-2 text-sm md:border-l md:border-text-inverse/15 md:pl-6">
-            <div className="flex justify-between gap-3 text-text-inverse/75"><dt>ยอดเงินโดยประมาณ</dt><dd className="tabular-nums"><SignedAmount sign="" amount={r.liveBalance} /></dd></div>
+            <div className="flex justify-between gap-3 text-text-inverse/75"><dt>ยอดเงินโดยประมาณ</dt><dd className="tabular-nums"><SignedAmount sign="auto" amount={r.liveBalance} /></dd></div>
             {reserved.map(row => (
               <div key={row.label} className="flex justify-between gap-3 text-text-inverse/75">
                 <dt className="flex items-center gap-2"><span className={cn("size-2 rounded-full", row.tone)} aria-hidden="true" />{row.label}</dt>
-                <dd className="tabular-nums"><SignedAmount sign="−" amount={row.amount} /></dd>
+                <dd className="tabular-nums"><SignedAmount sign="-" amount={row.amount} /></dd>
               </div>
             ))}
             <div className="flex justify-between gap-3 border-t border-text-inverse/15 pt-2 font-semibold">

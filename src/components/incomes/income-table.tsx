@@ -1,5 +1,6 @@
 "use client";
 import { incomeCategory } from "@/lib/transaction-analysis";
+import { SignedAmount } from "@pongpakbn/ui";
 import { canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
 
@@ -14,7 +15,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { SignedAmount } from "@/components/shared/signed-amount";
 import { formatDate, formatSourceLabel } from "@/lib/format";
 import { Badge } from "@/components/ui/badge";
 import type { Income } from "@/types/finance";
