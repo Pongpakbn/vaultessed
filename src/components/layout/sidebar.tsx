@@ -48,7 +48,7 @@ export function Sidebar() {
 
       <div className="px-4 pb-2">
         <Link href="/#quick-entry" className={cn(buttonVariants(), "h-11 w-full")}>
-          <PlusIcon className="size-4" aria-hidden="true" /> เพิ่มรายการเอง
+          <PlusIcon className="size-4" aria-hidden="true" /> เพิ่มรายการ
         </Link>
       </div>
 

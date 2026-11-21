@@ -11,6 +11,7 @@ import { FieldSelect } from "@/components/shared/field-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
+import { FileDropzone } from "@/components/shared/file-dropzone";
 import { Label } from "@/components/ui/label";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -161,9 +162,9 @@ export function StatementImport() {
             <form onSubmit={read} className="space-y-4">
               <p className="text-sm text-text-secondary">ไฟล์และรหัสผ่านใช้เปิด PDF ในเบราว์เซอร์เท่านั้น เมื่อกดบันทึก ระบบจะส่งเฉพาะรายการที่เลือกไปยังบัญชีของคุณ</p>
               <div className="space-y-1.5">
-                <Label htmlFor="statement-file">ไฟล์ PDF จาก SCB EASY (ไม่เกิน 20 MB / 100 หน้า)</Label>
-                <Input id="statement-file" type="file" accept=".pdf,application/pdf" disabled={reading || saving} onChange={e => {
-                  setFile(e.target.files?.[0] ?? null); setPassword(""); setShowPassword(false); setPasswordError(false);
+                <Label htmlFor="statement-file">ไฟล์ PDF จาก SCB EASY</Label>
+                <FileDropzone id="statement-file" accept=".pdf,application/pdf" file={file} hint="PDF ไม่เกิน 20 MB / 100 หน้า" disabled={reading || saving} onFile={picked => {
+                  setFile(picked); setPassword(""); setShowPassword(false); setPasswordError(false);
                   setPreview(null); setRows([]); setError(""); setProgress(""); setConfirmed(false);
                   setPossibleDuplicates({}); setKeptDuplicates({}); setCheckedOwner(null);
                 }} />

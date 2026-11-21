@@ -10,6 +10,7 @@ import { ErrorState } from "@pongpakbn/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 
 /** Short unique id for rows added in mock mode. */
 export function newId(prefix: string): string {
@@ -20,15 +21,17 @@ export function newId(prefix: string): string {
 export function DemoBanner({
   message,
   onSwitchToReal,
+  className,
 }: {
   message: React.ReactNode;
+  className?: string;
   /** Omit when real mode is impossible (no Supabase credentials). */
   onSwitchToReal?: () => void;
 }) {
   return (
-    <div className="mb-4 flex flex-col gap-2 rounded-container-sm border border-feedback-warning-border/40 bg-feedback-warning-solid/10 px-4 py-3 text-sm text-feedback-warning-foreground sm:flex-row sm:items-center sm:justify-between">
+    <div role="status" className={cn("mb-4 flex flex-col gap-2 rounded-container-sm border border-feedback-warning-border/40 bg-feedback-warning-solid/10 px-4 py-3 text-sm text-feedback-warning-foreground sm:flex-row sm:items-center sm:justify-between", className)}>
       <p>
-        <span className="font-medium">ตัวอย่างข้อมูล (Demo)</span> — {message}
+        <span className="font-medium">โหมดตัวอย่าง</span> — {message}
       </p>
       {onSwitchToReal ? (
         <Button variant="outline" size="sm" onClick={onSwitchToReal}>

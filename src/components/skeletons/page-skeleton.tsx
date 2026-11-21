@@ -69,7 +69,6 @@ function Body({ layout }: { layout: PageSkeletonLayout }) {
           <Block className="h-24" />
           <Block className="h-24" />
         </div>
-        <WidgetSkeleton />
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <WidgetSkeleton className="lg:col-span-8" />
           <WidgetSkeleton className="lg:col-span-4" />

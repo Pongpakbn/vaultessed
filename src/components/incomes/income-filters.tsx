@@ -1,8 +1,9 @@
 "use client";
 
 
-import { RotateCcwIcon } from "@pongpakbn/icons";
+import { RotateCcwIcon, SearchIcon } from "@pongpakbn/icons";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -20,8 +21,10 @@ export type MonthOption = {
   label: string;
 };
 
-/** Filter by income type and month. */
+/** Search + filter by income type and month. Same layout as ExpenseFilters: search left, filters right. */
 export function IncomeFilters({
+  search,
+  onSearchChange,
   incomeType,
   onTypeChange,
   month,
@@ -30,6 +33,8 @@ export function IncomeFilters({
   hasActiveFilters,
   onReset,
 }: {
+  search: string;
+  onSearchChange: (value: string) => void;
   incomeType: string;
   onTypeChange: (value: string) => void;
   /** "all" or "YYYY-MM" */
@@ -41,7 +46,17 @@ export function IncomeFilters({
 }) {
   return (
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
+      <div className="relative flex-1">
+        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" />
+        <Input
+          value={search}
+          onChange={(event) => onSearchChange(event.target.value)}
+          placeholder="ค้นหาผู้จ่าย รายละเอียด หรือหมายเหตุ…"
+          className="pl-8"
+          aria-label="ค้นหารายรับ"
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
         <Select
           value={incomeType}
           onValueChange={(value) => onTypeChange(String(value))}
