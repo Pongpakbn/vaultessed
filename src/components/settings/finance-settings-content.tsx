@@ -7,7 +7,8 @@
 // the date and time the user checked their accounts; preference writes
 // preserve that anchor.
 
-import { AlertTriangleIcon, CardsIcon } from "@pongpakbn/icons";
+import { CardsIcon } from "@pongpakbn/icons";
+import { ErrorState } from "@pongpakbn/ui";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 
@@ -277,14 +278,13 @@ export function FinanceSettingsContent() {
   if (!isSupabaseConfigured) return <DatabaseUnavailable />;
   if (loadError) {
     return (
-      <div className="space-y-3">
-      <EmptyState
-        icon={<AlertTriangleIcon className="size-8 text-feedback-danger-foreground/70" />}
+      <ErrorState
+        live
         title="โหลดข้อมูลไม่สำเร็จ"
         description={loadError}
+        onRetry={() => { setLoadError(null); setLoadAttempt(value => value + 1); }}
+        retryLabel="ลองโหลดข้อมูลอีกครั้ง"
       />
-      <Button variant="outline" onClick={() => { setLoadError(null); setLoadAttempt(value => value + 1); }}>ลองโหลดข้อมูลอีกครั้ง</Button>
-      </div>
     );
   }
 

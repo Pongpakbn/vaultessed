@@ -65,6 +65,7 @@ function StatCard({
   const skeletonTone = hero ? "bg-text-inverse/20" : undefined;
   return (
     <Card
+      data-hero-card={hero ? "" : undefined}
       className={cn(
         "h-full",
         className,

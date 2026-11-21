@@ -12,7 +12,7 @@ import Link from "next/link";
 
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -66,6 +66,19 @@ export function SafeToSpendCard({
     );
   }
 
+  // While loading, show a neutral placeholder the size of the common setup card. The hero
+  // card below inverts with the theme, so drawing it here flashed a big white block in dark
+  // mode before the real card replaced it.
+  if (isLoading) {
+    return (
+      <section aria-label="เงินที่ยังใช้ได้" aria-busy="true" className="space-y-4 rounded-container-md border bg-surface-card p-5">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-4 w-full max-w-md" />
+        <Skeleton className="h-10 w-44" />
+      </section>
+    );
+  }
+
   const reserved = r ? [
     { label: "บิลและงวดผ่อน", amount: r.upcomingBills, tone: "bg-text-inverse/45" },
     { label: "เงินสำรอง", amount: r.safetyBuffer, tone: "bg-text-inverse/25" },
@@ -75,24 +88,20 @@ export function SafeToSpendCard({
   const pct = (value: number) => (meterTotal > 0 ? `${Math.max(0, (value / meterTotal) * 100)}%` : "0%");
 
   return (
-    <section aria-label="เงินที่ยังใช้ได้" className="rounded-container-xl bg-surface-inverse p-6 text-text-inverse sm:p-7">
+    <section aria-label="เงินที่ยังใช้ได้" data-hero-card className="rounded-container-xl bg-surface-inverse p-6 text-text-inverse sm:p-7">
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm text-text-inverse/70">
               ใช้ได้อีก{r?.windowEnd ? ` ถึง ${formatDate(r.windowEnd)}` : ""}
             </p>
-            {isLoading ? (
-              <Badge variant="outline">กำลังโหลด…</Badge>
-            ) : r ? (
+            {r ? (
               <StatusBadge tone={SAFE_TO_SPEND_TONE[r.status]} icon={STATUS_META[r.status].icon}>
                 {STATUS_META[r.status].label}
               </StatusBadge>
             ) : null}
           </div>
-          {isLoading ? (
-            <p className="mt-2 text-display-md tabular-nums text-text-inverse/40">฿ — — —</p>
-          ) : r ? (
+          {r ? (
             <p className="mt-2 break-words text-display-md tabular-nums">{formatCurrency(r.safeToSpend)}</p>
           ) : null}
           <p className="mt-1 text-xs text-text-inverse/70">ค่าประมาณจากข้อมูลที่บันทึก ไม่ใช่ยอดจากบัญชีธนาคาร</p>

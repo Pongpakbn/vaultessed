@@ -6,8 +6,7 @@
 // visual tweak had to be made four times. One home now.
 
 
-import { AlertTriangleIcon } from "@pongpakbn/icons";
-import { EmptyState } from "@/components/shared/empty-state";
+import { ErrorState } from "@pongpakbn/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -70,21 +69,20 @@ export function ListErrorCard({
   return (
     <Card>
       <CardContent>
-        <EmptyState
-          icon={<AlertTriangleIcon className="size-8 text-feedback-danger-foreground/70" />}
+        <ErrorState
+          live
           title={title}
           description={description ?? "กรุณาลองอีกครั้ง"}
+          onRetry={onRetry}
+          retryLabel="ลองใหม่"
+          secondaryAction={
+            onUseMock ? (
+              <Button variant="ghost" onClick={onUseMock}>
+                ใช้ข้อมูลตัวอย่าง (เฉพาะ Development)
+              </Button>
+            ) : undefined
+          }
         />
-        <div className="flex flex-wrap justify-center gap-2 pb-2">
-          <Button variant="outline" onClick={onRetry}>
-            ลองใหม่
-          </Button>
-          {onUseMock ? (
-            <Button variant="ghost" onClick={onUseMock}>
-              ใช้ข้อมูลตัวอย่าง (เฉพาะ Development)
-            </Button>
-          ) : null}
-        </div>
       </CardContent>
     </Card>
   );

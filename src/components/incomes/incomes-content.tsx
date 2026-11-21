@@ -9,7 +9,7 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
-import { DownloadIcon, PlusIcon, SearchIcon } from "@pongpakbn/icons";
+import { DownloadIcon, PlusIcon } from "@pongpakbn/icons";
 import { TrendingUpIcon } from "@/components/shared/app-icons";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryFilter } from "@/hooks/use-query-filter";
@@ -301,31 +301,20 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         <Card>
           <CardContent>
             <EmptyState
-              icon={
+              variant={hasActiveFilters ? "no-results" : "first-use"}
+              icon={hasActiveFilters ? undefined : <TrendingUpIcon className="size-8 text-text-secondary/60" />}
+              title={hasActiveFilters ? "ไม่พบรายการที่ตรงกับเงื่อนไข" : "ยังไม่มีรายรับ"}
+              description={hasActiveFilters ? "ลองปรับตัวกรองใหม่" : "บันทึกรายการแรก หรือนำเข้าจาก Statement"}
+              action={
                 hasActiveFilters ? (
-                  <SearchIcon className="size-8 text-text-secondary/60" />
+                  <Button variant="outline" onClick={resetFilters}>
+                    ล้างตัวกรอง
+                  </Button>
                 ) : (
-                  <TrendingUpIcon className="size-8 text-text-secondary/60" />
+                  <Button onClick={openAddForm}>เพิ่มรายรับ</Button>
                 )
               }
-              title={
-                hasActiveFilters
-                  ? "ไม่พบรายการที่ตรงกับเงื่อนไข"
-                  : "ยังไม่มีรายรับ"
-              }
-              description={
-                hasActiveFilters
-                  ? "ลองปรับตัวกรองใหม่"
-                  : "กดปุ่มเพิ่มรายรับเพื่อเริ่มบันทึก"
-              }
             />
-            {hasActiveFilters ? (
-              <div className="flex justify-center pb-2">
-                <Button variant="outline" onClick={resetFilters}>
-                  ล้างตัวกรอง
-                </Button>
-              </div>
-            ) : null}
           </CardContent>
         </Card>
       )}

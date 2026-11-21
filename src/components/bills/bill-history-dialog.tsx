@@ -13,6 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/shared/empty-state";
 import { getBillPayments, type BillPayment } from "@/lib/data/recurring-bills";
 import { formatCurrency, formatDate, formatSource } from "@/lib/format";
 import type { RecurringBill } from "@/types/finance";
@@ -71,7 +72,7 @@ export function BillHistoryDialog({
         ) : load.state === "error" ? (
           <p role="alert" className="text-sm text-feedback-danger-foreground">{load.message}</p>
         ) : load.payments.length === 0 ? (
-          <p className="text-sm text-text-secondary">ยังไม่มีการบันทึกจ่ายบิลนี้</p>
+          <EmptyState size="sm" title="ยังไม่มีการบันทึกจ่ายบิลนี้" description="เมื่อบันทึกจ่าย รายการจะแสดงที่นี่" />
         ) : (
           <ul className="divide-y">
             {load.payments.map((payment) => (

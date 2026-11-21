@@ -1,30 +1,42 @@
-import { cn } from "@/lib/utils";
+import type { ReactNode } from "react"
+import { EmptyState as WdsEmptyState } from "@pongpakbn/ui"
 
-/** Centered icon + title + optional description block for empty and
- *  error states — shared by every list screen, widget and chart. */
+/**
+ * Adapter over @pongpakbn/ui's EmptyState, so every "nothing here yet" screen is the same
+ * component. `variant` says why it is empty: "first-use" (nothing created yet, the default),
+ * "no-results" (a search or filter matched nothing) or "cleared" (everything is done).
+ * Without `icon`, the variant's own icon is used. Give `action` for the one thing to do next.
+ */
 export function EmptyState({
   icon,
   title,
   description,
+  variant = "first-use",
+  size = "md",
+  action,
+  secondaryAction,
   className,
 }: {
-  icon: React.ReactNode;
-  title: string;
-  description?: string;
-  className?: string;
+  icon?: ReactNode
+  title: string
+  description?: string
+  variant?: "first-use" | "no-results" | "cleared"
+  size?: "sm" | "md" | "lg"
+  action?: ReactNode
+  secondaryAction?: ReactNode
+  className?: string
 }) {
   return (
-    <div
-      className={cn(
-        "flex flex-col items-center justify-center gap-1 px-6 py-10 text-center",
-        className
-      )}
-    >
-      {icon}
-      <p className="mt-2 text-sm font-medium">{title}</p>
-      {description ? (
-        <p className="text-xs text-text-secondary">{description}</p>
-      ) : null}
-    </div>
-  );
+    <WdsEmptyState
+      variant={variant}
+      icon={icon}
+      title={title}
+      description={description}
+      primaryAction={action}
+      secondaryAction={secondaryAction}
+      size={size}
+      headingLevel={3}
+      className={className}
+    />
+  )
 }
