@@ -299,6 +299,7 @@ export function BudgetsContent() {
               icon={<CardsIcon className="size-8 text-text-secondary/60" />}
               title={`ยังไม่มีงบประมาณของเดือน${monthLabel}`}
               description="กำหนดงบรายเดือนเพื่อคุมค่าใช้จ่ายแยกตามหมวดหมู่"
+              action={<Button onClick={openAddForm}>เพิ่มงบประมาณ</Button>}
             />
           </CardContent>
         </Card>

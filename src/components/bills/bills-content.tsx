@@ -251,7 +251,8 @@ export function BillsContent() {
             <EmptyState
               icon={<CalendarClockIcon className="size-8 text-text-secondary/60" />}
               title="ยังไม่มีบิลประจำ"
-              description="กดปุ่มเพิ่มบิลประจำเพื่อเริ่มบันทึก"
+              description="เพิ่มบิลที่ต้องจ่ายซ้ำทุกเดือน เช่น ค่าเช่า ค่าไฟ แล้วระบบจะเตือนก่อนถึงกำหนด"
+              action={<Button onClick={openAddForm}>เพิ่มบิลประจำ</Button>}
             />
           </CardContent>
         </Card>

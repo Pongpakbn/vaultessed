@@ -9,7 +9,7 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
-import { DownloadIcon, ListIcon, PlusIcon, SearchIcon } from "@pongpakbn/icons";
+import { DownloadIcon, ListIcon, PlusIcon } from "@pongpakbn/icons";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -334,31 +334,20 @@ export function ExpensesContent({
         <Card>
           <CardContent>
             <EmptyState
-              icon={
+              variant={hasActiveFilters ? "no-results" : "first-use"}
+              icon={hasActiveFilters ? undefined : <ListIcon className="size-8 text-text-secondary/60" />}
+              title={hasActiveFilters ? "ไม่พบรายการที่ตรงกับเงื่อนไข" : "ยังไม่มีรายจ่าย"}
+              description={hasActiveFilters ? "ลองปรับคำค้นหาหรือตัวกรองใหม่" : "บันทึกรายการแรก หรือนำเข้าจาก Statement"}
+              action={
                 hasActiveFilters ? (
-                  <SearchIcon className="size-8 text-text-secondary/60" />
+                  <Button variant="outline" onClick={resetFilters}>
+                    ล้างตัวกรอง
+                  </Button>
                 ) : (
-                  <ListIcon className="size-8 text-text-secondary/60" />
+                  <Button onClick={openAddForm}>เพิ่มรายจ่าย</Button>
                 )
               }
-              title={
-                hasActiveFilters
-                  ? "ไม่พบรายการที่ตรงกับเงื่อนไข"
-                  : "ยังไม่มีรายจ่าย"
-              }
-              description={
-                hasActiveFilters
-                  ? "ลองปรับคำค้นหาหรือตัวกรองใหม่"
-                  : "กดปุ่มเพิ่มรายจ่ายเพื่อเริ่มบันทึก"
-              }
             />
-            {hasActiveFilters ? (
-              <div className="flex justify-center pb-2">
-                <Button variant="outline" onClick={resetFilters}>
-                  ล้างตัวกรอง
-                </Button>
-              </div>
-            ) : null}
           </CardContent>
         </Card>
       )}

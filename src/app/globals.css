@@ -75,3 +75,12 @@
     min-height: 2.5rem;
   }
 }
+
+/* "Hero" cards use the inverse surface: black in light mode, but white in dark mode, which
+   makes a large white block on a dark page (and a white flash while it loads). In dark mode
+   keep them on the normal dark card surface instead. */
+[data-theme="dark"] [data-hero-card] {
+  --wds-color-surface-inverse: var(--wds-color-surface-card);
+  --wds-color-text-inverse: var(--wds-color-text-primary);
+  border: 1px solid var(--wds-color-border-subtle);
+}

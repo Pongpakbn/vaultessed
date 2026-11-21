@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,7 +49,7 @@ export function InstallmentPlansContent({ demo }: { demo: boolean }) {
     {!state && !error ? <p role="status" className="text-sm text-text-secondary">กำลังโหลดภาระผ่อน…</p> : null}
     {state ? <>
       <p className="text-sm">เหลือจ่ายตามแผนที่เปิดติดตาม <span className="font-medium tabular-nums">{formatCurrency(unpaidTotal)}</span> · {dues.length} งวด</p>
-      {state.plans.length === 0 ? <Card><CardContent><p className="text-sm text-text-secondary">ยังไม่มีแผนผ่อน เช่น 800 บาท 2 เดือน แล้ว 500 บาทอีก 2 เดือน จากนั้นจบแผน</p></CardContent></Card> : null}
+      {state.plans.length === 0 ? <Card><CardContent><EmptyState size="sm" title="ยังไม่มีแผนผ่อน" description="เช่น 800 บาท 2 เดือน แล้ว 500 บาทอีก 2 เดือน จากนั้นจบแผน" /></CardContent></Card> : null}
       {state.plans.map(plan => {
         const payments = new Map(state.payments.filter(payment => payment.planId === plan.id).map(payment => [payment.dueDate, payment]));
         const remaining = plan.terms.filter(term => !payments.has(term.dueDate));
@@ -186,7 +187,7 @@ function InstallmentPaymentDialog({ plan, term, usedIds, demo, onClose, onSave }
       <p className="text-xs text-text-secondary">เลือกรายการชำระเต็มงวดของแผนนี้ แสดงรายจ่ายยืนยันภายใน 31 วันก่อน–หลังงวด ยอดตรงแสดงก่อน ยอดต่างต้องยืนยันใช้ยอดจริง ยังไม่รองรับการทยอยจ่ายหลายรายการต่องวด</p>
       <div className="space-y-2">{visible.map(row => <label key={row.id} className="flex items-start gap-3 rounded-container-sm border p-3 text-sm"><input type="radio" name="installment-payment" value={row.id} checked={selected === row.id} onChange={() => { setSelected(row.id); setAcceptActual(false); setError(""); }} className="mt-1 accent-action-primary-default" /><span>{formatDate(row.expenseDate)} · {row.merchantName || row.category} · {formatCurrency(row.amount)}{row.source === "import_scb" ? " · SCB Statement" : ""}</span></label>)}</div>
       {selectedExpense && differenceCents !== 0 ? <div className="space-y-2 rounded-container-sm border p-3 text-sm"><p>ยอดแผน {formatCurrency(term.amount)} → ยอดจ่ายจริง {formatCurrency(selectedExpense.amount)}</p><p>ต่างกัน {differenceCents > 0 ? "+" : "−"}{formatCurrency(Math.abs(differenceCents) / 100)}</p><label className="flex items-start gap-2"><input type="checkbox" checked={acceptActual} onChange={event => setAcceptActual(event.target.checked)} className="mt-1 accent-action-primary-default" /><span>ยืนยันว่ารายการนี้ชำระเต็มงวด และใช้ยอดจริงแทนยอดแผนของงวดนี้</span></label><p className="text-xs text-text-secondary">ปรับเฉพาะงวดนี้ งวดอื่นคงเดิม รายการต้นฉบับไม่เปลี่ยนและไม่สร้างรายจ่ายเพิ่ม</p></div> : null}
-      {!loading && !visible.length ? <p className="text-sm text-text-secondary">ยังไม่มีรายการชำระในช่วงนี้ ลองเปลี่ยนคำค้นหาหรือนำเข้า Statement ที่มียอดชำระก่อน</p> : null}
+      {!loading && !visible.length ? <EmptyState size="sm" variant="no-results" title="ยังไม่มีรายการชำระในช่วงนี้" description="ลองเปลี่ยนคำค้นหาหรือนำเข้า Statement ที่มียอดชำระก่อน" /> : null}
       <Link href="/statements" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">นำเข้า Statement</Link>
       <DialogFooter><Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button><Button type="submit" disabled={!selectedExpense || (differenceCents !== 0 && !acceptActual)}>{busy ? "กำลังเชื่อม…" : differenceCents !== 0 ? "ใช้ยอดจริงและเชื่อมงวดนี้" : "เชื่อมยอดชำระ"}</Button></DialogFooter>
     </fieldset>{loading ? <p role="status" className="text-sm">กำลังโหลดรายจ่าย…</p> : null}{error ? <div role="alert" className="space-y-2 text-sm text-feedback-danger-foreground"><p>{error}</p>{!loading ? <Button type="button" variant="outline" disabled={busy} onClick={() => { setLoading(true); setAttempt(value => value + 1); }}>โหลดรายจ่ายใหม่</Button> : null}</div> : null}</form>

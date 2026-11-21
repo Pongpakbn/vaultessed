@@ -2,6 +2,9 @@
 
 import { AlertCircleIcon, ArrowRightIcon, CalendarClockIcon, RefreshCwIcon, TagsIcon } from "@pongpakbn/icons";
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
+import { ErrorState } from "@pongpakbn/ui";
+import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyState } from "@/components/shared/empty-state";
 import Link from "next/link";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,8 +18,8 @@ const money = (value: number) => new Intl.NumberFormat("th-TH", { minimumFractio
 const date = (iso: string) => new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" }).format(new Date(`${iso}T00:00:00+07:00`));
 
 export function PlanningState({ section, children }: { section: PlanningSection<unknown>; children?: React.ReactNode }) {
-  if (section.status === "loading") return <p role="status" className="py-6 text-sm text-text-secondary">กำลังโหลดข้อมูล…</p>;
-  if (section.status === "error") return <div role="alert" className="space-y-3 py-4"><p className="text-sm">โหลดข้อมูลส่วนนี้ไม่สำเร็จ ยังสรุปยอดไม่ได้</p><Button variant="outline" onClick={section.retry}>ลองโหลดใหม่</Button></div>;
+  if (section.status === "loading") return <div role="status" aria-label="กำลังโหลดข้อมูล" className="space-y-2 py-4"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>;
+  if (section.status === "error") return <ErrorState size="sm" live title="โหลดข้อมูลส่วนนี้ไม่สำเร็จ" description="ยังสรุปยอดไม่ได้" onRetry={section.retry} retryLabel="ลองโหลดใหม่" />;
   return children;
 }
 
@@ -25,7 +28,7 @@ function Panel({ title, description, href, action, children }: { title: string; 
 }
 
 function PaymentRows({ rows, today, href, empty }: { rows: PlannedPayment[]; today: string; href: string; empty: string }) {
-  if (!rows.length) return <p className="py-5 text-sm text-text-secondary">{empty}</p>;
+  if (!rows.length) return <EmptyState size="sm" variant="cleared" title={empty} />;
   return <><ul className="divide-y">{rows.slice(0, 5).map(row => <li key={row.id} className="flex flex-wrap items-center gap-3 py-3"><div className="min-w-36 flex-1"><p className="font-medium">{row.name}</p><p className="mt-1 text-xs text-text-secondary">ครบกำหนด {date(row.dueDate)}</p></div><StatusBadge tone={row.dueDate < today ? "danger" : row.dueDate === today ? "warning" : "neutral"}>{row.dueDate < today ? "เกินกำหนด" : row.dueDate === today ? "จ่ายวันนี้" : "ยังไม่ถึงกำหนด"}</StatusBadge><span className="min-w-24 text-right text-sm font-semibold tabular-nums">฿{money(row.amount)}</span><Link href={href} className={buttonVariants({ variant: "ghost", size: "sm" })} aria-label={`จัดการ ${row.name} ครบกำหนด ${date(row.dueDate)}`}>จัดการ</Link></li>)}</ul>{rows.length > 5 && <Link href={href} className="mt-3 inline-block text-sm text-text-link underline">ดูทั้งหมด {rows.length} งวดที่ยังไม่จ่าย</Link>}</>;
 }
 

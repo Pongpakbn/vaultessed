@@ -7,10 +7,11 @@
 // While this source uses the demo dataset, the banner says so
 // — real and mock are never silently blended.
 
-import { AlertTriangleIcon, RefreshCwIcon } from "@pongpakbn/icons";
+import { AlertTriangleIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { EmptyState } from "@/components/shared/empty-state";
 
 import { RecentExpenses } from "@/components/dashboard/recent-expenses";
 import { SummaryCards } from "@/components/dashboard/summary-cards";
@@ -97,12 +98,22 @@ function WidgetSkeleton({ className }: { className?: string }) {
 
 /** Slim note shown instead of a chart whose data is not there yet —
  *  an honest hint beats an empty plot area. */
-function SparseChartNote({ className, text, action }: { className?: string; text: string; action?: React.ReactNode }) {
+/** A chart slot with nothing to draw yet: say why and, when there is one, what to do next. */
+function SparseChartNote({
+  className,
+  title,
+  description,
+  action,
+}: {
+  className?: string;
+  title: string;
+  description?: string;
+  action?: React.ReactNode;
+}) {
   return (
-    <Card className={cn("flex items-center justify-center", className)}>
-      <CardContent className="px-6 py-8 text-center">
-        <p className="text-sm text-text-secondary">{text}</p>
-        {action ? <div className="mt-3">{action}</div> : null}
+    <Card className={className}>
+      <CardContent>
+        <EmptyState size="sm" icon={<SignalIcon className="size-6" />} title={title} description={description} action={action} />
       </CardContent>
     </Card>
   );
@@ -266,7 +277,8 @@ export default function DashboardPage() {
             ) : monthlyData.length < 2 ? (
               <SparseChartNote
                 className="md:col-span-2 lg:col-span-8"
-                text="กราฟเปรียบเทียบรายเดือนจะเริ่มแสดงเมื่อมีข้อมูลตั้งแต่ 2 เดือนขึ้นไป"
+                title="ยังไม่มีข้อมูลเปรียบเทียบรายเดือน"
+                description="กราฟจะเริ่มแสดงเมื่อมีข้อมูลตั้งแต่ 2 เดือนขึ้นไป"
               />
             ) : (
               <MonthlyIncomeExpenseChart
@@ -279,7 +291,9 @@ export default function DashboardPage() {
             ) : (data?.categoryExpense ?? []).length === 0 ? (
               <SparseChartNote
                 className="md:col-span-2 lg:col-span-4"
-                text="ยังไม่มีค่าใช้จ่ายในหมวดไหนเลยในเดือนนี้"
+                title="ยังไม่มีรายจ่ายในหมวดไหนเลย"
+                description="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้"
+                action={<Link href="/#quick-entry" className={buttonVariants({ variant: "outline", size: "sm" })}>เพิ่มรายการ</Link>}
               />
             ) : (
               <ExpenseByCategoryChart
@@ -302,7 +316,9 @@ export default function DashboardPage() {
             ) : dailyData.every((point) => point.amount === 0) ? (
               <SparseChartNote
                 className="md:col-span-2 lg:col-span-12"
-                text="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้ — เริ่มบันทึกแล้วกราฟจะขึ้นที่นี่"
+                title="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้"
+                description="เริ่มบันทึกแล้วกราฟจะขึ้นที่นี่"
+                action={<Link href="/#quick-entry" className={buttonVariants({ variant: "outline", size: "sm" })}>เพิ่มรายการ</Link>}
               />
             ) : (
               <DailyExpenseTrendChart
@@ -318,7 +334,9 @@ export default function DashboardPage() {
             ) : cashFlowData.length === 0 ? (
               <SparseChartNote
                 className="md:col-span-2 lg:col-span-12"
-                text="ยังไม่มีรายรับหรือรายจ่ายที่ยืนยันแล้วในเดือนนี้ — กราฟกระแสเงินสดจะขึ้นเองเมื่อเริ่มบันทึก"
+                title="ยังไม่มีรายรับหรือรายจ่ายที่ยืนยันแล้ว"
+                description="กราฟกระแสเงินสดจะขึ้นเองเมื่อเริ่มบันทึก"
+                action={<Link href="/#quick-entry" className={buttonVariants({ variant: "outline", size: "sm" })}>เพิ่มรายการ</Link>}
               />
             ) : (
               <CashFlowChart
@@ -335,7 +353,8 @@ export default function DashboardPage() {
             ) : (data?.budgetSummary ?? []).length === 0 ? (
               <SparseChartNote
                 className="md:col-span-2 lg:col-span-12"
-                text="ยังไม่ได้ตั้งงบประมาณสำหรับเดือนนี้"
+                title="ยังไม่ได้ตั้งงบประมาณสำหรับเดือนนี้"
+                description="ตั้งงบรายหมวดเพื่อดูว่าใช้ไปเท่าไรแล้ว"
                 action={<Link href="/budgets" className={buttonVariants({ variant: "outline", size: "sm" })}>ตั้งงบประมาณ</Link>}
               />
             ) : (

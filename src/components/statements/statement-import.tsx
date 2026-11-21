@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { EmptyState } from "@/components/shared/empty-state";
 import { Label } from "@/components/ui/label";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -240,7 +241,7 @@ export function StatementImport() {
                   </div> : null}
                 </li>
               ))}</ul>
-              {visibleRows.length === 0 ? <p className="p-4 text-sm text-text-secondary">ไม่มีรายการในตัวกรองนี้</p> : null}
+              {visibleRows.length === 0 ? <EmptyState size="sm" variant="no-results" title="ไม่มีรายการในตัวกรองนี้" description="ลองเลือกการแสดงรายการแบบอื่น" /> : null}
               <TablePagination pagination={pagination} />
             </Card> : null}
             <details className="rounded-container-md border bg-surface-card p-4"><summary className="cursor-pointer text-sm font-medium">ดูข้อความต้นฉบับที่อ่านได้ ({preview.pages} หน้า)</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{preview.text}</pre></details>

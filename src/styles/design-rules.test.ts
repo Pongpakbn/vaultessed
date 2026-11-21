@@ -57,3 +57,24 @@ describe("design rules hold in components and pages", () => {
     });
   }
 });
+
+describe("surfaces that invert with the theme", () => {
+  // surface-inverse is black in light mode but white in dark mode. A hero card may use it only
+  // with data-hero-card, which keeps it a dark card in dark mode (see globals.css).
+  it("every use of the inverse surface carries the dark-mode marker", () => {
+    const offenders = files
+      .filter((file) => /surface-inverse/.test(readFileSync(file, "utf8")))
+      .filter((file) => !/data-hero-card/.test(readFileSync(file, "utf8")))
+      .map((file) => path.relative(SRC, file));
+    expect(offenders).toEqual([]);
+  });
+
+  it("loading placeholders never use the inverse surface", () => {
+    const loading = files.filter((file) => /[\/]skeletons[\/]|loading.tsx$/.test(file));
+    const offenders = loading
+      .filter((file) => /surface-inverse|text-inverse/.test(readFileSync(file, "utf8")))
+      .map((file) => path.relative(SRC, file));
+    expect(offenders).toEqual([]);
+    expect(loading.length).toBeGreaterThan(5);
+  });
+});
