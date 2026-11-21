@@ -1,8 +1,8 @@
 "use client";
 
-import { CheckIcon, RefreshCwIcon } from "@pongpakbn/icons";
+import { CheckIcon, ChevronDownIcon, RefreshCwIcon } from "@pongpakbn/icons";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -34,6 +34,19 @@ export function QuickEntry({ demo, onExpense, onIncome, onSaved }: { demo: boole
   const lock = useRef(false);
   const amountRef = useRef<HTMLInputElement>(null);
   const detailsRef = useRef<HTMLDetailsElement>(null);
+  // Statement import is the main way in; this form is the fallback for cash and
+  // anything a statement does not cover, so it starts collapsed. It opens when a
+  // draft is waiting, or when a link such as /#quick-entry points at it.
+  const [open, setOpen] = useState(() => hasEntryDraft(draft.fields));
+  useEffect(() => {
+    const openFromHash = () => { if (window.location.hash === "#quick-entry") setOpen(true); };
+    // In-app links (Next Link) change the hash without firing hashchange, so also watch clicks on them.
+    const openFromLink = (event: MouseEvent) => { if ((event.target as Element | null)?.closest?.("a[href$=\"#quick-entry\"]")) setOpen(true); };
+    openFromHash();
+    window.addEventListener("hashchange", openFromHash);
+    document.addEventListener("click", openFromLink);
+    return () => { window.removeEventListener("hashchange", openFromHash); document.removeEventListener("click", openFromLink); };
+  }, []);
   const categories = kind === "expense" ? CATEGORIES : INCOME_TYPES;
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -57,7 +70,9 @@ export function QuickEntry({ demo, onExpense, onIncome, onSaved }: { demo: boole
     finally { lock.current = false; }
   }
   return <section id="quick-entry" aria-labelledby="quick-entry-title" className="scroll-mt-20 rounded-2xl border bg-surface-card p-5 text-text-primary sm:p-7">
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 id="quick-entry-title" className="sr-only text-heading-sm sm:not-sr-only">บันทึกรายการ</h2><div role="group" aria-label="ประเภทรายการ" className="flex gap-1 rounded-container-sm bg-background-subtle p-1">{(["expense", "income"] as const).map(type => <Button key={type} type="button" variant={kind === type ? "default" : "ghost"} size="sm" aria-pressed={kind === type} disabled={busy} onClick={() => { store.select(type); setError(""); }}>{type === "expense" ? <ArrowUpRightIcon className="size-4" aria-hidden="true" /> : <ArrowDownLeftIcon className="size-4" aria-hidden="true" />}{type === "expense" ? "รายจ่าย" : "รายรับ"}</Button>)}</div></div>
+    <details open={open} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 [&::-webkit-details-marker]:hidden"><span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1"><h2 id="quick-entry-title" className="text-heading-sm">เพิ่มรายการเอง</h2><span className="text-xs text-text-secondary">สำหรับเงินสดหรือรายการที่ไม่อยู่ใน Statement</span></span><ChevronDownIcon className={`size-4 shrink-0 text-text-secondary transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true" /></summary>
+    <div className="mt-4 mb-4 flex flex-wrap items-center justify-between gap-3"><div role="group" aria-label="ประเภทรายการ" className="flex gap-1 rounded-container-sm bg-background-subtle p-1">{(["expense", "income"] as const).map(type => <Button key={type} type="button" variant={kind === type ? "default" : "ghost"} size="sm" aria-pressed={kind === type} disabled={busy} onClick={() => { store.select(type); setError(""); }}>{type === "expense" ? <ArrowUpRightIcon className="size-4" aria-hidden="true" /> : <ArrowDownLeftIcon className="size-4" aria-hidden="true" />}{type === "expense" ? "รายจ่าย" : "รายรับ"}</Button>)}</div></div>
     <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-text-secondary">{busy ? "กำลังบันทึก กรุณารอผล ไม่ต้องกดซ้ำ" : hasEntryDraft(draft.fields) ? "มีฉบับร่าง · เปลี่ยนหน้าแล้วกลับมากรอกต่อได้" : "จำฉบับร่างเมื่อเปลี่ยนหน้า · ล้างเมื่อรีเฟรชหรือปิดเว็บ"}</p>{hasEntryDraft(draft.fields) ? <Button type="button" variant="ghost" size="sm" disabled={busy || confirmation.busy} onClick={() => confirmation.request({ title: "ทิ้งฉบับร่างนี้?", description: `ข้อมูล${kind === "expense" ? "รายจ่าย" : "รายรับ"}ที่กรอกไว้จะถูกล้าง โดยไม่กระทบฉบับร่างอีกประเภท`, confirmLabel: "ทิ้งข้อมูล", action: () => { store.discard(kind); setError(""); } })}>ทิ้งข้อมูล</Button> : null}</div>
     <form onSubmit={save} noValidate className="space-y-4"><fieldset disabled={busy} className="grid grid-cols-1 gap-4 xl:grid-cols-2">
       <div className="space-y-2 xl:col-span-2"><Label htmlFor="quick-entry-amount">จำนวนเงิน (บาท)</Label><Input ref={amountRef} id="quick-entry-amount" name="amount" type="number" min="0.01" max={MAX_TRANSACTION_AMOUNT} step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} aria-invalid={!!error} aria-describedby={displayError ? "quick-entry-error" : undefined} className="h-16 px-4 sm:h-20 text-heading-xl md:text-heading-xl" /></div>
@@ -67,6 +82,7 @@ export function QuickEntry({ demo, onExpense, onIncome, onSaved }: { demo: boole
     </fieldset>{displayError ? <p id="quick-entry-error" role="alert" className="text-sm text-feedback-danger-foreground">{displayError}</p> : null}
     <Button type="submit" disabled={busy} className="h-12 w-full">{busy ? <><RefreshCwIcon className="size-4 animate-spin" aria-hidden="true" /> กำลังบันทึก…</> : `บันทึก${kind === "expense" ? "รายจ่าย" : "รายรับ"}`}</Button>
     <p role="status" aria-live="polite" className="flex min-h-5 items-start gap-2 text-xs text-feedback-success-foreground">{success ? <><CheckIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />{success}</> : null}</p></form>
+    </details>
     {confirmation.confirmation}
   </section>;
 }

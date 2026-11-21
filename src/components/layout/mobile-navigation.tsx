@@ -39,7 +39,7 @@ export function MobileNavigation() {
         <div className="flex justify-center">
           <Link
             href="/#quick-entry"
-            aria-label="บันทึกรายการ"
+            aria-label="เพิ่มรายการเอง"
             className="-mt-5 flex size-14 items-center justify-center rounded-container-md bg-action-primary-default text-action-primary-foreground shadow-lg"
           >
             <PlusIcon className="size-6" aria-hidden="true" />
