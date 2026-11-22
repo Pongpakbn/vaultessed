@@ -44,7 +44,7 @@ export function ExpenseTable({
     <>
       {/* Desktop table */}
       <div className="hidden md:block">
-        <Table>
+        <Table caption="รายการรายจ่าย">
           <TableHeader>
             <TableRow>
               {onToggleSelection && <TableHead className="w-12">เลือก</TableHead>}
@@ -61,7 +61,7 @@ export function ExpenseTable({
               <TableRow
                 key={expense.id}
                 onClick={() => onView(expense)}
-                className={cn("cursor-pointer transition-colors hover:bg-interactive-hover", expense.status === "cancelled" && "opacity-60")}
+                className={cn("cursor-pointer transition-colors hover:bg-interactive-hover", expense.status === "cancelled" && "[&>td]:text-text-secondary")}
               >
                 {onToggleSelection && <TableCell><label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} /></label></TableCell>}
                 <TableCell className="whitespace-nowrap text-text-secondary">
@@ -103,7 +103,7 @@ export function ExpenseTable({
             onClick={() => onView(expense)}
             className={cn(
               "p-4 cursor-pointer transition-colors hover:bg-interactive-hover",
-              expense.status === "cancelled" && "opacity-60"
+              expense.status === "cancelled" && "text-text-secondary"
             )}
           >
             <div className="flex items-start justify-between gap-3">

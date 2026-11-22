@@ -42,7 +42,7 @@ export function IncomeTable({
     <>
       {/* Desktop table */}
       <div className="hidden md:block">
-        <Table>
+        <Table caption="รายการรายรับ">
           <TableHeader>
             <TableRow>
               {onToggleSelection && <TableHead className="w-12">เลือก</TableHead>}

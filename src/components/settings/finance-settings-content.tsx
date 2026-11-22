@@ -28,7 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { SegmentedControl } from "@/components/shared/segmented-control";
 import {
   loadFinanceSnapshot,
   type FinanceSnapshot,
@@ -398,18 +398,12 @@ export function FinanceSettingsContent() {
 
             <div className="flex items-center justify-between gap-2 sm:col-span-2">
               <span className="text-label-md">รอบรับเงิน</span>
-              <ToggleGroup
-                aria-label="รอบรับเงิน"
-                size="sm"
-                spacing={1}
-                value={[incomeMode]}
-                onValueChange={(value) => {
-                  if (value[0]) setIncomeMode(value[0] as IncomeMode);
-                }}
-              >
-                <ToggleGroupItem value="monthly">ทุกเดือน</ToggleGroupItem>
-                <ToggleGroupItem value="once">ระบุวันที่</ToggleGroupItem>
-              </ToggleGroup>
+              <SegmentedControl<IncomeMode>
+                label="รอบรับเงิน"
+                value={incomeMode}
+                onChange={setIncomeMode}
+                options={[["monthly", "ทุกเดือน"], ["once", "ระบุวันที่"]]}
+              />
             </div>
 
             <div className="space-y-1.5">
