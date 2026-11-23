@@ -1,0 +1,17 @@
+{
+  "id": "vaultessed",
+  "name": "Vaultessed",
+  "description": "Personal finance: expenses, income, bills, budgets and savings goals.",
+  "icon": "cards",
+  "brand": "mono",
+  "appUrl": "https://vaultessed.vercel.app/",
+  "pages": [
+    { "id": "overview", "title": "Overview", "path": "/" },
+    { "id": "expenses", "title": "Expenses", "path": "/expenses" },
+    { "id": "incomes", "title": "Income", "path": "/incomes" },
+    { "id": "bills", "title": "Bills", "path": "/bills" },
+    { "id": "budgets", "title": "Budgets", "path": "/budgets" },
+    { "id": "goals", "title": "Goals", "path": "/goals" },
+    { "id": "reports", "title": "Reports", "path": "/reports" }
+  ]
+}
