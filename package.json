@@ -13,10 +13,10 @@
     "vendor:ds": "node scripts/vendor-design-system.mjs"
   },
   "dependencies": {
-    "@pongpakbn/fonts": "file:vendor/pongpakbn-fonts-0.4.0.tgz",
-    "@pongpakbn/icons": "file:vendor/pongpakbn-icons-0.4.0.tgz",
-    "@pongpakbn/tokens": "file:vendor/pongpakbn-tokens-0.4.0.tgz",
-    "@pongpakbn/ui": "file:vendor/pongpakbn-ui-0.4.0.tgz",
+    "@pongpakbn/fonts": "file:vendor/pongpakbn-fonts-0.5.0.tgz",
+    "@pongpakbn/icons": "file:vendor/pongpakbn-icons-0.5.0.tgz",
+    "@pongpakbn/tokens": "file:vendor/pongpakbn-tokens-0.5.0.tgz",
+    "@pongpakbn/ui": "file:vendor/pongpakbn-ui-0.5.0.tgz",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.117.2",
     "cn": "^0.4.0",
