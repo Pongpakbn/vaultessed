@@ -21,6 +21,7 @@
 
 ติดตั้ง migration ตามลำดับถึง **037** ก่อน deploy frontend ชุดนี้ (037 = เป้าหมายออมและยอดตั้งต้นต่อบัญชี ดู [คู่มือ](docs/goals-account-balances.md); frontend ยังทำงานได้ถ้ายังไม่รัน 037 แต่สองฟีเจอร์นั้นจะใช้ไม่ได้)
 ตรวจ 037 ด้วย supabase/verify/037_savings_goals_account_balances.sql
+038 (`current_user_id`) ไม่บังคับ และไม่เปลี่ยนพฤติกรรมของแอป: ย้ายทุก policy และฟังก์ชันจาก `auth.uid()` ไปเรียก `public.current_user_id()` ที่เดียว เพื่อให้เปลี่ยนแหล่งตัวตนได้ภายหลัง ตรวจด้วย supabase/verify/038_current_user_id.sql migration ใหม่ต้องเรียก `public.current_user_id()` ห้ามเรียก `auth.uid()` ตรง ๆ
 ตรวจ SPayLater ด้วย supabase/verify/035_installment_plans.sql และ supabase/verify/036_installment_statement_reconciliation.sql
 ไม่มี migration ลบรายการเงินหรือข้อมูลเชื่อมต่อเดิมในรอบถอดช่องทางแชท
 
