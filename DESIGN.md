@@ -12,8 +12,9 @@ and commit the new tarballs.
   the saved choice (light, dark or system).
 - **Components**: `@pongpakbn/ui`. The files in `src/components/ui/` are thin adapters that keep the
   props the app already uses (Button variants, Select composition, Dialog) and render the design system's
-  component. Popover, Calendar, Pagination, Table, Toggle(Group), Label and Separator are still local,
-  styled with the same tokens.
+  component. Table, Pagination, DatePicker (with its calendar) and SegmentedControl come from the design
+  system, and so do Label and Table. Card renders the design system's Card and keeps the app's spacing
+  contract and a header action slot (`CardAction`) on top.
 - **Icons**: `@pongpakbn/icons`. Directional icons the set lacks (trend and diagonal arrows) are in
   `src/components/shared/app-icons.tsx`.
 - **Fonts**: `@pongpakbn/fonts` (Inter + Noto Sans Thai).
