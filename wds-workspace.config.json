@@ -2,6 +2,7 @@
   "id": "vaultessed",
   "name": "Vaultessed",
   "description": "Personal finance: expenses, income, bills, budgets and savings goals.",
+  "accent": 1,
   "icon": "cards",
   "brand": "mono",
   "appUrl": "https://vaultessed.vercel.app/",
@@ -15,6 +16,7 @@
     { "id": "reports", "title": "Reports", "path": "/reports" }
   ],
   "project": {
+    "lang": "th",
     "summary": "แดชบอร์ดการเงินส่วนบุคคล: บันทึกรายรับ/รายจ่าย บิลประจำ งบประมาณต่อหมวด เป้าหมายออม Safe-to-Spend ภาระผ่อน และนำเข้ารายการจาก SCB Statement",
     "gettingStarted": [
       "ใช้ Node 22 ขึ้นไป (CI ใช้ Node 22) แล้ว clone repository",
@@ -38,26 +40,32 @@
     "notes": [
       {
         "title": "ฐานข้อมูลไม่มีประวัติ migration ของ CLI",
+        "level": "warning",
         "text": "ติดตั้ง migration ผ่าน SQL Editor ไม่ใช่ supabase db push อย่ารัน db push ก่อน repair ประวัติ และอย่ารัน 001 หรือ 003 ถึง 007 ซ้ำ เพราะไฟล์เหล่านั้นมี DROP TABLE (สคริปต์ npm run db มีตัวกันไว้ แต่ควรตรวจเองอีกชั้น)"
       },
       {
         "title": "ตรวจโปรเจกต์ Supabase ก่อนรัน SQL",
+        "level": "warning",
         "text": "เคยมีสองโปรเจกต์ Supabase ที่ชื่อใกล้กัน เว็บ production อ่านเฉพาะโปรเจกต์ที่ bundle ของเว็บเรียกอยู่จริง ให้ยืนยันจาก bundle ก่อนรัน SQL ทุกครั้ง แล้วบันทึกลง docs/deployments"
       },
       {
         "title": "policy ต้องเรียก current_user_id()",
+        "level": "info",
         "text": "ทุก policy และฟังก์ชันเรียก public.current_user_id() แทน auth.uid() ตรง ๆ เพื่อให้เปลี่ยนแหล่งตัวตนได้ภายหลัง migration ใหม่ต้องทำตามนี้ (มีเทสต์ตรวจ)"
       },
       {
         "title": "สร้าง lockfile ด้วย npm 10",
+        "level": "info",
         "text": "CI ใช้ npm 10 บน Linux ถ้าสร้าง package-lock.json ด้วย npm 11 บน Windows รายการ @emnapi จะหายและ npm ci ล้ม และต้องตั้ง integrity ของ tarball ใน vendor/ ใหม่ทุกครั้งที่แพ็ก design system"
       },
       {
         "title": "อัปเกรด design system",
+        "level": "info",
         "text": "รัน npm run vendor:ds ชี้ไปที่โฟลเดอร์ workspace-design-system แล้วแก้เวอร์ชัน file:vendor/... ใน package.json และ commit vendor/ กับ lockfile ถ้าจะเปลี่ยนหน้าตาของ component ที่ใช้ร่วมกัน ให้แก้ใน repo ของ design system ไม่ใช่ที่นี่"
       },
       {
         "title": "ไม่สร้างข้อมูลการเงินจำลองใน production",
+        "level": "warning",
         "text": "ทดสอบด้วยข้อมูลชั่วคราวหรือโหมดเดโมในเครื่องเท่านั้น ห้ามเพิ่มรายการจำลองลงฐานข้อมูล production"
       }
     ]
