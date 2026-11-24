@@ -2,9 +2,9 @@
 # and PR: typecheck, lint, unit tests, production build. No env vars
 # needed: without Supabase credentials the app builds in demo mode.
 # The design system (@pongpakbn/*) is installed from GitHub Packages
-# (private), so npm ci authenticates with NODE_AUTH_TOKEN: the
-# GH_PACKAGES_TOKEN secret (read:packages) if set, otherwise GITHUB_TOKEN,
-# which works when the packages grant this repo Actions access.
+# (private). Each package grants this repo Actions access (Read), so the
+# workflow's GITHUB_TOKEN installs them; a GH_PACKAGES_TOKEN secret
+# (read:packages) takes precedence if one is ever set.
 name: CI
 
 on:

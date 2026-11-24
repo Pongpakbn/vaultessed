@@ -6,7 +6,7 @@ Safe-to-Spend ภาระผ่อน และนำเข้ารายก�
 ## Stack
 
 - **Next.js 16 (App Router)** + React 19 + TypeScript
-- **Tailwind CSS 4** + Workspace Design System (`@pongpakbn/tokens` · `ui` · `icons` · `fonts`, แบรนด์ `mono`) — ติดตั้งจาก GitHub Packages (private, `.npmrc` ชี้ scope `@pongpakbn` ไป `https://npm.pkg.github.com`) ต้องมี GitHub token สิทธิ์ `read:packages` ใน `~/.npmrc` (local: `//npm.pkg.github.com/:_authToken=<token>`), ใน CI และบน Vercel (`NODE_AUTH_TOKEN`); Renovate เปิด PR อัปเดตให้
+- **Tailwind CSS 4** + Workspace Design System (`@pongpakbn/tokens` · `ui` · `icons` · `fonts`, แบรนด์ `mono`) — ติดตั้งจาก GitHub Packages (private, `.npmrc` ชี้ scope `@pongpakbn` ไป `https://npm.pkg.github.com`) ไม่มี token ใน repo: local ใส่ GitHub token สิทธิ์ `read:packages` ใน `~/.npmrc` (`//npm.pkg.github.com/:_authToken=<token>`); CI ใช้ `GITHUB_TOKEN` ของ workflow เพราะแต่ละ package ให้สิทธิ์ Actions access (Read) กับ repo นี้; Vercel ใช้ env `NPM_RC` (ดู DEPLOY.md); Renovate เปิด PR อัปเดตให้
 - **Supabase** (Postgres + Auth + RLS — ทุกตารางกรองตาม `auth.uid()`)
 - **recharts** (โหลดแบบ lazy ต่อกราฟ), **@base-ui/react** primitives
 

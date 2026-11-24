@@ -28,7 +28,15 @@
 ## Deploy
 
 Vercel: import repository, ตั้ง environment แล้ว deploy ใช้ region sin1
-ตั้ง `NODE_AUTH_TOKEN` (GitHub token สิทธิ์ `read:packages`) บน Vercel ด้วย เพราะ `@pongpakbn/*` ติดตั้งจาก GitHub Packages (private)
+`@pongpakbn/*` ติดตั้งจาก GitHub Packages (private) จึงต้องตั้ง env `NPM_RC` บน Vercel (Production และ Preview) เป็นเนื้อหา `.npmrc` ทั้งไฟล์ (Vercel ไม่อ่าน `NODE_AUTH_TOKEN`; ดู "Using private dependencies with Vercel"):
+
+```
+registry=https://registry.npmjs.org
+@pongpakbn:registry=https://npm.pkg.github.com/
+//npm.pkg.github.com/:_authToken=<GitHub token สิทธิ์ read:packages>
+```
+
+CI ไม่ต้องใช้ token ส่วนตัว: แต่ละ package `@pongpakbn/*` ให้สิทธิ์ Actions access (Read) กับ repo นี้ จึงใช้ `GITHUB_TOKEN` ของ workflow ได้
 ไม่มี Vercel Cron ใน vercel.json แล้ว
 สำหรับ Node server ใช้ npm run build และ npm start หลัง HTTPS reverse proxy
 
