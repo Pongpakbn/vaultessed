@@ -28,6 +28,7 @@
 ## Deploy
 
 Vercel: import repository, ตั้ง environment แล้ว deploy ใช้ region sin1
+ตั้ง `NODE_AUTH_TOKEN` (GitHub token สิทธิ์ `read:packages`) บน Vercel ด้วย เพราะ `@pongpakbn/*` ติดตั้งจาก GitHub Packages (private)
 ไม่มี Vercel Cron ใน vercel.json แล้ว
 สำหรับ Node server ใช้ npm run build และ npm start หลัง HTTPS reverse proxy
 

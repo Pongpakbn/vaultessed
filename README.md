@@ -6,7 +6,7 @@ Safe-to-Spend ภาระผ่อน และนำเข้ารายก�
 ## Stack
 
 - **Next.js 16 (App Router)** + React 19 + TypeScript
-- **Tailwind CSS 4** + Workspace Design System (`@pongpakbn/tokens` · `ui` · `icons` · `fonts`, แบรนด์ `mono`) — เก็บเป็นไฟล์ tarball ใน `vendor/` (`file:` dependency) จึงติดตั้งได้ด้วย `npm install` ปกติ ไม่ต้องมี registry หรือ token; อัปเดตด้วย `npm run vendor:ds -- <path ของ workspace-design-system>`
+- **Tailwind CSS 4** + Workspace Design System (`@pongpakbn/tokens` · `ui` · `icons` · `fonts`, แบรนด์ `mono`) — ติดตั้งจาก GitHub Packages (private, `.npmrc` ชี้ scope `@pongpakbn` ไป `https://npm.pkg.github.com`) ต้องมี GitHub token สิทธิ์ `read:packages` ใน `~/.npmrc` (local: `//npm.pkg.github.com/:_authToken=<token>`), ใน CI และบน Vercel (`NODE_AUTH_TOKEN`); Renovate เปิด PR อัปเดตให้
 - **Supabase** (Postgres + Auth + RLS — ทุกตารางกรองตาม `auth.uid()`)
 - **recharts** (โหลดแบบ lazy ต่อกราฟ), **@base-ui/react** primitives
 
