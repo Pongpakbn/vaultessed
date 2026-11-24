@@ -40,7 +40,10 @@ function projectBlock(config, pkg) {
 
   const paths = [...DOC_FILES.filter((f) => existsSync(f)), ...DOC_DIRS.flatMap(markdownIn), ...(hand.docs ?? []).map((d) => d.path)];
   const titles = new Map((hand.docs ?? []).map((d) => [d.path, d.title]));
-  const docs = [...new Set(paths)].filter((p) => existsSync(p)).map((p) => ({ title: titles.get(p) ?? p.split("/").pop(), path: p }));
+  // Case-insensitive file systems (Windows, macOS) report handoff.md and HANDOFF.md as the same file: keep the first.
+  const seen = new Set();
+  const unique = paths.filter((p) => existsSync(p) && !seen.has(p.toLowerCase()) && seen.add(p.toLowerCase()));
+  const docs = unique.map((p) => ({ title: titles.get(p) ?? p.split("/").pop(), path: p }));
 
   return {
     ...(hand.summary ? { summary: hand.summary } : {}),
