@@ -1,14 +1,20 @@
 # CI — the same gate the repo runs locally, enforced on every push
 # and PR: typecheck, lint, unit tests, production build. No env vars
 # needed: without Supabase credentials the app builds in demo mode.
-# The design system (@pongpakbn/*) is vendored in vendor/ as tarballs, so
-# npm ci needs no registry token.
+# The design system (@pongpakbn/*) is installed from GitHub Packages
+# (private). Each package grants this repo Actions access (Read), so the
+# workflow's GITHUB_TOKEN installs them; a GH_PACKAGES_TOKEN secret
+# (read:packages) takes precedence if one is ever set.
 name: CI
 
 on:
   push:
     branches: [master]
   pull_request:
+
+permissions:
+  contents: read
+  packages: read
 
 jobs:
   ci:
@@ -20,8 +26,12 @@ jobs:
         with:
           node-version: 22 # vitest 5 needs Node >= 22.12
           cache: npm
+          registry-url: https://npm.pkg.github.com
+          scope: "@pongpakbn"
 
       - run: npm ci
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
 
       - run: npm run typecheck
 
