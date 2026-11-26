@@ -1,4 +1,4 @@
-import { SearchIcon } from "@pongpakbn/icons";
+import { NotFoundIllustration } from "@pongpakbn/illustrations";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -8,7 +8,7 @@ export default function NotFound() {
   return (
     <Card>
       <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-        <SearchIcon className="size-10 text-text-secondary/60" />
+        <NotFoundIllustration className="w-full max-w-[15rem]" />
         <div>
           <h1 className="text-heading-sm">ไม่พบหน้าที่คุณกำลังมองหา</h1>
           <p className="mt-1 text-sm text-text-secondary">

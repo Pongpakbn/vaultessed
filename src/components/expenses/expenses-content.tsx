@@ -10,6 +10,7 @@
 // readable Thai error; successes show a brief confirmation toast.
 
 import { DownloadIcon, ListIcon, PlusIcon } from "@pongpakbn/icons";
+import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -337,6 +338,7 @@ export function ExpensesContent({
           <CardContent>
             <EmptyState
               variant={hasActiveFilters ? "no-results" : "first-use"}
+              illustration={hasActiveFilters ? <NoResultsIllustration /> : <EmptyBoxIllustration />}
               icon={hasActiveFilters ? undefined : <ListIcon className="size-8 text-text-secondary/60" />}
               title={hasActiveFilters ? "ไม่พบรายการที่ตรงกับเงื่อนไข" : "ยังไม่มีรายจ่าย"}
               description={hasActiveFilters ? "ลองปรับคำค้นหาหรือตัวกรองใหม่" : "บันทึกรายการแรก หรือนำเข้าจาก Statement"}

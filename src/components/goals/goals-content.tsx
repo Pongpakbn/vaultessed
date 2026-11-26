@@ -1,6 +1,7 @@
 "use client";
 
 import { BookmarkIcon, EditIcon, FlagIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
+import { SavingsIllustration } from "@pongpakbn/illustrations";
 import { ActionMenu } from "@pongpakbn/ui";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -98,6 +99,7 @@ export function GoalsContent() {
           <div className="rounded-container-md border bg-surface-card p-5">
             <EmptyState
               icon={<FlagIcon className="size-8 text-text-secondary/60" />}
+              illustration={view === "active" ? <SavingsIllustration /> : undefined}
               title={view === "archived" ? "ไม่มีเป้าหมายในคลัง" : "ยังไม่มีเป้าหมายออม"}
               description={view === "archived" ? "เป้าหมายที่เก็บเข้าคลังจะแสดงที่นี่" : "เช่น เงินสำรองฉุกเฉิน 3 เดือน ค่าเทอม หรือทริปปีหน้า"}
               action={view === "active" ? <Button onClick={() => { setEditing(null); setFormOpen(true); }}>เพิ่มเป้าหมายแรก</Button> : undefined}
