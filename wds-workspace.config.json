@@ -2,6 +2,7 @@
   "id": "vaultessed",
   "name": "Vaultessed",
   "description": "Personal finance: expenses, income, bills, budgets and savings goals.",
+  "accent": 1,
   "icon": "cards",
   "brand": "mono",
   "appUrl": "https://vaultessed.vercel.app/",
@@ -13,5 +14,60 @@
     { "id": "budgets", "title": "Budgets", "path": "/budgets" },
     { "id": "goals", "title": "Goals", "path": "/goals" },
     { "id": "reports", "title": "Reports", "path": "/reports" }
-  ]
+  ],
+  "project": {
+    "lang": "th",
+    "summary": "แดชบอร์ดการเงินส่วนบุคคล: บันทึกรายรับ/รายจ่าย บิลประจำ งบประมาณต่อหมวด เป้าหมายออม Safe-to-Spend ภาระผ่อน และนำเข้ารายการจาก SCB Statement",
+    "gettingStarted": [
+      "ใช้ Node 22 ขึ้นไป (CI ใช้ Node 22) แล้ว clone repository",
+      "ใส่ GitHub token สิทธิ์ read:packages ใน ~/.npmrc (design system @pongpakbn/* ติดตั้งจาก GitHub Packages แบบ private) แล้วรัน npm install",
+      "คัดลอก .env.example เป็น .env.local แล้วเติมค่าจริงของ Supabase (ขอจากเจ้าของโปรเจกต์ และห้าม commit ไฟล์นี้)",
+      "รัน npm run dev แล้วเปิด http://localhost:4000 ถ้าไม่ตั้งค่า Supabase นอก production แอปจะเปิดดูเป็นเดโมได้โดยไม่ต้องล็อกอิน",
+      "ก่อน push รัน npm run typecheck, npm run lint, npm test และ npm run build (CI รันชุดเดียวกัน)"
+    ],
+    "environments": [
+      { "name": "Production", "host": "Vercel", "url": "https://vaultessed.vercel.app/", "notes": "push เข้า master คือ deploy ทันที ควรผ่าน PR และรอ CI" },
+      { "name": "Database", "host": "Supabase", "notes": "Postgres + Auth + RLS ติดตั้ง migration ผ่าน SQL Editor ตามลำดับเลข ดู docs/deployments" }
+    ],
+    "envNotes": {
+      "NEXT_PUBLIC_SUPABASE_URL": "ที่อยู่โปรเจกต์ Supabase (ฝั่งเบราว์เซอร์)",
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "คีย์ฝั่งเบราว์เซอร์ ปลอดภัยได้เพราะจำกัดด้วย RLS",
+      "SUPABASE_SERVICE_ROLE_KEY": "ฝั่งเซิร์ฟเวอร์เท่านั้น ใช้ค้นหา username และลบบัญชี ห้ามให้ขึ้นเบราว์เซอร์",
+      "NEXT_PUBLIC_APP_URL": "URL ของแอปที่ใช้ redirect หลัง auth (ไม่มี / ท้าย)",
+      "SENTRY_DSN": "ไม่บังคับ ไว้ติดตามข้อผิดพลาดของ auth และการลบบัญชี",
+      "APP_TIMEZONE": "วันที่ทางการเงินใช้ Asia/Bangkok"
+    },
+    "notes": [
+      {
+        "title": "ฐานข้อมูลไม่มีประวัติ migration ของ CLI",
+        "level": "warning",
+        "text": "ติดตั้ง migration ผ่าน SQL Editor ไม่ใช่ supabase db push อย่ารัน db push ก่อน repair ประวัติ และอย่ารัน 001 หรือ 003 ถึง 007 ซ้ำ เพราะไฟล์เหล่านั้นมี DROP TABLE (สคริปต์ npm run db มีตัวกันไว้ แต่ควรตรวจเองอีกชั้น)"
+      },
+      {
+        "title": "ตรวจโปรเจกต์ Supabase ก่อนรัน SQL",
+        "level": "warning",
+        "text": "เคยมีสองโปรเจกต์ Supabase ที่ชื่อใกล้กัน เว็บ production อ่านเฉพาะโปรเจกต์ที่ bundle ของเว็บเรียกอยู่จริง ให้ยืนยันจาก bundle ก่อนรัน SQL ทุกครั้ง แล้วบันทึกลง docs/deployments"
+      },
+      {
+        "title": "policy ต้องเรียก current_user_id()",
+        "level": "info",
+        "text": "ทุก policy และฟังก์ชันเรียก public.current_user_id() แทน auth.uid() ตรง ๆ เพื่อให้เปลี่ยนแหล่งตัวตนได้ภายหลัง migration ใหม่ต้องทำตามนี้ (มีเทสต์ตรวจ)"
+      },
+      {
+        "title": "สร้าง lockfile ด้วย npm 10",
+        "level": "info",
+        "text": "CI ใช้ npm 10 บน Linux ถ้าสร้าง package-lock.json ด้วย npm 11 บน Windows รายการ @emnapi จะหายและ npm ci ล้ม"
+      },
+      {
+        "title": "อัปเกรด design system",
+        "level": "info",
+        "text": "Dependabot เปิด PR รวม @pongpakbn/* ทุกวันจันทร์ ตรวจ Vercel preview ก่อน merge (ไม่มี automerge) ถ้าจะเปลี่ยนหน้าตาของ component ที่ใช้ร่วมกัน ให้แก้ใน repo ของ design system ไม่ใช่ที่นี่"
+      },
+      {
+        "title": "ไม่สร้างข้อมูลการเงินจำลองใน production",
+        "level": "warning",
+        "text": "ทดสอบด้วยข้อมูลชั่วคราวหรือโหมดเดโมในเครื่องเท่านั้น ห้ามเพิ่มรายการจำลองลงฐานข้อมูล production"
+      }
+    ]
+  }
 }
