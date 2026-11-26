@@ -12,7 +12,10 @@ The packages are installed from GitHub Packages (private, `https://npm.pkg.githu
 - Vercel: an `NPM_RC` environment variable (Production and Preview) holding a whole `.npmrc`; see
   `DEPLOY.md`. Vercel does not read `NODE_AUTH_TOKEN`.
 
-Renovate (`renovate.json`, preset from the design system repo) opens the update PRs.
+Dependabot (`.github/dependabot.yml`) opens weekly update PRs: `@pongpakbn/*` as one grouped PR with no
+release-age wait, everything else after a 3-day wait, majors one PR per package. It reads GitHub Packages
+with its own token through the same Actions access. Nothing merges itself: a push to master deploys to
+production, so a person merges after checking the Vercel preview.
 
 - **Tokens**: `@pongpakbn/tokens` (base, brand `mono`, Thai locale) imported in `src/app/globals.css`.
   `<html>` carries `data-brand="mono"` and `data-theme="light|dark"`; `ThemeProvider` keeps it in step with
