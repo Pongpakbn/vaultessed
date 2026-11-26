@@ -11,6 +11,7 @@
 // both in the UI and by the DB's UNIQUE constraint (error 23505).
 
 import { PlusIcon, TagsIcon } from "@pongpakbn/icons";
+import { EmptyBoxIllustration } from "@pongpakbn/illustrations";
 import { UsageMeter } from "@pongpakbn/ui";
 import { useMemo, useState } from "react";
 
@@ -297,6 +298,7 @@ export function BudgetsContent() {
           <CardContent>
             <EmptyState
               icon={<TagsIcon className="size-8 text-text-secondary/60" />}
+              illustration={<EmptyBoxIllustration />}
               title={`ยังไม่มีงบประมาณของเดือน ${monthLabel}`}
               description="กำหนดงบรายเดือนเพื่อคุมค่าใช้จ่ายแยกตามหมวดหมู่"
               action={<Button onClick={openAddForm}>เพิ่มงบประมาณ</Button>}
