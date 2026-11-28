@@ -1,6 +1,7 @@
 "use client";
 
-import { Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame } from "@pongpakbn/ui";
+import { ChevronLeftIcon, ChevronRightIcon } from "@pongpakbn/icons";
+import { IconButton, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame, useWdsI18n } from "@pongpakbn/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,6 +11,23 @@ import { useFinance } from "@/components/providers/finance-provider";
 import { APP_NAME, isActivePath, NAV_ITEMS, SECONDARY_NAV_ITEMS, SETTINGS_NAV_ITEM, type NavItem } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
+/** Collapse or expand the sidebar from inside it (desktop). Hidden in the phone drawer, where the panel header's menu
+ *  button opens and closes the menu instead. */
+function CollapseButton() {
+  const { collapsed, inDrawer, toggle } = useSidebarFrame();
+  const { t } = useWdsI18n();
+  if (inDrawer) return null;
+  return (
+    <IconButton
+      label={collapsed ? t.expandSidebar : t.collapseSidebar}
+      icon={collapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
+      variant="ghost"
+      aria-expanded={!collapsed}
+      onClick={toggle}
+    />
+  );
+}
+
 function Item({ item, pathname }: { item: NavItem; pathname: string }) {
   const Icon = item.icon;
   return <SidebarItem label={item.label} href={item.href} icon={<Icon aria-hidden="true" />} current={isActivePath(pathname, item.href)} />;
@@ -17,10 +35,11 @@ function Item({ item, pathname }: { item: NavItem; pathname: string }) {
 
 /**
  * The app's side menu, the design system's Sidebar laid out like riphsa's and the Workspace site's:
- * SidebarBrand with the app logo (the hand-drawn cards with a V, BrandMark, light and dark files), grouped items, settings pinned to
+ * SidebarBrand with the app logo (the cat curled round a V coin on a white tile, BrandMark), grouped items, settings pinned to
  * the bottom, a profile footer. The same on every page. ShellFrame passes it to SidebarFrame, which places it
  * (a sticky column on desktop, the phone drawer) and owns collapse: the Sidebar follows the frame, and the footer
- * reads `collapsed` from useSidebarFrame() (false in the drawer). Collapse/expand is SidebarTrigger in the panel header.
+ * reads `collapsed` from useSidebarFrame() (false in the drawer). Collapse/expand is CollapseButton beside the brand
+ * (under it in the rail); on phones the panel header's menu button opens the drawer.
  */
 export function Sidebar() {
   const pathname = usePathname();
@@ -31,7 +50,12 @@ export function Sidebar() {
   const menu = (
       <WdsSidebar
         linkAs={Link}
-        header={<SidebarBrand logo={<BrandMark size={32} />} name={APP_NAME} />}
+        header={
+          <div className={cn("flex w-full items-center gap-2", collapsed ? "flex-col" : "justify-between")}>
+            <SidebarBrand logo={<BrandMark size={32} />} name={APP_NAME} />
+            <CollapseButton />
+          </div>
+        }
         footer={
           <Link
             href="/settings"
