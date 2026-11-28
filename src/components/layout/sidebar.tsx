@@ -17,7 +17,7 @@ function Item({ item, pathname }: { item: NavItem; pathname: string }) {
 
 /**
  * The app's side menu, the design system's Sidebar laid out like riphsa's and the Workspace site's:
- * SidebarBrand with the app logo (the hand-drawn cards with a V, BrandMark, light and dark files), grouped items, settings pinned to
+ * SidebarBrand with the app logo (the cat curled round a V coin, BrandMark), grouped items, settings pinned to
  * the bottom, a profile footer. The same on every page. ShellFrame passes it to SidebarFrame, which places it
  * (a sticky column on desktop, the phone drawer) and owns collapse: the Sidebar follows the frame, and the footer
  * reads `collapsed` from useSidebarFrame() (false in the drawer). Collapse/expand is SidebarTrigger in the panel header.

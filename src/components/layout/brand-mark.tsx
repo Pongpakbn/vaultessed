@@ -1,9 +1,9 @@
 import Image from "next/image";
 
 /**
- * The app logo (hand-drawn cards with a V) beside the wordmark. The dark theme gets its own file,
- * because the solid-ink back card would vanish against a dark page. Both load eagerly: a lazy, hidden
- * dark file would only start loading on the theme switch and leave the mark blank for a moment.
+ * The app logo (our white cat curled round a V coin) beside the wordmark. The dark-theme file is the same
+ * image for now, since the white cat reads on a dark page; the slot stays in case the two ever differ.
+ * Both load eagerly: a lazy, hidden dark file would only start loading on the theme switch.
  */
 export function BrandMark({ size }: { size: number }) {
   return (
