@@ -1,10 +1,10 @@
 "use client";
 
-import { CardsIcon } from "@pongpakbn/icons";
 import { Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame } from "@pongpakbn/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { BrandMark } from "@/components/layout/brand-mark";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { APP_NAME, isActivePath, NAV_ITEMS, SECONDARY_NAV_ITEMS, SETTINGS_NAV_ITEM, type NavItem } from "@/lib/navigation";
@@ -17,7 +17,7 @@ function Item({ item, pathname }: { item: NavItem; pathname: string }) {
 
 /**
  * The app's side menu, the design system's Sidebar laid out like riphsa's and the Workspace site's:
- * SidebarBrand (the project's icon from wds-workspace.config.json), grouped items, settings pinned to
+ * SidebarBrand with the app logo (the hand-drawn cards with a V, BrandMark, light and dark files), grouped items, settings pinned to
  * the bottom, a profile footer. The same on every page. ShellFrame passes it to SidebarFrame, which places it
  * (a sticky column on desktop, the phone drawer) and owns collapse: the Sidebar follows the frame, and the footer
  * reads `collapsed` from useSidebarFrame() (false in the drawer). Collapse/expand is SidebarTrigger in the panel header.
@@ -31,7 +31,7 @@ export function Sidebar() {
   const menu = (
       <WdsSidebar
         linkAs={Link}
-        header={<SidebarBrand icon={<CardsIcon />} name={APP_NAME} />}
+        header={<SidebarBrand logo={<BrandMark size={32} />} name={APP_NAME} />}
         footer={
           <Link
             href="/settings"
