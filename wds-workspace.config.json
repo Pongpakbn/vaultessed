@@ -20,7 +20,7 @@
     "summary": "แดชบอร์ดการเงินส่วนบุคคล: บันทึกรายรับ/รายจ่าย บิลประจำ งบประมาณต่อหมวด เป้าหมายออม Safe-to-Spend ภาระผ่อน และนำเข้ารายการจาก SCB Statement",
     "gettingStarted": [
       "ใช้ Node 22 ขึ้นไป (CI ใช้ Node 22) แล้ว clone repository",
-      "รัน npm install (design system ติดตั้งจากไฟล์ tarball ใน vendor/ จึงไม่ต้องมี token)",
+      "ใส่ GitHub token สิทธิ์ read:packages ใน ~/.npmrc (design system @pongpakbn/* ติดตั้งจาก GitHub Packages แบบ private) แล้วรัน npm install",
       "คัดลอก .env.example เป็น .env.local แล้วเติมค่าจริงของ Supabase (ขอจากเจ้าของโปรเจกต์ และห้าม commit ไฟล์นี้)",
       "รัน npm run dev แล้วเปิด http://localhost:4000 ถ้าไม่ตั้งค่า Supabase นอก production แอปจะเปิดดูเป็นเดโมได้โดยไม่ต้องล็อกอิน",
       "ก่อน push รัน npm run typecheck, npm run lint, npm test และ npm run build (CI รันชุดเดียวกัน)"
@@ -56,12 +56,12 @@
       {
         "title": "สร้าง lockfile ด้วย npm 10",
         "level": "info",
-        "text": "CI ใช้ npm 10 บน Linux ถ้าสร้าง package-lock.json ด้วย npm 11 บน Windows รายการ @emnapi จะหายและ npm ci ล้ม และต้องตั้ง integrity ของ tarball ใน vendor/ ใหม่ทุกครั้งที่แพ็ก design system"
+        "text": "CI ใช้ npm 10 บน Linux ถ้าสร้าง package-lock.json ด้วย npm 11 บน Windows รายการ @emnapi จะหายและ npm ci ล้ม"
       },
       {
         "title": "อัปเกรด design system",
         "level": "info",
-        "text": "รัน npm run vendor:ds ชี้ไปที่โฟลเดอร์ workspace-design-system แล้วแก้เวอร์ชัน file:vendor/... ใน package.json และ commit vendor/ กับ lockfile ถ้าจะเปลี่ยนหน้าตาของ component ที่ใช้ร่วมกัน ให้แก้ใน repo ของ design system ไม่ใช่ที่นี่"
+        "text": "Dependabot เปิด PR รวม @pongpakbn/* ทุกวันจันทร์ ตรวจ Vercel preview ก่อน merge (ไม่มี automerge) ถ้าจะเปลี่ยนหน้าตาของ component ที่ใช้ร่วมกัน ให้แก้ใน repo ของ design system ไม่ใช่ที่นี่"
       },
       {
         "title": "ไม่สร้างข้อมูลการเงินจำลองใน production",

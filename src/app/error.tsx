@@ -2,7 +2,7 @@
 
 // Route-level error boundary: shown when a page throws during render.
 
-import { AlertTriangleIcon } from "@pongpakbn/icons";
+import { ErrorIllustration } from "@pongpakbn/illustrations";
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -22,7 +22,7 @@ export default function Error({
   return (
     <Card>
       <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-        <AlertTriangleIcon className="size-10 text-feedback-warning-foreground" />
+        <ErrorIllustration className="w-full max-w-[15rem]" />
         <div>
           <h2 className="text-heading-sm">เกิดข้อผิดพลาด</h2>
           <p className="mt-1 text-sm text-text-secondary">

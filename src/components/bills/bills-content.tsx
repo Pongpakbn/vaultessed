@@ -12,6 +12,7 @@
 
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { AlertCircleIcon, CalendarClockIcon, CheckCircleIcon, PlusIcon } from "@pongpakbn/icons";
+import { EmptyBoxIllustration } from "@pongpakbn/illustrations";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
 import { useMemo, useState } from "react";
@@ -246,6 +247,7 @@ export function BillsContent() {
           <CardContent>
             <EmptyState
               icon={<CalendarClockIcon className="size-8 text-text-secondary/60" />}
+              illustration={<EmptyBoxIllustration />}
               title="ยังไม่มีบิลประจำ"
               description="เพิ่มบิลที่ต้องจ่ายซ้ำทุกเดือน เช่น ค่าเช่า ค่าไฟ แล้วระบบจะเตือนก่อนถึงกำหนด"
               action={<Button onClick={openAddForm}>เพิ่มบิลประจำ</Button>}

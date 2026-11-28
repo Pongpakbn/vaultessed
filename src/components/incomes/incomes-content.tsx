@@ -11,6 +11,7 @@
 
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, PlusIcon } from "@pongpakbn/icons";
+import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
 import { TrendingUpIcon } from "@/components/shared/app-icons";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryFilter } from "@/hooks/use-query-filter";
@@ -300,6 +301,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
           <CardContent>
             <EmptyState
               variant={hasActiveFilters ? "no-results" : "first-use"}
+              illustration={hasActiveFilters ? <NoResultsIllustration /> : <EmptyBoxIllustration />}
               icon={hasActiveFilters ? undefined : <TrendingUpIcon className="size-8 text-text-secondary/60" />}
               title={hasActiveFilters ? "ไม่พบรายการที่ตรงกับเงื่อนไข" : "ยังไม่มีรายรับ"}
               description={hasActiveFilters ? "ลองปรับตัวกรองใหม่" : "บันทึกรายการแรก หรือนำเข้าจาก Statement"}
