@@ -48,7 +48,8 @@ const COLLAPSED_KEY = "vaultessed:sidebar-collapsed";
  * the sidebar on the subtle background (a drawer on phones) and the page as a rounded, viewport-high panel beside it
  * from lg up that scrolls itself. The frame owns the sidebar column, the phone drawer and the collapse state
  * (remembered on the device; until chosen it starts collapsed below xl). The panel's header is identical on every
- * page: the menu button (SidebarTrigger), the section title and the theme button. Page-specific actions stay in each
+ * page: the menu button (SidebarTrigger, phones only: from lg the collapse button sits in the sidebar), the section title
+ * and the theme button. Page-specific actions stay in each
  * page's PageHeader. Bottom navigation on phones.
  */
 export function ShellFrame({ children }: { children: React.ReactNode }) {
@@ -70,7 +71,7 @@ export function ShellFrame({ children }: { children: React.ReactNode }) {
         ข้ามไปที่เนื้อหาหลัก
       </a>
       <SidebarInset>
-        <SidebarInsetHeader title={titleFor(pathname)} titleAs="p">
+        <SidebarInsetHeader title={titleFor(pathname)} titleAs="p" className="lg:[&>[data-slot=sidebar-trigger]]:hidden">
           <ThemeButton />
         </SidebarInsetHeader>
         <main id="main-content" tabIndex={-1} className="outline-none">
