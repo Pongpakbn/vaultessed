@@ -37,7 +37,7 @@ export function BudgetCard({
     <Card className="h-full">
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="truncate font-medium">{formatCategory(category)}</p>
+          <h2 className="truncate text-label-lg">{formatCategory(category)}</h2>
           <div className="flex shrink-0 items-center gap-1.5">
             <StatusBadge tone={BUDGET_STATUS_TONE[status]}>
               {BUDGET_STATUS_LABEL[status]}

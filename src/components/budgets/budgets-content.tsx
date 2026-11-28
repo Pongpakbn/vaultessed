@@ -10,6 +10,7 @@
 // confirms a mutation. Duplicate categories in one month are blocked
 // both in the UI and by the DB's UNIQUE constraint (error 23505).
 
+import { useDemoMode } from "@/components/layout/demo-mode";
 import { PlusIcon, TagsIcon } from "@pongpakbn/icons";
 import { UsageMeter } from "@pongpakbn/ui";
 import { useMemo, useState } from "react";
@@ -20,7 +21,6 @@ import { BudgetForm } from "@/components/budgets/budget-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
-  DemoBanner,
   ListErrorCard,
   newId,
 } from "@/components/shared/list-page";
@@ -70,6 +70,8 @@ export function BudgetsContent() {
     switchToMock,
     switchToReal,
   } = useBudgetsSource();
+  // sample data → the shell shows the demo banner (one place, every page)
+  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Budget | null>(null);
@@ -193,46 +195,38 @@ export function BudgetsContent() {
         title="งบประมาณ"
         description="วงเงินต่อเดือนแยกตามหมวด ยอดใช้ไปคำนวณจากรายจ่ายที่ยืนยันแล้ว"
         action={
-          <div className="flex flex-wrap gap-2"><Button variant="outline" onClick={previewCopy} disabled={copyLoading || status !== "ready" || allCategoriesTaken}>{copyLoading ? "กำลังโหลด…" : "คัดลอกจากเดือนก่อน"}</Button><Button onClick={openAddForm} disabled={allCategoriesTaken}>
+          <div className="flex flex-wrap items-center gap-2">
+          <Select
+            disabled={copyLoading || copyRows !== null || formOpen}
+            value={monthStart}
+            onValueChange={(value) => switchMonth(String(value))}
+            items={months.map((m) => ({
+              value: m,
+              label: formatMonthLabel(m.slice(0, 7)),
+            }))}
+          >
+            <SelectTrigger className="w-40" aria-label="เลือกเดือน">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {months.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {formatMonthLabel(m.slice(0, 7))}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button variant="outline" onClick={previewCopy} disabled={copyLoading || status !== "ready" || allCategoriesTaken}>{copyLoading ? "กำลังโหลด…" : "คัดลอกจากเดือนก่อน"}</Button><Button onClick={openAddForm} disabled={allCategoriesTaken}>
             <PlusIcon className="size-4" />
             เพิ่มงบประมาณ
           </Button></div>
         }
       />
 
-      {mode === "mock" ? (
-        <DemoBanner
-          message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
-          onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
-        />
-      ) : null}
 
-      {/* Month selector */}
-      <div className="mb-4 flex justify-end">
-        <Select
-          disabled={copyLoading || copyRows !== null || formOpen}
-          value={monthStart}
-          onValueChange={(value) => switchMonth(String(value))}
-          items={months.map((m) => ({
-            value: m,
-            label: formatMonthLabel(m.slice(0, 7)),
-          }))}
-        >
-          <SelectTrigger className="w-40" aria-label="เลือกเดือน">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {months.map((m) => (
-              <SelectItem key={m} value={m}>
-                {formatMonthLabel(m.slice(0, 7))}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
 
       {status === "loading" ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {Array.from({ length: 3 }).map((_, index) => (
             <Card key={index}>
               <CardContent className="space-y-3">
@@ -269,7 +263,7 @@ export function BudgetsContent() {
             <p className="mt-3 text-xs text-text-secondary">ครอบคลุมเฉพาะหมวดที่ตั้งงบ ไม่ใช่เงินคงเหลือในบัญชี และหักเงินคืนที่ได้รับในเดือนนี้แล้ว</p>
           </section>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {summaries.map((summary) => (
               <BudgetCard
                 key={summary.category}

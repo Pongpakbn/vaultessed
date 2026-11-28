@@ -9,6 +9,7 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
+import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, PlusIcon } from "@pongpakbn/icons";
 import { TrendingUpIcon } from "@/components/shared/app-icons";
 import { useEffect, useMemo, useState } from "react";
@@ -32,7 +33,6 @@ import { PageHeader } from "@/components/layout/page-header";
 import { SectionNavigation } from "@/components/layout/section-navigation";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
-  DemoBanner,
   ListErrorCard,
   ListLoadingCard,
   newId,
@@ -72,6 +72,8 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
     switchToMock,
     switchToReal,
   } = useIncomesSource();
+  // sample data → the shell shows the demo banner (one place, every page)
+  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
 
   const [typeFilter, setTypeFilter] = useQueryFilter<string>("type", "all");
   const [search, setSearch] = useQueryFilter<string>("q", "");
@@ -247,12 +249,6 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         }
       />
 
-      {mode === "mock" ? (
-        <DemoBanner
-          message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
-          onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
-        />
-      ) : null}
 
       <ActionFeedback message={feedback} />
 

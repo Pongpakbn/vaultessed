@@ -24,8 +24,9 @@
   --font-sans: var(--wds-typography-family-body);
   --font-heading: var(--wds-typography-family-body);
   --font-mono: var(--wds-typography-family-mono);
-  /* One content width for every app page (`max-w-page` in AppShell). */
-  --container-page: 80rem;
+  /* One content width for every app page (`max-w-page` in ShellFrame): full width — pages fill the space beside
+     the sidebar at every size; each page's grids add columns on wide screens instead of stretching cards. */
+  --container-page: 100%;
 }
 
 @layer base {

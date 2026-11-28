@@ -8,7 +8,6 @@ import { GoalForm } from "@/components/goals/goal-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/components/providers/auth-provider";
 import { EmptyState } from "@/components/shared/empty-state";
-import { DemoBanner } from "@/components/shared/list-page";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
@@ -86,7 +85,6 @@ export function GoalsContent() {
       description={state === "ready" && active.length ? `เก็บแล้ว ${formatCurrency(totalSaved)} จาก ${formatCurrency(totalTarget)} รวม ${active.length} เป้าหมาย` : "ตั้งยอดที่อยากเก็บ แล้วดูว่าต้องเก็บเดือนละเท่าไร"}
       action={<Button disabled={!canAdd} onClick={() => { setEditing(null); setFormOpen(true); }}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มเป้าหมาย</Button>}
     />
-    {demo ? <DemoBanner message="เป้าหมายในหน้านี้เป็นตัวอย่าง การเปลี่ยนแปลงหายเมื่อรีเฟรช" /> : null}
 
     {!ready || state === "loading" ? <p role="status" className="text-sm text-text-secondary">กำลังโหลดเป้าหมาย…</p>
       : !user && !demo ? <p className="text-sm">เข้าสู่ระบบเพื่อจัดการเป้าหมายออม</p>
@@ -104,14 +102,14 @@ export function GoalsContent() {
             />
           </div>
         ) : (
-          <ul className="grid gap-4 md:grid-cols-2">
+          <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {visible.map(goal => {
               const p = goalProgress(goal, today);
               return (
                 <li key={goal.id} className="flex flex-col gap-4 rounded-container-md border bg-surface-card p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h2 className="break-words text-heading-sm">{goal.name}</h2>
+                      <h2 className="break-words text-label-lg">{goal.name}</h2>
                       <p className="mt-1 text-xs text-text-secondary">{goal.targetDate ? `ภายใน ${formatDate(goal.targetDate)}` : "ไม่กำหนดวันที่"}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">

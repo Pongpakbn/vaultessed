@@ -9,6 +9,7 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
+import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, ListIcon, PlusIcon } from "@pongpakbn/icons";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -29,7 +30,6 @@ import { SectionNavigation } from "@/components/layout/section-navigation";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
-  DemoBanner,
   ListErrorCard,
   ListLoadingCard,
   newId,
@@ -91,6 +91,8 @@ export function ExpensesContent({
     switchToMock,
     switchToReal,
   } = useExpensesSource(scope);
+  // sample data → the shell shows the demo banner (one place, every page)
+  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
 
   const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const [feedback, setFeedback] = useState("");
@@ -277,12 +279,6 @@ export function ExpensesContent({
         }
       />
 
-      {mode === "mock" ? (
-        <DemoBanner
-          message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
-          onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
-        />
-      ) : null}
 
       <ActionFeedback message={feedback} />
       {feedback.includes("เงินคืน") && <p className="mb-4 text-sm"><Link href="/incomes" className="text-text-link underline">ดูเงินคืนในหน้ารายรับ</Link></p>}

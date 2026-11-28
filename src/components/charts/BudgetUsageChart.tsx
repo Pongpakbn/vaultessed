@@ -164,7 +164,7 @@ export function BudgetUsageChart({
                     <LabelList
                       dataKey="percentLabel"
                       position="right"
-                      style={{ fill: CHART_AXIS_INK, fontSize: 11 }}
+                      style={{ fill: CHART_AXIS_INK, fontSize: 12 }}
                     />
                   </Bar>
                 </BarChart>
