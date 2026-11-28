@@ -61,7 +61,7 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
       <Card
         role={current ? "region" : undefined}
         aria-labelledby={current ? "settings-panel-title" : undefined}
-        className="lg:[--card-spacing:--spacing(6)]"
+        className="lg:[--card-spacing:--spacing(6)] xl:max-w-4xl"
       >
         {current ? (
           <CardHeader className="border-b">

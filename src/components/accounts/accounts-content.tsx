@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SignedAmount, ActionMenu } from "@pongpakbn/ui";
-import { InfoIcon } from "@pongpakbn/icons";
+import { SignedAmount, ActionMenu, SectionCard } from "@pongpakbn/ui";
 import Link from "next/link";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
@@ -13,13 +12,11 @@ import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/shared/date-picker";
-import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { createFinancialAccount, getFinancialAccounts, getAccountTransfers, recordAccountTransfer, removeAccountTransfer, setAccountOpeningBalance } from "@/lib/data/transaction-analysis";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { AccountTransfer, FinancialAccount } from "@/types/finance";
-import { DemoBanner } from "@/components/shared/list-page";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { todayInBangkok } from "@/lib/dates";
 import { accountActivity, accountBalance } from "@/lib/account-activity";
@@ -101,32 +98,30 @@ export function AccountsContent() {
   return <>
     <ActionFeedback message={feedback} />
     <PageHeader title="บัญชีและเงินโอน" description="บัญชีทั้งหมดเป็นของคุณ เงินโอนระหว่างกันจึงไม่ใช่รายรับหรือรายจ่าย" />
-    <p className="mb-5 flex gap-3 rounded-container-md bg-background-subtle p-4 text-sm text-text-secondary"><InfoIcon className="mt-0.5 size-4 shrink-0 text-text-primary" aria-hidden="true" /><span>ตั้ง “ยอดตั้งต้น” ของแต่ละบัญชีจากเมนู … แล้วหน้านี้จะคำนวณยอดคงเหลือจากรายการที่ระบุบัญชีไว้และเงินโอน บัญชีที่ยังไม่ตั้งยอดจะแสดงแค่เงินเข้า–ออกของเดือนนี้ ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี หากรายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้นและเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></span></p>
-    {demo ? <DemoBanner message="บัญชีและเงินโอนในหน้านี้เป็นตัวอย่าง การเปลี่ยนแปลงหายเมื่อรีเฟรช" /> : null}
     {!ready ? <p role="status">กำลังตรวจสอบบัญชี…</p> : !user && !demo ? <p>เข้าสู่ระบบและเชื่อมต่อฐานข้อมูลเพื่อจัดการบัญชี <Link href="/login?next=/accounts" className="text-text-brand underline">เข้าสู่ระบบ</Link></p> : <>
       {error && <div role="alert" className="mb-4 text-sm text-feedback-danger-foreground">{error} <Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง")); }}>ลองอีกครั้ง</Button></div>}
       {!loaded && !error && <p role="status">กำลังโหลด…</p>}
       <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
-        <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บัญชีของฉัน</h2>{activity && activity.unassigned > 0 ? <p className="text-xs text-text-secondary">เดือนนี้มี {activity.unassigned} รายการที่ยังไม่ระบุบัญชี ระบุได้ที่ปุ่มจัดหมวด/เชื่อมในรายละเอียดรายการ</p> : null}{knownTotal !== null ? <p className="text-sm">ยอดรวมทุกบัญชี <span className="font-semibold tabular-nums">{formatCurrency(knownTotal)}</span></p> : null}{accounts.length ? <ul className="divide-y rounded-container-sm border">{accounts.map((a, index) => <AccountRow key={a.id} account={a} balance={balances[index]} activity={activityOf(a.id)} onSetBalance={() => setBalancing(a)} onClearBalance={() => confirmation.request({ title: `ล้างยอดตั้งต้นของ ${a.name}?`, description: "บัญชีนี้จะกลับไปแสดงแค่เงินเข้า–ออกของเดือนนี้ ตั้งยอดใหม่ได้ทุกเมื่อ", confirmLabel: "ล้างยอด", successMessage: "ล้างยอดตั้งต้นแล้ว", action: async () => { await api.setOpeningBalance(a.id, null, null); await load(); } })} />)}</ul> : loaded ? <EmptyState size="sm" title="ยังไม่มีบัญชี" description="เพิ่มบัญชีแรก เช่น ธนาคาร เงินสด หรือบัตร แล้วใช้บันทึกเงินโอนระหว่างกันได้" /> : null}
-          <form onSubmit={e => { e.preventDefault(); void run("เพิ่มบัญชี", async () => { await api.createFinancialAccount(name); setName(""); }); }} className="flex flex-wrap gap-2"><Input aria-label="ชื่อบัญชีใหม่" placeholder="เช่น SCB ออมทรัพย์ หรือเงินสด" required maxLength={60} value={name} onChange={e => setName(e.target.value)} disabled={!loaded || busy} /><Button type="submit" disabled={!loaded || busy}>เพิ่มบัญชี</Button></form>
-        </CardContent></Card>
-        <Card><CardContent className="space-y-4 pt-5"><h2 className="text-heading-sm">บันทึกเงินโอนระหว่างบัญชี</h2><p className="text-xs text-text-secondary">เก็บประวัติการโอน โดยไม่สร้างรายรับ–รายจ่ายเพิ่ม ภายหลังเชื่อมรายการจาก Statement เข้าประวัตินี้ได้</p>
+        <SectionCard title="บัญชีของฉัน" description={<>ตั้ง “ยอดตั้งต้น” ของแต่ละบัญชีจากเมนู … แล้วหน้านี้จะคำนวณยอดคงเหลือจากรายการที่ระบุบัญชีไว้และเงินโอน บัญชีที่ยังไม่ตั้งยอดจะแสดงแค่เงินเข้า–ออกของเดือนนี้ ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี หากรายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้นและเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></>}><div className="space-y-4">{activity && activity.unassigned > 0 ? <p className="text-xs text-text-secondary">เดือนนี้มี {activity.unassigned} รายการที่ยังไม่ระบุบัญชี ระบุได้ที่ปุ่มจัดหมวด/เชื่อมในรายละเอียดรายการ</p> : null}{knownTotal !== null ? <p className="text-sm">ยอดรวมทุกบัญชี <span className="font-semibold tabular-nums">{formatCurrency(knownTotal)}</span></p> : null}{accounts.length ? <ul className="divide-y rounded-container-sm border">{accounts.map((a, index) => <AccountRow key={a.id} account={a} balance={balances[index]} activity={activityOf(a.id)} onSetBalance={() => setBalancing(a)} onClearBalance={() => confirmation.request({ title: `ล้างยอดตั้งต้นของ ${a.name}?`, description: "บัญชีนี้จะกลับไปแสดงแค่เงินเข้า–ออกของเดือนนี้ ตั้งยอดใหม่ได้ทุกเมื่อ", confirmLabel: "ล้างยอด", successMessage: "ล้างยอดตั้งต้นแล้ว", action: async () => { await api.setOpeningBalance(a.id, null, null); await load(); } })} />)}</ul> : loaded ? <EmptyState size="sm" title="ยังไม่มีบัญชี" description="เพิ่มบัญชีแรก เช่น ธนาคาร เงินสด หรือบัตร แล้วใช้บันทึกเงินโอนระหว่างกันได้" /> : null}
+          <form onSubmit={e => { e.preventDefault(); void run("เพิ่มบัญชี", async () => { await api.createFinancialAccount(name); setName(""); }); }} className="flex max-w-xl flex-wrap gap-2"><Input aria-label="ชื่อบัญชีใหม่" placeholder="เช่น SCB ออมทรัพย์ หรือเงินสด" required maxLength={60} value={name} onChange={e => setName(e.target.value)} disabled={!loaded || busy} /><Button type="submit" disabled={!loaded || busy}>เพิ่มบัญชี</Button></form>
+        </div></SectionCard>
+        <SectionCard title="บันทึกเงินโอนระหว่างบัญชี" description="เก็บประวัติการโอน โดยไม่สร้างรายรับ–รายจ่ายเพิ่ม ภายหลังเชื่อมรายการจาก Statement เข้าประวัตินี้ได้"><div className="space-y-4">
           {loaded && accounts.length < 2 ? <p role="status" className="rounded-container-sm bg-background-subtle p-3 text-sm text-text-secondary">ต้องมีอย่างน้อย 2 บัญชีถึงจะบันทึกเงินโอนได้ เพิ่มบัญชีที่การ์ด “บัญชีของฉัน” ก่อน</p> : null}
-          <form onSubmit={e => { e.preventDefault(); void run("บันทึกเงินโอน", async () => { await api.recordAccountTransfer(from, to, Number(amount), date); setAmount(""); }); }}><fieldset disabled={busy || !loaded || accounts.length < 2} className="space-y-3">
+          <form onSubmit={e => { e.preventDefault(); void run("บันทึกเงินโอน", async () => { await api.recordAccountTransfer(from, to, Number(amount), date); setAmount(""); }); }}><fieldset disabled={busy || !loaded || accounts.length < 2} className="max-w-xl space-y-3">
             <div className="block text-sm"><label htmlFor="transfer-from">จากบัญชี</label><FieldSelect id="transfer-from" required className="mt-1 w-full" value={from} onValueChange={setFrom} placeholder="เลือกต้นทาง" options={accounts.map(a => ({ value: a.id, label: a.name }))} /></div>
             <div className="block text-sm"><label htmlFor="transfer-to">ไปบัญชี</label><FieldSelect id="transfer-to" required className="mt-1 w-full" value={to} onValueChange={setTo} placeholder="เลือกปลายทาง" options={accounts.filter(a => a.id !== from).map(a => ({ value: a.id, label: a.name }))} /></div>
             <label className="block text-sm">จำนวนเงิน<Input required type="number" min="0.01" max="10000000" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} /></label>
             <label className="block text-sm">วันที่โอน<DatePicker value={date} onChange={setDate} /></label><Button type="submit">บันทึกเงินโอน</Button>
           </fieldset></form>
-        </CardContent></Card>
+        </div></SectionCard>
       </div>
-      <h2 className="mb-3 mt-8 text-heading-sm">ประวัติเงินโอน ({transfers.length})</h2>
-      <SegmentedControl label="กรองการเชื่อมเงินโอน" className="mb-3" value={filter} onChange={setFilter} options={[["incomplete", "ยังเชื่อมไม่ครบ"], ["complete", "เชื่อมครบแล้ว"], ["all", "ทั้งหมด"]] as const} />
+      <SectionCard className="mt-6" title={`ประวัติเงินโอน (${transfers.length})`} action={<SegmentedControl label="กรองการเชื่อมเงินโอน" value={filter} onChange={setFilter} options={[["incomplete", "ยังเชื่อมไม่ครบ"], ["complete", "เชื่อมครบแล้ว"], ["all", "ทั้งหมด"]] as const} />}>
       {loaded && !transfers.length && <EmptyState size="sm" title="ยังไม่มีรายการโอน" description="เงินโอนระหว่างบัญชีที่บันทึกไว้จะแสดงที่นี่" />}
       {loaded && transfers.length > 0 && !visibleTransfers.length ? <p className="text-sm text-text-secondary">ไม่มีเงินโอนในสถานะนี้</p> : null}
-      <ul className="space-y-3">{visibleTransfers.map(t => <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 rounded-container-sm border bg-surface-card p-4"><div><p>{accountName(t.fromAccountId)} → {accountName(t.toAccountId)}</p><p className="text-sm text-text-secondary">{formatDate(t.date)} · {formatCurrency(t.amount)} · ขาออก {t.expenseId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"} · ขาเข้า {t.incomeId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"}</p><div className="mt-2 flex flex-wrap gap-3 text-sm">{!t.expenseId ? <Link href="/expenses" className="text-text-brand underline">เลือกขาเงินออกจากรายจ่าย</Link> : null}{!t.incomeId ? <Link href="/incomes" className="text-text-brand underline">เลือกขาเงินเข้าจากรายรับ</Link> : null}</div><p className="mt-1 text-xs text-text-secondary">ที่รายการ กดจัดหมวด/เชื่อม → เงินโอน → เลือกเงินโอนเดิม</p></div>
+      <ul className="-my-1 divide-y">{visibleTransfers.map(t => <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p>{accountName(t.fromAccountId)} → {accountName(t.toAccountId)}</p><p className="text-sm text-text-secondary">{formatDate(t.date)} · {formatCurrency(t.amount)} · ขาออก {t.expenseId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"} · ขาเข้า {t.incomeId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"}</p><div className="mt-2 flex flex-wrap gap-3 text-sm">{!t.expenseId ? <Link href="/expenses" className="text-text-brand underline">เลือกขาเงินออกจากรายจ่าย</Link> : null}{!t.incomeId ? <Link href="/incomes" className="text-text-brand underline">เลือกขาเงินเข้าจากรายรับ</Link> : null}</div><p className="mt-1 text-xs text-text-secondary">ที่รายการ กดจัดหมวด/เชื่อม → เงินโอน → เลือกเงินโอนเดิม</p></div>
         {removing === t.id ? <div className="space-y-2"><p className="text-sm">ยกเลิกแล้วรายการที่เคยเชื่อมจะกลับมานับเป็นรายรับ–รายจ่าย</p><Button disabled={busy} variant="destructive" onClick={() => void run("ยกเลิกการโอน", async () => { await api.removeAccountTransfer(t.id); setRemoving(null); })}>ยืนยันยกเลิก</Button> <Button disabled={busy} variant="outline" onClick={() => setRemoving(null)}>เก็บไว้</Button></div> : <Button variant="outline" disabled={busy} onClick={() => setRemoving(t.id)}>ยกเลิกการโอน</Button>}
       </li>)}</ul>
+      </SectionCard>
     </>}
     {balancing ? <OpeningBalanceDialog account={balancing} onClose={() => setBalancing(null)} onSave={async (balance, day) => { await api.setOpeningBalance(balancing.id, balance, day); notify.success(`ตั้งยอดของ ${balancing.name} แล้ว`); await load(); }} /> : null}
     {confirmation.confirmation}

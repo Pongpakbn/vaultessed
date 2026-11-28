@@ -1,3 +1,5 @@
+import { SidebarFrame, SidebarInset } from "@pongpakbn/ui";
+
 import { PageSkeleton } from "@/components/skeletons/page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -8,22 +10,25 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 export function AppFrameSkeleton() {
   return (
-    <div className="relative isolate min-h-svh bg-background-canvas">
-      <aside aria-hidden="true" className="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col gap-3 border-r bg-surface-card p-5 lg:flex">
+    <SidebarFrame variant="inset" scroll="panel" className="relative isolate">
+      <aside aria-hidden="true" className="sticky top-0 hidden h-svh w-(--wds-nav-sidebar-width) shrink-0 flex-col gap-3 p-5 lg:flex">
         <Skeleton className="mb-4 h-8 w-36" />
         <Skeleton className="h-11 w-full" />
         {Array.from({ length: 6 }).map((_, index) => (
           <Skeleton key={index} className="h-9 w-full" />
         ))}
       </aside>
-      <div aria-hidden="true" className="flex h-14 items-center border-b bg-surface-card px-4 lg:hidden">
-        <Skeleton className="h-7 w-32" />
+      <SidebarInset>
+      <div aria-hidden="true" className="sticky top-0 flex h-16 shrink-0 items-center gap-3 border-b bg-background-canvas px-3 md:px-4">
+        <Skeleton className="size-10" />
+        <Skeleton className="h-6 w-32" />
       </div>
-      <main className="lg:pl-60">
-        <div className="mx-auto w-full max-w-page px-4 pt-6 pb-24 md:px-6 lg:px-8 lg:pt-8 lg:pb-12">
+      <main>
+        <div className="mx-auto w-full max-w-page px-4 pt-6 pb-24 md:px-6 lg:px-8 lg:pt-8 lg:pb-12 2xl:px-10">
           <PageSkeleton layout="dashboard" />
         </div>
       </main>
-    </div>
+      </SidebarInset>
+    </SidebarFrame>
   );
 }

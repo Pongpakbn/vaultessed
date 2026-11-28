@@ -158,7 +158,7 @@ export function StatementImport() {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><LockIcon className="size-5" aria-hidden="true" /> เปิด Statement</CardTitle></CardHeader>
           <CardContent>
-            <form onSubmit={read} className="space-y-4">
+            <form onSubmit={read} className="max-w-2xl space-y-4">
               <p className="text-sm text-text-secondary">ไฟล์และรหัสผ่านใช้เปิด PDF ในเบราว์เซอร์เท่านั้น เมื่อกดบันทึก ระบบจะส่งเฉพาะรายการที่เลือกไปยังบัญชีของคุณ</p>
               <div className="space-y-1.5">
                 <Label htmlFor="statement-file">ไฟล์ PDF จาก SCB EASY</Label>

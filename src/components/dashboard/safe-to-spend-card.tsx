@@ -56,7 +56,7 @@ export function SafeToSpendCard({
   if (isSetup) {
     return (
       <section aria-label="เงินที่ยังใช้ได้" className="space-y-4 rounded-container-md border bg-surface-card p-5 text-text-primary">
-        <h3 className="flex items-center gap-2 font-medium"><InfoIcon className="size-5 shrink-0 text-text-brand" aria-hidden="true" />เงินที่ยังใช้ได้</h3>
+        <h2 className="flex items-center gap-2 text-label-lg"><InfoIcon className="size-5 shrink-0 text-text-brand" aria-hidden="true" />เงินที่ยังใช้ได้</h2>
         <p className="text-sm text-text-secondary">ระบุยอดเงินจริงและเงินที่ต้องกันไว้ แล้วดูได้ทันทีว่าเหลือใช้ได้ประมาณเท่าไร</p>
         {demo ? (
           <p className="text-sm text-text-secondary">โหมดตัวอย่างยังตั้งยอดเงินจริงไม่ได้ เมื่อใช้งานจริงและตั้งยอดเงินแล้ว การ์ดนี้จะคำนวณเงินที่ใช้ได้ให้</p>
@@ -95,7 +95,7 @@ export function SafeToSpendCard({
   const pct = (value: number) => (meterTotal > 0 ? `${Math.max(0, (value / meterTotal) * 100)}%` : "0%");
 
   return (
-    <section aria-label="เงินที่ยังใช้ได้" data-hero-card className="rounded-container-xl bg-surface-inverse p-6 text-text-inverse sm:p-7">
+    <section aria-label="เงินที่ยังใช้ได้" data-hero-card className="rounded-container-md bg-surface-inverse p-6 text-text-inverse">
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-2">

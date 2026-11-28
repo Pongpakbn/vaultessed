@@ -10,6 +10,7 @@
 // the previous list and surface a readable Thai error; successes show
 // a brief confirmation toast.
 
+import { useDemoMode } from "@/components/layout/demo-mode";
 import { AlertCircleIcon, CalendarClockIcon, CheckCircleIcon, PlusIcon } from "@pongpakbn/icons";
 import { EmptyBoxIllustration } from "@pongpakbn/illustrations";
 import { SegmentedControl } from "@/components/shared/segmented-control";
@@ -26,7 +27,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
-  DemoBanner,
   ListErrorCard,
   ListLoadingCard,
   newId,
@@ -65,6 +65,8 @@ export function BillsContent() {
     switchToMock,
     switchToReal,
   } = useBillsSource();
+  // sample data → the shell shows the demo banner (one place, every page)
+  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringBill | null>(null);
@@ -195,12 +197,6 @@ export function BillsContent() {
         }
       />
 
-      {mode === "mock" ? (
-        <DemoBanner
-          message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง"
-          onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
-        />
-      ) : null}
 
       {status === "ready" && bills.length > 0 ? <div className="mb-5 space-y-4">
         <StatGrid>

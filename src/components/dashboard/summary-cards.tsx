@@ -2,8 +2,7 @@
 import { CardsIcon, MinusIcon } from "@pongpakbn/icons";
 import { ArrowDownLeftIcon, ArrowUpRightIcon, TrendingDownIcon, TrendingUpIcon } from "@/components/shared/app-icons";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { StatCard as SharedStatCard, StatGrid } from "@/components/shared/stat-card";
 import type { MonthFlow } from "@/lib/data/dashboard-core";
 import { formatCurrency, formatMonthChange, monthChangeDirection } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -40,9 +39,8 @@ function MonthChange({
   );
 }
 
-/** The same anatomy for all three cards (illustration, label, figure,
- *  one context line) so they line up; only the hero is filled. Loading
- *  swaps text for skeletons inside the same lines, so nothing moves. */
+/** Thin wrapper: the app's one StatCard (components/shared/stat-card) with this view's money format and
+ *  "ตัวอย่าง" badge, so Reports, Overview and Bills share the same card. */
 function StatCard({
   className,
   label,
@@ -62,44 +60,17 @@ function StatCard({
   mock: boolean;
   loading: boolean;
 }) {
-  const skeletonTone = hero ? "bg-text-inverse/20" : undefined;
   return (
-    <Card
-      data-hero-card={hero ? "" : undefined}
-      className={cn(
-        "h-full",
-        className,
-        hero && "border-transparent bg-surface-inverse text-text-inverse"
-      )}
-    >
-      <CardContent className="flex items-center gap-4">
-        <div className="min-w-0 flex-1">
-          <p className={cn("flex flex-wrap items-center gap-2 text-sm", hero ? "text-text-inverse/70" : "text-text-secondary")}>
-            <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-container-sm [&_svg]:size-4", hero ? "bg-text-inverse/10" : "bg-background-subtle text-text-primary")} aria-hidden="true">{icon}</span>
-            {label}
-            {mock && !loading ? (
-              <StatusBadge tone="warning" className="ml-1.5 align-middle">
-                ตัวอย่าง
-              </StatusBadge>
-            ) : null}
-          </p>
-          <div className="text-heading-lg tabular-nums">
-            {loading ? (
-              <Skeleton className={cn("inline-block h-[0.8em] w-36 align-middle", skeletonTone)} />
-            ) : (
-              formatCurrency(amount)
-            )}
-          </div>
-          <div className={cn("text-xs", hero ? "text-text-inverse/70" : "text-text-secondary")}>
-            {loading ? (
-              <Skeleton className={cn("inline-block h-[1em] w-44 align-middle", skeletonTone)} />
-            ) : (
-              subtitle
-            )}
-          </div>
-        </div>
-      </CardContent>
-    </Card>
+    <SharedStatCard
+      className={cn("h-full", className)}
+      tone={hero ? "inverse" : "default"}
+      icon={icon}
+      label={label}
+      badge={mock && !loading ? <StatusBadge tone="warning">ตัวอย่าง</StatusBadge> : undefined}
+      value={formatCurrency(amount)}
+      hint={subtitle}
+      loading={loading}
+    />
   );
 }
 
@@ -133,7 +104,7 @@ export function SummaryCards({
   loading?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
+    <StatGrid label="สรุปเดือนนี้" className="sm:grid-cols-2 xl:grid-cols-3">
       <StatCard
         hero
         className="sm:col-span-2 xl:col-span-1"
@@ -160,6 +131,6 @@ export function SummaryCards({
         mock={mock}
         loading={loading}
       />
-    </div>
+    </StatGrid>
   );
 }

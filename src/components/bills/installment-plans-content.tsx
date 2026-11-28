@@ -1,5 +1,6 @@
 "use client";
 
+import { PlusIcon } from "@pongpakbn/icons";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -43,7 +44,7 @@ export function InstallmentPlansContent({ demo }: { demo: boolean }) {
   const dues = state ? unpaidInstallments(state) : [];
   const unpaidTotal = dues.reduce((sum, term) => sum + Math.round(term.amount * 100), 0) / 100;
   return <section id="installments" className="mt-8 scroll-mt-20 space-y-4" aria-labelledby="installments-title">
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="installments-title" className="text-heading-sm">SPayLater และภาระผ่อน</h2><p className="mt-1 text-sm text-text-secondary">ยอดแต่ละเดือนเปลี่ยนได้ มีงวดสุดท้าย และเชื่อมยอดจ่ายจาก Statement ได้</p></div><Button disabled={!state || !!error} onClick={() => setEditing("new")}>เพิ่มแผนผ่อน</Button></div>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="installments-title" className="text-heading-sm">SPayLater และภาระผ่อน</h2><p className="mt-1 text-sm text-text-secondary">ยอดแต่ละเดือนเปลี่ยนได้ มีงวดสุดท้าย และเชื่อมยอดจ่ายจาก Statement ได้</p></div><Button variant="outline" disabled={!state || !!error} onClick={() => setEditing("new")}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มแผนผ่อน</Button></div>
     <p className="text-sm text-text-secondary">กรอกยอดเต็มเพื่อช่วยคำนวณงวด หรือใส่ยอดรายเดือนจาก Shopee หากมีหลายออเดอร์ให้รวมเป็นแผน SPayLater เดียว การตั้งแผนยังไม่สร้างรายจ่าย</p>
     {error ? <div role="alert" className="space-y-2 text-sm text-feedback-danger-foreground"><p>{error}</p><Button variant="outline" onClick={() => { setError(""); setState(null); setAttempt(value => value + 1); }}>ลองโหลดใหม่</Button></div> : null}
     {!state && !error ? <p role="status" className="text-sm text-text-secondary">กำลังโหลดภาระผ่อน…</p> : null}

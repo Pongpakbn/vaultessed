@@ -1,7 +1,9 @@
 "use client";
 
 
-import { RotateCcwIcon, SearchIcon } from "@pongpakbn/icons";
+import { RotateCcwIcon, SearchIcon, SlidersHorizontalIcon } from "@pongpakbn/icons";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -46,9 +48,11 @@ export function ExpenseFilters({
   hasActiveFilters: boolean;
   onReset: () => void;
 }) {
+  const [open, setOpen] = useState(false);
   const allMonths = status === "pending";
   return (
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex gap-2 sm:max-w-xl sm:flex-1">
       <div className="relative flex-1">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" />
         <Input
@@ -59,8 +63,21 @@ export function ExpenseFilters({
           aria-label="ค้นหาชื่อร้านหรือผู้รับเงิน"
         />
       </div>
+      {/* Phones: the dropdowns fold behind one button so the list starts on the first screen */}
+      <Button
+        variant="outline"
+        className="relative shrink-0 sm:hidden"
+        aria-expanded={open}
+        aria-controls="expense-filter-fields"
+        onClick={() => setOpen((v) => !v)}
+      >
+        <SlidersHorizontalIcon className="size-4" aria-hidden="true" />
+        ตัวกรอง
+        {hasActiveFilters ? <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-action-primary-default ring-2 ring-surface-card" aria-label="มีตัวกรองที่ใช้อยู่" /> : null}
+      </Button>
+      </div>
 
-      <div className="flex flex-wrap items-center gap-2">
+      <div id="expense-filter-fields" className={cn("flex-wrap items-center gap-2 sm:flex", open ? "flex" : "hidden")}>
         <Select
           value={allMonths ? "all" : month}
           onValueChange={(value) => onMonthChange(String(value))}

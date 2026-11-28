@@ -7,6 +7,7 @@
 // While this source uses the demo dataset, the banner says so
 // — real and mock are never silently blended.
 
+import { useDemoMode } from "@/components/layout/demo-mode";
 import { AlertTriangleIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
 import { useMemo } from "react";
 import dynamic from "next/dynamic";
@@ -30,7 +31,6 @@ import {
 } from "@/components/ui/select";
 import { PageSkeleton, WidgetSkeleton } from "@/components/skeletons/page-skeleton";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { DemoBanner } from "@/components/shared/list-page";
 import {
   cashFlowSeries,
   dailyExpenseSeries,
@@ -51,14 +51,14 @@ const MonthlyIncomeExpenseChart = dynamic(
     import("@/components/charts/MonthlyIncomeExpenseChart").then(
       (m) => m.MonthlyIncomeExpenseChart
     ),
-  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-8" /> }
+  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-12" /> }
 );
 const ExpenseByCategoryChart = dynamic(
   () =>
     import("@/components/charts/ExpenseByCategoryChart").then(
       (m) => m.ExpenseByCategoryChart
     ),
-  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-4" /> }
+  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-12" /> }
 );
 const DailyExpenseTrendChart = dynamic(
   () =>
@@ -117,6 +117,8 @@ export default function DashboardPage() {
     switchToMock,
     switchToReal,
   } = useDashboardSource();
+  // sample data → the shell shows the demo banner (one place, every page)
+  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
   const now = useMemo(() => new Date(), []);
   const months = useMemo(() => recentMonthOptions(), []);
 
@@ -194,13 +196,8 @@ export default function DashboardPage() {
         }
       />
 
-      {/* Data-source banner — always visible, never silent */}
-      {isDemoMode ? (
-        <DemoBanner
-          message="ทั้งหน้ารายงานแสดงข้อมูลสมมุติ ไม่ได้เชื่อมต่อฐานข้อมูลจริง"
-          onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined}
-        />
-      ) : (
+      {/* Data source: demo → the shell's banner (useDemoMode above); real → when it was loaded */}
+      {isDemoMode ? null : (
         <p className="mb-4 text-xs text-text-secondary">
           ยอดรายจ่ายนับเฉพาะรายการที่ยืนยันแล้ว{lastLoadedAt ? ` · โหลดล่าสุด ${lastLoadedAt.toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}` : ""}
         </p>
@@ -246,26 +243,26 @@ export default function DashboardPage() {
           />
 
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
-            {/* Row 2 — monthly comparison + category share */}
+            {/* Row 2 — monthly comparison (full width), then where the money went (full width, 3-column list) */}
             {loading ? (
-              <WidgetSkeleton className="md:col-span-2 lg:col-span-8" />
+              <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
             ) : monthlyData.length < 2 ? (
               <SparseChartNote
-                className="md:col-span-2 lg:col-span-8"
+                className="md:col-span-2 lg:col-span-12"
                 title="ยังไม่มีข้อมูลเปรียบเทียบรายเดือน"
                 description="กราฟจะเริ่มแสดงเมื่อมีข้อมูลตั้งแต่ 2 เดือนขึ้นไป"
               />
             ) : (
               <MonthlyIncomeExpenseChart
                 data={monthlyData}
-                className="md:col-span-2 lg:col-span-8"
+                className="md:col-span-2 lg:col-span-12"
               />
             )}
             {loading ? (
-              <WidgetSkeleton className="md:col-span-2 lg:col-span-4" />
+              <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
             ) : (data?.categoryExpense ?? []).length === 0 ? (
               <SparseChartNote
-                className="md:col-span-2 lg:col-span-4"
+                className="md:col-span-2 lg:col-span-12"
                 title="ยังไม่มีรายจ่ายในหมวดไหนเลย"
                 description="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้"
                 action={<Link href="/#quick-entry" className={buttonVariants({ variant: "outline", size: "sm" })}>เพิ่มรายการ</Link>}
@@ -280,7 +277,7 @@ export default function DashboardPage() {
                     ? data.previousCategoryExpense.find((row) => row.category === category)?.total ?? 0
                     : undefined,
                 }))}
-                className="md:col-span-2 lg:col-span-4"
+                className="md:col-span-2 lg:col-span-12"
               />
             )}
 

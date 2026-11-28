@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowRightIcon, ChevronRightIcon, ClockIcon, RefreshCwIcon, TagsIcon } from "@pongpakbn/icons";
+import { useDemoMode } from "@/components/layout/demo-mode";
+import { CalendarClockIcon, ChevronRightIcon, ClockIcon, RefreshCwIcon, SignalIcon, TagsIcon, UploadIcon, CardsIcon } from "@pongpakbn/icons";
 import { SignedAmount, SectionCard, SectionCardLink } from "@pongpakbn/ui";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { useFinance } from "@/components/providers/finance-provider";
 import { useMemo } from "react";
 import Link from "next/link";
 import { QuickEntry } from "@/components/dashboard/quick-entry";
+import { StatCard, StatGrid } from "@/components/shared/stat-card";
 import { SafeToSpendCard } from "@/components/dashboard/safe-to-spend-card";
 import { UpcomingBills } from "@/components/dashboard/upcoming-bills";
 import { PageHeader } from "@/components/layout/page-header";
@@ -20,7 +22,6 @@ import { toBangkokISODate } from "@/lib/finance-calc";
 import { expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
 import { notify } from "@/lib/notify";
 import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error";
-import { DemoBanner } from "@/components/shared/list-page";
 import { BudgetOverview } from "@/components/dashboard/budget-overview";
 import { paymentTotal, planPaymentsFromTerms } from "@/lib/planning";
 import { isSupabaseConfigured } from "@/lib/supabase/client";
@@ -30,6 +31,8 @@ export default function TodayPage() {
   const { profile } = useFinance();
   const accountTotal = useAccountTotal();
   const { data, mode, status, lastLoadedAt, retryLoad, switchToReal } = source;
+  // sample data → the shell shows the demo banner (one place, every page)
+  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
   const now = useMemo(() => new Date(), []);
   const today = toBangkokISODate(now);
   const entries = (data?.expenses ?? []).filter(row => row.expenseDate === today && row.status !== "cancelled")
@@ -49,28 +52,32 @@ export default function TodayPage() {
   if (loading && !data) return <PageSkeleton layout="dashboard" title={name ? `${greeting} ${name}` : greeting} description={formatDate(now)} />;
   return <div className="space-y-6">
     <PageHeader title={name ? `${greeting} ${name}` : greeting} description={formatDate(now)} action={mode === "real" ? <div className="hidden items-center gap-2 lg:flex">{lastLoadedAt ? <p className="text-xs text-text-secondary">อัปเดต {lastLoadedAt.toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" })}</p> : null}<Button variant="outline" size="sm" disabled={loading} onClick={retryLoad}><RefreshCwIcon className="size-4" aria-hidden="true" /> โหลดล่าสุด</Button></div> : null} />
-    {mode === "mock" ? <DemoBanner className="mb-0" message="การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง" onSwitchToReal={isSupabaseConfigured ? switchToReal : undefined} /> : null}
 
-    {status !== "error" ? <section aria-label="ภาพรวมการเงิน" className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-      <SafeToSpendCard result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} />
-      <div className="grid gap-4">
-        {pendingCount > 0 ? <AttentionLink href="/expenses?status=pending" title={`มี ${pendingCount} รายการรอตรวจสอบ`} detail="ตรวจหมวดและยอด แล้วยืนยันทีละรายการ" /> : null}
-        {uncategorizedCount > 0 ? <AttentionLink href={`/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data!.monthStart}`} title={`เดือนนี้มี ${uncategorizedCount} รายการยังไม่จัดหมวด`} detail="ส่วนใหญ่มาจาก Statement ที่นำเข้า จัดหมวดทีละหลายรายการได้ในหน้ารายการ" icon={<TagsIcon className="size-5" aria-hidden="true" />} /> : null}
-        <div className="grid grid-cols-2 gap-4">
-          <MonthStat label="รายรับเดือนนี้" icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={data?.monthlyIncome ?? 0} loading={loading} />
-          <MonthStat label="รายจ่ายเดือนนี้" icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={data?.monthlyExpense ?? 0} loading={loading} />
-        </div>
-        {accountTotal.status === "ready" ? <Link href="/accounts" className="flex min-h-14 items-center justify-between gap-3 rounded-container-md border bg-surface-card p-4">
-          <span><span className="block text-xs text-text-secondary">เงินในบัญชีทั้งหมด · {accountTotal.accounts} บัญชี</span><span className="mt-1 block text-heading-sm tabular-nums">{accountTotal.total < 0 ? "−" : ""}{formatCurrency(Math.abs(accountTotal.total))}</span></span>
-          <ChevronRightIcon className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
-        </Link> : accountTotal.status === "partial" ? <Link href="/accounts" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-link">ตั้งยอดตั้งต้นอีก {accountTotal.missing} บัญชีเพื่อดูเงินรวมทุกบัญชี <ArrowRightIcon className="size-4" aria-hidden="true" /></Link> : null}
-        <Link href="/reports" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-link">ดูรายงานและแนวโน้ม <ArrowRightIcon className="size-4" aria-hidden="true" /></Link>
-      </div>
-    </section> : null}
+    {/* Row 1 — the hero: how much is still spendable (full width; its own two columns when there is real data) */}
+    {status !== "error" ? <SafeToSpendCard result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} /> : null}
 
+    {/* Row 2 — the month in numbers: the same StatCard row as Reports and Bills */}
+    {status !== "error" ? <StatGrid label="ภาพรวมเดือนนี้">
+      <MonthStat label="รายรับเดือนนี้" icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={data?.monthlyIncome ?? 0} loading={loading} />
+      <MonthStat label="รายจ่ายเดือนนี้" icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={data?.monthlyExpense ?? 0} loading={loading} />
+      {accountTotal.status === "ready" ? (
+        <Link href="/accounts" className="block rounded-container-md transition-colors hover:[&_[data-stat-card]]:bg-interactive-hover">
+          <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${accountTotal.total < 0 ? "−" : ""}${formatCurrency(Math.abs(accountTotal.total))}`} hint={`${accountTotal.accounts} บัญชี · ดูบัญชีและเงินโอน`} />
+        </Link>
+      ) : (
+        <Link href="/accounts" className="block rounded-container-md transition-colors hover:[&_[data-stat-card]]:bg-interactive-hover">
+          <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value="—" hint={accountTotal.status === "partial" ? `ตั้งยอดตั้งต้นอีก ${accountTotal.missing} บัญชีเพื่อดูเงินรวม` : "ตั้งยอดตั้งต้นของบัญชีเพื่อดูเงินรวม"} />
+        </Link>
+      )}
+    </StatGrid> : null}
+
+    {/* Row 3 — what to do (left) and what is coming (right) */}
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-6">
-        <Link href="/statements" className="flex min-h-14 items-center justify-between gap-3 rounded-container-md border bg-surface-card p-4 text-text-primary"><span><span className="block text-sm font-medium">นำเข้า Statement</span><span className="block text-xs text-text-secondary">เพิ่มทีละหลายรายการจาก PDF ของ SCB EASY อ่านในเบราว์เซอร์ ไฟล์ไม่ถูกส่งออกไป</span></span><ArrowRightIcon className="size-4 shrink-0" aria-hidden="true" /></Link>
+        {pendingCount > 0 || uncategorizedCount > 0 ? <section aria-label="ต้องจัดการ" className="grid gap-3">
+          {pendingCount > 0 ? <AttentionLink href="/expenses?status=pending" title={`มี ${pendingCount} รายการรอตรวจสอบ`} detail="ตรวจหมวดและยอด แล้วยืนยันทีละรายการ" /> : null}
+          {uncategorizedCount > 0 ? <AttentionLink href={`/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data!.monthStart}`} title={`เดือนนี้มี ${uncategorizedCount} รายการยังไม่จัดหมวด`} detail="ส่วนใหญ่มาจาก Statement ที่นำเข้า จัดหมวดทีละหลายรายการได้ในหน้ารายการ" icon={<TagsIcon className="size-5" aria-hidden="true" />} /> : null}
+        </section> : null}
         <QuickEntry demo={mode === "mock"} onExpense={source.recordExpense} onIncome={source.recordIncome} onSaved={() => notify.success(mode === "mock" ? "บันทึกรายการตัวอย่างแล้ว" : "บันทึกรายการแล้ว")} />
         <SectionCard title="รายจ่ายวันนี้" description={status === "ready" ? `ยืนยันแล้ว ${formatCurrency(total)}` : undefined} action={<SectionCardLink as={Link} href="/expenses" />}>
           <div>{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || expenseCategory(row)}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="-" /></span></li>)}</ul> : <div className="rounded-container-sm border border-dashed p-5"><p className="font-medium">เริ่มจากรายการแรกของวันนี้</p><p className="mt-1 text-sm text-text-secondary">กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากฟอร์มบันทึกรายการ</p></div>}</div>
@@ -80,8 +87,15 @@ export default function TodayPage() {
         {status !== "error" ? <>
           {loading ? <Skeleton className="h-40 w-full" /> : <UpcomingBills bills={(data?.upcomingBills ?? []).slice(0, 3)} description={obligations ? <>ต้องจ่ายใน 14 วัน <span className="font-medium text-text-primary tabular-nums">{formatCurrency(paymentTotal(obligations.soon))}</span>{obligations.overdue.length ? <> · <span className="font-medium text-feedback-danger-foreground tabular-nums">เกินกำหนด {formatCurrency(paymentTotal(obligations.overdue))}</span></> : null} · รวมงวดผ่อน</> : undefined} />}
           {loading ? <Skeleton className="h-40 w-full" /> : <BudgetOverview summaries={data?.budgetSummary ?? []} />}
-          {(data?.installmentDues?.length ?? 0) > 0 ? <Link href="/bills#installments" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-link">ดูงวดผ่อนที่ยังไม่จ่าย {data!.installmentDues!.length} งวด <ArrowRightIcon className="size-4" aria-hidden="true" /></Link> : null}
         </> : null}
+        {/* Shortcuts: the links that used to float as loose text between cards, gathered in one card of rows */}
+        <SectionCard title="ทางลัด">
+          <ul className="-my-1 divide-y">
+            <ShortcutRow href="/statements" icon={<UploadIcon className="size-4" aria-hidden="true" />} title="นำเข้า Statement" detail="เพิ่มทีละหลายรายการจาก PDF ของ SCB EASY อ่านในเบราว์เซอร์ ไฟล์ไม่ถูกส่งออกไป" />
+            {(data?.installmentDues?.length ?? 0) > 0 ? <ShortcutRow href="/bills#installments" icon={<CalendarClockIcon className="size-4" aria-hidden="true" />} title={`งวดผ่อนที่ยังไม่จ่าย ${data!.installmentDues!.length} งวด`} detail="ดูและบันทึกจ่ายในหน้าบิล" /> : null}
+            <ShortcutRow href="/reports" icon={<SignalIcon className="size-4" aria-hidden="true" />} title="รายงานและแนวโน้ม" detail="สรุปรายเดือน หมวดที่ใช้มาก และกระแสเงินสด" />
+          </ul>
+        </SectionCard>
         {mode === "real" ? <div className="flex flex-wrap items-center gap-2 lg:hidden"><Button variant="ghost" size="sm" disabled={loading} onClick={retryLoad}><RefreshCwIcon className="size-4" aria-hidden="true" /> โหลดล่าสุด</Button>{lastLoadedAt ? <p className="text-xs text-text-secondary">{lastLoadedAt.toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" })}</p> : null}</div> : null}
       </div>
     </div>
@@ -92,16 +106,24 @@ const UNCATEGORIZED = "อื่น ๆ";
 
 /** A "needs your attention" row on the home page: one line, one link, warning colours. */
 function AttentionLink({ href, title, detail, icon = <ClockIcon className="size-5" aria-hidden="true" /> }: { href: string; title: string; detail: string; icon?: React.ReactNode }) {
-  return <Link href={href} className="flex min-h-16 items-center gap-3 rounded-container-md bg-feedback-warning-background p-4 text-feedback-warning-foreground">
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-surface-card">{icon}</span>
-    <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{title}</span><span className="block text-xs">{detail}</span></span>
-    <ChevronRightIcon className="size-4 shrink-0" aria-hidden="true" />
+  // A to-do, not a warning: the neutral card surface (amber is reserved for real warnings such as an over-budget category).
+  return <Link href={href} className="flex min-h-16 items-center gap-3 rounded-container-md border bg-surface-card p-4 text-text-primary transition-colors hover:bg-interactive-hover">
+    <span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-text-brand">{icon}</span>
+    <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-text-secondary">{detail}</span></span>
+    <ChevronRightIcon className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
   </Link>;
 }
 
+/** One row of the shortcuts card: icon tile, title, one-line detail, chevron. */
+function ShortcutRow({ href, icon, title, detail }: { href: string; icon: React.ReactNode; title: string; detail: string }) {
+  return <li><Link href={href} className="-mx-2 flex min-h-14 items-center gap-3 rounded-container-sm px-2 py-3 transition-colors hover:bg-interactive-hover">
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-text-primary">{icon}</span>
+    <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-text-secondary">{detail}</span></span>
+    <ChevronRightIcon className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+  </Link></li>;
+}
+
+/** Income/expense of the month: the app's one StatCard (same card as Reports and Bills). */
 function MonthStat({ label, icon, value, loading }: { label: string; icon: React.ReactNode; value: number; loading: boolean }) {
-  return <div className="rounded-container-md border bg-surface-card p-4">
-    <p className="flex items-center gap-2 text-xs text-text-secondary"><span className="flex size-7 items-center justify-center rounded-container-sm bg-background-subtle text-text-primary">{icon}</span>{label}</p>
-    {loading ? <Skeleton className="mt-3 h-7 w-24" /> : <p className="mt-2 break-words text-heading-sm tabular-nums">{formatCurrency(value)}</p>}
-  </div>;
+  return <StatCard label={label} icon={icon} value={formatCurrency(value)} loading={loading} />;
 }

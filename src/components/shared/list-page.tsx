@@ -29,7 +29,7 @@ export function DemoBanner({
   onSwitchToReal?: () => void;
 }) {
   return (
-    <div role="status" className={cn("mb-4 flex flex-col gap-2 rounded-container-sm border border-feedback-warning-border/40 bg-feedback-warning-solid/10 px-4 py-3 text-sm text-feedback-warning-foreground sm:flex-row sm:items-center sm:justify-between", className)}>
+    <div role="status" className={cn("mb-4 flex flex-col gap-2 rounded-container-md border border-feedback-warning-border/40 bg-feedback-warning-solid/10 px-4 py-3 text-sm text-feedback-warning-foreground sm:flex-row sm:items-center sm:justify-between", className)}>
       <p>
         <span className="font-medium">โหมดตัวอย่าง</span> — {message}
       </p>
