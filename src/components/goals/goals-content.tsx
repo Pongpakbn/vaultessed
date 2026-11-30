@@ -92,7 +92,9 @@ export function GoalsContent() {
       : state === "migration" ? <MigrationNotice />
       : state === "error" ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-feedback-danger-foreground">โหลดเป้าหมายไม่สำเร็จ<Button variant="outline" size="sm" onClick={() => { setState("loading"); void load(); }}>ลองอีกครั้ง</Button></div>
       : <>
-        {goals.some(g => g.isArchived) ? <SegmentedControl label="แสดงเป้าหมาย" className="mb-4" value={view} onChange={setView} options={[["active", "กำลังเก็บ"], ["archived", "เก็บเข้าคลังแล้ว"]] as const} /> : null}
+        {/* Shown as soon as there is any goal, not only once one is archived: the archive is discoverable, and archiving the
+            first goal doesn't make the switch appear and push the page down. */}
+        {goals.length ? <SegmentedControl label="แสดงเป้าหมาย" className="mb-4" value={view} onChange={setView} options={[["active", `กำลังเก็บ (${goals.filter(g => !g.isArchived).length})`], ["archived", `เก็บเข้าคลังแล้ว (${goals.filter(g => g.isArchived).length})`]] as const} /> : null}
         {!visible.length ? (
           <div className="rounded-container-md border bg-surface-card p-5">
             <EmptyState
