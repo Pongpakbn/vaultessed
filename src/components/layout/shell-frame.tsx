@@ -3,7 +3,7 @@
 import { MoonIcon, SunIcon } from "@pongpakbn/icons";
 import { IconButton, SidebarFrame, SidebarInset, SidebarInsetHeader } from "@pongpakbn/ui";
 import { usePathname } from "next/navigation";
-import { useCallback, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 
 import { DemoModeProvider } from "@/components/layout/demo-mode";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
@@ -24,6 +24,46 @@ function useMediaQuery(query: string) {
 const TITLE_ITEMS = [...NAV_ITEMS, ...SECONDARY_NAV_ITEMS, SETTINGS_NAV_ITEM, ...MORE_ITEMS, ...MOBILE_TABS];
 function titleFor(pathname: string) {
   return TITLE_ITEMS.find(item => isActivePath(pathname, item.href))?.label ?? APP_NAME;
+}
+
+/**
+ * Whether the page's own h1 reads the same as the header title and is on screen below the sticky header. The header
+ * then hides its title, so the name is not shown twice, and brings it back once the h1 scrolls under the header. The
+ * h1 can appear or change after the first render (skeletons, client navigation), so the main element is watched.
+ * When no h1 matches (e.g. the dashboard's greeting), the header keeps its title.
+ */
+function usePageHeadingVisible(pathname: string, title: string) {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const main = document.getElementById("main-content");
+    if (!main) return;
+    let heading: Element | null = null;
+    let intersection: IntersectionObserver | null = null;
+    const watch = () => {
+      const next = [...main.querySelectorAll("h1")].find((h1) => h1.textContent?.trim() === title) ?? null;
+      if (next === heading) return;
+      heading = next;
+      intersection?.disconnect();
+      intersection = null;
+      if (!next) {
+        setVisible(false);
+        return;
+      }
+      const headerHeight = document.querySelector("[data-slot=sidebar-inset-header]")?.getBoundingClientRect().height ?? 0;
+      intersection = new IntersectionObserver(([entry]) => setVisible(entry.isIntersecting), {
+        rootMargin: `-${Math.round(headerHeight)}px 0px 0px 0px`,
+      });
+      intersection.observe(next);
+    };
+    watch();
+    const mutations = new MutationObserver(watch);
+    mutations.observe(main, { childList: true, subtree: true, characterData: true });
+    return () => {
+      mutations.disconnect();
+      intersection?.disconnect();
+    };
+  }, [pathname, title]);
+  return visible;
 }
 
 function ThemeButton() {
@@ -54,6 +94,8 @@ const COLLAPSED_KEY = "vaultessed:sidebar-collapsed";
  */
 export function ShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const title = titleFor(pathname);
+  const headingVisible = usePageHeadingVisible(pathname, title);
   return (
     <SidebarFrame
       variant="inset"
@@ -71,7 +113,18 @@ export function ShellFrame({ children }: { children: React.ReactNode }) {
         ข้ามไปที่เนื้อหาหลัก
       </a>
       <SidebarInset>
-        <SidebarInsetHeader title={titleFor(pathname)} titleAs="p" className="lg:[&>[data-slot=sidebar-trigger]]:hidden">
+        <SidebarInsetHeader
+          title={
+            <span
+              aria-hidden={headingVisible || undefined}
+              className={`transition-opacity duration-moderate ${headingVisible ? "opacity-0" : "opacity-100"}`}
+            >
+              {title}
+            </span>
+          }
+          titleAs="p"
+          className="lg:[&>[data-slot=sidebar-trigger]]:hidden"
+        >
           <ThemeButton />
         </SidebarInsetHeader>
         <main id="main-content" tabIndex={-1} className="outline-none">
