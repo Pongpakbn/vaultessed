@@ -86,14 +86,6 @@
   border: 1px solid var(--wds-color-border-subtle);
 }
 
-/* Stopgap until the @pongpakbn/* release with Pongpakbn/work-space#33: the design system put Select,
-   Combobox and DropdownMenu lists on the "dropdown" layer (100), below the modal overlay (300) and modal
-   (400). They portal to <body>, so a Select inside a dialog opened its list behind the dialog. Raise them
-   to the popover layer (500), as #33 does. Delete this block when bumping to that release. */
-:root {
-  --wds-layer-dropdown: var(--wds-layer-popover);
-}
-
 /* The design-system Select is a Radix button, and its disabled colours only match native inputs, so a
    disabled Select looked enabled. Radix marks a disabled trigger with data-disabled: give it the same
    disabled colours the inputs get. */
