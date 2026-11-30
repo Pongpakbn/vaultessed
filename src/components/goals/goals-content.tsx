@@ -1,6 +1,6 @@
 "use client";
 
-import { BookmarkIcon, EditIcon, FlagIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
+import { BookmarkIcon, EditIcon, FlagIcon, MinusIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
 import { SavingsIllustration } from "@pongpakbn/illustrations";
 import { ActionMenu } from "@pongpakbn/ui";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
@@ -52,7 +52,7 @@ export function GoalsContent() {
   const [view, setView] = useState<"active" | "archived">("active");
   const [editing, setEditing] = useState<SavingsGoal | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [moving, setMoving] = useState<SavingsGoal | null>(null);
+  const [moving, setMoving] = useState<{ goal: SavingsGoal; direction: MoveDirection } | null>(null);
   const confirmation = useConfirmedAction();
   const today = todayInBangkok();
 
@@ -134,7 +134,12 @@ export function GoalsContent() {
                       {!p.done && p.perMonth !== null ? ` · ต้องเก็บเดือนละ ${formatCurrency(p.perMonth)}${p.monthsLeft && p.monthsLeft > 1 ? ` (${p.monthsLeft} เดือน)` : ""}` : ""}
                     </p>
                   </div>
-                  {!goal.isArchived ? <Button variant="outline" className="mt-auto self-start" onClick={() => setMoving(goal)}>เพิ่ม/ถอนเงิน</Button> : null}
+                  {!goal.isArchived ? (
+                    <div className="mt-auto flex flex-wrap gap-2">
+                      <Button variant="outline" onClick={() => setMoving({ goal, direction: "add" })}><PlusIcon />เพิ่มเงิน</Button>
+                      <Button variant="outline" disabled={goal.savedAmount <= 0} onClick={() => setMoving({ goal, direction: "withdraw" })}><MinusIcon />ถอนเงิน</Button>
+                    </div>
+                  ) : null}
                 </li>
               );
             })}
@@ -144,14 +149,17 @@ export function GoalsContent() {
       </>}
 
     <GoalForm open={formOpen} onOpenChange={setFormOpen} goal={editing} onSubmit={save} />
-    {moving ? <MoveMoneyDialog goal={moving} onClose={() => setMoving(null)} onSave={async savedAmount => {
-      await api.update(moving.id, { name: moving.name, targetAmount: moving.targetAmount, targetDate: moving.targetDate, savedAmount });
+    {moving ? <MoveMoneyDialog goal={moving.goal} direction={moving.direction} onClose={() => setMoving(null)} onSave={async savedAmount => {
+      const { goal } = moving;
+      await api.update(goal.id, { name: goal.name, targetAmount: goal.targetAmount, targetDate: goal.targetDate, savedAmount });
       notify.success("บันทึกยอดเป้าหมายแล้ว");
       await load();
     }} /> : null}
     {confirmation.confirmation}
   </>;
 }
+
+type MoveDirection = "add" | "withdraw";
 
 function MigrationNotice() {
   return (
@@ -162,9 +170,11 @@ function MigrationNotice() {
   );
 }
 
-/** Add to or take money out of a goal; stores the new saved total. */
-function MoveMoneyDialog({ goal, onClose, onSave }: { goal: SavingsGoal; onClose: () => void; onSave: (savedAmount: number) => Promise<void> }) {
-  const [direction, setDirection] = useState<"add" | "withdraw">("add");
+/**
+ * Add to or take money out of a goal; stores the new saved total. The card's "เพิ่มเงิน" / "ถอนเงิน" button picks the
+ * direction, so the dialog has no switch of its own: a withdrawal can't be saved as a deposit by a missed toggle.
+ */
+function MoveMoneyDialog({ goal, direction, onClose, onSave }: { goal: SavingsGoal; direction: MoveDirection; onClose: () => void; onSave: (savedAmount: number) => Promise<void> }) {
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -186,15 +196,18 @@ function MoveMoneyDialog({ goal, onClose, onSave }: { goal: SavingsGoal; onClose
     <Dialog open onOpenChange={next => { if (!next && !busy) onClose(); }}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{goal.name}</DialogTitle>
-          <DialogDescription>ตอนนี้เก็บแล้ว {formatCurrency(goal.savedAmount)} จาก {formatCurrency(goal.targetAmount)}</DialogDescription>
+          <DialogTitle>{direction === "add" ? "เพิ่มเงิน" : "ถอนเงิน"} · {goal.name}</DialogTitle>
+          <DialogDescription>
+            {direction === "add"
+              ? `ตอนนี้เก็บแล้ว ${formatCurrency(goal.savedAmount)} จาก ${formatCurrency(goal.targetAmount)}`
+              : `ตอนนี้เก็บแล้ว ${formatCurrency(goal.savedAmount)} ถอนได้ไม่เกินยอดนี้`}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} noValidate className="space-y-4">
           {error ? <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p> : null}
           <fieldset disabled={busy} className="space-y-4">
-            <SegmentedControl label="เพิ่มหรือถอน" value={direction} onChange={setDirection} options={[["add", "เพิ่มเงิน"], ["withdraw", "ถอนออก"]] as const} />
             <div className="space-y-1.5">
-              <Label htmlFor="goal-move-amount">จำนวนเงิน (บาท)</Label>
+              <Label htmlFor="goal-move-amount">{direction === "add" ? "จำนวนเงินที่เพิ่ม (บาท)" : "จำนวนเงินที่ถอน (บาท)"}</Label>
               <Input id="goal-move-amount" autoFocus type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} />
             </div>
             <DialogFooter>
