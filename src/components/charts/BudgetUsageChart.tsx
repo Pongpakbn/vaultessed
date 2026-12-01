@@ -34,7 +34,6 @@ import {
   CHART_TOOLTIP_LABEL,
   CHART_TOOLTIP_STYLE,
   CHART_TRACK,
-  formatAxisTick,
 } from "@/lib/chart-theme";
 import { BUDGET_WARNING_PERCENT, getBudgetStatus } from "@/lib/finance-calc";
 import { formatCurrency } from "@/lib/format";
@@ -48,6 +47,8 @@ export type BudgetUsagePoint = {
 
 type BudgetRow = BudgetUsagePoint & {
   visualUsed: number;
+  /** Bar length: share of the budget used, so it agrees with the % label and the budget cards' meters. */
+  visualPercent: number;
   remaining: number;
   percent: number;
   percentLabel: string;
@@ -99,6 +100,7 @@ export function BudgetUsageChart({
     return {
       ...point,
       visualUsed: Math.max(0, point.used),
+      visualPercent: point.budget > 0 ? Math.max(0, (point.used / point.budget) * 100) : 0,
       remaining,
       percent,
       percentLabel: point.used < 0 ? "เงินคืนสุทธิ" : `${Math.round(percent)}%`,
@@ -106,14 +108,26 @@ export function BudgetUsageChart({
     };
   });
 
+  // 0–100% (more when a category is over budget), in 25% steps.
+  const axisMax = Math.max(100, Math.ceil(Math.max(0, ...rows.map(row => row.visualPercent)) / 25) * 25);
+  const axisTicks = Array.from({ length: axisMax / 25 + 1 }, (_, index) => index * 25);
+
   return (
     <Card className={cn("h-full", className)}>
       <CardHeader>
         <CardTitle>การใช้งบประมาณของแต่ละหมวด</CardTitle>
         <CardDescription>
-          แถบคือยอดสุทธิหลังหักเงินคืนเทียบกับงบเต็ม (เงินคืนเกินยอดจ่ายแสดงแถบ 0) — เขียว ต่ำกว่า {BUDGET_WARNING_PERCENT}% · เหลือง
-          {BUDGET_WARNING_PERCENT}–100% · แดง เกินงบ
+          แถบคือยอดสุทธิหลังหักเงินคืนเทียบกับงบเต็ม (เงินคืนเกินยอดจ่ายแสดงแถบ 0)
         </CardDescription>
+        {/* Swatches, not colour names: the "ok" colour is the theme's ink, not green. */}
+        <ul className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary" aria-label="ความหมายของสีแถบ">
+          {([["ok", `อยู่ในงบ (ต่ำกว่า ${BUDGET_WARNING_PERCENT}%)`], ["warning", `ใกล้เกินงบ (${BUDGET_WARNING_PERCENT}–100%)`], ["over", "เกินงบ"]] as const).map(([status, label]) => (
+            <li key={status} className="flex items-center gap-1.5">
+              <span aria-hidden="true" className="size-2.5 rounded-full" style={{ background: CHART_BUDGET_STATUS[status] }} />
+              {label}
+            </li>
+          ))}
+        </ul>
       </CardHeader>
       <CardContent className="relative">
         {hasData ? (
@@ -131,10 +145,12 @@ export function BudgetUsageChart({
                 >
                   <XAxis
                     type="number"
+                    domain={[0, axisMax]}
+                    ticks={axisTicks}
                     tickLine={false}
                     axisLine={false}
                     tick={{ fill: CHART_AXIS_INK, fontSize: 12 }}
-                    tickFormatter={formatAxisTick}
+                    tickFormatter={(value: number) => `${value}%`}
                   />
                   <YAxis
                     type="category"
@@ -149,10 +165,12 @@ export function BudgetUsageChart({
                     content={BudgetTooltip}
                   />
                   <Bar
-                    dataKey="visualUsed"
-                    name="ยอดใช้ไป"
+                    dataKey="visualPercent"
+                    name="ใช้ไปแล้ว"
                     radius={[0, 4, 4, 0]}
                     maxBarSize={16}
+                    // A 0% category still gets a sliver, so its "0%" label is drawn instead of an empty row.
+                    minPointSize={2}
                     background={{ fill: CHART_TRACK }}
                   >
                     {rows.map((row) => (

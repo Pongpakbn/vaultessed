@@ -39,6 +39,9 @@ export default function TodayPage() {
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const total = entries.filter(row => row.status === "confirmed" && !isInternalTransfer(row))
     .reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
+  // Pending rows are listed too, so the header names them instead of letting them look counted in the confirmed total.
+  const pendingToday = entries.filter(row => row.status === "pending").length;
+  const todaySummary = `ยืนยันแล้ว ${formatCurrency(total)}${pendingToday ? ` · รอตรวจสอบ ${pendingToday} รายการ (ยังไม่นับ)` : ""}`;
   const loading = status === "loading";
   // Bills plus installment terms due by today + 14 days, and anything already overdue (was the Plans page summary).
   const obligations = useMemo(() => data ? planPaymentsFromTerms(data.bills ?? [], data.installmentDues ?? [], now) : null, [data, now]);
@@ -76,11 +79,11 @@ export default function TodayPage() {
       <div className="min-w-0 space-y-6">
         {pendingCount > 0 || uncategorizedCount > 0 ? <section aria-label="ต้องจัดการ" className="grid gap-3">
           {pendingCount > 0 ? <AttentionLink href="/expenses?status=pending" title={`มี ${pendingCount} รายการรอตรวจสอบ`} detail="ตรวจหมวดและยอด แล้วยืนยันทีละรายการ" /> : null}
-          {uncategorizedCount > 0 ? <AttentionLink href={`/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data!.monthStart}`} title={`เดือนนี้มี ${uncategorizedCount} รายการยังไม่จัดหมวด`} detail="ส่วนใหญ่มาจาก Statement ที่นำเข้า จัดหมวดทีละหลายรายการได้ในหน้ารายการ" icon={<TagsIcon className="size-5" aria-hidden="true" />} /> : null}
+          {uncategorizedCount > 0 ? <AttentionLink href={`/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data!.monthStart}`} title={`เดือนนี้มี ${uncategorizedCount} รายการอยู่ในหมวด "${UNCATEGORIZED}"`} detail="รายการจาก Statement ลงหมวดนี้ก่อน ตรวจแล้วจัดหมวดทีละหลายรายการได้ในหน้ารายการ" icon={<TagsIcon className="size-5" aria-hidden="true" />} /> : null}
         </section> : null}
         <QuickEntry demo={mode === "mock"} onExpense={source.recordExpense} onIncome={source.recordIncome} onSaved={() => notify.success(mode === "mock" ? "บันทึกรายการตัวอย่างแล้ว" : "บันทึกรายการแล้ว")} />
-        <SectionCard title="รายจ่ายวันนี้" description={status === "ready" ? `ยืนยันแล้ว ${formatCurrency(total)}` : undefined} action={<SectionCardLink as={Link} href="/expenses" />}>
-          <div>{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || expenseCategory(row)}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="-" /></span></li>)}</ul> : <div className="rounded-container-sm border border-dashed p-5"><p className="font-medium">เริ่มจากรายการแรกของวันนี้</p><p className="mt-1 text-sm text-text-secondary">กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากฟอร์มบันทึกรายการ</p></div>}</div>
+        <SectionCard title="รายจ่ายวันนี้" description={status === "ready" ? todaySummary : undefined} action={<SectionCardLink as={Link} href="/expenses" />}>
+          <div>{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <><ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || "ไม่ระบุ"}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="-" /></span></li>)}</ul>{entries.length > 5 ? <p className="pt-2 text-xs text-text-secondary">และอีก {entries.length - 5} รายการ</p> : null}</> : <div className="rounded-container-sm border border-dashed p-5"><p className="font-medium">เริ่มจากรายการแรกของวันนี้</p><p className="mt-1 text-sm text-text-secondary">กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากฟอร์มบันทึกรายการ</p></div>}</div>
         </SectionCard>
       </div>
       <div className="min-w-0 space-y-6">

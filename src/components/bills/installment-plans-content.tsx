@@ -1,6 +1,6 @@
 "use client";
 
-import { PlusIcon } from "@pongpakbn/icons";
+import { CalendarClockIcon, PlusIcon } from "@pongpakbn/icons";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -17,7 +17,7 @@ import { calculateInstallments, installmentDates, unpaidInstallments, validateIn
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { isInternalTransfer } from "@/lib/transaction-analysis";
-import { mockExpenses } from "@/lib/mock-data";
+import { getDemoLedger } from "@/lib/demo-ledger";
 import { notify } from "@/lib/notify";
 import type { Expense } from "@/types/finance";
 
@@ -44,13 +44,15 @@ export function InstallmentPlansContent({ demo }: { demo: boolean }) {
   const dues = state ? unpaidInstallments(state) : [];
   const unpaidTotal = dues.reduce((sum, term) => sum + Math.round(term.amount * 100), 0) / 100;
   return <section id="installments" className="mt-8 scroll-mt-20 space-y-4" aria-labelledby="installments-title">
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="installments-title" className="text-heading-sm">SPayLater และภาระผ่อน</h2><p className="mt-1 text-sm text-text-secondary">ยอดแต่ละเดือนเปลี่ยนได้ มีงวดสุดท้าย และเชื่อมยอดจ่ายจาก Statement ได้</p></div><Button variant="outline" disabled={!state || !!error} onClick={() => setEditing("new")}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มแผนผ่อน</Button></div>
-    <p className="text-sm text-text-secondary">กรอกยอดเต็มเพื่อช่วยคำนวณงวด หรือใส่ยอดรายเดือนจาก Shopee หากมีหลายออเดอร์ให้รวมเป็นแผน SPayLater เดียว การตั้งแผนยังไม่สร้างรายจ่าย</p>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="installments-title" className="text-heading-sm">แผนผ่อน</h2><p className="mt-1 text-sm text-text-secondary">เช่น SPayLater ยอดแต่ละงวดเปลี่ยนได้ มีงวดสุดท้าย และเชื่อมยอดจ่ายจาก Statement ได้</p></div><Button variant="outline" disabled={!state || !!error} onClick={() => setEditing("new")}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มแผนผ่อน</Button></div>
     {error ? <div role="alert" className="space-y-2 text-sm text-feedback-danger-foreground"><p>{error}</p><Button variant="outline" onClick={() => { setError(""); setState(null); setAttempt(value => value + 1); }}>ลองโหลดใหม่</Button></div> : null}
     {!state && !error ? <p role="status" className="text-sm text-text-secondary">กำลังโหลดภาระผ่อน…</p> : null}
     {state ? <>
-      <p className="text-sm">เหลือจ่ายตามแผนที่เปิดติดตาม <span className="font-medium tabular-nums">{formatCurrency(unpaidTotal)}</span> · {dues.length} งวด</p>
-      {state.plans.length === 0 ? <Card><CardContent><EmptyState size="sm" title="ยังไม่มีแผนผ่อน" description="เช่น 800 บาท 2 เดือน แล้ว 500 บาทอีก 2 เดือน จากนั้นจบแผน" /></CardContent></Card> : null}
+      {/* Totals and the how-to only once there is a plan; an empty list says it in the empty state instead. */}
+      {state.plans.length > 0 ? <>
+        <p className="text-sm">เหลือจ่ายตามแผนที่เปิดติดตาม <span className="font-medium tabular-nums">{formatCurrency(unpaidTotal)}</span> · {dues.length} งวด</p>
+        <p className="text-xs text-text-secondary">กรอกยอดเต็มเพื่อช่วยคำนวณงวด หรือใส่ยอดรายเดือนจาก Shopee หลายออเดอร์รวมเป็นแผนเดียวได้ การตั้งแผนยังไม่สร้างรายจ่าย</p>
+      </> : <Card><CardContent><EmptyState size="sm" icon={<CalendarClockIcon className="size-6" aria-hidden="true" />} title="ยังไม่มีแผนผ่อน" description="เช่น 800 บาท 2 เดือน แล้ว 500 บาทอีก 2 เดือน จากนั้นจบแผน การตั้งแผนยังไม่สร้างรายจ่าย" /></CardContent></Card>}
       {state.plans.map(plan => {
         const payments = new Map(state.payments.filter(payment => payment.planId === plan.id).map(payment => [payment.dueDate, payment]));
         const remaining = plan.terms.filter(term => !payments.has(term.dueDate));
@@ -59,7 +61,7 @@ export function InstallmentPlansContent({ demo }: { demo: boolean }) {
           <ul className="divide-y">{plan.terms.map((term, index) => {
             const payment = payments.get(term.dueDate);
             return <li key={term.dueDate} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="text-sm">งวด {index + 1} · {formatDate(term.dueDate)}</p><p className="text-sm font-medium tabular-nums">{formatCurrency(term.amount)} · {payment ? "เชื่อมยอดชำระแล้ว" : term.dueDate < toBangkokISODate(new Date()) ? "ค้างชำระตามแผน" : "ยังไม่เชื่อมยอดชำระ"}</p></div>
-              {payment ? <Button variant="ghost" disabled={confirmation.busy || !!error} onClick={() => confirmation.request({ title: "ยกเลิกการเชื่อมยอดชำระ?", description: "รายการ Statement ยังอยู่ครบ งวดนี้จะกลับมาเป็นยังไม่จ่ายและกันเงินอีกครั้ง", confirmLabel: "ยกเลิกการเชื่อม", action: async () => { if (demo) setState(current => current ? { ...current, payments: current.payments.filter(item => item.id !== payment.id) } : current); else { await unlinkInstallmentPayment(payment.id); await refreshAfterWrite(); } } })}>ยกเลิกการเชื่อม</Button> : <Button variant="outline" disabled={!plan.isActive || !!error} onClick={() => setPaying({ plan, term })}>เชื่อมยอดชำระ</Button>}
+              {payment ? <Button variant="ghost" disabled={confirmation.busy || !!error} onClick={() => confirmation.request({ title: "ยกเลิกการเชื่อมยอดชำระ?", description: "รายการ Statement ยังอยู่ครบ งวดนี้จะกลับมาเป็นยังไม่จ่ายและกันเงินอีกครั้ง", confirmLabel: "ยกเลิกการเชื่อม", destructive: true, action: async () => { if (demo) setState(current => current ? { ...current, payments: current.payments.filter(item => item.id !== payment.id) } : current); else { await unlinkInstallmentPayment(payment.id); await refreshAfterWrite(); } } })}>ยกเลิกการเชื่อม</Button> : <Button variant="outline" disabled={!plan.isActive || !!error} onClick={() => setPaying({ plan, term })}>เชื่อมยอดชำระ</Button>}
             </li>;
           })}</ul>
         </CardContent></Card>;
@@ -98,7 +100,7 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
   const confirmation = useConfirmedAction();
   const draft = JSON.stringify({ name, firstDate, count, amounts, active, calculationMode, fullAmount, annualRate, regularPayment });
   const [initialDraft] = useState(draft);
-  function close() { if (lock.current) return; if (draft !== initialDraft) confirmation.request({ title: "ทิ้งแผนที่ยังไม่บันทึก?", description: "ข้อมูลในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: onClose }); else onClose(); }
+  function close() { if (lock.current) return; if (draft !== initialDraft) confirmation.request({ title: "ทิ้งแผนที่ยังไม่บันทึก?", description: "ข้อมูลในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: onClose }); else onClose(); }
   let dates: string[] = [];
   try { dates = installmentDates(firstDate, Number(count)); } catch { /* Validation is shown on submit. */ }
   const paidDates = new Set(payments.filter(payment => payment.planId === plan?.id).map(payment => payment.dueDate));
@@ -167,7 +169,7 @@ function InstallmentPaymentDialog({ plan, term, usedIds, demo, onClose, onSave }
   const [acceptActual, setAcceptActual] = useState(false);
   useEffect(() => {
     let active = true;
-    const load = demo ? Promise.resolve(mockExpenses) : getExpenses("all");
+    const load = demo ? Promise.resolve(getDemoLedger().expenses) : getExpenses("all");
     load.then(items => { if (active) { setRows(items); setLoading(false); setError(""); } }).catch(() => { if (active) { setLoading(false); setError("โหลดรายจ่ายไม่สำเร็จ กรุณาลองใหม่"); } });
     return () => { active = false; };
   }, [demo, attempt]);

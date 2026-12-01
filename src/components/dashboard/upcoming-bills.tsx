@@ -70,7 +70,7 @@ export function UpcomingBills({
           <EmptyState
             icon={<CalendarClockIcon className="size-8 text-text-secondary/60" />}
             title="ไม่มีบิลที่กำลังจะถึงกำหนด"
-            description="บิลประจำที่เปิดใช้งานจะแสดงที่นี่"
+            description="บิลประจำที่เปิดติดตามจะแสดงที่นี่"
           />
         )}
     </SectionCard>

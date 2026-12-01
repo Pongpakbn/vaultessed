@@ -22,6 +22,12 @@ function Tab({ item, pathname }: { item: NavItem; pathname: string }) {
   );
 }
 
+/** The add button stays on the page you are on where that page has its own add form; elsewhere it opens quick entry. */
+function addHref(pathname: string) {
+  if (pathname === "/expenses" || pathname === "/incomes") return `${pathname}?add=1`;
+  return "/#quick-entry";
+}
+
 export function MobileNavigation() {
   const pathname = usePathname();
   const [left, right] = [MOBILE_TABS.slice(0, 2), MOBILE_TABS.slice(2)];
@@ -31,8 +37,8 @@ export function MobileNavigation() {
         {left.map(item => <Tab key={item.href} item={item} pathname={pathname} />)}
         <div className="flex justify-center">
           <Link
-            href="/#quick-entry"
-            aria-label="เพิ่มรายการ"
+            href={addHref(pathname)}
+            aria-label={pathname === "/incomes" ? "เพิ่มรายรับ" : pathname === "/expenses" ? "เพิ่มรายจ่าย" : "เพิ่มรายการ"}
             className="-mt-5 flex size-14 items-center justify-center rounded-container-md bg-action-primary-default text-action-primary-foreground shadow-lg"
           >
             <PlusIcon className="size-6" aria-hidden="true" />

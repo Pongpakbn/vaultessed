@@ -41,7 +41,7 @@ function GoalFormBody({ onOpenChange, goal, onSubmit }: { onOpenChange: (open: b
   const set = (key: keyof Draft) => (value: string) => setDraft(current => ({ ...current, [key]: value }));
 
   function changeOpen(next: boolean) {
-    if (!next && dirty && !submitting) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
+    if (!next && dirty && !submitting) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
     else if (!submitting) onOpenChange(next);
   }
 

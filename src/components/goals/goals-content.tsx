@@ -3,6 +3,7 @@
 import { BookmarkIcon, EditIcon, FlagIcon, MinusIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
 import { SavingsIllustration } from "@pongpakbn/illustrations";
 import { ActionMenu } from "@pongpakbn/ui";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
 import { GoalForm } from "@/components/goals/goal-form";
@@ -94,14 +95,14 @@ export function GoalsContent() {
       : <>
         {/* Shown as soon as there is any goal, not only once one is archived: the archive is discoverable, and archiving the
             first goal doesn't make the switch appear and push the page down. */}
-        {goals.length ? <SegmentedControl label="แสดงเป้าหมาย" className="mb-4" value={view} onChange={setView} options={[["active", `กำลังเก็บ (${goals.filter(g => !g.isArchived).length})`], ["archived", `เก็บเข้าคลังแล้ว (${goals.filter(g => g.isArchived).length})`]] as const} /> : null}
+        {goals.length ? <SegmentedControl label="แสดงเป้าหมาย" className="mb-4" value={view} onChange={setView} options={[["active", "กำลังเก็บ", { count: goals.filter(g => !g.isArchived).length }], ["archived", "ปิดแล้ว", { count: goals.filter(g => g.isArchived).length }]] as const} /> : null}
         {!visible.length ? (
           <div className="rounded-container-md border bg-surface-card p-5">
             <EmptyState
               icon={<FlagIcon className="size-8 text-text-secondary/60" />}
               illustration={view === "active" ? <SavingsIllustration /> : undefined}
-              title={view === "archived" ? "ไม่มีเป้าหมายในคลัง" : "ยังไม่มีเป้าหมายออม"}
-              description={view === "archived" ? "เป้าหมายที่เก็บเข้าคลังจะแสดงที่นี่" : "เช่น เงินสำรองฉุกเฉิน 3 เดือน ค่าเทอม หรือทริปปีหน้า"}
+              title={view === "archived" ? "ยังไม่มีเป้าหมายที่ปิด" : "ยังไม่มีเป้าหมายออม"}
+              description={view === "archived" ? "เป้าหมายที่ปิดแล้ว (ครบหรือเลิกเก็บ) จะแสดงที่นี่ เปิดกลับมาเก็บต่อได้ทุกเมื่อ" : "เช่น เงินสำรองฉุกเฉิน 3 เดือน ค่าเทอม หรือทริปปีหน้า"}
               action={view === "active" ? <Button onClick={() => { setEditing(null); setFormOpen(true); }}>เพิ่มเป้าหมายแรก</Button> : undefined}
             />
           </div>
@@ -120,8 +121,8 @@ export function GoalsContent() {
                       {p.done ? <StatusBadge tone="success">ครบแล้ว</StatusBadge> : p.overdue ? <StatusBadge tone="danger">เลยกำหนด</StatusBadge> : null}
                       <ActionMenu label={`ตัวเลือกของเป้าหมาย ${goal.name}`} items={[
                         { label: "แก้ไข", icon: <EditIcon />, onSelect: () => { setEditing(goal); setFormOpen(true); } },
-                        { label: goal.isArchived ? "นำกลับมาเก็บต่อ" : "เก็บเข้าคลัง", icon: <BookmarkIcon />, onSelect: () => void api.archive(goal.id, !goal.isArchived).then(load, error => notify.error(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ")) },
-                        { label: "ลบเป้าหมาย", icon: <TrashIcon />, destructive: true, onSelect: () => confirmation.request({ title: `ลบเป้าหมาย “${goal.name}”?`, description: "ลบแล้วกู้คืนไม่ได้ ยอดที่บันทึกไว้ในเป้าหมายนี้จะหายไป (ไม่กระทบรายรับรายจ่าย)", confirmLabel: "ลบเป้าหมาย", successMessage: "ลบเป้าหมายแล้ว", action: async () => { await api.remove(goal.id); await load(); } }) },
+                        { label: goal.isArchived ? "เปิดกลับมาเก็บต่อ" : "ปิดเป้าหมาย", icon: <BookmarkIcon />, onSelect: () => void api.archive(goal.id, !goal.isArchived).then(load, error => notify.error(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ")) },
+                        { label: "ลบเป้าหมาย", icon: <TrashIcon />, destructive: true, onSelect: () => confirmation.request({ title: `ลบเป้าหมาย “${goal.name}”?`, description: "ลบแล้วกู้คืนไม่ได้ ยอดที่บันทึกไว้ในเป้าหมายนี้จะหายไป (ไม่กระทบรายรับรายจ่าย)", confirmLabel: "ลบเป้าหมาย", destructive: true, successMessage: "ลบเป้าหมายแล้ว", action: async () => { await api.remove(goal.id); await load(); } }) },
                       ]} />
                     </div>
                   </div>
@@ -147,7 +148,7 @@ export function GoalsContent() {
             })}
           </ul>
         )}
-        <p className="mt-4 text-xs text-text-secondary">ยอดเก็บแล้วเป็นตัวเลขที่คุณบันทึกเอง ไม่ได้ดึงจากธนาคาร และไม่ถูกนับเป็นรายจ่าย · เงินออมที่ต้องกันไว้ก่อนใช้จ่ายตั้งได้ที่ ตั้งค่า &gt; ข้อมูลการเงิน</p>
+        <p className="mt-4 text-xs text-text-secondary">ยอดเก็บแล้วเป็นตัวเลขที่คุณบันทึกเอง ไม่ได้ดึงจากธนาคาร และไม่ถูกนับเป็นรายจ่าย · เงินออมที่ต้องกันไว้ก่อนใช้จ่ายตั้งได้ที่ <Link href="/settings/finance" className="text-text-link underline">ตั้งค่า · ข้อมูลการเงิน</Link></p>
       </>}
 
     <GoalForm open={formOpen} onOpenChange={setFormOpen} goal={editing} onSubmit={save} />

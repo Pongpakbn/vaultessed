@@ -28,10 +28,12 @@ export const CHART_CATEGORICAL = [
 ] as const;
 
 /** Budget usage bars: status colors, always paired with a visible label. */
+// The same tokens as the design system's UsageMeter (the budget cards), so a category reads the same colour on
+// the budgets page and in this chart.
 export const CHART_BUDGET_STATUS: Record<BudgetStatus, string> = {
-  ok: "var(--wds-color-feedback-success-solid)",
-  warning: "var(--wds-color-feedback-warning-solid)",
-  over: "var(--wds-color-feedback-danger-solid)",
+  ok: "var(--wds-color-feedback-success-icon)",
+  warning: "var(--wds-color-feedback-warning-icon)",
+  over: "var(--wds-color-feedback-danger-icon)",
 };
 
 /** Recessive grid lines. */
@@ -68,6 +70,7 @@ export const CHART_TOOLTIP_ITEM = {
 
 /** Compact axis tick, e.g. 45000 -> "45K". */
 export function formatAxisTick(value: number): string {
-  if (Math.abs(value) >= 1_000) return `${Math.round(value / 1_000)}K`;
+  // One decimal when needed (2.5K), so evenly spaced ticks keep even labels (was 10K, 8K, 5K, 3K for 2.5K steps).
+  if (Math.abs(value) >= 1_000) return `${Number((value / 1_000).toFixed(1))}K`;
   return String(value);
 }

@@ -1,7 +1,7 @@
 "use client";
 
-import { RowActions } from "@/components/shared/row-actions";
-import { UsageMeter } from "@pongpakbn/ui";
+import { EditIcon, TrashIcon } from "@pongpakbn/icons";
+import { ActionMenu, UsageMeter } from "@pongpakbn/ui";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { getBudgetStatus, type BudgetStatus } from "@/lib/finance-calc";
@@ -42,12 +42,14 @@ export function BudgetCard({
             <StatusBadge tone={BUDGET_STATUS_TONE[status]}>
               {BUDGET_STATUS_LABEL[status]}
             </StatusBadge>
+            {/* The same "…" menu as bills, goals and accounts cards. */}
             {onEdit && onDelete ? (
-              <RowActions
-                onEdit={onEdit}
-                onDelete={onDelete}
-                editLabel={`แก้ไขงบหมวด${category}`}
-                deleteLabel={`ลบงบหมวด${category}`}
+              <ActionMenu
+                label={`ตัวเลือกของงบหมวด ${category}`}
+                items={[
+                  { label: "แก้ไขงบ", icon: <EditIcon />, onSelect: onEdit },
+                  { label: "ลบงบ", icon: <TrashIcon />, destructive: true, onSelect: onDelete },
+                ]}
               />
             ) : null}
           </div>

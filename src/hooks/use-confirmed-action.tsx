@@ -8,6 +8,8 @@ type Action = {
   title: string;
   description: string;
   confirmLabel?: string;
+  /** Discards or deletes something: the confirm button takes the danger colour, like ConfirmDeleteDialog. */
+  destructive?: boolean;
   successMessage?: string;
   action: () => void | Promise<void>;
 };
@@ -45,7 +47,7 @@ export function useConfirmedAction() {
         <AlertDialogDescription className="whitespace-pre-line">{pending?.description}</AlertDialogDescription>
       </AlertDialogHeader>
         {error && <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p>}
-        <AlertDialogFooter><AlertDialogCancel disabled={busy}>กลับไปแก้ไข</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={() => void confirm()}>{busy ? "กำลังดำเนินการ…" : pending?.confirmLabel ?? "ยืนยันบันทึก"}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel disabled={busy}>กลับไปแก้ไข</AlertDialogCancel><AlertDialogAction variant={pending?.destructive ? "destructive" : "default"} disabled={busy} onClick={() => void confirm()}>{busy ? "กำลังดำเนินการ…" : pending?.confirmLabel ?? "ยืนยันบันทึก"}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>,
   };

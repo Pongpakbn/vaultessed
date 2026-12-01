@@ -20,7 +20,7 @@ import { Badge } from "@/components/ui/badge";
 import type { Income } from "@/types/finance";
 
 /** What the money was: the bank's description for Statement rows, otherwise the note. Mirrors the
- *  expense table's "ไปยัง" column so both lists read date · who/what · category · amount · last column. */
+ *  expense table's "ร้านค้า / ผู้รับเงิน" column so both lists read date · who/what · category · amount · last column. */
 export const incomeDetail = (income: Income) => income.statementOrigin?.description?.trim() || income.note?.trim() || null;
 
 /**

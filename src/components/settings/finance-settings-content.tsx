@@ -7,7 +7,7 @@
 // the date and time the user checked their accounts; preference writes
 // preserve that anchor.
 
-import { CardsIcon } from "@pongpakbn/icons";
+import { CardsIcon, DatabaseIcon } from "@pongpakbn/icons";
 import { ErrorState, SignedAmount, type AmountSign } from "@pongpakbn/ui";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -15,7 +15,6 @@ import Link from "next/link";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { DatePicker } from "@/components/shared/date-picker";
 import { EmptyState } from "@/components/shared/empty-state";
-import { DatabaseUnavailable } from "@/components/shared/database-unavailable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/shared/time-field";
@@ -274,7 +273,9 @@ export function FinanceSettingsContent() {
     finally { writeLock.current = false; setSavingBalance(false); }
   }
 
-  if (!isSupabaseConfigured) return <DatabaseUnavailable />;
+  // Inside the app the shell's demo banner already gives the warning; a second amber box said it again. Say only
+  // what this page cannot do yet, as a neutral empty state. (Auth pages, which have no banner, keep DatabaseUnavailable.)
+  if (!isSupabaseConfigured) return <EmptyState size="sm" icon={<DatabaseIcon className="size-6" aria-hidden="true" />} title="ตั้งข้อมูลการเงินได้เมื่อใช้งานจริง" description="โหมดตัวอย่างบันทึกยอดเงินจริง รอบเงินเดือน และเงินสำรองไม่ได้ หน้าอื่นยังลองใช้กับข้อมูลตัวอย่างได้" />;
   if (loadError) {
     return (
       <ErrorState

@@ -69,7 +69,7 @@ export function BudgetForm({
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
     if (writeLock.current || confirmation.busy) return;
-    if (!next && draft !== initialDraft) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
+    if (!next && draft !== initialDraft) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
     else onOpenChange(next);
   }
 
@@ -151,7 +151,7 @@ export function BudgetForm({
 
           <div className="space-y-1.5">
             <Label htmlFor="budget-amount">
-              งบประมาณต่อเดือน <span className="text-feedback-danger-foreground">*</span>
+              งบประมาณต่อเดือน (บาท) <span className="text-feedback-danger-foreground">*</span>
             </Label>
             <Input
               id="budget-amount"

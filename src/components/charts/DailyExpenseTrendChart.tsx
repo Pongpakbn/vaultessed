@@ -110,7 +110,8 @@ export function DailyExpenseTrendChart({
                     name="รายจ่าย"
                     stroke={CHART_ACCENT}
                     strokeWidth={2}
-                    dot={false}
+                    // Early in the month a line of one or two points is invisible: draw the points.
+                    dot={data.filter(point => point.amount > 0).length <= 2 ? { r: 3, strokeWidth: 0, fill: CHART_ACCENT } : false}
                     activeDot={{ r: 4, strokeWidth: 0 }}
                   />
                 </LineChart>

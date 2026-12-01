@@ -1,7 +1,8 @@
 "use client";
 
+import { HistoryIcon } from "@pongpakbn/icons";
 // Payment history of one bill: the expenses recorded by "บันทึกจ่าย"
-// (web, dashboard or LINE), newest first. Loads when opened.
+// (web or dashboard), newest first. Loads when opened.
 
 import { useEffect, useState } from "react";
 
@@ -72,7 +73,7 @@ export function BillHistoryDialog({
         ) : load.state === "error" ? (
           <p role="alert" className="text-sm text-feedback-danger-foreground">{load.message}</p>
         ) : load.payments.length === 0 ? (
-          <EmptyState size="sm" title="ยังไม่มีการบันทึกจ่ายบิลนี้" description="เมื่อบันทึกจ่าย รายการจะแสดงที่นี่" />
+          <EmptyState size="sm" icon={<HistoryIcon className="size-6" aria-hidden="true" />} title="ยังไม่มีการบันทึกจ่ายบิลนี้" description="เมื่อบันทึกจ่าย รายการจะแสดงที่นี่" />
         ) : (
           <ul className="divide-y">
             {load.payments.map((payment) => (

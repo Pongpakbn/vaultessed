@@ -1,5 +1,5 @@
 import { CalendarClockIcon, CardsIcon, FlagIcon, HomeIcon, ListIcon, MoreHorizontalIcon, SettingsIcon, SignalIcon, TagsIcon, UploadIcon, type IconProps } from "@pongpakbn/icons";
-import { TrendingUpIcon } from "@/components/shared/app-icons";
+import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import type { ComponentType } from "react";
 
 /** App name shown in the sidebar and mobile header. */
@@ -29,7 +29,7 @@ export const SECONDARY_NAV_ITEMS: NavItem[] = [
   { href: "/accounts", label: "บัญชีและเงินโอน", icon: CardsIcon, description: "เงินโอนระหว่างบัญชีตัวเอง" },
 ];
 
-export const SETTINGS_NAV_ITEM: NavItem = { href: "/settings", label: "ตั้งค่า", icon: SettingsIcon, description: "ยอดเงินจริง รอบเงินเดือน ธีม" };
+export const SETTINGS_NAV_ITEM: NavItem = { href: "/settings", label: "ตั้งค่า", icon: SettingsIcon, description: "โปรไฟล์ ยอดเงินจริง รอบเงินเดือน และธีม" };
 
 /** Mobile "More" page: everything that is not a bottom tab. */
 export const MORE_ITEMS: NavItem[] = [
@@ -40,7 +40,7 @@ export const MORE_ITEMS: NavItem[] = [
 
 /** Mobile bottom bar: two tabs each side of the add button. */
 export const MOBILE_TABS: NavItem[] = [
-  { href: "/", label: "หน้าหลัก", icon: HomeIcon },
+  { href: "/", label: "ภาพรวม", icon: HomeIcon },
   { href: "/expenses", label: "รายการ", icon: ListIcon },
   { href: "/bills", label: "บิล", icon: CalendarClockIcon },
   { href: "/more", label: "เพิ่มเติม", icon: MoreHorizontalIcon },
@@ -64,6 +64,7 @@ export function isActivePath(pathname: string, href: string): boolean {
 
 /** Tabs inside the "รายการ" section. */
 export const RECORD_LINKS = [
-  { href: "/expenses", label: "รายจ่าย", icon: ListIcon },
-  { href: "/incomes", label: "รายรับ", icon: TrendingUpIcon },
+  // The same arrows as the dashboard's month cards and the quick-entry switch: out ↗, in ↙.
+  { href: "/expenses", label: "รายจ่าย", icon: ArrowUpRightIcon },
+  { href: "/incomes", label: "รายรับ", icon: ArrowDownLeftIcon },
 ];

@@ -128,6 +128,8 @@ export function CashFlowChart({
                     stroke={CHART_ACCENT}
                     strokeWidth={2}
                     fill="url(#cashflow-fill)"
+                    // One or two days in, the area has no width: draw the points so the chart is not blank.
+                    dot={data.length <= 2 ? { r: 3, strokeWidth: 0, fill: CHART_ACCENT } : false}
                     activeDot={{ r: 4, strokeWidth: 0 }}
                   />
                   {/* Tooltip-only series (invisible lines). */}
