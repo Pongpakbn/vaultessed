@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { TransactionDetails } from "./transaction-detail-dialog";
 import { ExpenseTable } from "@/components/expenses/expense-table";
 import { IncomeTable } from "@/components/incomes/income-table";
-import { mockExpenses, mockIncomes } from "@/lib/mock-data";
+import { demoSeed } from "@/lib/mock-data";
+
+const { expenses: mockExpenses, incomes: mockIncomes } = demoSeed();
 import type { Expense, Income } from "@/types/finance";
 
 const actions = { onEdit: () => {}, onAnalyze: () => {}, onDelete: () => {} };
