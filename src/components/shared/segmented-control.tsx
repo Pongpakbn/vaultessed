@@ -15,6 +15,8 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   disabled,
+  fullWidth,
+  scrollable,
   className,
 }: {
   /** Accessible name for the group. */
@@ -23,6 +25,10 @@ export function SegmentedControl<T extends string>({
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
+  /** Stretch the track and split it evenly between the options. */
+  fullWidth?: boolean;
+  /** Scroll sideways instead of overflowing when the options do not fit (narrow screens). */
+  scrollable?: boolean;
   className?: string;
 }) {
   return (
@@ -31,7 +37,11 @@ export function SegmentedControl<T extends string>({
       options={options.map(([optionValue, text, extra]) => ({ value: optionValue, label: text, icon: extra?.icon, count: extra?.count }))}
       value={value}
       onValueChange={onChange}
+      // solid: the subtle variant's selected segment is ~1.2:1 against its track in dark mode.
+      variant="solid"
       disabled={disabled}
+      fullWidth={fullWidth}
+      scrollable={scrollable}
       className={className}
     />
   );

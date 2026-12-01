@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AccountTransfer, Expense, FinancialAccount, Income, TransactionAnalysis } from "@/types/finance";
+import type { AccountDetails, AccountKind, AccountTransfer, Expense, FinancialAccount, Income, TransactionAnalysis } from "@/types/finance";
 import { resolveAuthContext } from "./auth-context";
 import { readAllRows } from "./read-all";
 
@@ -48,7 +48,7 @@ async function rpc(name: string, args: Record<string, unknown>) {
   }
   return data;
 }
-type AccountRow = { id: string; name: string; opening_balance?: number | string | null; opening_balance_date?: string | null };
+type AccountRow = { id: string; name: string; opening_balance?: number | string | null; opening_balance_date?: string | null; kind?: AccountKind; institution?: string | null; number_last4?: string | null; archived_at?: string | null };
 
 /** Postgres "undefined column" / PostgREST "column not found": the database predates a migration. */
 export const isMissingColumn = (error: unknown) => {
@@ -59,13 +59,26 @@ export const isMissingColumn = (error: unknown) => {
 export async function getFinancialAccounts(): Promise<FinancialAccount[]> {
   const { supabase } = await context();
   const read = (columns: string) => readAllRows<AccountRow>((from, to) => supabase.from("financial_accounts").select(columns).order("id", { ascending: true }).range(from, to));
-  // Opening balances arrive with migration 037. Before it runs, keep listing accounts without them.
-  const rows = await read("id,name,opening_balance,opening_balance_date").catch(error => {
-    if (isMissingColumn(error)) return read("id,name");
-    throw error;
-  });
-  return rows.map(r => ({ id: r.id, name: r.name, openingBalance: r.opening_balance == null ? null : Number(r.opening_balance), openingBalanceDate: r.opening_balance_date ?? null }));
+  // Opening balances arrive with 037 and details with 041. Before they run, keep listing accounts without them.
+  const fallback = (next: () => Promise<AccountRow[]>) => (error: unknown) => { if (isMissingColumn(error)) return next(); throw error; };
+  const rows = await read("id,name,opening_balance,opening_balance_date,kind,institution,number_last4,archived_at")
+    .catch(fallback(() => read("id,name,opening_balance,opening_balance_date").catch(fallback(() => read("id,name")))));
+  return rows.map(r => ({
+    id: r.id, name: r.name,
+    openingBalance: r.opening_balance == null ? null : Number(r.opening_balance), openingBalanceDate: r.opening_balance_date ?? null,
+    ...(r.kind ? { kind: r.kind, institution: r.institution ?? null, numberLast4: r.number_last4 ?? null, archivedAt: r.archived_at ?? null } : {}),
+  }));
 }
+
+/** Trimmed, validated account details. Throws a Thai message on bad input. */
+export function cleanAccountDetails(input: AccountDetails): AccountDetails {
+  const name = input.name.trim(), institution = input.institution?.trim() || null, numberLast4 = input.numberLast4?.trim() || null;
+  if (!name || name.length > 60) throw new Error("ชื่อบัญชีต้องยาว 1–60 ตัวอักษร");
+  if (institution && institution.length > 40) throw new Error("ชื่อธนาคารหรือผู้ให้บริการต้องไม่เกิน 40 ตัวอักษร");
+  if (numberLast4 && !/^\d{4}$/.test(numberLast4)) throw new Error("เลขบัญชีใส่เฉพาะ 4 ตัวท้าย เป็นตัวเลข 4 หลัก");
+  return { name, kind: input.kind, institution, numberLast4 };
+}
+const detailColumns = (d: AccountDetails) => ({ kind: d.kind, institution: d.institution, number_last4: d.numberLast4 });
 
 /** Set (or clear, with null) an account's balance as of the end of `date`. Needs migration 037. */
 export async function setAccountOpeningBalance(id: string, balance: number | null, date: string | null): Promise<void> {
@@ -75,11 +88,34 @@ export async function setAccountOpeningBalance(id: string, balance: number | nul
   const { error } = await supabase.from("financial_accounts").update({ opening_balance: balance, opening_balance_date: balance === null ? null : date }).eq("id", id);
   if (error) throw new Error(isMissingColumn(error) ? "ยังตั้งยอดเงินต่อบัญชีไม่ได้ ต้องติดตั้ง migration 037 ก่อน" : "บันทึกยอดเงินของบัญชีไม่สำเร็จ กรุณาลองใหม่");
 }
-export async function createFinancialAccount(name: string): Promise<void> {
-  if (!name.trim() || name.trim().length > 60) throw new Error("ชื่อบัญชีต้องยาว 1–60 ตัวอักษร");
+export async function createFinancialAccount(input: AccountDetails): Promise<void> {
+  const details = cleanAccountDetails(input);
   const { supabase, user } = await context();
-  const { error } = await supabase.from("financial_accounts").insert({ user_id: user.id, name: name.trim() });
-  if (error) throw new Error("เพิ่มบัญชีไม่สำเร็จ ชื่ออาจซ้ำหรือยังไม่ติดตั้ง migration 033");
+  let { error } = await supabase.from("financial_accounts").insert({ user_id: user.id, name: details.name, ...detailColumns(details) });
+  if (isMissingColumn(error)) {
+    // Before 041: only a name can be stored. Refuse rather than silently drop the details the user typed.
+    if (details.institution || details.numberLast4 || details.kind !== "other") throw new Error("ยังเก็บประเภท ธนาคาร และเลขบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน");
+    ({ error } = await supabase.from("financial_accounts").insert({ user_id: user.id, name: details.name }));
+  }
+  if (error) throw new Error(error.code === "23505" ? "มีบัญชีชื่อนี้แล้ว" : "เพิ่มบัญชีไม่สำเร็จ กรุณาลองใหม่");
+}
+export async function updateFinancialAccount(id: string, input: AccountDetails): Promise<void> {
+  const details = cleanAccountDetails(input);
+  const { supabase } = await context();
+  const { error } = await supabase.from("financial_accounts").update({ name: details.name, ...detailColumns(details) }).eq("id", id);
+  if (error) throw new Error(isMissingColumn(error) ? "ยังแก้ไขบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน" : error.code === "23505" ? "มีบัญชีชื่อนี้แล้ว" : "บันทึกบัญชีไม่สำเร็จ กรุณาลองใหม่");
+}
+/** Deletes an unused account, or hides one that has history. Needs migration 041. */
+export async function removeFinancialAccount(id: string): Promise<"deleted" | "archived"> {
+  const { supabase } = await context();
+  const { data, error } = await supabase.rpc("remove_financial_account", { p_id: id });
+  if (error) throw new Error(error.code === "PGRST202" || error.code === "42883" ? "ยังลบบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน" : "ลบบัญชีไม่สำเร็จ กรุณาลองใหม่");
+  return data === "archived" ? "archived" : "deleted";
+}
+export async function restoreFinancialAccount(id: string): Promise<void> {
+  const { supabase } = await context();
+  const { error } = await supabase.from("financial_accounts").update({ archived_at: null }).eq("id", id);
+  if (error) throw new Error("แสดงบัญชีกลับไม่สำเร็จ กรุณาลองใหม่");
 }
 export async function getAccountTransfers(): Promise<AccountTransfer[]> {
   const { supabase } = await context();

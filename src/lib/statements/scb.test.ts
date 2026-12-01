@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseScbStatement, type StatementPage, type StatementText } from "./scb";
+import { findAccountLast4, parseScbStatement, type StatementPage, type StatementText } from "./scb";
 
 const item = (text: string, x: number, y: number, width = 50): StatementText => ({ text, x, y, width });
 const header = [item("SCB Statement September 2026", 10, 800), item("Withdrawal", 260, 750, 60), item("Deposit", 360, 750, 60), item("Balance", 460, 750, 60)];
@@ -99,4 +99,16 @@ describe("SCB statement text tables", () => {
     const result = parseScbStatement([{ number: 1, items: [...header, item("01/09/2026 Opening balance 1,000.00", 10, 700)] }]);
     expect(result.rows).toHaveLength(0);
   });
+});
+
+describe("findAccountLast4", () => {
+  it.each([
+    ["เลขที่บัญชี 123-4-56789-0", "7890"],
+    ["Account No. XXX-X-X5678-9", "6789"],
+    ["Account Number: 1234567890", "7890"],
+    ["เลขที่บัญชี: xxx-x-xx345-6", "3456"],
+  ])("reads %s", (text, last4) => expect(findAccountLast4(`SCB Statement
+${text}
+Balance`)).toBe(last4));
+  it.each(["SCB Statement September 2026", "Account No. XXX-X-XXXX1-X", "Balance 1,234,567.00"])("returns null for %s", text => expect(findAccountLast4(text)).toBeNull());
 });

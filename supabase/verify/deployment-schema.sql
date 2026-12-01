@@ -1,4 +1,4 @@
--- Read-only checks for the final application schema after migrations 001-040.
+-- Read-only checks for the final application schema after migrations 001-041.
 with checks(check_name, passed) as (
   select '01 Application tables (10)', count(*)=10 from information_schema.tables
     where table_schema='public' and table_type='BASE TABLE' and table_name in
@@ -44,6 +44,10 @@ with checks(check_name, passed) as (
     and not exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='line_user_id')
   union all select '18 Utilities category renamed (040)', not exists(select 1 from public.expenses where category='บิล')
     and exists(select 1 from pg_constraint where conrelid='public.category_rules'::regclass and pg_get_constraintdef(oid) like '%สาธารณูปโภค%')
+  union all select '19 Account details and removal (041)', (select count(*) from information_schema.columns where table_schema='public'
+    and table_name='financial_accounts' and column_name in ('kind','institution','number_last4','archived_at'))=4
+    and has_function_privilege('authenticated','public.remove_financial_account(uuid)','EXECUTE')
+    and not has_function_privilege('anon','public.remove_financial_account(uuid)','EXECUTE')
   union all select '16 No anonymous/public RLS policies', not exists(select 1 from pg_policies
     where schemaname='public' and (roles @> array['anon']::name[] or roles @> array['public']::name[]))
 )

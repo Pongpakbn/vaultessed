@@ -29,7 +29,7 @@ export const SECONDARY_NAV_ITEMS: NavItem[] = [
   { href: "/accounts", label: "บัญชีและเงินโอน", icon: CardsIcon, description: "เงินโอนระหว่างบัญชีตัวเอง" },
 ];
 
-export const SETTINGS_NAV_ITEM: NavItem = { href: "/settings", label: "ตั้งค่า", icon: SettingsIcon, description: "โปรไฟล์ ยอดเงินจริง รอบเงินเดือน และธีม" };
+export const SETTINGS_NAV_ITEM: NavItem = { href: "/settings", label: "ตั้งค่า", icon: SettingsIcon, description: "โปรไฟล์ ความปลอดภัย ยอดเงินจริง และรอบเงินเดือน" };
 
 /** Mobile "More" page: everything that is not a bottom tab. */
 export const MORE_ITEMS: NavItem[] = [

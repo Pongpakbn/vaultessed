@@ -1,4 +1,4 @@
-import { DatabaseIcon, InfoIcon, LockIcon, SunIcon, UserIcon, type IconProps } from "@pongpakbn/icons";
+import { DatabaseIcon, InfoIcon, LockIcon, UserIcon, type IconProps } from "@pongpakbn/icons";
 import type { ComponentType } from "react";
 
 export type SettingsSection = {
@@ -28,12 +28,6 @@ export const SETTINGS = {
     description:
       "ข้อมูลสำหรับคำนวณยอดที่ใช้ได้อย่างปลอดภัย (Safe to Spend) — กรอกเอง ไม่มีการเชื่อมต่อบัญชีธนาคาร",
     icon: DatabaseIcon,
-  },
-  appearance: {
-    href: "/settings/appearance",
-    label: "การแสดงผล",
-    description: "ธีมสีของแดชบอร์ด",
-    icon: SunIcon,
   },
   about: {
     href: "/settings/about",

@@ -6,7 +6,6 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 
-import { LogoutButton } from "@/components/auth/LogoutButton";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -67,7 +66,7 @@ function ProfileSettingsForm() {
             : "ยังไม่ได้เข้าสู่ระบบ — ข้อมูลที่แก้ไขจะเป็นการสาธิตเท่านั้น"
         }
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
           {user ? (
             <div className="min-w-0">
               <p className="truncate text-sm font-medium">
@@ -91,7 +90,6 @@ function ProfileSettingsForm() {
               <Link href="/register" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">สมัครสมาชิก</Link>
             </p>
           )}
-          {user ? <LogoutButton /> : null}
         </div>
       </SettingsSection>
 

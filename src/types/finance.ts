@@ -19,7 +19,16 @@ export type FinancialAccount = {
   /** Balance at the end of openingBalanceDate (migration 037). Null when not set or before 037. */
   openingBalance?: number | null;
   openingBalanceDate?: string | null;
+  /** Details from migration 041. Missing before it runs. */
+  kind?: AccountKind;
+  institution?: string | null;
+  /** Last 4 digits of the account or card number; never the full number. */
+  numberLast4?: string | null;
+  /** Set when the account was removed but still has history, so it is hidden instead of deleted. */
+  archivedAt?: string | null;
 };
+export type AccountKind = "bank" | "cash" | "credit_card" | "ewallet" | "other";
+export type AccountDetails = { name: string; kind: AccountKind; institution: string | null; numberLast4: string | null };
 export type SavingsGoal = {
   id: string;
   name: string;

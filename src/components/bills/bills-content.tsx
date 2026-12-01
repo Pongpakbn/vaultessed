@@ -246,7 +246,7 @@ export function BillsContent() {
               illustration={<EmptyBoxIllustration />}
               title="ยังไม่มีบิลประจำ"
               description="เพิ่มบิลที่ต้องจ่ายซ้ำทุกเดือน เช่น ค่าเช่า ค่าไฟ แล้วระบบจะเตือนก่อนถึงกำหนด"
-              action={<Button onClick={openAddForm}>เพิ่มบิลประจำ</Button>}
+              action={<Button variant="outline" onClick={openAddForm}>เพิ่มบิลประจำ</Button>}
             />
           </CardContent>
         </Card>

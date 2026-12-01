@@ -1,44 +1,13 @@
 "use client";
 
-import { MoonIcon, SunIcon } from "@pongpakbn/icons";
-import { IconButton, SidebarFrame, SidebarInset, SidebarInsetHeader } from "@pongpakbn/ui";
-import { usePathname } from "next/navigation";
-import { useCallback, useSyncExternalStore } from "react";
+import { SidebarFrame, SidebarInset, SidebarInsetHeader } from "@pongpakbn/ui";
 
 import { DemoModeProvider } from "@/components/layout/demo-mode";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
+import { BrandMark } from "@/components/layout/brand-mark";
 import { Sidebar } from "@/components/layout/sidebar";
-import { useTheme } from "@/components/providers/theme-provider";
-import { APP_NAME, isActivePath, MORE_ITEMS, MOBILE_TABS, NAV_ITEMS, SECONDARY_NAV_ITEMS, SETTINGS_NAV_ITEM } from "@/lib/navigation";
-
-// media query, hydration-safe (server snapshot = false)
-function useMediaQuery(query: string) {
-  const subscribe = useCallback((onChange: () => void) => {
-    const mql = window.matchMedia(query);
-    mql.addEventListener("change", onChange);
-    return () => mql.removeEventListener("change", onChange);
-  }, [query]);
-  return useSyncExternalStore(subscribe, () => window.matchMedia(query).matches, () => false);
-}
-
-const TITLE_ITEMS = [...NAV_ITEMS, ...SECONDARY_NAV_ITEMS, SETTINGS_NAV_ITEM, ...MORE_ITEMS, ...MOBILE_TABS];
-function titleFor(pathname: string) {
-  return TITLE_ITEMS.find(item => isActivePath(pathname, item.href))?.label ?? APP_NAME;
-}
-
-function ThemeButton() {
-  const { preference, setPreference } = useTheme();
-  const systemDark = useMediaQuery("(prefers-color-scheme: dark)");
-  const dark = preference === "dark" || (preference === "system" && systemDark);
-  return (
-    <IconButton
-      label={dark ? "เปลี่ยนเป็นธีมสว่าง" : "เปลี่ยนเป็นธีมมืด"}
-      icon={dark ? <SunIcon /> : <MoonIcon />}
-      variant="ghost"
-      onClick={() => setPreference(dark ? "light" : "dark")}
-    />
-  );
-}
+import { ThemeButton } from "@/components/layout/theme-button";
+import { APP_NAME } from "@/lib/navigation";
 
 // The collapse choice stays under the same key as before, so a device keeps it across this change.
 const COLLAPSED_KEY = "vaultessed:sidebar-collapsed";
@@ -47,12 +16,12 @@ const COLLAPSED_KEY = "vaultessed:sidebar-collapsed";
  * The app frame, the design system's Inset Content layout (SidebarFrame), the same as riphsa and the Workspace site:
  * the sidebar on the subtle background (a drawer on phones) and the page as a rounded, viewport-high panel beside it
  * from lg up that scrolls itself. The frame owns the sidebar column, the phone drawer and the collapse state
- * (remembered on the device; until chosen it starts collapsed below xl). The panel's header is identical on every
- * page: the section title and the theme button (the menu button is hidden: see the header below). Page-specific actions stay in each
- * page's PageHeader. Bottom navigation on phones.
+ * (remembered on the device; until chosen it starts collapsed below xl). The panel's header holds the theme button
+ * on the right. It shows no page title: each page names itself once, in its own PageHeader. Below lg, where there is
+ * no sidebar, it shows the app name instead. Logout is the icon beside the user in the sidebar footer (and on the
+ * "เพิ่มเติม" page on phones). Bottom navigation on phones.
  */
 export function ShellFrame({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
   return (
     <SidebarFrame
       variant="inset"
@@ -72,7 +41,7 @@ export function ShellFrame({ children }: { children: React.ReactNode }) {
       <SidebarInset>
         {/* No menu button at any size: from lg the sidebar is on screen; below lg the bottom bar and its "เพิ่มเติม" page
             already reach every page, and a drawer with the same links was a third way to the same places. */}
-        <SidebarInsetHeader title={titleFor(pathname)} titleAs="p" className="[&>[data-slot=sidebar-trigger]]:hidden">
+        <SidebarInsetHeader title={<span className="flex items-center gap-2 lg:hidden"><BrandMark size={24} />{APP_NAME}</span>} titleAs="p" className="[&>[data-slot=sidebar-trigger]]:hidden">
           <ThemeButton />
         </SidebarInsetHeader>
         <main id="main-content" tabIndex={-1} className="outline-none">

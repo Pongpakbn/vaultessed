@@ -103,7 +103,7 @@ export function GoalsContent() {
               illustration={view === "active" ? <SavingsIllustration /> : undefined}
               title={view === "archived" ? "ยังไม่มีเป้าหมายที่ปิด" : "ยังไม่มีเป้าหมายออม"}
               description={view === "archived" ? "เป้าหมายที่ปิดแล้ว (ครบหรือเลิกเก็บ) จะแสดงที่นี่ เปิดกลับมาเก็บต่อได้ทุกเมื่อ" : "เช่น เงินสำรองฉุกเฉิน 3 เดือน ค่าเทอม หรือทริปปีหน้า"}
-              action={view === "active" ? <Button onClick={() => { setEditing(null); setFormOpen(true); }}>เพิ่มเป้าหมายแรก</Button> : undefined}
+              action={view === "active" ? <Button variant="outline" onClick={() => { setEditing(null); setFormOpen(true); }}>เพิ่มเป้าหมายแรก</Button> : undefined}
             />
           </div>
         ) : (

@@ -6,6 +6,7 @@ import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
+import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Input } from "@/components/ui/input";
 import { DatePicker } from "@/components/shared/date-picker";
 import { CATEGORIES, INCOME_TYPES } from "@/lib/constants";
@@ -57,18 +58,15 @@ export function TransactionAnalysisDialog({ row, direction, demo = false, onClos
     if (confirm) confirmation.request({ title: "ยืนยัน" + label, description: formatDate(date) + " · " + formatCurrency(row.amount) + "\n" + label + "จะอัปเดตการคำนวณในรายงาน", successMessage: label + "สำเร็จแล้ว", action });
     else void action().catch(error => setError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"));
   }
-  const accountOptions = accounts.map(a => ({ value: a.id, label: a.name }));
+  // Hidden (archived) accounts stay selectable only where this row already uses them.
+  const accountOptions = accounts.filter(a => !a.archivedAt || a.id === row.analysis?.accountId).map(a => ({ value: a.id, label: a.name }));
   return <><Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}><DialogContent initialFocus={() => heading.current ?? true} className="max-h-[85dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
     <DialogHeader><DialogTitle ref={heading} tabIndex={-1}>จัดการรายการ</DialogTitle><DialogDescription>{formatDate(date)} · {formatCurrency(row.amount)} · เปลี่ยนหมวดหมู่ ระบุเงินโอน หรือเงินคืน</DialogDescription></DialogHeader>
     {demo && <p className="text-sm text-text-secondary">โหมดตัวอย่าง: การจัดหมวดและเชื่อมรายการใช้ได้เมื่อเข้าสู่ระบบและเชื่อมต่อฐานข้อมูล</p>}
     {loading && <p role="status">กำลังโหลดบัญชีและรายการ…</p>}
     {error && <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p>}
     <fieldset disabled={demo || loading || busy} className="space-y-5">
-      {normal && !("status" in row && row.status !== "confirmed") && date <= toBangkokISODate(new Date()) ? <div className="flex flex-wrap gap-2" role="group" aria-label="เลือกสิ่งที่ต้องการจัดการ">
-        <Button type="button" variant={task === "category" ? "default" : "outline"} aria-pressed={task === "category"} onClick={() => setTask("category")}>เปลี่ยนหมวด</Button>
-        <Button type="button" variant={task === "transfer" ? "default" : "outline"} aria-pressed={task === "transfer"} onClick={() => setTask("transfer")}>เงินโอน</Button>
-        <Button type="button" variant={task === "refund" ? "default" : "outline"} aria-pressed={task === "refund"} onClick={() => setTask("refund")}>เงินคืน</Button>
-      </div> : null}
+      {normal && !("status" in row && row.status !== "confirmed") && date <= toBangkokISODate(new Date()) ? <SegmentedControl label="เลือกสิ่งที่ต้องการจัดการ" fullWidth value={task} onChange={setTask} options={[["category", "เปลี่ยนหมวด"], ["transfer", "เงินโอน"], ["refund", "เงินคืน"]] as const} /> : null}
       {task === "category" && <form className="space-y-3" onSubmit={e => { e.preventDefault(); void run("บันทึกหมวดวิเคราะห์", () => saveTransactionAnalysis(direction, row.id, category || null, account || null, touched ? treatment : null), false); }}>
         <div className="block"><label htmlFor="tx-category">หมวดหมู่สำหรับรายงาน</label><FieldSelect id="tx-category" className="mt-1 w-full" value={category} onValueChange={setCategory} emptyLabel="ใช้หมวดเดิม" options={(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(c => ({ value: c, label: c }))} /></div>
         <details open={!!row.analysis?.accountId || (row.analysis?.balanceTreatment != null && row.analysis.balanceTreatment !== "auto")} className="space-y-3 rounded-container-sm border p-3"><summary className="cursor-pointer text-sm font-medium">บัญชีและการเทียบยอดเงินจริง</summary>

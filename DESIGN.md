@@ -32,4 +32,25 @@ production, so a person merges after checking the Vercel preview.
 - **Rules**: no emoji (use icons), no raw hex or palette colors, type through the `text-heading-*`,
   `text-body-*`, `text-label-*`, `text-caption` utilities. `src/styles/design-rules.test.ts` enforces them.
 
+## Hierarchy, contrast and states
+
+- **One primary button per page.** The page's main action (usually the header "add" button) is the
+  primary variant (`<Button>`). Everything else is `outline`: section actions, card actions, and the
+  action in an empty state when the header already has the primary button. Dialogs count as their own
+  page, so a dialog has one primary button too. Sources: GOV.UK ("Avoid using multiple default buttons on a
+  single page"), Atlassian ("Only include one primary button or call to action (CTA) in a page or area"),
+  IBM Carbon ("Each page should have only one primary button").
+- **Contrast in both themes.** Text is at least 4.5:1, and UI components and selected-state indicators at
+  least 3:1 (WCAG 2.2, 1.4.3 and 1.4.11), in light **and** dark. A token pair that only looks right in
+  light mode fails. `src/styles/contrast.test.ts` checks the pairs the app relies on, from the real
+  `mono` tokens, in both themes.
+- **State is never shown by color alone.** A selected segment, tab or filter has to differ by more than
+  a slightly lighter label. A shadow does not count in dark mode, because it is barely visible there.
+  This is why `SegmentedControl` uses the design system's `solid` variant: in dark mode `subtle` puts
+  `#262626` on `#171717` (1.18:1).
+- **Color is the variant, never a hard-coded value.** "Black" means primary, which is white in dark mode.
+  Change emphasis with the variant, not with `bg-*` overrides.
+- **Every data view designs all of its states**: loading, empty, error, and partial (some data loaded,
+  some failed). An empty state names what is missing and links to the task that fills it.
+
 Changes to the look of a shared component belong in the design system repo, not here.

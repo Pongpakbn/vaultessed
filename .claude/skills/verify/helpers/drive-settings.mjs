@@ -1,6 +1,6 @@
 // Settings master-detail and change password, as the verify account.
 // Direct load and in-app switching of every category at 1440 and 375
-// wide, theme switch from /settings/appearance, a real password change
+// wide, theme switch from the sidebar button, a real password change
 // and back (restored with the admin API if any step fails), then
 // logout and login again. Screenshots go to evidence/.
 //   node .claude/skills/verify/helpers/drive-settings.mjs [baseUrl]
@@ -25,9 +25,6 @@ const SECTIONS = [
   ["/settings", "โปรไฟล์และบัญชี"],
   ["/settings/security", "ความปลอดภัย"],
   ["/settings/finance", "ข้อมูลการเงิน"],
-  ["/settings/notifications", "การแจ้งเตือน"],
-  ["/settings/integrations", "การเชื่อมต่อ"],
-  ["/settings/appearance", "การแสดงผล"],
   ["/settings/about", "เกี่ยวกับระบบ"],
 ];
 
@@ -91,18 +88,20 @@ try {
   }
   assert(true, "category switching in-app reaches every panel");
 
-  await page.goto(`${BASE}/settings/appearance`, { waitUntil: "networkidle" });
-  const themeBefore = (await context.cookies()).find((c) => c.name === "theme")?.value ?? "system";
-  const htmlClass = () => page.evaluate(() => document.documentElement.className);
-  await page.click("label:has-text('มืด')");
-  await page.waitForFunction(() => document.documentElement.classList.contains("dark"));
-  await page.screenshot({ path: `${EVIDENCE}/settings-appearance-dark.png`, fullPage: true });
+  // The theme switch is the sidebar button (settings no longer has a theme page). It sets light or dark
+  // explicitly, so a "system" preference comes back as whichever theme was showing.
+  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+  const htmlTheme = () => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+  const themeBefore = await htmlTheme();
+  if (themeBefore !== "dark") await page.click("button[aria-label='เปลี่ยนเป็นธีมมืด']");
+  await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "dark");
+  await page.screenshot({ path: `${EVIDENCE}/settings-dark.png`, fullPage: true });
   await page.reload({ waitUntil: "networkidle" });
-  assert((await htmlClass()).includes("dark"), "dark theme set here survives a reload");
-  await page.click("label:has-text('สว่าง')");
-  await page.waitForFunction(() => document.documentElement.classList.contains("light"));
+  assert((await htmlTheme()) === "dark", "dark theme set from the sidebar survives a reload");
+  await page.click("button[aria-label='เปลี่ยนเป็นธีมสว่าง']");
+  await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "light");
   assert(true, "switching back to light repaints");
-  await page.click(`label:has-text('${{ light: "สว่าง", dark: "มืด", system: "ตามระบบ" }[themeBefore]}')`);
+  if (themeBefore === "dark") await page.click("button[aria-label='เปลี่ยนเป็นธีมมืด']");
 
   await page.goto(`${BASE}/settings/security`, { waitUntil: "networkidle" });
   assert((await page.locator("#current-password").getAttribute("autocomplete")) === "current-password" && (await page.locator("#new-password").getAttribute("autocomplete")) === "new-password", "password fields carry autocomplete hints");
@@ -132,7 +131,8 @@ try {
   passwordAtRisk = false;
 
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
-  await page.click("button:has-text('ออกจากระบบ')");
+  // Logout is the icon button beside the user in the sidebar footer.
+  await page.click("button[aria-label='ออกจากระบบ']");
   await page.waitForURL(`${BASE}/login`, { timeout: 30_000 });
   await login(PASSWORD);
   assert(true, "logout from /settings and login again");

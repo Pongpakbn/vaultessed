@@ -1,13 +1,14 @@
 "use client";
 
-import { LockIcon, UploadIcon } from "@pongpakbn/icons";
-import { SignedAmount, FileDropzone, Stepper } from "@pongpakbn/ui";
+import { CopyIcon, InfoIcon, LockIcon, UploadIcon } from "@pongpakbn/icons";
+import { Checkbox, SignedAmount, FileDropzone, Stepper } from "@pongpakbn/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
+import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -20,6 +21,9 @@ import { findStatementDuplicates, type StatementDuplicates } from "@/lib/data/st
 import { formatCurrency, formatDate, formatSourceLabel } from "@/lib/format";
 import { MAX_STATEMENT_BYTES, readStatementPdf, StatementPasswordError } from "@/lib/statements/read-pdf";
 import type { StatementPreview } from "@/lib/statements/scb";
+import { getFinancialAccounts } from "@/lib/data/transaction-analysis";
+import { accountsMatchingNumber } from "@/lib/account-kinds";
+import type { FinancialAccount } from "@/types/finance";
 
 type ReviewRow = Readonly<ImportableStatementRow> & { selected: boolean; outcome?: "saved" | "duplicate" };
 type Preview = StatementPreview & { fingerprint: string };
@@ -42,11 +46,20 @@ export function StatementImport() {
   const [checkedOwner, setCheckedOwner] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "possible" | "unselected" | "saved">("all");
   const [focusRowKey, setFocusRowKey] = useState("");
+  const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
+  const [accountId, setAccountId] = useState("");
   const controller = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
   const passwordRef = useRef<HTMLInputElement>(null);
   const reviewRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => () => { controller.current?.abort(); }, []);
+  // Accounts are optional here: without them the import still works, untagged.
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    getFinancialAccounts().then(list => { if (active) setAccounts(list.filter(a => !a.archivedAt)); }, () => {});
+    return () => { active = false; };
+  }, [user]);
   const visibleRows = rows.filter(row => filter === "all" || (filter === "possible" ? !row.outcome && !!possibleDuplicates[row.key]?.length : filter === "unselected" ? !row.outcome && !row.selected : !!row.outcome));
   const pagination = usePagination(visibleRows, `${preview?.fingerprint ?? ""}:${filter}:${focusRowKey}`, visibleRows.findIndex(row => row.key === focusRowKey));
   const selected = rows.filter(r => r.selected && !r.outcome);
@@ -98,6 +111,8 @@ export function StatementImport() {
       const result = await readStatementPdf(file, submittedPassword, abort.signal, (n, total) => setProgress(`อ่านหน้า ${n} จาก ${total}`));
       if (abort.signal.aborted) return;
       setPreview(result);
+      const matches = accountsMatchingNumber(accounts, result.accountLast4);
+      setAccountId(matches.length === 1 ? matches[0].id : "");
       setRows(result.rows.map(r => ({ ...r, selected: false, category: "อื่น ๆ" })));
       setProgress(`อ่านแล้ว ${result.pages} หน้า พบ ${result.rows.length} รายการ`);
       if (user) {
@@ -134,7 +149,7 @@ export function StatementImport() {
       }
       await importStatementRows(preview.fingerprint, selected, (key, outcome) => {
         setRows(current => current.map(r => r.key === key ? { ...r, outcome, selected: false } : r));
-      });
+      }, accountId || null);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); }
     finally { busyRef.current = false; setSaving(false); setConfirmed(false); }
   }
@@ -156,12 +171,12 @@ export function StatementImport() {
           { id: "save", label: "บันทึก" },
         ]}
       />
-      <div className="space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
+      <div className="min-w-0 space-y-6">
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><LockIcon className="size-5" aria-hidden="true" /> เปิด Statement</CardTitle></CardHeader>
           <CardContent>
-            <form onSubmit={read} className="max-w-2xl space-y-4">
-              <p className="text-sm text-text-secondary">ไฟล์และรหัสผ่านใช้เปิด PDF ในเบราว์เซอร์เท่านั้น เมื่อกดบันทึก ระบบจะส่งเฉพาะรายการที่เลือกไปยังบัญชีของคุณ</p>
+            <form onSubmit={read} className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="statement-file">ไฟล์ PDF จาก SCB EASY</Label>
                 <FileDropzone id="statement-file" accept=".pdf,application/pdf" file={file} hint="PDF ไม่เกิน 20 MB / 100 หน้า" disabled={reading || saving} onFileChange={picked => {
@@ -173,11 +188,11 @@ export function StatementImport() {
               <div className="space-y-1.5">
                 <Label htmlFor="statement-password">รหัสเปิดไฟล์ PDF</Label>
                 <Input ref={passwordRef} id="statement-password" type={showPassword ? "text" : "password"} autoComplete="off" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} disabled={reading || saving} aria-invalid={passwordError} aria-describedby={passwordError ? "statement-error" : "statement-password-help"} />
-                <p id="statement-password-help" className="text-xs text-text-secondary">เว้นว่างได้ถ้าไฟล์ไม่ติดรหัส ใช้รหัสเปิดเอกสารที่ธนาคารแจ้ง ไม่ใช่ PIN เข้าแอป SCB EASY</p>
-                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={showPassword} onChange={e => setShowPassword(e.target.checked)} disabled={reading || saving} className="size-4 accent-action-primary-default" />แสดงรหัสผ่าน</label>
+                <p id="statement-password-help" className="text-xs text-text-secondary">เว้นว่างได้ถ้าไฟล์ไม่ติดรหัส</p>
+                <Checkbox className="min-h-11" label="แสดงรหัสผ่าน" checked={showPassword} onCheckedChange={value => setShowPassword(value === true)} disabled={reading || saving} />
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" disabled={!file || reading || saving}><UploadIcon className="size-4" aria-hidden="true" />{reading ? "กำลังอ่าน…" : "อ่าน Statement"}</Button>
+                <Button type="submit" variant={preview ? "outline" : "default"} disabled={!file || reading || saving}><UploadIcon className="size-4" aria-hidden="true" />{reading ? "กำลังอ่าน…" : "อ่าน Statement"}</Button>
                 {reading ? <Button type="button" variant="outline" onClick={() => controller.current?.abort()}>ยกเลิกการอ่าน</Button> : null}
               </div>
             </form>
@@ -210,16 +225,21 @@ export function StatementImport() {
             </CardContent></Card> : null}
             {rows.length ? <Card className="gap-0 py-0">
               <div className="border-b p-4">
-                <div className="mb-3 grid gap-1 text-sm"><label htmlFor="statement-filter">แสดงรายการ</label><FieldSelect id="statement-filter" className="w-full" disabled={saving || reading} value={filter} onValueChange={value => { setFilter(value as typeof filter); setFocusRowKey(""); }} options={[{ value: "all", label: `ทั้งหมด (${rows.length})` }, { value: "possible", label: `อาจซ้ำ (${rows.filter(row => !row.outcome && possibleDuplicates[row.key]?.length).length})` }, { value: "unselected", label: `ยังไม่เลือก (${rows.filter(row => !row.outcome && !row.selected).length})` }, { value: "saved", label: `ดำเนินการแล้ว (${saved + duplicates})` }]} /></div>
-                <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-action-primary-default" disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected)} onChange={e => {
-                  const checked = e.target.checked;
+                <SegmentedControl<typeof filter> label="แสดงรายการ" className="mb-3" scrollable disabled={saving || reading} value={filter} onChange={value => { setFilter(value); setFocusRowKey(""); }} options={[
+                  ["all", "ทั้งหมด", { count: rows.length }],
+                  ["possible", "อาจซ้ำ", { count: rows.filter(row => !row.outcome && possibleDuplicates[row.key]?.length).length }],
+                  ["unselected", "ยังไม่เลือก", { count: rows.filter(row => !row.outcome && !row.selected).length }],
+                  ["saved", "ดำเนินการแล้ว", { count: saved + duplicates }],
+                ]} />
+                <Checkbox className="min-h-11" label={<>เลือกทั้งหมดที่แยกเงินเข้า–ออกได้ ({eligible.length})</>} disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected) ? true : eligible.some(r => r.selected) ? "indeterminate" : false} onCheckedChange={value => {
+                  const checked = value === true;
                   setConfirmed(false); setRows(current => current.map(r => !r.outcome && r.direction !== "unknown" ? { ...r, selected: checked } : r));
-                }} />เลือกทั้งหมดที่แยกเงินเข้า–ออกได้ ({eligible.length})</label>
+                }} />
               </div>
               <ul className="divide-y">{pagination.rows.map(row => (
                 <li key={row.key} className="space-y-3 p-4">
                   <div className="flex items-start gap-3">
-                    <label className="flex min-h-11 min-w-11 items-start justify-center pt-1"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายการ ${formatDate(row.date)} ${row.description}`} checked={row.selected} disabled={!canImport || saving || !!row.outcome || row.direction === "unknown"} onChange={e => selectRow(row.key, e.target.checked)} /></label>
+                    <Checkbox className="min-h-11 min-w-11 pt-1" label={<span className="sr-only">{`เลือกรายการ ${formatDate(row.date)} ${row.description}`}</span>} checked={row.selected} disabled={!canImport || saving || !!row.outcome || row.direction === "unknown"} onCheckedChange={value => selectRow(row.key, value === true)} />
                     <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{row.description}</p><p className="text-xs text-text-secondary">{formatDate(row.date)} · หน้า {row.page}</p></div>
                     <p className={`shrink-0 text-sm font-bold tabular-nums ${row.direction === "income" ? "text-feedback-success-foreground" : row.direction === "expense" ? "text-feedback-danger-foreground" : "text-text-secondary"}`}><SignedAmount sign={row.direction === "income" ? "+" : row.direction === "expense" ? "-" : "auto"} amount={row.amount} /></p>
                   </div>
@@ -247,19 +267,54 @@ export function StatementImport() {
               <TablePagination pagination={pagination} />
             </Card> : null}
             <details className="rounded-container-md border bg-surface-card p-4"><summary className="cursor-pointer text-sm font-medium">ดูข้อความต้นฉบับที่อ่านได้ ({preview.pages} หน้า)</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{preview.text}</pre></details>
-            {rows.length ? <Card><CardContent className="space-y-3">
-              {!user && ready ? <p className="text-sm text-text-secondary">อ่านตัวอย่างได้โดยไม่เข้าสู่ระบบ หากต้องการบันทึกให้ <Link href="/login?next=/statements" className="text-text-link underline">เข้าสู่ระบบ</Link> แล้วเลือกไฟล์อีกครั้ง</p> : null}
-              <p role="status" className="text-sm">บันทึกสำเร็จ {saved} รายการ · ข้ามรายการเดิม {duplicates} รายการ · เลือกไว้ {selected.length} รายการ</p>
-              <p className="text-sm tabular-nums">รายรับที่เลือก {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · รายจ่ายที่เลือก {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
-              <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="size-4 accent-action-primary-default" checked={confirmed} disabled={saving || !selected.length} onChange={e => setConfirmed(e.target.checked)} />ตรวจสอบวันที่ จำนวนเงิน และเงินเข้า–ออกเทียบกับ PDF แล้ว</label>
-              <p className="text-xs text-text-secondary">ไฟล์เดิมจะข้ามรายการที่เคยนำเข้าโดยอัตโนมัติ ส่วนรายการจากช่องทางอื่นจะแจ้งเมื่อวันที่ ทิศทางเงิน และยอดตรงกัน การตรวจนี้อาจไม่พบรายการที่ลงวันที่ต่างกัน และไม่รวมรายการที่ยกเลิก หากบันทึกสะดุดสามารถลองรายการที่เหลือต่อได้</p>
-              {user && checkedOwner !== user.id ? <div className="space-y-2"><p className="text-sm text-feedback-warning-foreground">ต้องตรวจรายการซ้ำก่อนบันทึก</p><Button variant="outline" disabled={saving || reading} onClick={() => void checkDuplicates()}>ตรวจรายการซ้ำ</Button></div> : null}
-              {unresolvedDuplicates ? <div className="space-y-2"><p role="status" className="text-sm text-feedback-warning-foreground">มีรายการที่อาจซ้ำในชุดที่เลือก กรุณาเลือกข้ามหรือเก็บทั้งคู่ที่รายการนั้น</p><Button variant="outline" disabled={saving || reading} onClick={() => showUnresolved(possibleDuplicates)}>ไปยังรายการที่ต้องตรวจ</Button></div> : null}
-              <div className="flex flex-wrap gap-2"><Button disabled={!canImport || !user || checkedOwner !== user.id || unresolvedDuplicates || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} onClick={save}>{saving ? "กำลังตรวจและบันทึก…" : `บันทึก ${selected.length} รายการ`}</Button><Link href="/expenses" className={buttonVariants({ variant: "outline" })}>ดูรายจ่าย</Link><Link href="/incomes" className={buttonVariants({ variant: "outline" })}>ดูรายรับ</Link></div>
-            </CardContent></Card> : null}
           </>
         ) : null}
       </div>
+      <aside aria-label="สรุปการนำเข้า" className="space-y-4 lg:sticky lg:top-8">
+        {preview && rows.length ? <>
+              {user && rows.length ? <Card><CardContent className="space-y-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="statement-account">Statement นี้เป็นของบัญชี</Label>
+                  <FieldSelect id="statement-account" className="w-full" disabled={saving || reading} value={accountId} onValueChange={setAccountId} emptyLabel="ไม่ระบุบัญชี" options={accounts.map(a => ({ value: a.id, label: a.numberLast4 ? `${a.name} ••${a.numberLast4}` : a.name }))} />
+                </div>
+                <p className="text-xs text-text-secondary">{statementAccountHint(preview.accountLast4, accounts, accountId)} <Link href="/accounts" className="text-text-link underline">จัดการบัญชี</Link></p>
+              </CardContent></Card> : null}
+              {rows.length ? <Card><CardContent className="space-y-3">
+                {!user && ready ? <p className="text-sm text-text-secondary">อ่านตัวอย่างได้โดยไม่เข้าสู่ระบบ หากต้องการบันทึกให้ <Link href="/login?next=/statements" className="text-text-link underline">เข้าสู่ระบบ</Link> แล้วเลือกไฟล์อีกครั้ง</p> : null}
+                <p role="status" className="text-sm">บันทึกสำเร็จ {saved} รายการ · ข้ามรายการเดิม {duplicates} รายการ · เลือกไว้ {selected.length} รายการ</p>
+                <p className="text-sm tabular-nums">รายรับที่เลือก {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · รายจ่ายที่เลือก {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
+                <Checkbox className="min-h-11" label="ตรวจสอบวันที่ จำนวนเงิน และเงินเข้า–ออกเทียบกับ PDF แล้ว" checked={confirmed} disabled={saving || !selected.length} onCheckedChange={value => setConfirmed(value === true)} />
+                <p className="text-xs text-text-secondary">ไฟล์เดิมจะข้ามรายการที่เคยนำเข้าโดยอัตโนมัติ ส่วนรายการจากช่องทางอื่นจะแจ้งเมื่อวันที่ ทิศทางเงิน และยอดตรงกัน การตรวจนี้อาจไม่พบรายการที่ลงวันที่ต่างกัน และไม่รวมรายการที่ยกเลิก หากบันทึกสะดุดสามารถลองรายการที่เหลือต่อได้</p>
+                {user && checkedOwner !== user.id ? <div className="space-y-2"><p className="text-sm text-feedback-warning-foreground">ต้องตรวจรายการซ้ำก่อนบันทึก</p><Button variant="outline" disabled={saving || reading} onClick={() => void checkDuplicates()}>ตรวจรายการซ้ำ</Button></div> : null}
+                {unresolvedDuplicates ? <div className="space-y-2"><p role="status" className="text-sm text-feedback-warning-foreground">มีรายการที่อาจซ้ำในชุดที่เลือก กรุณาเลือกข้ามหรือเก็บทั้งคู่ที่รายการนั้น</p><Button variant="outline" disabled={saving || reading} onClick={() => showUnresolved(possibleDuplicates)}>ไปยังรายการที่ต้องตรวจ</Button></div> : null}
+                <div className="grid gap-2"><Button className="w-full" disabled={!canImport || !user || checkedOwner !== user.id || unresolvedDuplicates || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} onClick={save}>{saving ? "กำลังตรวจและบันทึก…" : `บันทึก ${selected.length} รายการ`}</Button><div className="grid grid-cols-2 gap-2"><Link href="/expenses" className={buttonVariants({ variant: "outline" })}>ดูรายจ่าย</Link><Link href="/incomes" className={buttonVariants({ variant: "outline" })}>ดูรายรับ</Link></div></div>
+              </CardContent></Card> : null}
+        </> : (
+          <Card>
+            <CardHeader><CardTitle>ก่อนเริ่ม</CardTitle></CardHeader>
+            <CardContent>
+              <ul className="space-y-4 text-sm">
+                <li className="flex gap-3"><LockIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>ไฟล์และรหัสผ่านใช้เปิด PDF ในเบราว์เซอร์เท่านั้น ระบบส่งเฉพาะรายการที่คุณเลือกบันทึก</span></li>
+                <li className="flex gap-3"><InfoIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>ใช้ PDF Statement จากแอป SCB EASY รหัสเปิดไฟล์คือรหัสที่ธนาคารแจ้ง ไม่ใช่ PIN เข้าแอป</span></li>
+                <li className="flex gap-3"><CopyIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>นำเข้าไฟล์เดิมซ้ำได้ รายการที่เคยบันทึกจะถูกข้าม และรายการที่อาจซ้ำกับช่องทางอื่นจะแจ้งให้ตรวจก่อน</span></li>
+              </ul>
+              <p className="mt-4 border-t pt-4 text-xs text-text-secondary">ใส่เลข 4 ตัวท้ายให้บัญชีที่ <Link href="/accounts" className="text-text-link underline">หน้าบัญชี</Link> แล้วระบบจะเลือกบัญชีให้เองเมื่ออ่านไฟล์ของบัญชีนั้น</p>
+            </CardContent>
+          </Card>
+        )}
+      </aside>
+      </div>
     </>
   );
+}
+
+/** Explains why an account was (or was not) picked from the number printed in the statement. */
+function statementAccountHint(last4: string | null, accounts: FinancialAccount[], selected: string): string {
+  const matches = accountsMatchingNumber(accounts, last4);
+  const suffix = "รายการที่บันทึกจะระบุบัญชีนี้ให้ และนับในยอดคงเหลือของบัญชี";
+  if (!last4) return `ไม่พบเลขบัญชีในไฟล์ เลือกบัญชีเองได้ ${suffix}`;
+  if (matches.length === 1 && matches[0].id === selected) return `เลือกให้แล้วจากเลขบัญชีลงท้าย ${last4} ในไฟล์ ${suffix}`;
+  if (matches.length > 1) return `มีหลายบัญชีที่ลงท้าย ${last4} กรุณาเลือกเอง ${suffix}`;
+  if (!matches.length) return `ไฟล์นี้เป็นบัญชีลงท้าย ${last4} แต่ยังไม่มีบัญชีที่ใส่เลขนี้ไว้ ใส่เลข 4 ตัวท้ายที่หน้าบัญชี แล้วครั้งต่อไปจะเลือกให้อัตโนมัติ`;
+  return suffix;
 }

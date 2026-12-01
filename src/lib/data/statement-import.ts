@@ -21,6 +21,8 @@ export async function importStatementRows(
   fingerprint: string,
   rows: ImportableStatementRow[],
   onSaved: (key: string, outcome: "saved" | "duplicate") => void,
+  /** Tag each newly saved row with this account (rows skipped as already imported keep their tag). */
+  accountId: string | null = null,
 ): Promise<void> {
   if (!/^[a-f0-9]{64}$/.test(fingerprint) || rows.length === 0 || rows.length > 2000) throw new Error("ข้อมูลนำเข้าไม่ถูกต้อง");
   if (new Set(rows.map(r => r.key)).size !== rows.length) throw new Error("มีรายการซ้ำในชุดนำเข้า");
@@ -61,5 +63,9 @@ export async function importStatementRows(
       throw new Error("บันทึกไม่สำเร็จ กรุณาลองใหม่ รายการที่บันทึกสำเร็จแล้วจะไม่ถูกเพิ่มซ้ำ");
     }
     onSaved(row.key, result.error ? "duplicate" : "saved");
+    if (accountId && !result.error) {
+      const tagged = await ctx.supabase.rpc("save_transaction_analysis", { p_direction: row.direction, p_id: id, p_category: null, p_account_id: accountId, p_balance_treatment: null });
+      if (tagged.error) throw new Error("บันทึกรายการแล้ว แต่ระบุบัญชีไม่สำเร็จ รายการที่เหลือยังไม่ถูกบันทึก ระบุบัญชีเองได้ที่ปุ่มจัดหมวด/เชื่อมของรายการ แล้วลองบันทึกต่อ");
+    }
   }
 }
