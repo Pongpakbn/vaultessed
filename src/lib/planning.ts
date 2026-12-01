@@ -1,6 +1,6 @@
-import { addDaysISO, billDueDatesISO, getBudgetStatus, nextDueDateISO, toBangkokISODate, unpaidBillStartISO } from "@/lib/finance-calc";
+import { addDaysISO, billDueDatesISO, nextDueDateISO, toBangkokISODate, unpaidBillStartISO } from "@/lib/finance-calc";
 import { unpaidInstallments, type InstallmentState, type UnpaidInstallment } from "@/lib/installments";
-import type { BudgetSummary, RecurringBill } from "@/types/finance";
+import type { RecurringBill } from "@/types/finance";
 
 export type PlannedPayment = { id: string; name: string; dueDate: string; amount: number };
 export const paymentTotal = (rows: PlannedPayment[]) => rows.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
@@ -24,9 +24,4 @@ export function planPaymentsFromTerms(bills: RecurringBill[], unpaidTerms: Unpai
   return { today, through, bills: billRows, installments: terms,
     overdue: all.filter(row => row.dueDate < today),
     soon: all.filter(row => row.dueDate >= today && row.dueDate <= through) };
-}
-
-export function budgetsAtRisk(summaries: BudgetSummary[]) {
-  return summaries.filter(row => getBudgetStatus(row.percentageUsed) !== "ok")
-    .sort((a, b) => b.percentageUsed - a.percentageUsed || a.category.localeCompare(b.category, "th"));
 }

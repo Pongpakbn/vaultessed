@@ -1,18 +1,14 @@
-// Shared income domain core — the SINGLE source of truth for the
-// income write path. Consumed by BOTH:
-//   • the web app  (incomes.ts — signed-in user's browser client,
-//     RLS re-checks ownership via auth.uid())
-//   • the Discord bot (discord-bot/src/services/income-service.ts —
-//     server-side service-role client, user_id resolved exclusively
-//     from the profiles.discord_user_id account link)
+// Income domain core — the SINGLE source of truth for the income
+// write path, consumed by incomes.ts (signed-in user's browser client,
+// RLS re-checks ownership via auth.uid()).
 //
-// Portability rules for this module (the bot compiles it directly):
+// Rules for this module:
 //   • NO Next.js imports, NO "@/..." aliases — relative imports only
 //   • NO client construction — every function takes an injected
 //     SupabaseClient; ownership is never caller-supplied
 //
-// `source` is the recording channel — the CALLER sets it ("web" or
-// "discord_text"); it is never taken from a form or command option.
+// `source` is the recording channel — the CALLER sets it ("web");
+// it is never taken from a form.
 //
 // The database speaks snake_case; the app keeps the camelCase domain
 // types from ../../types/finance. Row mapping happens here, once.
@@ -159,10 +155,8 @@ export function toIncomesError(error: unknown): IncomesError {
  *
  * This is the ONLY single-income insert in the codebase. The web passes the
  * signed-in user's client (user_id must equal auth.uid() — enforced
- * again by RLS); the bot passes its service-role client after
- * resolving the user from the Discord account link. Callers must
- * derive `userId` from a trusted identity, never from user input,
- * and must set `source` themselves.
+ * again by RLS). Callers must derive `userId` from a trusted identity,
+ * never from user input, and must set `source` themselves.
  */
 export async function insertIncomeRow(
   supabase: SupabaseClient,

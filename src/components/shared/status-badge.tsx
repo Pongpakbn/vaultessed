@@ -13,36 +13,6 @@ const TONE_CLASS: Record<StatusTone, { badge: string; mark: string }> = {
   neutral: { badge: "bg-background-subtle text-text-secondary", mark: "bg-current" },
 };
 
-/** A count in a tone, e.g. the pending number beside a nav label. The
- *  label next to it carries the meaning, so it has no dot. */
-export function CountBadge({
-  tone,
-  count,
-  label,
-  className,
-}: {
-  tone: StatusTone;
-  count: number;
-  /** Spoken instead of the bare number, e.g. "3 รายการรอตรวจสอบ".
-   *  Omit it when the surrounding control already says the count. */
-  label?: string;
-  className?: string;
-}) {
-  return (
-    <span
-      aria-label={label}
-      aria-hidden={label ? undefined : true}
-      className={cn(
-        "inline-flex h-5 min-w-5 items-center justify-center rounded-control-md px-1.5 text-label-sm tabular-nums",
-        TONE_CLASS[tone].badge,
-        className
-      )}
-    >
-      {count > 99 ? "99+" : count}
-    </span>
-  );
-}
-
 /**
  * The one status badge: soft tint, strong text, no outline, and a
  * leading dot (or icon) so the label never relies on color alone.
