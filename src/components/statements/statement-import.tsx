@@ -173,6 +173,25 @@ export function StatementImport() {
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="min-w-0 space-y-6">
+        {preview && file && !reading ? (
+          // After reading, the file card shrinks to one row so the review starts near the top.
+          <Card>
+            <CardContent className="flex flex-row flex-wrap items-center justify-between gap-3">
+              <div className="flex min-w-0 items-center gap-3">
+                <LockIcon className="size-5 shrink-0 text-text-secondary" aria-hidden="true" />
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium">{file.name}</p>
+                  <p className="text-xs text-text-secondary">อ่านแล้ว {preview.pages} หน้า · พบ {rows.length} รายการ</p>
+                </div>
+              </div>
+              <Button type="button" variant="outline" disabled={saving} onClick={() => {
+                setFile(null); setPassword(""); setShowPassword(false); setPasswordError(false);
+                setPreview(null); setRows([]); setError(""); setProgress(""); setConfirmed(false);
+                setPossibleDuplicates({}); setKeptDuplicates({}); setCheckedOwner(null);
+              }}>อ่านไฟล์อื่น</Button>
+            </CardContent>
+          </Card>
+        ) : (
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><LockIcon className="size-5" aria-hidden="true" /> เปิด Statement</CardTitle></CardHeader>
           <CardContent>
@@ -198,7 +217,9 @@ export function StatementImport() {
             </form>
           </CardContent>
         </Card>
-        <p role="status" className="text-sm text-text-secondary">{progress}</p>
+        )}
+        {/* Stays in the DOM so the result is announced; visually the compact file card shows it once read. */}
+        <p role="status" className={preview && !reading ? "sr-only" : "text-sm text-text-secondary"}>{progress}</p>
         {error ? <p id="statement-error" role="alert" className="rounded-container-sm bg-feedback-danger-background p-4 text-sm text-feedback-danger-foreground">{error}</p> : null}
         {preview ? (
           <>
@@ -270,7 +291,7 @@ export function StatementImport() {
           </>
         ) : null}
       </div>
-      <aside aria-label="สรุปการนำเข้า" className="space-y-4 lg:sticky lg:top-8">
+      <aside aria-label="สรุปการนำเข้า" className="space-y-4 lg:sticky lg:top-[calc(var(--wds-sidebar-inset-header-height)+1.5rem)]">
         {preview && rows.length ? <>
               {user && rows.length ? <Card><CardContent className="space-y-3">
                 <div className="grid gap-1.5">
