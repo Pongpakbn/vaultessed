@@ -1,13 +1,12 @@
 ---
 name: verify
-description: Drive the finance-dashboard web app (Next.js, localhost:4000) like a user and prove it works — login, dashboard data, expense creation, charts, LINE webhook. Use when asked to verify, smoke-test, or prove a change works in the real app.
+description: Drive the finance-dashboard web app (Next.js, localhost:4000) like a user and prove it works — login, dashboard data, expense creation, charts. Use when asked to verify, smoke-test, or prove a change works in the real app.
 ---
 
 # Verify the finance dashboard
 
 The app: Next.js 16 + Supabase, Thai-language personal finance UI.
-Surface: the web UI at `http://localhost:4000` (dev) — plus the LINE
-webhook route, which is curl-able with a signature.
+Surface: the web UI at `http://localhost:4000` (dev).
 
 ## Launch
 
@@ -100,8 +99,9 @@ never deletes `evidence/`.
   notification saves) at 1440/375 in light and dark, plus CSP.
   Run: `node .claude/skills/verify/helpers/drive-toasts.mjs [baseUrl]`
 
-Action results (saved, deleted, server errors) are Sonner toasts, not
-banners in the page: wait for `li[data-sonner-toast]:has-text('…')`.
+Action results (saved, deleted, server errors) are toasts from
+`@pongpakbn/ui`, not banners in the page: wait for
+`li[data-tone]:has-text('…')` (`data-tone` is success/info/danger).
 Field errors under inputs and load failures stay inline. Set
 `VERIFY_EVIDENCE_DIR` outside the repo when the dev server runs from
 a worktree, or the screenshots trigger rebuilds.

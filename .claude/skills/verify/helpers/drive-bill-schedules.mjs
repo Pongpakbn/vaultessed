@@ -44,7 +44,7 @@ try {
   await cleanup();
   await db.from("recurring_bills").insert({
     user_id: USER_ID, name: `${TAG} overdue`, amount: 250, frequency: "monthly",
-    due_day: Number(overdueDue.slice(8, 10)), category: "บิล", is_active: true,
+    due_day: Number(overdueDue.slice(8, 10)), category: "สาธารณูปโภค", is_active: true,
     created_at: `${daysAgo(20)}T00:00:00Z`,
   });
 
@@ -86,7 +86,7 @@ try {
 
   await row(`${TAG} overdue`).locator("button:has-text('บันทึกจ่าย')").click();
   await page.click("button:has-text('บันทึกว่าจ่ายแล้ว')");
-  await page.waitForSelector(`li[data-sonner-toast]:has-text('บันทึกจ่าย "${TAG} overdue" แล้ว')`, { timeout: 15_000 });
+  await page.waitForSelector(`li[data-tone]:has-text('บันทึกจ่าย "${TAG} overdue" แล้ว')`, { timeout: 15_000 });
   assert(!(await row(`${TAG} overdue`).innerText()).includes("เลยกำหนด"), "paying the overdue occurrence clears the overdue label");
 
   await row(`${TAG} overdue`).locator("button[aria-label^='ตัวเลือกของบิล']").click();

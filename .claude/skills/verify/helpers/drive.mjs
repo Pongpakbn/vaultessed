@@ -7,9 +7,10 @@ import { accessSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { fileURLToPath } from "node:url";
 
 const BASE = process.env.VERIFY_BASE_URL ?? "http://localhost:4000";
-const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const EDGE_PORT = 9333;
 const EMAIL = "verify.bot@e2etest.local";
 const USERNAME = "verify.bot";
@@ -114,7 +115,7 @@ try {
   await page.click("div[role=dialog] button[type=submit]");
 
   // 5. The write landed: success message + the row is visible.
-  await page.waitForSelector("li[data-sonner-toast]:has-text('เพิ่มรายจ่ายเรียบร้อย')", { timeout: 10_000 });
+  await page.waitForSelector("li[data-tone]:has-text('เพิ่มรายจ่ายเรียบร้อย')", { timeout: 10_000 });
   ok("expense form: success message shown");
   await page.waitForSelector("text=verify drive", { timeout: 10_000 });
   ok("expense table: new row visible");

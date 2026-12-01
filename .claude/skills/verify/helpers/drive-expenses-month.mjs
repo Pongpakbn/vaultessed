@@ -8,10 +8,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { createClient } from "@supabase/supabase-js";
+import { fileURLToPath } from "node:url";
 
 process.loadEnvFile(".env.local");
 const BASE = "http://localhost:4000";
-const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const EDGE_PORT = 9334;
 const USERNAME = "verify.bot";
 const PASSWORD = "VerifyBot1234!";

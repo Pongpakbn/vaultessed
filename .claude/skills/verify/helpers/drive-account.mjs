@@ -1,4 +1,4 @@
-// Account flows on a throwaway user: unlink LINE, set a new password on
+// Account flows on a throwaway user: set a new password on
 // /reset-password, delete the account from /settings/security. Creates
 // the user with the service key; the delete step is the cleanup, with a
 // fallback admin delete if any step fails. Sends no email.
@@ -9,11 +9,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
 import { createClient } from "@supabase/supabase-js";
+import { fileURLToPath } from "node:url";
 
 process.loadEnvFile(".env.local");
 const BASE = process.argv[2] ?? "http://localhost:4000";
 const PORT = 9338;
-const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const anon = () => createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
@@ -32,7 +33,6 @@ try {
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { username } });
   if (error) throw new Error(`createUser: ${error.message}`);
   userId = data.user.id;
-  await admin.from("profiles").update({ line_user_id: `Udrive${randomUUID().replace(/-/g, "")}` }).eq("id", userId);
   await admin.from("expenses").insert({ user_id: userId, amount: 1, expense_date: "2026-10-01", category: "อาหาร", source: "web", status: "confirmed" });
 
   for (let i = 0; i < 40; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
@@ -48,14 +48,6 @@ try {
   await page.fill("#login-password", password);
   await page.click("button[type=submit]");
   await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
-
-  await page.goto(`${BASE}/settings/integrations`, { waitUntil: "networkidle" });
-  await page.click("text=ยกเลิกการเชื่อมต่อ LINE");
-  await page.waitForSelector("li[data-sonner-toast]:has-text('ยกเลิกการเชื่อมต่อ LINE แล้ว')", { timeout: 15_000 });
-  const { data: afterUnlink } = await admin.from("profiles").select("line_user_id").eq("id", userId).single();
-  assert(afterUnlink.line_user_id === null, "LINE unlink clears line_user_id in the database");
-  assert((await page.locator("text=รับรหัสเชื่อมต่อ LINE").count()) === 1, "card switches back to the pairing button");
-  await page.screenshot({ path: `${EVIDENCE}/account-line-unlinked.png` });
 
   await page.goto(`${BASE}/reset-password`, { waitUntil: "networkidle" });
   await page.fill("#reset-password", newPassword);

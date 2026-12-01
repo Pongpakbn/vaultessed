@@ -43,7 +43,7 @@ try {
   await page.screenshot({ path: `${EVIDENCE}/income-day-form.png` });
   if (SAVE) {
     await page.click("form button[type=submit]");
-    await page.waitForSelector("li[data-sonner-toast]:has-text('บันทึกข้อมูลการเงินเรียบร้อย')", { timeout: 15_000 });
+    await page.waitForSelector("li[data-tone]:has-text('บันทึกข้อมูลการเงินเรียบร้อย')", { timeout: 15_000 });
     const { data: saved } = await db.from("financial_settings").select("income_day, next_income_date, next_income_amount").eq("user_id", USER_ID).single();
     assert(saved.income_day === 5 && saved.next_income_date === null && Number(saved.next_income_amount) === 20000, `stored income_day 5, no fixed date (${JSON.stringify(saved)})`);
     await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
