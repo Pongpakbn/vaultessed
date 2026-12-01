@@ -1,10 +1,9 @@
--- Read-only checks for the final application schema after migrations 001-033.
+-- Read-only checks for the final application schema after migrations 001-040.
 with checks(check_name, passed) as (
-  select '01 Application tables (15)', count(*)=15 from information_schema.tables
+  select '01 Application tables (10)', count(*)=10 from information_schema.tables
     where table_schema='public' and table_type='BASE TABLE' and table_name in
     ('expenses','profiles','incomes','recurring_bills','budgets','financial_settings',
-     'notification_settings','notification_logs','webhook_event_log','line_link_codes',
-     'line_link_attempts','bill_payments','financial_accounts','account_transfers','transaction_annotations')
+     'bill_payments','financial_accounts','account_transfers','transaction_annotations')
   union all select '02 All public tables have RLS', coalesce(bool_and(c.relrowsecurity),false)
     from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='public' and c.relkind in ('r','p')
   union all select '03 Statement provenance columns', count(*)=2 from information_schema.columns
@@ -33,14 +32,18 @@ with checks(check_name, passed) as (
     and not has_table_privilege('authenticated','public.transaction_annotations','UPDATE')
     and not has_table_privilege('authenticated','public.account_transfers','INSERT')
     and not has_table_privilege('authenticated','public.account_transfers','UPDATE')
-  union all select '12 Username identity protection', not has_column_privilege('authenticated','public.profiles','line_user_id','UPDATE')
-    and not has_column_privilege('authenticated','public.profiles','discord_user_id','UPDATE')
+  union all select '12 Username identity protection', not has_column_privilege('authenticated','public.profiles','discord_user_id','UPDATE')
     and has_column_privilege('authenticated','public.profiles','display_name','UPDATE')
   union all select '13 Signup profile trigger enabled', exists(select 1 from pg_trigger where tgrelid='auth.users'::regclass and tgname='on_auth_user_created' and tgenabled='O')
   union all select '14 Obsolete CSV import removed', to_regclass('public.import_batches') is null
     and to_regprocedure('public.import_expenses(text,jsonb)') is null and to_regprocedure('public.import_transactions(text,jsonb,jsonb)') is null
   union all select '15 Balance checkpoint and savings ready', count(*)=3 from information_schema.columns
     where table_schema='public' and table_name='financial_settings' and column_name in ('balance_as_of','planned_savings','income_day')
+  union all select '17 LINE integration removed (039)', to_regclass('public.line_link_codes') is null
+    and to_regclass('public.notification_settings') is null and to_regclass('public.webhook_event_log') is null
+    and not exists(select 1 from information_schema.columns where table_schema='public' and table_name='profiles' and column_name='line_user_id')
+  union all select '18 Utilities category renamed (040)', not exists(select 1 from public.expenses where category='บิล')
+    and exists(select 1 from pg_constraint where conrelid='public.category_rules'::regclass and pg_get_constraintdef(oid) like '%สาธารณูปโภค%')
   union all select '16 No anonymous/public RLS policies', not exists(select 1 from pg_policies
     where schemaname='public' and (roles @> array['anon']::name[] or roles @> array['public']::name[]))
 )

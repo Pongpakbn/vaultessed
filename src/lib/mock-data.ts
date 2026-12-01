@@ -80,7 +80,7 @@ const baseExpenses: Expense[] = [
     amount: 1_240,
     merchantName: "การไฟฟ้านครหลวง (MEA)",
     expenseDate: "2026-09-08",
-    category: "บิล",
+    category: "สาธารณูปโภค",
     paymentMethod: "โอนเงิน",
     source: "web",
     status: "pending",
@@ -233,7 +233,7 @@ export const mockRecurringBills: RecurringBill[] = [
     frequency: "monthly",
     dueDay: 10,
     dueMonth: null,
-    category: "บิล",
+    category: "สาธารณูปโภค",
     isActive: true,
   },
   {
@@ -244,7 +244,7 @@ export const mockRecurringBills: RecurringBill[] = [
     frequency: "monthly",
     dueDay: 15,
     dueMonth: null,
-    category: "บิล",
+    category: "สาธารณูปโภค",
     isActive: true,
   },
   {
@@ -266,7 +266,7 @@ export const mockRecurringBills: RecurringBill[] = [
     frequency: "monthly",
     dueDay: 12,
     dueMonth: null,
-    category: "บิล",
+    category: "สาธารณูปโภค",
     isActive: false,
   },
 ];

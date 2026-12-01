@@ -8,8 +8,8 @@ describe("categoryChange", () => {
     expect(categoryChange({ category: "อาหาร", amount: 1200, previous: 1000 })).toEqual({ text: "+฿200.00 จากเดือนก่อน", tone: "up" });
     expect(categoryChange({ category: "อาหาร", amount: 800, previous: 1000 })).toEqual({ text: "−฿200.00 จากเดือนก่อน", tone: "down" });
     expect(categoryChange({ category: "ช้อปปิ้ง", amount: 500, previous: 0 })).toEqual({ text: "ใหม่เดือนนี้", tone: "same" });
-    expect(categoryChange({ category: "บิล", amount: 419, previous: 419 })).toEqual({ text: "เท่าเดือนก่อน", tone: "same" });
-    expect(categoryChange({ category: "บิล", amount: 419 })).toBeNull();
+    expect(categoryChange({ category: "สาธารณูปโภค", amount: 419, previous: 419 })).toEqual({ text: "เท่าเดือนก่อน", tone: "same" });
+    expect(categoryChange({ category: "สาธารณูปโภค", amount: 419 })).toBeNull();
   });
 });
 

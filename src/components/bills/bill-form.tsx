@@ -72,7 +72,7 @@ export function BillForm({
   const [frequency, setFrequency] = useState<BillFrequency>(bill?.frequency ?? "monthly");
   const [dueDay, setDueDay] = useState(bill ? String(bill.dueDay) : "1");
   const [dueMonth, setDueMonth] = useState(String(bill?.dueMonth ?? 1));
-  const [category, setCategory] = useState(bill?.category ?? "บิล");
+  const [category, setCategory] = useState(bill?.category ?? "สาธารณูปโภค");
   const [isActive, setIsActive] = useState(bill?.isActive ?? true);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
