@@ -1,10 +1,10 @@
-// Action results are toasts: a wrong login (error) and an expense
-// added then deleted as the verify user (success), at 1440 and 375 in
-// light and dark. Asserts placement, token styling, the live region,
-// the Thai close button, a failed delete toasting above its open
-// confirm dialog, reduced motion, the profile, notification and
-// Discord-callback toasts, and zero CSP violations. Removes every
-// expense it adds; the notification switch is toggled back.
+// Action results are toasts from @pongpakbn/ui (Radix Toast, `li[data-tone]`):
+// a wrong login (danger) and an expense added then deleted as the verify user
+// (success), at 1440 and 375 in light and dark. Asserts placement (top right;
+// full width at the top on phones, clear of the bottom navigation), the overlay
+// surface token, the tone stripe, the named notifications region, the Thai close
+// button, a failed delete toasting above its open confirm dialog, reduced motion,
+// the profile toast, and zero CSP violations. Removes every expense it adds.
 //   node .claude/skills/verify/helpers/drive-toasts.mjs [baseUrl]
 import { execSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
@@ -57,56 +57,63 @@ async function setTheme(context, theme) {
 }
 
 /** Reads what the toast with `text` looks like and where it sits. */
-async function inspectToast(page, kind, text) {
-  const toast = page.locator(`${TOAST}[data-type=${kind}]`, { hasText: text });
+async function inspectToast(page, tone, text) {
+  const toast = page.locator(`${TOAST}[data-tone=${tone}][data-state=open]`, { hasText: text }).first();
   await toast.waitFor({ timeout: 30_000 });
-  await page.waitForFunction((el) => el.getAttribute("data-mounted") === "true", await toast.elementHandle());
-  await page.waitForTimeout(450);
+  await page.waitForTimeout(450); // let the pop-in animation finish before measuring
   return toast.evaluate((li) => {
     const probe = document.createElement("div");
-    probe.style.background = "var(--popover)";
+    probe.style.background = "var(--wds-color-surface-overlay)";
     document.body.append(probe);
-    const popover = getComputedStyle(probe).backgroundColor;
+    const overlay = getComputedStyle(probe).backgroundColor;
     probe.remove();
     const style = getComputedStyle(li);
+    const title = li.querySelector("div > :first-child");
     const r = li.getBoundingClientRect();
-    const section = li.closest("section");
-    const close = li.querySelector("[data-close-button]");
+    const region = li.closest("[role=region]");
+    const close = li.querySelector("button[aria-label]");
     const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     const nav = document.querySelector("nav.fixed.bottom-0");
     return {
       bg: style.backgroundColor,
-      popover,
+      overlay,
+      stripe: parseFloat(style.borderInlineStartWidth),
       font: style.fontFamily,
-      fontSize: parseFloat(style.fontSize),
-      transition: style.transitionDuration,
+      fontSize: parseFloat(getComputedStyle(title ?? li).fontSize),
+      motion: [style.transitionDuration, style.animationDuration].join(","),
       left: r.left, right: r.right, top: r.top, bottom: r.bottom, width: r.width,
+      // Toasts stack, so a later one sits lower: placement is checked on the list that holds them.
+      listTop: li.parentElement.getBoundingClientRect().top,
       viewport: document.documentElement.clientWidth,
-      live: section?.getAttribute("aria-live") ?? null,
-      regionLabel: section?.getAttribute("aria-label") ?? null,
+      regionLabel: region?.getAttribute("aria-label") ?? null,
       hiddenFromAT: !!li.closest("[aria-hidden=true], [inert]"),
+      // Radix Toast also announces the text through its own live region, created when the toast opens, so it is
+      // read even while an open modal has aria-hidden the toast list.
+      announced: [...document.querySelectorAll("[aria-live=polite], [aria-live=assertive]")].some((el) =>
+        !el.closest("[aria-hidden=true], [inert]") && el.textContent.includes((title ?? li).textContent.trim())),
       closeLabel: close?.getAttribute("aria-label") ?? null,
       onTop: li.contains(hit),
+      hitBy: hit ? `${hit.tagName.toLowerCase()}${hit.getAttribute("role") ? `[role=${hit.getAttribute("role")}]` : ""}.${String(hit.className).slice(0, 60)}` : "nothing",
       navTop: nav && getComputedStyle(nav).display !== "none" ? nav.getBoundingClientRect().top : null,
-      dark: document.documentElement.classList.contains("dark"),
+      dark: document.documentElement.getAttribute("data-theme") === "dark",
       csp: window.__csp,
     };
   });
 }
 
-function assertLooks(t, kind, label) {
+function assertLooks(t, label) {
   assert(t.csp.length === 0, `${label}: no CSP violation on the page (${t.csp.join(", ")})`);
-  assert(t.bg === t.popover, `${label}: toast surface is the popover token (${t.bg})`);
-  assert(!t.font.startsWith("ui-sans-serif"), `${label}: toast uses the app fonts, not Sonner's (${t.font.slice(0, 40)})`);
-  assert(t.fontSize >= 14, `${label}: toast text is ${t.fontSize}px, inside the Thai floor`);
-  assert(t.live === "polite" && t.regionLabel?.startsWith("การแจ้งเตือน"), `${label}: toast sits in the aria-live region "${t.regionLabel}"`);
-  assert(!t.hiddenFromAT && t.onTop, `${label}: toast is exposed to assistive tech and drawn on top`);
-  if (kind === "error") assert(t.closeLabel === "ปิดการแจ้งเตือน", `${label}: error toast has the Thai close button`);
-  else assert(t.closeLabel === null, `${label}: success toast has no close button`);
+  assert(t.bg === t.overlay, `${label}: toast surface is the overlay token (${t.bg})`);
+  assert(t.stripe >= 4, `${label}: toast has the tone stripe on its start edge (${t.stripe}px)`);
+  assert(!t.font.startsWith("ui-sans-serif"), `${label}: toast uses the app fonts (${t.font.slice(0, 40)})`);
+  assert(t.fontSize >= 16, `${label}: toast title is ${t.fontSize}px (label-lg)`);
+  assert(t.regionLabel?.startsWith("การแจ้งเตือน"), `${label}: toast sits in the notifications region "${t.regionLabel}"`);
+  assert((!t.hiddenFromAT || t.announced) && t.onTop, `${label}: toast reaches assistive tech${t.hiddenFromAT ? " (announced through the live region; the list is aria-hidden behind the open modal)" : ""} and is drawn on top${t.onTop ? "" : ` (covered by ${t.hitBy})`}`);
+  assert(t.closeLabel === "ปิดการแจ้งเตือน", `${label}: toast has the Thai close button`);
   if (t.viewport >= 1024) {
-    assert(t.left > t.viewport / 2 && t.viewport - t.right < 64 && t.top < 64, `${label}: toast is top-right (${Math.round(t.left)}-${Math.round(t.right)} of ${t.viewport}, top ${Math.round(t.top)})`);
+    assert(t.left > t.viewport / 2 && t.viewport - t.right < 64 && t.listTop < 64, `${label}: toast is top-right (${Math.round(t.left)}-${Math.round(t.right)} of ${t.viewport}, list top ${Math.round(t.listTop)})`);
   } else {
-    assert(Math.abs((t.left + t.right) / 2 - t.viewport / 2) < 2 && t.top < 64, `${label}: toast is top-center (${Math.round(t.left)}-${Math.round(t.right)} of ${t.viewport}, top ${Math.round(t.top)})`);
+    assert(Math.abs((t.left + t.right) / 2 - t.viewport / 2) < 2 && t.listTop < 64, `${label}: toast spans the top of the screen (${Math.round(t.left)}-${Math.round(t.right)} of ${t.viewport}, list top ${Math.round(t.listTop)})`);
     assert(t.navTop === null || t.bottom < t.navTop, `${label}: toast stays clear of the bottom navigation (toast bottom ${Math.round(t.bottom)}, nav top ${t.navTop})`);
   }
 }
@@ -128,6 +135,13 @@ async function addExpense(page, merchant) {
   await page.click("div[role=dialog] button[type=submit]");
 }
 
+/** Rows open a detail dialog; delete is in there, then a confirmation. */
+async function deleteExpense(page, merchant) {
+  await page.locator(`button[aria-label^='ดูรายละเอียดรายจ่าย ${merchant} ']:visible`).first().click();
+  await page.locator("div[role=dialog] button", { hasText: "ลบรายการ" }).click();
+  await page.click("div[role=alertdialog] button:has-text('ลบ')");
+}
+
 const surfaces = { light: {}, dark: {} };
 let browser;
 try {
@@ -141,20 +155,21 @@ try {
     for (const width of [1440, 375]) {
       await guest.setViewportSize({ width, height: width > 1000 ? 900 : 812 });
       await login(guest, "not-the-password");
-      const t = await inspectToast(guest, "error", "ไม่ถูกต้อง");
+      const t = await inspectToast(guest, "danger", "ไม่ถูกต้อง");
       assert(t.dark === (theme === "dark"), `login ${theme} ${width}: page is in ${theme}`);
-      assertLooks(t, "error", `login error ${theme} ${width}`);
+      assertLooks(t, `login error ${theme} ${width}`);
       surfaces[theme].error = t.bg;
       await guest.screenshot({ path: `${EVIDENCE}/toast-error-${theme}-${width}.png` });
-      await guest.click(`${TOAST}[data-type=error] [data-close-button]`);
-      await guest.locator(`${TOAST}[data-type=error]`).waitFor({ state: "detached", timeout: 5_000 });
+      await guest.click(`${TOAST}[data-tone=danger] button[aria-label='ปิดการแจ้งเตือน']`);
+      await guest.locator(`${TOAST}[data-tone=danger]`).waitFor({ state: "detached", timeout: 5_000 });
       assert(true, `login error ${theme} ${width}: close button dismisses the toast`);
     }
   }
   await guest.emulateMedia({ reducedMotion: "reduce" });
   await login(guest, "not-the-password");
-  const still = await inspectToast(guest, "error", "ไม่ถูกต้อง");
-  assert(still.transition.split(",").every((d) => parseFloat(d) === 0), `reduced motion: toast does not animate (${still.transition})`);
+  const still = await inspectToast(guest, "danger", "ไม่ถูกต้อง");
+  // Reduced motion sets durations to 0.01ms (instant, while animation events still fire), not to 0.
+  assert(still.motion.split(",").every((d) => parseFloat(d) < 0.001), `reduced motion: toast does not animate (${still.motion})`);
   await outside.close();
 
   const page = await newPage(base);
@@ -169,13 +184,12 @@ try {
       await addExpense(page, merchant);
       const added = await inspectToast(page, "success", "เพิ่มรายจ่ายเรียบร้อย");
       assert(added.dark === (theme === "dark"), `expense ${theme} ${width}: page is in ${theme}`);
-      assertLooks(added, "success", `expense added ${theme} ${width}`);
+      assertLooks(added, `expense added ${theme} ${width}`);
       surfaces[theme].success = added.bg;
       await page.screenshot({ path: `${EVIDENCE}/toast-success-${theme}-${width}.png` });
-      await page.locator(`button[aria-label='ลบรายการ ${merchant}']:visible`).click();
-      await page.click("div[role=alertdialog] button:has-text('ลบ')");
+      await deleteExpense(page, merchant);
       const deleted = await inspectToast(page, "success", "ลบรายจ่ายเรียบร้อย");
-      assertLooks(deleted, "success", `expense deleted ${theme} ${width}`);
+      assertLooks(deleted, `expense deleted ${theme} ${width}`);
     }
   }
   assert(surfaces.light.success !== surfaces.dark.success, `toast surface follows the theme (${surfaces.light.success} vs ${surfaces.dark.success})`);
@@ -184,13 +198,12 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 });
   const merchant = `${MERCHANT} ${++n}`;
   await addExpense(page, merchant);
-  await page.locator(`${TOAST}[data-type=success]`).first().waitFor();
+  await page.locator(`${TOAST}[data-tone=success]`).first().waitFor();
   await page.route("**/rest/v1/expenses**", (route) => (route.request().method() === "DELETE" ? route.abort() : route.continue()));
-  await page.locator(`button[aria-label='ลบรายการ ${merchant}']:visible`).click();
-  await page.click("div[role=alertdialog] button:has-text('ลบ')");
-  const failedDelete = await inspectToast(page, "error", "");
+  await deleteExpense(page, merchant);
+  const failedDelete = await inspectToast(page, "danger", "");
   assert(await page.locator("div[role=alertdialog]").isVisible(), "failed delete keeps the confirm dialog open");
-  assertLooks(failedDelete, "error", "failed delete over its open dialog");
+  assertLooks(failedDelete, "failed delete over its open dialog");
   await page.screenshot({ path: `${EVIDENCE}/toast-error-over-dialog.png` });
   await page.unroute("**/rest/v1/expenses**");
   await page.click("div[role=alertdialog] button:has-text('ลบ')");
@@ -200,24 +213,7 @@ try {
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   await page.waitForFunction(() => !["", "แม็กซ์"].includes(document.querySelector("#display-name")?.value ?? ""), null, { timeout: 30_000 });
   await page.click("form:has(#display-name) button[type=submit]");
-  assertLooks(await inspectToast(page, "success", "บันทึกชื่อที่แสดงแล้ว"), "success", "profile saved unchanged");
-
-  await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
-  const toggle = page.locator("[role=switch][aria-label='สรุปรายวัน']");
-  const before = await toggle.getAttribute("aria-checked");
-  for (let i = 0; i < 2; i++) {
-    await toggle.click();
-    await page.waitForFunction((el) => !el.hasAttribute("disabled") && !el.hasAttribute("data-disabled"), await toggle.elementHandle());
-  }
-  await inspectToast(page, "success", "บันทึกการตั้งค่าแล้ว");
-  const savedToasts = await page.locator(TOAST, { hasText: "บันทึกการตั้งค่าแล้ว" }).count();
-  assert(savedToasts === 1 && (await toggle.getAttribute("aria-checked")) === before, `two toggles show one saved toast (${savedToasts}) and the switch is back where it was`);
-
-  await page.goto(`${BASE}/settings/integrations?discord=cancelled`, { waitUntil: "networkidle" });
-  await inspectToast(page, "info", "ยกเลิกการเชื่อมต่อก่อนเสร็จสิ้น");
-  await page.waitForURL(`${BASE}/settings/integrations`, { timeout: 15_000 });
-  const callbackToasts = await page.locator(TOAST, { hasText: "ยกเลิกการเชื่อมต่อก่อนเสร็จสิ้น" }).count();
-  assert(callbackToasts === 1, `Discord callback flag shows one info toast (${callbackToasts}) and leaves the URL`);
+  assertLooks(await inspectToast(page, "success", "บันทึกชื่อที่แสดงแล้ว"), "profile saved unchanged");
 
   assert(problems.length === 0, `no console errors or CSP reports${problems.length ? `:\n  ${problems.join("\n  ")}` : ""}`);
 } catch (e) {

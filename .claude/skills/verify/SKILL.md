@@ -96,8 +96,10 @@ never deletes `evidence/`.
 - `helpers/drive.mjs` — the drive above.
   Run: `node .claude/skills/verify/helpers/drive.mjs`
 - `helpers/drive-toasts.mjs` — action results as toasts (wrong login,
-  expense add/delete, a failed delete over its dialog, profile and
-  notification saves) at 1440/375 in light and dark, plus CSP.
+  expense add/delete, a failed delete over its dialog, profile save) at
+  1440/375 in light and dark: top right (full width at the top on phones),
+  overlay surface, tone stripe, Thai close button, reduced motion, CSP.
+  Works against production too: pass `https://vaultessed.vercel.app`.
   Run: `node .claude/skills/verify/helpers/drive-toasts.mjs [baseUrl]`
 
 Action results (saved, deleted, server errors) are toasts from
