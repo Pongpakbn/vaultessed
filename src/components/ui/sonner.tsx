@@ -9,8 +9,8 @@ import { Toaster as WdsToaster } from "@pongpakbn/ui";
  * through `notify` in src/lib/notify.ts.
  */
 function Toaster() {
-  // The wrapper scopes the position and size overrides in globals.css; the viewport inside is position: fixed.
-  return <div data-slot="app-toaster"><WdsToaster /></div>;
+  // Top right: on phones the bottom of the screen is the navigation bar.
+  return <WdsToaster position="top-end" />;
 }
 
 export { Toaster };
