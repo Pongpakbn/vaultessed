@@ -91,7 +91,7 @@ const baseExpenses: Expense[] = [
     id: "exp-006",
     userId: MOCK_USER_ID,
     amount: 500,
-    merchantName: "Rabbit LINE Pay",
+    merchantName: "บัตร Rabbit เติมเงิน",
     expenseDate: "2026-09-10",
     category: "เดินทาง",
     paymentMethod: "กระเป๋าเงินดิจิทัล",

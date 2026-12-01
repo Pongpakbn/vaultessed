@@ -375,7 +375,7 @@ describe("bill due dates", () => {
 });
 
 describe("budget status thresholds", () => {
-  it("splits at 80% and 100%, the same threshold LINE warns at", () => {
+  it("splits at 80% and 100%, the warning threshold", () => {
     expect(getBudgetStatus(79.99)).toBe("ok");
     expect(getBudgetStatus(80)).toBe("warning");
     expect(getBudgetStatus(100)).toBe("warning");

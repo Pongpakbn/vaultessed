@@ -1,7 +1,6 @@
 // Dashboard data layer — the ONLY module the dashboard page asks for
 // data. The one-shot loader (getDashboardData) delegates the shared
-// month metrics to dashboard-core.loadFinanceSnapshot — the exact same
-// implementation the LINE summary uses — and adds the budget
+// month metrics to dashboard-core.loadFinanceSnapshot and adds the budget
 // summaries computed from the snapshot's own rows (no second expenses
 // fetch). Single-metric helpers were removed: every one of them
 // re-fetched a full table; the page only ever used this loader.
@@ -92,8 +91,7 @@ function normalizeMonthStart(monthStart: string): string {
  * Loads every dashboard metric for the selected month with ONE fetch
  * per table (expenses, incomes, bills, budgets) instead of one per
  * metric. Everything is scoped to the signed-in user by RLS, and the
- * month metrics come from the shared dashboard-core — the same code
- * the LINE monthly summary runs. Budget summaries are computed from
+ * month metrics come from the shared dashboard-core. Budget summaries are computed from
  * the snapshot's own expense rows, so the expenses table is read
  * exactly once per dashboard load.
  */

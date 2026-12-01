@@ -9,7 +9,7 @@ describe("scrubValue", () => {
   it("redacts sensitive keys at any depth, keeps safe fields", () => {
     const scrubbed = scrubValue({
       eventType: "message",
-      lineUserId: "U123",
+      discordUserId: "U123",
       accessToken: "very-secret",
       nested: {
         channel_secret: "hush",
@@ -19,7 +19,7 @@ describe("scrubValue", () => {
     }) as Record<string, unknown>;
 
     expect(scrubbed.eventType).toBe("message");
-    expect(scrubbed.lineUserId).toBe("U123");
+    expect(scrubbed.discordUserId).toBe("U123");
     expect(scrubbed.accessToken).toBe("[redacted]");
     const nested = scrubbed.nested as Record<string, unknown>;
     expect(nested.channel_secret).toBe("[redacted]");
@@ -53,7 +53,7 @@ describe("captureException", () => {
 
     await captureException(
       new Error("boom"),
-      { path: "line_webhook", accessToken: "secret-value" },
+      { path: "account_delete", accessToken: "secret-value" },
       { fetch: fetchSpy as unknown as typeof fetch, dsn: "" }
     );
 

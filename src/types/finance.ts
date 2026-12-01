@@ -35,8 +35,9 @@ export type ExpenseSource =
   | "web"
   | "discord_text"
   | "discord_receipt"
-  | "line_text"
-  | "line_receipt"
+  /** Recorded through the chat bots that have since been removed (kept for history). */
+  | "chat_text"
+  | "chat_receipt"
   | "import_csv"
   | "import_scb";
 

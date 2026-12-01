@@ -1,5 +1,5 @@
 // Unit tests for the shared finance snapshot — the one implementation
-// behind both the dashboard page and the LINE summary. Stubbed
+// behind the dashboard page. Stubbed
 // Supabase client, no network.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -79,14 +79,14 @@ function tables(): TableData {
       {
         id: "e1", user_id: USER_ID, amount: "120.00", merchant_name: "ร้านกาแฟ",
         expense_date: "2026-10-02", category: "อาหาร", payment_method: null,
-        source: "line_text", status: "confirmed", note: null,
+        source: "chat_text", status: "confirmed", note: null,
         ai_confidence: null, created_at: "2026-10-02T10:00:00.000Z",
         updated_at: "2026-10-02T10:00:00.000Z",
       },
       {
         id: "e2", user_id: USER_ID, amount: "500.00", merchant_name: null,
         expense_date: "2026-10-03", category: "บิล", payment_method: null,
-        source: "line_receipt", status: "pending", note: "สร้างจากสลิป รอการยืนยัน",
+        source: "chat_receipt", status: "pending", note: "สร้างจากสลิป รอการยืนยัน",
         ai_confidence: "0.900", created_at: "2026-10-03T10:00:00.000Z",
         updated_at: "2026-10-03T10:00:00.000Z",
       },

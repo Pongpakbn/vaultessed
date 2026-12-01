@@ -5,8 +5,6 @@
 //   • the Discord bot (discord-bot/src/services/expense-service.ts —
 //     server-side service-role client, user_id resolved exclusively
 //     from the profiles.discord_user_id account link)
-//   • the LINE webhook (src/services/line-finance-adapter.ts — same
-//     service-role pattern, resolved from profiles.line_user_id)
 //
 // Portability rules for this module (the bot compiles it directly):
 //   • NO Next.js imports, NO "@/..." aliases — relative imports only
@@ -120,8 +118,8 @@ const VALID_SOURCES: readonly ExpenseSource[] = [
   "web",
   "discord_text",
   "discord_receipt",
-  "line_text",
-  "line_receipt",
+  "chat_text",
+  "chat_receipt",
   "import_csv",
   "import_scb",
 ];

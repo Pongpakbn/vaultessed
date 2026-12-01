@@ -26,7 +26,7 @@ beforeEach(() => {
 
 describe("statement cross-channel duplicate warnings", () => {
   it("warns for equal date/direction/satang across sources without deciding to delete or merge", async () => {
-    mocks.page.mockResolvedValueOnce({ data: [existing, { ...existing, id: "slip-entry", source: "line" }], error: null });
+    mocks.page.mockResolvedValueOnce({ data: [existing, { ...existing, id: "slip-entry", source: "chat_receipt" }], error: null });
     const found = await findStatementDuplicates(fingerprint, [row]);
     expect(found[row.key].map(item => item.id)).toEqual(["web-entry", "slip-entry"]);
     expect(found[row.key][0]).toMatchObject({ description: "กาแฟ", amount: 100, date: row.date });

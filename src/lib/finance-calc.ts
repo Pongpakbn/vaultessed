@@ -365,8 +365,7 @@ export function sortIncomesByDateDesc(incomes: Income[]): Income[] {
 
 export type BudgetStatus = "ok" | "warning" | "over";
 
-/** Usage at which a budget turns "warning" — on the web and in the
- *  LINE budget alert alike. */
+/** Usage at which a budget turns "warning". */
 export const BUDGET_WARNING_PERCENT = 80;
 
 /** Budget health from usage percent: under 80% ok, 80–100% warning, >100% over. */

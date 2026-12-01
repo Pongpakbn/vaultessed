@@ -1,6 +1,6 @@
 // Asia/Bangkok date helpers (UTC+7, no DST) — no timezone library
 // needed. The financial "today" for every intake channel (web,
-// Discord, LINE) is the Bangkok calendar day, regardless of where
+// Discord) is the Bangkok calendar day, regardless of where
 // the process runs.
 //
 // Portability rules (the Discord bot compiles this directly): NO

@@ -1,6 +1,6 @@
 // Row-level security, proven against the real database: user B must not
 // read, change, delete or create rows that belong to user A, and nobody
-// may set their own LINE/Discord identity or username, or look up the
+// may set their own Discord identity or username, or look up the
 // email behind a username. Creates two throwaway users
 // with the service key and deletes them (cascading their rows) after.
 //
@@ -122,7 +122,7 @@ describe.skipIf(!enabled)("RLS isolation (live database)", () => {
     expect(data).toEqual([]);
   });
 
-  it.each(["line_user_id", "discord_user_id"])(
+  it.each(["discord_user_id"])(
     "A cannot set their own %s",
     async (column) => {
       const { error } = await a.client
@@ -160,14 +160,6 @@ describe.skipIf(!enabled)("RLS isolation (live database)", () => {
     const asService = await admin.rpc("login_email_for_username", { p_username: profile?.username });
     expect(asService.data).toMatch(/@e2etest\.local$/);
   });
-
-  it.each(["line_link_codes", "line_link_attempts"])(
-    "signed-in users have no access to %s",
-    async (table) => {
-      const { error } = await a.client.from(table).select("*").limit(1);
-      expect(error?.code).toBe("42501"); // permission denied, not "table missing"
-    }
-  );
 
   it("signed-in users cannot call the service-only bill payment", async () => {
     const { error } = await b.client.rpc("pay_recurring_bill_for_user", {
