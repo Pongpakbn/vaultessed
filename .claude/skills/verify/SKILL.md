@@ -44,7 +44,7 @@ hand-set passwords.
 ## Drive
 
 One command drives the primary user path (login → dashboard renders
-real data → charts present → create an expense → it appears):
+real data → reports charts present → create an expense → it appears):
 
 ```bash
 node .claude/skills/verify/helpers/drive.mjs
@@ -56,13 +56,14 @@ the failing step and leave `evidence/failure-*.png`.
 
 What it asserts (the user path, not internals):
 1. `/login` accepts the verify account and lands on `/`.
-2. The dashboard shows "คงเหลือจากรายการที่บันทึก" with real figures
+2. The dashboard's month cards ("รายรับเดือนนี้" …) hold real amounts
    (seed data), not skeletons.
-3. At least two recharts SVGs rendered (`svg.recharts-surface`).
-4. Creating an expense via the real form (button "เพิ่มรายจ่าย",
-   fields `#expense-amount`, `#expense-merchant`, category via the
-   Select trigger `#expense-category`) shows the success toast and
-   the new row "verify drive" in `/expenses`.
+3. `/reports` (sidebar link "รายงาน") shows "คงเหลือจากรายการที่บันทึก" and at
+   least two recharts SVGs (`svg.recharts-surface`).
+4. Creating an expense via the real form (sidebar link "รายการ", button
+   "เพิ่มรายจ่าย", fields `#expense-amount`, `#expense-merchant`, category
+   via the Select trigger `#expense-category`, which starts empty) shows
+   the success toast and the new row "verify drive" in `/expenses`.
 5. Zero console errors (React DevTools notice excluded).
 
 Mechanics: spawns its own headless Edge (`--headless=new`,

@@ -10,7 +10,7 @@ import { chromium } from "playwright-core";
 
 const PORT = 9344;
 const BASE = process.argv[2] ?? "http://localhost:4000";
-const PAGES = ["/", "/expenses", "/incomes", "/bills", "/budgets", "/settings", "/settings/security", "/settings/finance", "/settings/notifications", "/settings/integrations", "/settings/appearance", "/settings/about"];
+const PAGES = ["/", "/expenses", "/incomes", "/bills", "/budgets", "/reports", "/goals", "/statements", "/accounts", "/balance-review", "/settings", "/settings/security", "/settings/finance", "/settings/notifications", "/settings/integrations", "/settings/appearance", "/settings/about"];
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `vpages-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
 let failed = false;
 const problems = [];
@@ -50,7 +50,11 @@ try {
   await page.click("button[type=submit]");
   await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
   await settled(page);
-  assert(await page.locator(".recharts-surface").count() > 0, "dashboard charts render under the CSP");
+  // Charts live on the reports page (the dashboard has none since its redesign).
+  await page.goto(`${BASE}/reports`, { waitUntil: "networkidle" });
+  await settled(page);
+  await page.waitForSelector(".recharts-surface", { timeout: 30_000 }).catch(() => {});
+  assert(await page.locator(".recharts-surface").count() > 0, "reports charts render under the CSP");
 
   for (const path of PAGES) {
     const start = Date.now();
