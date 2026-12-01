@@ -209,20 +209,6 @@ function toError(error: unknown): FinancialSettingsError {
 // ---------- Public API ----------
 
 /**
- * The signed-in user's settings row, or null when nothing has been
- * set up yet (the UI then shows the setup state — never fake numbers).
- */
-export async function getFinancialSettings(): Promise<FinancialSettings | null> {
-  const { supabase } = await requireAuthContext();
-  const { data, error } = await supabase
-    .from("financial_settings")
-    .select("*")
-    .maybeSingle();
-  if (error) throw toError(error);
-  return data ? mapRow(data as FinancialSettingsRow) : null;
-}
-
-/**
  * Creates or updates the signed-in user's single settings row
  * (upsert scoped to their own user_id — never anyone else's). Saving
  * restates the balance at the supplied checked time (now by default).

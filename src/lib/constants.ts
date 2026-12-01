@@ -13,8 +13,6 @@ export const CATEGORIES = [
   "อื่น ๆ",
 ] as const;
 
-export type Category = (typeof CATEGORIES)[number];
-
 export const PAYMENT_METHODS = [
   "เงินสด",
   "บัตรเดบิต",
@@ -31,8 +29,6 @@ export const INCOME_TYPES = [
   "ดอกเบี้ย/เงินปันผล",
   "อื่น ๆ",
 ] as const;
-
-export type IncomeType = (typeof INCOME_TYPES)[number];
 
 /** ขีดจำกัดยอดเงินต่อรายการ — เดียวกับฝั่งแชท (expense-input-core). */
 export const MAX_TRANSACTION_AMOUNT = 10_000_000;

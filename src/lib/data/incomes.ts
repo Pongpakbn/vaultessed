@@ -2,13 +2,11 @@
 // incomes table. Components talk to these functions, never to
 // Supabase directly. Mirrors @/lib/data/expenses.
 //
-// The write path lives in @/lib/data/incomes-core (shared with the
-// Discord bot — one insert path, no duplicated business logic); this
-// module owns the signed-in user's read/update/delete surface.
+// The write path lives in @/lib/data/incomes-core (one insert path);
+// this module owns the signed-in user's read/update/delete surface.
 //
 // `source` is the recording channel — set here ("web") rather than
-// taken from a form, so a future Discord round can add channels
-// without a UI change.
+// taken from a form.
 //
 // Auth model (mirrors the RLS policies in supabase/migrations/004):
 //   • not configured      → IncomesError "not_configured"

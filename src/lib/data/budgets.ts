@@ -197,32 +197,6 @@ function toBudgetsError(error: unknown): BudgetsError {
 // ---------- Public API ----------
 
 /**
- * One month's budgets for a SPECIFIC user — the server-side scheduled
- * jobs' path. Callers pass the service-role client and a user id
- * resolved from a verified account link (never from a request
- * payload); the browser functions above stay auth/RLS-scoped.
- */
-export async function getBudgetsForUser(
-  supabase: SupabaseClient,
-  userId: string,
-  monthStart: string
-): Promise<Budget[]> {
-  const monthKey = monthStart.slice(0, 7);
-  if (!/^\d{4}-\d{2}$/.test(monthKey)) {
-    throw new BudgetsError("invalid_input", "monthStart must be YYYY-MM-01");
-  }
-
-  const { data, error } = await supabase
-    .from("budgets")
-    .select("*")
-    .eq("user_id", userId)
-    .eq("month_start", `${monthKey}-01`)
-    .order("category", { ascending: true });
-  if (error) throw toBudgetsError(error);
-  return (data as BudgetRow[]).map(mapRow);
-}
-
-/**
  * All own budgets for the month of `monthStart` (a "YYYY-MM-01" value).
  * Pass any day of a month; it is normalized to the first.
  */

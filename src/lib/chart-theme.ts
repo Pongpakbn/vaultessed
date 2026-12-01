@@ -13,20 +13,6 @@ export const CHART_EXPENSE = "var(--wds-color-feedback-danger-solid)";
 /** Single-series accent for line/area charts. */
 export const CHART_ACCENT = "var(--wds-color-action-primary-default)";
 
-/**
- * Categorical palette for identity data (donut slices, multi-series).
- * Fixed order: assign in this order, never re-sorted by value. Values and
- * their validation live in the design system (chart-categorical-1..6).
- */
-export const CHART_CATEGORICAL = [
-  "var(--wds-color-chart-categorical-1)",
-  "var(--wds-color-chart-categorical-2)",
-  "var(--wds-color-chart-categorical-3)",
-  "var(--wds-color-chart-categorical-4)",
-  "var(--wds-color-chart-categorical-5)",
-  "var(--wds-color-chart-categorical-6)",
-] as const;
-
 /** Budget usage bars: status colors, always paired with a visible label. */
 // The same tokens as the design system's UsageMeter (the budget cards), so a category reads the same colour on
 // the budgets page and in this chart.
@@ -42,8 +28,6 @@ export const CHART_GRID = "var(--wds-color-chart-grid)";
 export const CHART_AXIS_INK = "var(--wds-color-chart-axis)";
 /** Bar hover cursor + budget track fill. */
 export const CHART_TRACK = "var(--wds-color-background-subtle)";
-/** Surface color used for the 2px gap ring between donut slices. */
-export const CHART_SURFACE = "var(--wds-color-surface-card)";
 
 /** Shared tooltip shell, styled like a popover. */
 export const CHART_TOOLTIP_STYLE = {

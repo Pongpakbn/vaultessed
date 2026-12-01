@@ -116,10 +116,6 @@ export function expenseListTotal(
   };
 }
 
-export function incomesInMonth(incomes: Income[], now: Date): Income[] {
-  return incomes.filter((i) => isSameMonth(i.incomeDate, now));
-}
-
 export function totalIncomes(incomes: Income[]): number {
   return incomes.filter(i => !isInternalTransfer(i) && !isRefund(i)).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100;
 }
@@ -336,24 +332,6 @@ export function sortExpensesByDateDesc(expenses: Expense[]): Expense[] {
   return [...expenses].sort((a, b) =>
     b.expenseDate.localeCompare(a.expenseDate)
   );
-}
-
-/** The dashboard's "recent" list: the month's newest expenses (newest
- *  recorded first on the same day), cancelled ones left out. */
-export function recentExpensesInMonth(
-  expenses: Expense[],
-  monthStart: string,
-  limit = 5
-): Expense[] {
-  const month = monthStart.slice(0, 7);
-  return expenses
-    .filter((e) => e.status !== "cancelled" && e.expenseDate.slice(0, 7) === month)
-    .sort(
-      (a, b) =>
-        b.expenseDate.localeCompare(a.expenseDate) ||
-        b.createdAt.localeCompare(a.createdAt)
-    )
-    .slice(0, limit);
 }
 
 /** Latest incomes first. */

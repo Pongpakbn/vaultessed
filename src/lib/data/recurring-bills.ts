@@ -316,37 +316,6 @@ export async function deleteRecurringBill(id: string): Promise<void> {
 
 // ---------- Payments ----------
 
-/**
- * Pays one occurrence of a bill: records it as a confirmed expense and
- * marks that due date (and every earlier one) paid, in one database
- * transaction (pay_recurring_bill, migration 017). Paying the same
- * occurrence twice fails with "already_paid" instead of a second
- * expense.
- */
-export async function payRecurringBill(
-  id: string,
-  dueDate: string
-): Promise<Expense> {
-  const { supabase } = await requireAuthContext();
-  const { data, error } = await supabase.rpc("pay_recurring_bill", {
-    p_bill_id: id,
-    p_due_date: dueDate,
-  });
-  if (error) {
-    if (error.message.includes("already_paid")) {
-      throw new RecurringBillsError("invalid_input", "บิลงวดนี้บันทึกว่าจ่ายแล้ว");
-    }
-    if (error.message.includes("bill_not_found")) {
-      throw new RecurringBillsError(
-        "not_found",
-        "Recurring bill not found (or not owned by the current user)"
-      );
-    }
-    throw toRecurringBillsError(error);
-  }
-  return mapExpenseRow(data as ExpenseRow);
-}
-
 export type BillPaymentInput =
   | { kind: "existing"; expenseId: string }
   | { kind: "new"; amount: number; paidOn: string };
@@ -399,11 +368,6 @@ export type BillPayment = {
   source: Expense["source"];
   status: Expense["status"];
 };
-
-/** The occurrence date in a note written by pay_recurring_bill. */
-export function billPaymentDueDate(note: string | null): string | null {
-  return note?.match(/^จ่ายบิลประจำ งวด (\d{4}-\d{2}-\d{2})$/)?.[1] ?? null;
-}
 
 /** The bill's recorded payments, newest first (at most `limit`). */
 export async function getBillPayments(

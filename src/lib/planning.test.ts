@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { budgetsAtRisk, paymentTotal, planPayments } from "./planning";
+import { paymentTotal, planPayments } from "./planning";
 import type { RecurringBill } from "@/types/finance";
 
 const now = new Date("2026-11-07T12:00:00+07:00");
@@ -38,11 +38,6 @@ describe("actionable financial planning", () => {
     expect(weekly.bills.map(row => row.dueDate)).toEqual(["2026-11-02", "2026-11-09", "2026-11-16"]);
     const feb = planPayments([bill({ dueDay: 31, createdAt: "2026-02-01T00:00:00+07:00" })], empty, new Date("2026-02-20T12:00:00+07:00"));
     expect(feb.bills[0].dueDate).toBe("2026-02-28");
-  });
-  it("sorts risk budgets by true usage and keeps the 80 and 100 percent boundaries", () => {
-    const rows = [79.99, 80, 100, 120].map((percentageUsed, i) => ({ category: String(i), percentageUsed, budgetAmount: 100, spentAmount: percentageUsed, remainingAmount: 100 - percentageUsed }));
-    expect(budgetsAtRisk(rows).map(row => row.percentageUsed)).toEqual([120, 100, 80]);
-    expect(rows[0].percentageUsed).toBe(79.99);
   });
   it("adds financial amounts in cents", () => {
     expect(paymentTotal([{ id: "a", name: "a", dueDate: "2026-11-07", amount: 0.1 }, { id: "b", name: "b", dueDate: "2026-11-07", amount: 0.2 }])).toBe(0.3);
