@@ -3,7 +3,7 @@
 import { EditIcon, HistoryIcon, TrashIcon } from "@pongpakbn/icons";
 import { ActionMenu } from "@pongpakbn/ui";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
   Table,
@@ -72,7 +72,8 @@ export function BillTable({
   /** Opens the bill's payment history. */
   onHistory: (bill: RecurringBill) => void;
 }) {
-  const payButton = (bill: RecurringBill) =>
+  /** `keepSpace`: a paused bill's table row keeps an invisible button's width, so every row's "…" lines up. */
+  const payButton = (bill: RecurringBill, keepSpace = false) =>
     bill.isActive ? (
       <Button
         variant="outline"
@@ -82,6 +83,8 @@ export function BillTable({
       >
         บันทึกจ่าย
       </Button>
+    ) : keepSpace ? (
+      <span aria-hidden="true" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "invisible")}>บันทึกจ่าย</span>
     ) : null;
   const menu = (bill: RecurringBill) => (
     <ActionMenu
@@ -105,7 +108,7 @@ export function BillTable({
               <TableHead className="text-right">จำนวนเงิน</TableHead>
               <TableHead>วันที่ครบกำหนด</TableHead>
               <TableHead>หมวดหมู่</TableHead>
-              <TableHead>เปิดใช้งาน</TableHead>
+              <TableHead>ติดตาม</TableHead>
               <TableHead className="w-40 text-right"><span className="sr-only">จัดการ</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -133,12 +136,12 @@ export function BillTable({
                     onCheckedChange={(checked) =>
                       onToggleActive(bill, Boolean(checked))
                     }
-                    aria-label={`${bill.isActive ? "ปิด" : "เปิด"}ใช้งานบิล ${bill.name}`}
+                    aria-label={`${bill.isActive ? "พักติดตาม" : "เปิดติดตาม"}บิล ${bill.name}`}
                   />
                 </TableCell>
                 <TableCell className="text-right">
                   <div className="flex items-center justify-end gap-1">
-                    {payButton(bill)}
+                    {payButton(bill, true)}
                     {menu(bill)}
                   </div>
                 </TableCell>
@@ -178,10 +181,10 @@ export function BillTable({
                   onCheckedChange={(checked) =>
                     onToggleActive(bill, Boolean(checked))
                   }
-                  aria-label={`${bill.isActive ? "ปิด" : "เปิด"}ใช้งานบิล ${bill.name}`}
+                  aria-label={`${bill.isActive ? "พักติดตาม" : "เปิดติดตาม"}บิล ${bill.name}`}
                 />
                 <span className="text-xs whitespace-nowrap text-text-secondary">
-                  {bill.isActive ? "เปิดใช้งาน" : "ปิดใช้งาน"}
+                  {bill.isActive ? "เปิดติดตาม" : "พักติดตาม"}
                 </span>
               </div>
               <div className="flex items-center gap-2">

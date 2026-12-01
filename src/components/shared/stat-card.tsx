@@ -36,7 +36,7 @@ export function StatCard({
       // inverse surface flips in dark mode; the marker keeps the hero card dark there (globals.css)
       data-hero-card={inverse ? "" : undefined}
       className={cn(
-        "min-w-0 rounded-container-md border p-5",
+        "min-w-0 rounded-container-md border p-4 sm:p-5",
         inverse ? "border-transparent bg-surface-inverse text-text-inverse" : "bg-surface-card text-text-primary",
         className
       )}
@@ -56,7 +56,7 @@ export function StatCard({
         {label}
         {badge}
       </p>
-      <div className="mt-2 break-words text-heading-md tabular-nums">
+      <div className="mt-2 break-words text-heading-sm tabular-nums sm:text-heading-md">
         {loading ? <Skeleton className={cn("inline-block h-[0.8em] w-32 align-middle", skeleton)} /> : value}
       </div>
       {hint || loading ? (
@@ -69,16 +69,17 @@ export function StatCard({
 }
 
 /**
- * The row of StatCards on every page. From sm: a 3-column grid. Phones: one row that scrolls sideways
- * with the next card peeking, so three stacked cards no longer push the page's content below the fold.
+ * The row of StatCards on every page. From sm: a 3-column grid. Phones: two columns, an odd last card spanning
+ * both, so every number is on screen (a sideways-scrolling row hid the third card with nothing to say it was there)
+ * while three cards still take two short rows, not three tall ones.
  */
 export function StatGrid({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
   return (
     <section
       aria-label={label}
       className={cn(
-        "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&>*]:w-[16rem] [&>*]:shrink-0 [&>*]:snap-start",
-        "sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-4 sm:overflow-visible sm:px-0 sm:pb-0 sm:[&>*]:w-auto",
+        "grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2",
+        "sm:grid-cols-3 sm:gap-4 sm:[&>*:last-child:nth-child(odd)]:col-span-1",
         className
       )}
     >

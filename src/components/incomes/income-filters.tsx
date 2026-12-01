@@ -50,7 +50,8 @@ export function IncomeFilters({
   return (
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
       <div className="flex gap-2 sm:max-w-xl sm:flex-1">
-      <div className="relative flex-1">
+      {/* min-w-0: without it the input's intrinsic width pushed the filter button off a 390px screen */}
+      <div className="relative min-w-0 flex-1">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" />
         <Input
           value={search}
@@ -75,27 +76,7 @@ export function IncomeFilters({
       </div>
 
       <div id="income-filter-fields" className={cn("flex-wrap items-center gap-2 sm:flex", open ? "flex" : "hidden")}>
-        <Select
-          value={incomeType}
-          onValueChange={(value) => onTypeChange(String(value))}
-          items={[
-            { value: "all", label: "ทุกประเภท" },
-            ...INCOME_TYPES.map((t) => ({ value: t, label: t })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-40" aria-label="กรองตามประเภทรายรับ">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกประเภท</SelectItem>
-            {INCOME_TYPES.map((t) => (
-              <SelectItem key={t} value={t}>
-                {t}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
+        {/* Month first, as on the expenses page (month · category · status). */}
         <Select
           value={month}
           onValueChange={(value) => onMonthChange(String(value))}
@@ -112,6 +93,27 @@ export function IncomeFilters({
             {monthOptions.map((m) => (
               <SelectItem key={m.value} value={m.value}>
                 {m.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        <Select
+          value={incomeType}
+          onValueChange={(value) => onTypeChange(String(value))}
+          items={[
+            { value: "all", label: "ทุกประเภท" },
+            ...INCOME_TYPES.map((t) => ({ value: t, label: t })),
+          ]}
+        >
+          <SelectTrigger className="w-full sm:w-40" aria-label="กรองตามประเภทรายรับ">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">ทุกประเภท</SelectItem>
+            {INCOME_TYPES.map((t) => (
+              <SelectItem key={t} value={t}>
+                {t}
               </SelectItem>
             ))}
           </SelectContent>

@@ -1,13 +1,12 @@
 ---
 name: verify
-description: Drive the finance-dashboard web app (Next.js, localhost:4000) like a user and prove it works — login, dashboard data, expense creation, charts, LINE webhook. Use when asked to verify, smoke-test, or prove a change works in the real app.
+description: Drive the finance-dashboard web app (Next.js, localhost:4000) like a user and prove it works — login, dashboard data, expense creation, charts. Use when asked to verify, smoke-test, or prove a change works in the real app.
 ---
 
 # Verify the finance dashboard
 
 The app: Next.js 16 + Supabase, Thai-language personal finance UI.
-Surface: the web UI at `http://localhost:4000` (dev) — plus the LINE
-webhook route, which is curl-able with a signature.
+Surface: the web UI at `http://localhost:4000` (dev).
 
 ## Launch
 
@@ -45,7 +44,7 @@ hand-set passwords.
 ## Drive
 
 One command drives the primary user path (login → dashboard renders
-real data → charts present → create an expense → it appears):
+real data → reports charts present → create an expense → it appears):
 
 ```bash
 node .claude/skills/verify/helpers/drive.mjs
@@ -57,13 +56,14 @@ the failing step and leave `evidence/failure-*.png`.
 
 What it asserts (the user path, not internals):
 1. `/login` accepts the verify account and lands on `/`.
-2. The dashboard shows "คงเหลือจากรายการที่บันทึก" with real figures
+2. The dashboard's month cards ("รายรับเดือนนี้" …) hold real amounts
    (seed data), not skeletons.
-3. At least two recharts SVGs rendered (`svg.recharts-surface`).
-4. Creating an expense via the real form (button "เพิ่มรายจ่าย",
-   fields `#expense-amount`, `#expense-merchant`, category via the
-   Select trigger `#expense-category`) shows the success toast and
-   the new row "verify drive" in `/expenses`.
+3. `/reports` (sidebar link "รายงาน") shows "คงเหลือจากรายการที่บันทึก" and at
+   least two recharts SVGs (`svg.recharts-surface`).
+4. Creating an expense via the real form (sidebar link "รายการ", button
+   "เพิ่มรายจ่าย", fields `#expense-amount`, `#expense-merchant`, category
+   via the Select trigger `#expense-category`, which starts empty) shows
+   the success toast and the new row "verify drive" in `/expenses`.
 5. Zero console errors (React DevTools notice excluded).
 
 Mechanics: spawns its own headless Edge (`--headless=new`,
@@ -100,8 +100,9 @@ never deletes `evidence/`.
   notification saves) at 1440/375 in light and dark, plus CSP.
   Run: `node .claude/skills/verify/helpers/drive-toasts.mjs [baseUrl]`
 
-Action results (saved, deleted, server errors) are Sonner toasts, not
-banners in the page: wait for `li[data-sonner-toast]:has-text('…')`.
+Action results (saved, deleted, server errors) are toasts from
+`@pongpakbn/ui`, not banners in the page: wait for
+`li[data-tone]:has-text('…')` (`data-tone` is success/info/danger).
 Field errors under inputs and load failures stay inline. Set
 `VERIFY_EVIDENCE_DIR` outside the repo when the dev server runs from
 a worktree, or the screenshots trigger rebuilds.

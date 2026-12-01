@@ -2,11 +2,13 @@ import { TagsIcon } from "@pongpakbn/icons";
 import { SectionCard, SectionCardLink, UsageMeter } from "@pongpakbn/ui";
 import Link from "next/link";
 
+import { BUDGET_STATUS_LABEL } from "@/components/budgets/budget-card";
 import { EmptyState } from "@/components/shared/empty-state";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { buttonVariants } from "@/components/ui/button";
 import { getBudgetStatus } from "@/lib/finance-calc";
 import { formatCurrency } from "@/lib/format";
+import { BUDGET_STATUS_TONE } from "@/lib/status-tone";
 import type { BudgetSummary } from "@/types/finance";
 
 /**
@@ -44,11 +46,12 @@ export function BudgetOverview({ summaries, limit = 3 }: { summaries: BudgetSumm
             <li key={row.category} className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-medium">{row.category}</span>
-                {status !== "ok" ? <StatusBadge tone={row.percentageUsed > 100 ? "danger" : "warning"}>{row.percentageUsed > 100 ? "เกินงบ" : "ใกล้หมด"}</StatusBadge> : null}
+                {/* Same badge words and tones as the budget cards on /budgets */}
+                {status !== "ok" ? <StatusBadge tone={BUDGET_STATUS_TONE[status]}>{BUDGET_STATUS_LABEL[status]}</StatusBadge> : null}
               </div>
               <UsageMeter label={(row.percentageUsed) < 0 ? "เงินคืนสุทธิ" : "ใช้ไปแล้ว"} value={row.percentageUsed} max={100} />
               <p className="text-xs tabular-nums text-text-secondary">
-                {row.remainingAmount < 0 ? "เกินวงเงิน" : "เหลือ"} {formatCurrency(Math.abs(row.remainingAmount))} จาก {formatCurrency(row.budgetAmount)}
+                {row.remainingAmount < 0 ? "เกินงบ" : "คงเหลือ"} {formatCurrency(Math.abs(row.remainingAmount))} จาก {formatCurrency(row.budgetAmount)}
               </p>
             </li>
           );

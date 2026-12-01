@@ -35,7 +35,7 @@ try {
   const before = await pay.getAttribute("aria-label");
   await pay.click();
   await page.click("button:has-text('บันทึกว่าจ่ายแล้ว')");
-  await page.waitForSelector(`li[data-sonner-toast]:has-text('บันทึกจ่าย "${bill.name}" แล้ว')`, { timeout: 15_000 });
+  await page.waitForSelector(`li[data-tone]:has-text('บันทึกจ่าย "${bill.name}" แล้ว')`, { timeout: 15_000 });
   const after = await page.locator(`table [aria-label^="บันทึกจ่ายบิล ${bill.name} "]`).first().getAttribute("aria-label");
   assert(before !== after, `next due date moves on in place (${before} → ${after})`);
   const { data: paid } = await db.from("expenses").select("id, source, note").in("id", await newIds());

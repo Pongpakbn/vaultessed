@@ -16,7 +16,6 @@ import { EmptyBoxIllustration } from "@pongpakbn/illustrations";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
 import { useMemo, useState } from "react";
-import Link from "next/link";
 
 import { BillPaymentDialog } from "@/components/bills/bill-payment-dialog";
 import { BillForm } from "@/components/bills/bill-form";
@@ -39,7 +38,7 @@ import {
   useBillsSource,
 } from "@/hooks/use-bills-source";
 import { usePagination } from "@/hooks/use-pagination";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createRecurringBill,
@@ -149,7 +148,7 @@ export function BillsContent() {
         prev.map((b) => (b.id === updated.id ? updated : b))
       );
       notify.success(
-        isActive ? `เปิดใช้งาน "${updated.name}" แล้ว` : `ปิดใช้งาน "${updated.name}" แล้ว`
+        isActive ? `เปิดติดตาม "${updated.name}" แล้ว` : `พักติดตาม "${updated.name}" แล้ว`
       );
     } catch (error) {
       notify.error(billsErrorMessage(error));
@@ -185,15 +184,12 @@ export function BillsContent() {
     <>
       <PageHeader
         title="บิล"
-        description="บิลประจำและงวดผ่อน เรียงจากที่ต้องจ่ายก่อน"
+        description="บิลประจำและแผนผ่อน เรียงจากที่ต้องจ่ายก่อน"
         action={
-          <div className="flex flex-wrap gap-2">
-          <Link href="#installments" className={buttonVariants({ variant: "outline" })}>งวดผ่อน</Link>
           <Button onClick={openAddForm}>
             <PlusIcon className="size-4" />
             เพิ่มบิลประจำ
           </Button>
-          </div>
         }
       />
 
@@ -202,7 +198,7 @@ export function BillsContent() {
         <StatGrid>
           <StatCard label="ค้างจากก่อนเดือนนี้" icon={<AlertCircleIcon />} value={formatCurrency(totals.overdueBeforeMonth)} hint={totals.overdueBeforeMonth > 0 ? "ควรบันทึกจ่ายก่อน" : "ไม่มีบิลค้าง"} />
           <StatCard label="งวดเดือนนี้ที่ยังไม่จ่าย" icon={<CalendarClockIcon />} value={formatCurrency(totals.unpaidThisMonth)} hint={`เปิดติดตาม ${activeBills.length} จาก ${bills.length} บิล`} />
-          <StatCard label="เฉลี่ยต่อเดือน" icon={<CheckCircleIcon />} value={formatCurrency(totals.averageMonthly)} hint="รวมบิลรายปีและรายสัปดาห์" />
+          <StatCard label="จ่ายแล้วเดือนนี้" icon={<CheckCircleIcon />} value={formatCurrency(totals.paidThisMonth)} hint={`เฉลี่ยต่อเดือน ${formatCurrency(totals.averageMonthly)} (รวมบิลรายปีและรายสัปดาห์)`} />
         </StatGrid>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl label="กรองสถานะบิล" value={filter} onChange={setFilter} options={[["all", "ทั้งหมด"], ["active", "เปิดติดตาม"], ["paused", "พักติดตาม"]] as const} />
@@ -250,7 +246,7 @@ export function BillsContent() {
               illustration={<EmptyBoxIllustration />}
               title="ยังไม่มีบิลประจำ"
               description="เพิ่มบิลที่ต้องจ่ายซ้ำทุกเดือน เช่น ค่าเช่า ค่าไฟ แล้วระบบจะเตือนก่อนถึงกำหนด"
-              action={<Button onClick={openAddForm}>เพิ่มบิลประจำ</Button>}
+              action={<Button variant="outline" onClick={openAddForm}>เพิ่มบิลประจำ</Button>}
             />
           </CardContent>
         </Card>

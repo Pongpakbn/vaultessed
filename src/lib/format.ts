@@ -118,8 +118,8 @@ const SOURCE_LABELS: Record<ExpenseSource, string> = {
   web: "เว็บ",
   discord_text: "Discord (ข้อความ)",
   discord_receipt: "Discord (สลิป)",
-  line_text: "LINE (ข้อความ)",
-  line_receipt: "LINE (สลิป)",
+  chat_text: "แชท (ข้อความ)",
+  chat_receipt: "แชท (สลิป)",
   import_csv: "นำเข้า CSV",
   import_scb: "SCB Statement",
 };

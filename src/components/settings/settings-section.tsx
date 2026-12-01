@@ -2,7 +2,11 @@ import { useId } from "react";
 
 import { cn } from "@/lib/utils";
 
-/** One titled block inside the settings panel; blocks after the first get a divider. */
+/**
+ * One titled block inside the settings panel; blocks after the first get a divider. From xl it is a setting row:
+ * title and description on the left, controls on the right at a readable width, so wide screens do not stretch
+ * every input across the panel.
+ */
 export function SettingsSection({
   title,
   description,
@@ -21,7 +25,7 @@ export function SettingsSection({
     <section
       aria-labelledby={titleId}
       className={cn(
-        "space-y-4 not-first:border-t not-first:pt-6",
+        "grid gap-4 not-first:border-t not-first:pt-6 xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] xl:gap-8",
         tone === "danger" && "rounded-container-sm border border-feedback-danger-border/40 p-4 not-first:border-t-destructive/40 not-first:pt-4",
         className
       )}
@@ -37,7 +41,7 @@ export function SettingsSection({
           <p className="mt-1 text-sm text-text-secondary">{description}</p>
         ) : null}
       </div>
-      {children}
+      <div className="min-w-0 max-w-2xl space-y-4">{children}</div>
     </section>
   );
 }

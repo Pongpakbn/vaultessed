@@ -11,16 +11,17 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { fileURLToPath } from "node:url";
 
 process.loadEnvFile(".env.local");
 const BASE = process.argv[2] ?? "http://localhost:4000";
 const PORT = 9350;
-const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const EMAIL = "verify.bot@e2etest.local";
 const USERNAME = "verify.bot";
 const PASSWORD = "VerifyBot1234!";
 const MERCHANT = "toast check";
-const TOAST = "li[data-sonner-toast]";
+const TOAST = "li[data-tone]";
 mkdirSync(EVIDENCE, { recursive: true });
 
 let failed = false;

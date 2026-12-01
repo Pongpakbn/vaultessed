@@ -65,7 +65,8 @@ export function ConfirmDeleteDialog({
         {error && <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p>}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>ยกเลิก</AlertDialogCancel>
-          <AlertDialogAction onClick={handleConfirm} disabled={busy}>
+          {/* Danger colour, like the red trash icon that opened this dialog: the action cannot be undone. */}
+          <AlertDialogAction variant="destructive" onClick={handleConfirm} disabled={busy}>
             {busy ? busyLabel : confirmLabel}
           </AlertDialogAction>
         </AlertDialogFooter>

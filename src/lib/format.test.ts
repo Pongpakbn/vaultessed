@@ -36,7 +36,7 @@ describe("monthChangeDirection", () => {
 describe("formatSourceLabel", () => {
   it("labels known channels and shows an unknown one as stored", () => {
     expect(formatSourceLabel("import_csv")).toBe("นำเข้า CSV");
-    expect(formatSourceLabel("line_text")).toBe("LINE (ข้อความ)");
+    expect(formatSourceLabel("chat_text")).toBe("แชท (ข้อความ)");
     expect(formatSourceLabel("toString")).toBe("toString");
     expect(formatSourceLabel("bank_api")).toBe("bank_api");
   });

@@ -75,7 +75,9 @@ export function ExpensesContent({
     () => recentMonthOptions(new Date(), { back: 11, ahead: 0 }),
     []
   );
-  const [month, setMonth] = useQueryFilter<string>("month", "all");
+  // Same default as the dashboard and reports: this month. "ทุกเดือน" stays one pick away (?month=all).
+  const currentMonth = months[0];
+  const [month, setMonth] = useQueryFilter<string>("month", currentMonth);
   const [search, setSearch] = useQueryFilter<string>("q", "");
   const [category, setCategory] = useQueryFilter<string>("category", "all");
   const [statusFilter, setStatusFilter] = useQueryFilter<ExpenseStatus | "all">("status", "all");
@@ -122,7 +124,7 @@ export function ExpensesContent({
     search.trim() !== "" ||
     category !== "all" ||
     statusFilter !== "all" ||
-    month !== "all";
+    month !== currentMonth;
 
   // ---------- Filtering (view only — same rules as before) ----------
 
@@ -158,7 +160,7 @@ export function ExpensesContent({
     setSearch("");
     setCategory("all");
     setStatusFilter("all");
-    setMonth("all");
+    setMonth(currentMonth);
   }
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
@@ -183,8 +185,12 @@ export function ExpensesContent({
     setFormOpen(true);
   }
 
-  function revealSaved(id: string) {
-    resetFilters(); setSavedId(id); setSavedRevision(n => n + 1); setFeedback("บันทึกรายจ่ายแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
+  /** Clear the filters but land on the saved row's month, so the row is on screen even when it is not this month's. */
+  function revealSaved(id: string, date: string) {
+    resetFilters();
+    const savedMonth = `${date.slice(0, 7)}-01`;
+    if (savedMonth !== currentMonth) setMonth(months.includes(savedMonth) ? savedMonth : "all");
+    setSavedId(id); setSavedRevision(n => n + 1); setFeedback("บันทึกรายจ่ายแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
   }
 
   async function handleSubmit(values: ExpenseInput) {
@@ -203,7 +209,7 @@ export function ExpensesContent({
               ...prev,
             ]
       );
-      revealSaved(mockId);
+      revealSaved(mockId, values.expenseDate);
       notify.success(
         editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)"
       );
@@ -218,12 +224,12 @@ export function ExpensesContent({
             prev.map((e) => (e.id === updated.id ? { ...updated, analysis: e.analysis } : e))
           );
         }
-        revealSaved(editing.id);
+        revealSaved(editing.id, values.expenseDate);
         notify.success("บันทึกการแก้ไขเรียบร้อย");
       } else {
         const created = await createExpense(values);
         setExpenses((prev) => [created, ...prev]);
-        revealSaved(created.id);
+        revealSaved(created.id, created.expenseDate);
         notify.success("เพิ่มรายจ่ายเรียบร้อย");
       }
     } catch (error) {

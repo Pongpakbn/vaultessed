@@ -1,5 +1,6 @@
 "use client";
 
+import { DatabaseIcon, LockIcon } from "@pongpakbn/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ActionFeedback } from "@/components/shared/action-feedback";
@@ -56,14 +57,14 @@ export function BalanceReviewContent() {
     ...snapshot.expenses.filter(e => e.status === "confirmed").map(row => ({ direction: "expense" as const, row, label: row.merchantName || row.category, date: row.expenseDate })),
     ...snapshot.incomes.map(row => ({ direction: "income" as const, row, label: row.incomeType, date: row.incomeDate })),
   ].filter(({ row, date }) => settings && date <= toBangkokISODate(new Date()) && !isInternalTransfer(row) && relationToBalance(row, date, settings.balanceAsOf, day) === "review") : [];
-  return <><ActionFeedback message={feedback} /><PageHeader title="ตรวจรายการเทียบยอดเงินจริง" description="แสดงเฉพาะรายการที่ยังไม่ทราบว่าเกิดก่อนหรือหลังเวลาที่ตรวจยอด" />
-    {!ready ? <p role="status">กำลังตรวจสอบบัญชี…</p> : !user ? <EmptyState title="เข้าสู่ระบบเพื่อตรวจยอด" description="การตรวจรายการเทียบยอดเงินจริงใช้ข้อมูลในบัญชีของคุณ" action={<Link href="/login?next=/balance-review" className={buttonVariants()}>เข้าสู่ระบบ</Link>} /> : <>
+  return <><ActionFeedback message={feedback} /><PageHeader back={{ href: "/settings/finance", label: "ตั้งค่า · ข้อมูลการเงิน" }} title="ตรวจรายการเทียบยอดเงินจริง" description="แสดงเฉพาะรายการที่ยังไม่ทราบว่าเกิดก่อนหรือหลังเวลาที่ตรวจยอด" />
+    {!ready ? <p role="status">กำลังตรวจสอบบัญชี…</p> : !user ? <EmptyState icon={<LockIcon className="size-6" aria-hidden="true" />} title="เข้าสู่ระบบเพื่อตรวจยอด" description="การตรวจรายการเทียบยอดเงินจริงใช้ข้อมูลในบัญชีของคุณ" action={<Link href="/login?next=/balance-review" className={buttonVariants()}>เข้าสู่ระบบ</Link>} /> : <>
       {error && <p role="alert" className="text-feedback-danger-foreground">{error} <Button variant="outline" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดไม่สำเร็จ กรุณาลองใหม่")); }}>ลองอีกครั้ง</Button></p>}
       {!snapshot && !error && <p role="status">กำลังโหลดรายการ…</p>}
-      {snapshot && !settings && <EmptyState title="ยังไม่ได้ตั้งยอดเงินจริง" description="ตั้งยอดเงินจริงก่อน แล้วจึงตรวจรายการที่เกิดวันเดียวกับเวลาที่ตรวจยอด" action={<Link href="/settings/finance" className={buttonVariants()}>ตั้งยอดเงินจริง</Link>} />}
+      {snapshot && !settings && <EmptyState icon={<DatabaseIcon className="size-6" aria-hidden="true" />} title="ยังไม่ได้ตั้งยอดเงินจริง" description="ตั้งยอดเงินจริงก่อน แล้วจึงตรวจรายการที่เกิดวันเดียวกับเวลาที่ตรวจยอด" action={<Link href="/settings/finance" className={buttonVariants()}>ตั้งยอดเงินจริง</Link>} />}
       {settings && <SectionCard title={`เหลือตรวจ ${rows.length} รายการ`} description={`ยอดที่ตั้ง ${formatCurrency(settings.currentBalance)} ณ ${new Date(settings.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}`}>
         <p className="mb-2 text-sm text-text-secondary">เช่น ตรวจยอดได้ 1,000 บาทหลังซื้อกาแฟแล้ว ให้เลือก “รวมอยู่ในยอดแล้ว” สำหรับกาแฟ หากซื้อหลังจากตรวจยอด ให้เลือก “เกิดหลังยอดที่ตั้ง” ระบบจะหักต่อจาก 1,000 บาท</p>
-        {rows.length === 0 && <EmptyState size="sm" title="ตรวจครบแล้ว" description="ทุกรายการระบุแล้วว่ารวมอยู่ในยอดหรือไม่" action={<Link href="/" className={buttonVariants({ variant: "outline" })}>กลับไปดูเงินใช้ได้</Link>} />}
+        {rows.length === 0 && <EmptyState size="sm" variant="cleared" title="ตรวจครบแล้ว" description="ทุกรายการระบุแล้วว่ารวมอยู่ในยอดหรือไม่" action={<Link href="/" className={buttonVariants({ variant: "outline" })}>กลับไปดูเงินใช้ได้</Link>} />}
         <ul className="-my-1 divide-y">{rows.map(({ direction, row, label, date }) => <li key={direction + row.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p>{label} · {direction === "expense" ? "เงินออก" : "เงินเข้า"} {formatCurrency(row.amount)}</p><p className="text-xs text-text-secondary">{formatDate(date)}</p></div><div className="flex flex-wrap gap-2"><Button variant="outline" disabled={busy} onClick={() => void review(direction, row, "included")}>รวมอยู่ในยอดแล้ว</Button><Button disabled={busy} onClick={() => void review(direction, row, "after")}>เกิดหลังยอดที่ตั้ง</Button></div></li>)}</ul>
       </SectionCard>}
     </>}

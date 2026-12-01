@@ -7,9 +7,10 @@ import { accessSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { fileURLToPath } from "node:url";
 
 const BASE = process.env.VERIFY_BASE_URL ?? "http://localhost:4000";
-const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? new URL("../evidence/", import.meta.url).pathname.replace(/^\/([A-Z]:)/, "$1");
+const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const EDGE_PORT = 9333;
 const EMAIL = "verify.bot@e2etest.local";
 const USERNAME = "verify.bot";
@@ -88,23 +89,30 @@ try {
   await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
   ok("login → /");
 
-  // 2. Real data on the dashboard (not skeletons).
-  await page.waitForSelector("text=คงเหลือจากรายการที่บันทึก", { timeout: 30_000 });
-  ok("dashboard: summary card rendered");
+  // 2. Real data on the dashboard (not skeletons): the month cards hold amounts.
+  await page.waitForSelector("[data-stat-card]:has-text('รายรับเดือนนี้')", { timeout: 30_000 });
+  await page.waitForFunction(() => !document.querySelector("[aria-busy=true], [data-slot=skeleton]"), null, { timeout: 30_000 });
+  if (!(await page.locator("[data-stat-card]:has-text('รายรับเดือนนี้')").innerText()).includes("฿")) fail("dashboard: month income card has no amount");
+  ok("dashboard: month cards rendered with amounts");
+  await page.screenshot({ path: `${EVIDENCE}/dashboard-${stamp}.png` });
 
-  // 3. Charts rendered (lazy chunks — poll until at least 2 appear).
+  // 3. Charts live on the reports page (lazy chunks — poll until at least 2 appear).
+  await page.click("a[href='/reports']:visible");
+  await page.waitForURL("**/reports", { timeout: 30_000 });
+  await page.waitForSelector("text=คงเหลือจากรายการที่บันทึก", { timeout: 30_000 });
+  ok("reports: summary card rendered");
   let charts = 0;
   for (let i = 0; i < 30; i++) {
     charts = await page.locator("svg.recharts-surface").count();
     if (charts >= 2) break;
     await page.waitForTimeout(500);
   }
-  if (charts < 2) fail(`dashboard: expected ≥2 charts, found ${charts}`);
-  ok(`dashboard: ${charts} charts rendered`);
-  await page.screenshot({ path: `${EVIDENCE}/dashboard-${stamp}.png` });
+  if (charts < 2) fail(`reports: expected ≥2 charts, found ${charts}`);
+  ok(`reports: ${charts} charts rendered`);
+  await page.screenshot({ path: `${EVIDENCE}/reports-${stamp}.png` });
 
   // 4. Create an expense through the real form.
-  await page.click("aside >> text=รายจ่าย");
+  await page.click("a[href='/expenses']:visible");
   await page.waitForURL("**/expenses", { timeout: 30_000 });
   await page.click("text=เพิ่มรายจ่าย");
   await page.fill("#expense-amount", "77");
@@ -114,7 +122,7 @@ try {
   await page.click("div[role=dialog] button[type=submit]");
 
   // 5. The write landed: success message + the row is visible.
-  await page.waitForSelector("li[data-sonner-toast]:has-text('เพิ่มรายจ่ายเรียบร้อย')", { timeout: 10_000 });
+  await page.waitForSelector("li[data-tone]:has-text('เพิ่มรายจ่ายเรียบร้อย')", { timeout: 10_000 });
   ok("expense form: success message shown");
   await page.waitForSelector("text=verify drive", { timeout: 10_000 });
   ok("expense table: new row visible");

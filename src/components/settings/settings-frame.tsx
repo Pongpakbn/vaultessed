@@ -27,7 +27,7 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
   }, [pathname]);
 
   return (
-    <div className="grid w-full grid-cols-1 items-start gap-4 lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-6">
+    <div className="grid w-full grid-cols-1 items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
       <Card className="gap-0 px-2 py-2 lg:sticky lg:top-8">
         <nav
           aria-label="หมวดการตั้งค่า"
@@ -61,7 +61,7 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
       <Card
         role={current ? "region" : undefined}
         aria-labelledby={current ? "settings-panel-title" : undefined}
-        className="lg:[--card-spacing:--spacing(6)] xl:max-w-4xl"
+        className="lg:[--card-spacing:--spacing(6)]"
       >
         {current ? (
           <CardHeader className="border-b">

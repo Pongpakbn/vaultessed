@@ -131,18 +131,16 @@ async function seed(userId) {
   }
   await dedupeBills(userId);
 
-  const existing = await j(
-    `${BASE}/rest/v1/expenses?select=id&user_id=eq.${userId}&limit=1`,
-    { headers: adminHeaders }
-  );
-  if (Array.isArray(existing.body) && existing.body.length > 0) return;
-
   const bkk = new Date(Date.now() + 7 * 3600_000);
   const month = bkk.toISOString().slice(0, 7);
-  const has = async (table) => {
-    const rows = await j(`${BASE}/rest/v1/${table}?select=id&user_id=eq.${userId}&limit=1`, { headers: adminHeaders });
+  // "Has data" means data dated THIS month: any-month checks skipped the seed for good once the
+  // calendar moved on, and the dashboard showed ฿0.00 for the new month.
+  const has = async (table, monthColumn) => {
+    const inMonth = monthColumn ? `&${monthColumn}=gte.${month}-01` : "";
+    const rows = await j(`${BASE}/rest/v1/${table}?select=id&user_id=eq.${userId}${inMonth}&limit=1`, { headers: adminHeaders });
     return Array.isArray(rows.body) && rows.body.length > 0;
   };
+  if (await has("expenses", "expense_date")) return;
   const post = async (table, rows) => {
     const res = await fetch(`${BASE}/rest/v1/${table}`, {
       method: "POST",
@@ -154,7 +152,7 @@ async function seed(userId) {
       process.exit(1);
     }
   };
-  if (!(await has("incomes"))) await post("incomes", [{ user_id: userId, income_type: "เงินเดือน", source: "web", amount: 45000, income_date: `${month}-01` }]);
+  if (!(await has("incomes", "income_date"))) await post("incomes", [{ user_id: userId, income_type: "เงินเดือน", source: "web", amount: 45000, income_date: `${month}-01` }]);
   await post("expenses", [
     ["อาหาร", 120, "ก๋วยเตี๋ยว", "confirmed", "เงินสด"],
     ["เดินทาง", 45, "รถไฟฟ้า", "confirmed", "บัตร"],
@@ -167,19 +165,15 @@ async function seed(userId) {
     { user_id: userId, name: "ค่าเช่าบ้าน", amount: 6500, due_day: 5, category: "ที่อยู่อาศัย", is_active: true },
     { user_id: userId, name: "ค่ามือถือ", amount: 450, due_day: 12, category: "เดินทาง", is_active: true },
   ]);
-  if (!(await has("budgets"))) await post("budgets", [
+  if (!(await has("budgets", "month_start"))) await post("budgets", [
     { user_id: userId, category: "อาหาร", amount: 8000, month_start: `${month}-01` },
     { user_id: userId, category: "เดินทาง", amount: 3000, month_start: `${month}-01` },
   ]);
 
   // Prove the seed landed — an unchecked insert here once left the
   // dashboard showing ฿0.00 while everything "passed".
-  const check = await j(
-    `${BASE}/rest/v1/expenses?select=id&user_id=eq.${userId}`,
-    { headers: adminHeaders }
-  );
-  if (!Array.isArray(check.body) || check.body.length === 0) {
-    console.error("seed verification failed: no expenses after insert");
+  if (!(await has("expenses", "expense_date"))) {
+    console.error("seed verification failed: no expenses this month after insert");
     process.exit(1);
   }
 }

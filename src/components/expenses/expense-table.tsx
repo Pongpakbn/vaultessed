@@ -49,10 +49,12 @@ export function ExpenseTable({
             <TableRow>
               {onToggleSelection && <TableHead className="w-12">เลือก</TableHead>}
               <TableHead>วันที่</TableHead>
-              <TableHead>ไปยัง</TableHead>
+              <TableHead>ร้านค้า / ผู้รับเงิน</TableHead>
               <TableHead>หมวดหมู่</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
               <TableHead>สถานะ</TableHead>
+              {/* Same last column as the incomes table, and the details the phone cards already show. */}
+              <TableHead>ที่มา</TableHead>
               <TableHead className="w-12 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -85,6 +87,12 @@ export function ExpenseTable({
                 </TableCell>
                 <TableCell>
                   <ExpenseStatusBadge status={expense.status} />
+                </TableCell>
+                <TableCell>
+                  <div className="flex flex-wrap gap-1">
+                    <Badge variant="outline">{formatSource(expense.source)}</Badge>
+                    {expense.paymentMethod ? <Badge variant="secondary">{expense.paymentMethod}</Badge> : null}
+                  </div>
                 </TableCell>
                 <TableCell className="text-right">
                   <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(expense); }} aria-label={`ดูรายละเอียดรายจ่าย ${expense.merchantName ?? "ไม่ระบุ"} วันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>

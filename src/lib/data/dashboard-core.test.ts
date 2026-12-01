@@ -1,5 +1,5 @@
 // Unit tests for the shared finance snapshot — the one implementation
-// behind both the dashboard page and the LINE summary. Stubbed
+// behind the dashboard page. Stubbed
 // Supabase client, no network.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -79,14 +79,14 @@ function tables(): TableData {
       {
         id: "e1", user_id: USER_ID, amount: "120.00", merchant_name: "ร้านกาแฟ",
         expense_date: "2026-10-02", category: "อาหาร", payment_method: null,
-        source: "line_text", status: "confirmed", note: null,
+        source: "chat_text", status: "confirmed", note: null,
         ai_confidence: null, created_at: "2026-10-02T10:00:00.000Z",
         updated_at: "2026-10-02T10:00:00.000Z",
       },
       {
         id: "e2", user_id: USER_ID, amount: "500.00", merchant_name: null,
-        expense_date: "2026-10-03", category: "บิล", payment_method: null,
-        source: "line_receipt", status: "pending", note: "สร้างจากสลิป รอการยืนยัน",
+        expense_date: "2026-10-03", category: "สาธารณูปโภค", payment_method: null,
+        source: "chat_receipt", status: "pending", note: "สร้างจากสลิป รอการยืนยัน",
         ai_confidence: "0.900", created_at: "2026-10-03T10:00:00.000Z",
         updated_at: "2026-10-03T10:00:00.000Z",
       },
@@ -122,12 +122,12 @@ function tables(): TableData {
     recurring_bills: [
       {
         id: "b1", user_id: USER_ID, name: "ค่าไฟ", amount: "800",
-        due_day: 28, category: "บิล", is_active: true,
+        due_day: 28, category: "สาธารณูปโภค", is_active: true,
         created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z",
       },
       {
         id: "b2", user_id: USER_ID, name: "เน็ตเก่า", amount: "599",
-        due_day: 5, category: "บิล", is_active: false,
+        due_day: 5, category: "สาธารณูปโภค", is_active: false,
         created_at: "2026-01-01T00:00:00.000Z", updated_at: "2026-01-01T00:00:00.000Z",
       },
     ],

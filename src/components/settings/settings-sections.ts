@@ -1,4 +1,4 @@
-import { CardsIcon, CheckCircleIcon, InfoIcon, SlidersHorizontalIcon, UserIcon, type IconProps } from "@pongpakbn/icons";
+import { DatabaseIcon, InfoIcon, LockIcon, UserIcon, type IconProps } from "@pongpakbn/icons";
 import type { ComponentType } from "react";
 
 export type SettingsSection = {
@@ -20,20 +20,14 @@ export const SETTINGS = {
     href: "/settings/security",
     label: "ความปลอดภัย",
     description: "เปลี่ยนรหัสผ่านและลบบัญชี",
-    icon: CheckCircleIcon,
+    icon: LockIcon,
   },
   finance: {
     href: "/settings/finance",
     label: "ข้อมูลการเงิน",
     description:
       "ข้อมูลสำหรับคำนวณยอดที่ใช้ได้อย่างปลอดภัย (Safe to Spend) — กรอกเอง ไม่มีการเชื่อมต่อบัญชีธนาคาร",
-    icon: CardsIcon,
-  },
-  appearance: {
-    href: "/settings/appearance",
-    label: "การแสดงผล",
-    description: "ธีมสีของแดชบอร์ด",
-    icon: SlidersHorizontalIcon,
+    icon: DatabaseIcon,
   },
   about: {
     href: "/settings/about",

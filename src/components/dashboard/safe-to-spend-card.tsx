@@ -59,7 +59,7 @@ export function SafeToSpendCard({
         <h2 className="flex items-center gap-2 text-label-lg"><InfoIcon className="size-5 shrink-0 text-text-brand" aria-hidden="true" />เงินที่ยังใช้ได้</h2>
         <p className="text-sm text-text-secondary">ระบุยอดเงินจริงและเงินที่ต้องกันไว้ แล้วดูได้ทันทีว่าเหลือใช้ได้ประมาณเท่าไร</p>
         {demo ? (
-          <p className="text-sm text-text-secondary">โหมดตัวอย่างยังตั้งยอดเงินจริงไม่ได้ เมื่อใช้งานจริงและตั้งยอดเงินแล้ว การ์ดนี้จะคำนวณเงินที่ใช้ได้ให้</p>
+          <p className="text-sm text-text-secondary">โหมดตัวอย่างตั้งยอดเงินจริงไม่ได้ <Link href="/login?next=/settings/finance" className="text-text-link underline">เข้าสู่ระบบ</Link> แล้วตั้งยอดเงิน การ์ดนี้จะคำนวณเงินที่ใช้ได้ให้</p>
         ) : (
           <Link
             href="/settings/finance"

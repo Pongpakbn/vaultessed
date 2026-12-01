@@ -17,7 +17,6 @@ import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
 
 import { getExpenses, isExpensesError } from "@/lib/data/expenses";
 import type { ExpenseScope } from "@/lib/finance-calc";
-import { mockExpenses } from "@/lib/mock-data";
 import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
 import type { Expense } from "@/types/finance";
 
@@ -61,7 +60,7 @@ export function useExpensesSource(scope: ExpenseScope) {
   const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
   const [loadedWriteRevision, setLoadedWriteRevision] = useState(-1);
   const [expenses, setExpenses] = useState<Expense[]>(
-    initialMode === "mock" ? mockExpenses : []
+    initialMode === "mock" ? getDemoLedger().expenses : []
   );
   const [status, setStatus] = useState<ExpensesStatus>(
     initialMode === "mock" ? "ready" : "loading"
@@ -105,7 +104,7 @@ export function useExpensesSource(scope: ExpenseScope) {
 
   function switchToMock() {
     setMode("mock");
-    setExpenses(mockExpenses);
+    setExpenses(getDemoLedger().expenses);
     setStatus("ready");
     setLoadError(null);
   }

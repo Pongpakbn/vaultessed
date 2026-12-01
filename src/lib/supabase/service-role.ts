@@ -1,11 +1,11 @@
 // Service-role Supabase client for server-side integrations with no
-// user session (today: the LINE webhook) — SERVER-SIDE PROCESS ONLY.
+// user session (username lookup at login, account deletion) — SERVER-SIDE PROCESS ONLY.
 //
 // The service-role key bypasses RLS, so it must NEVER reach the
 // browser: never import this module (or read the key) from a Client
 // Component, and never prefix the variable with NEXT_PUBLIC_. Every
-// write through this client resolves user_id from a verified account
-// link (profiles.line_user_id) — never from request payloads.
+// write through this client takes user_id from the verified session of
+// the request — never from request payloads.
 //
 // Singleton: the key has no per-request state (unlike the cookie-bound
 // client in server.ts), so one instance serves the whole process.
@@ -16,7 +16,7 @@ import { getSupabaseEnv } from "./env";
 
 let client: SupabaseClient | null = null;
 
-/** Error thrown (and logged, never shown to LINE users) when the
+/** Error thrown (and logged, never shown to users) when the
  *  server environment cannot serve service-role requests. */
 export const SERVICE_ROLE_NOT_CONFIGURED_MESSAGE =
   "Supabase service role is not configured — set SUPABASE_SERVICE_ROLE_KEY " +

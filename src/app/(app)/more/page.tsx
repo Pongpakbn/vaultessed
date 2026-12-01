@@ -2,6 +2,7 @@ import { ChevronRightIcon } from "@pongpakbn/icons";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { MobileLogoutButton } from "@/components/auth/LogoutButton";
 import { PageHeader } from "@/components/layout/page-header";
 import { MORE_ITEMS, SETTINGS_NAV_ITEM } from "@/lib/navigation";
 
@@ -44,6 +45,7 @@ export default function MorePage() {
         </span>
         <ChevronRightIcon className="size-4 text-text-secondary" aria-hidden="true" />
       </Link>
+      <MobileLogoutButton />
     </div>
   );
 }

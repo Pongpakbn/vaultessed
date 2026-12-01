@@ -44,6 +44,7 @@ const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
 type FormErrors = {
   amount?: string;
   expenseDate?: string;
+  category?: string;
 };
 
 export function ExpenseForm({
@@ -64,7 +65,8 @@ export function ExpenseForm({
     expense?.expenseDate ?? toBangkokISODate(new Date())
   );
   const [merchantName, setMerchantName] = useState(expense?.merchantName ?? "");
-  const [category, setCategory] = useState(expense?.category ?? CATEGORIES[0]);
+  // No preselected category (it was อาหาร, so an unchanged form filed everything as food): the field is required.
+  const [category, setCategory] = useState(expense?.category ?? "");
   const [paymentMethod, setPaymentMethod] = useState(
     expense?.paymentMethod ?? "none"
   );
@@ -83,7 +85,7 @@ export function ExpenseForm({
   function changeOpen(next: boolean) {
     if (submitLock.current || confirmation.busy) return;
     if (!next && draft !== initialDraft) {
-      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
+      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
     } else onOpenChange(next);
   }
 
@@ -104,9 +106,12 @@ export function ExpenseForm({
     if (!expenseDate) {
       nextErrors.expenseDate = "กรุณาเลือกวันที่";
     }
+    if (!category) {
+      nextErrors.category = "กรุณาเลือกหมวดหมู่";
+    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
-      const fieldId = nextErrors.amount ? "expense-amount" : "expense-date";
+      const fieldId = nextErrors.amount ? "expense-amount" : nextErrors.expenseDate ? "expense-date" : "expense-category";
       requestAnimationFrame(() => {
         const field = document.getElementById(fieldId);
         field?.focus();
@@ -165,7 +170,7 @@ export function ExpenseForm({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="expense-amount">
-                จำนวนเงิน <span className="text-feedback-danger-foreground">*</span>
+                จำนวนเงิน (บาท) <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Input
                 id="expense-amount"
@@ -201,7 +206,7 @@ export function ExpenseForm({
             </div>
 
             <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="expense-merchant">ไปยัง</Label>
+              <Label htmlFor="expense-merchant">ร้านค้า / ผู้รับเงิน</Label>
               <Input
                 id="expense-merchant"
                 value={merchantName}
@@ -216,12 +221,12 @@ export function ExpenseForm({
                 หมวดหมู่ <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Select
-                value={category}
-                onValueChange={(value) => setCategory(String(value))}
+                value={category || null}
+                onValueChange={(value) => { setCategory(String(value)); setErrors(prev => ({ ...prev, category: undefined })); }}
                 items={CATEGORIES.map((c) => ({ value: c, label: c }))}
               >
-                <SelectTrigger id="expense-category" className="w-full">
-                  <SelectValue />
+                <SelectTrigger id="expense-category" className="w-full" aria-invalid={!!errors.category} aria-describedby={errors.category ? "expense-category-error" : undefined}>
+                  <SelectValue placeholder="เลือกหมวดหมู่" />
                 </SelectTrigger>
                 <SelectContent>
                   {CATEGORIES.map((c) => (
@@ -231,6 +236,9 @@ export function ExpenseForm({
                   ))}
                 </SelectContent>
               </Select>
+              {errors.category ? (
+                <p id="expense-category-error" className="text-xs text-feedback-danger-foreground">{errors.category}</p>
+              ) : null}
             </div>
 
           </div>

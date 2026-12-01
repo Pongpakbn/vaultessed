@@ -1,12 +1,6 @@
-import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
-import { SETTINGS } from "@/components/settings/settings-sections";
-import { ThemeSection } from "@/components/settings/theme-section";
-
-export const metadata: Metadata = {
-  title: SETTINGS.appearance.label,
-};
-
+// The theme moved to the sidebar button; keep old links working.
 export default function AppearanceSettingsPage() {
-  return <ThemeSection />;
+  redirect("/settings");
 }

@@ -5,7 +5,7 @@ import {
   Modal,
   ModalClose,
   ModalContent,
-  ModalDescription as AlertDialogDescription,
+  ModalDescription,
   ModalFooter as AlertDialogFooter,
   ModalHeader as AlertDialogHeader,
   ModalTitle as AlertDialogTitle,
@@ -25,7 +25,13 @@ function AlertDialogContent({
   ...props
 }: ComponentProps<typeof ModalContent> & { size?: "default" | "sm" }) {
   void size
-  return <ModalContent size="sm" dismissible={false} hideCloseButton {...props} />
+  // md, not the design system's sm: at 25rem with small text a confirmation was easy to misread.
+  return <ModalContent size="md" dismissible={false} hideCloseButton {...props} />
+}
+
+/** The question being confirmed, at body size so what will happen is easy to read. */
+function AlertDialogDescription({ className, ...props }: ComponentProps<typeof ModalDescription>) {
+  return <ModalDescription className={cn("text-body-md", className)} {...props} />
 }
 
 function AlertDialogMedia({ className, ...props }: ComponentProps<"div">) {

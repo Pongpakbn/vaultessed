@@ -29,8 +29,6 @@ import { demoBudgetSummaries } from "@/lib/demo-finance";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
 import { monthKeyOf, upcomingBills } from "@/lib/finance-calc";
 import {
-  mockExpenses,
-  mockIncomes,
   mockRecurringBills,
 } from "@/lib/mock-data";
 import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
@@ -73,7 +71,7 @@ function sortByNewest<T extends { expenseDate: string; createdAt: string }>(
 }
 
 /** Demo dataset with the exact same rules as the real data layer. */
-function mockDashboardData(monthStart: string, expenses: Expense[] = mockExpenses, incomes: Income[] = mockIncomes): DashboardData {
+function mockDashboardData(monthStart: string, expenses: Expense[] = getDemoLedger().expenses, incomes: Income[] = getDemoLedger().incomes): DashboardData {
   const newest = sortByNewest(expenses);
   const now = new Date();
 

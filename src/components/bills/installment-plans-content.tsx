@@ -1,6 +1,7 @@
 "use client";
 
-import { PlusIcon } from "@pongpakbn/icons";
+import { CalendarClockIcon, PlusIcon } from "@pongpakbn/icons";
+import { Checkbox } from "@pongpakbn/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -10,6 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DatePicker } from "@/components/shared/date-picker";
+import { SegmentedControl } from "@/components/shared/segmented-control";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { getInstallments, linkInstallmentPayment, reconcileInstallmentPayment, saveInstallmentPlan, unlinkInstallmentPayment } from "@/lib/data/installments";
 import { getExpenses } from "@/lib/data/expenses";
@@ -17,7 +19,7 @@ import { calculateInstallments, installmentDates, unpaidInstallments, validateIn
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { isInternalTransfer } from "@/lib/transaction-analysis";
-import { mockExpenses } from "@/lib/mock-data";
+import { getDemoLedger } from "@/lib/demo-ledger";
 import { notify } from "@/lib/notify";
 import type { Expense } from "@/types/finance";
 
@@ -44,13 +46,15 @@ export function InstallmentPlansContent({ demo }: { demo: boolean }) {
   const dues = state ? unpaidInstallments(state) : [];
   const unpaidTotal = dues.reduce((sum, term) => sum + Math.round(term.amount * 100), 0) / 100;
   return <section id="installments" className="mt-8 scroll-mt-20 space-y-4" aria-labelledby="installments-title">
-    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="installments-title" className="text-heading-sm">SPayLater และภาระผ่อน</h2><p className="mt-1 text-sm text-text-secondary">ยอดแต่ละเดือนเปลี่ยนได้ มีงวดสุดท้าย และเชื่อมยอดจ่ายจาก Statement ได้</p></div><Button variant="outline" disabled={!state || !!error} onClick={() => setEditing("new")}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มแผนผ่อน</Button></div>
-    <p className="text-sm text-text-secondary">กรอกยอดเต็มเพื่อช่วยคำนวณงวด หรือใส่ยอดรายเดือนจาก Shopee หากมีหลายออเดอร์ให้รวมเป็นแผน SPayLater เดียว การตั้งแผนยังไม่สร้างรายจ่าย</p>
+    <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="installments-title" className="text-heading-sm">แผนผ่อน</h2><p className="mt-1 text-sm text-text-secondary">เช่น SPayLater ยอดแต่ละงวดเปลี่ยนได้ มีงวดสุดท้าย และเชื่อมยอดจ่ายจาก Statement ได้</p></div><Button variant="outline" disabled={!state || !!error} onClick={() => setEditing("new")}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มแผนผ่อน</Button></div>
     {error ? <div role="alert" className="space-y-2 text-sm text-feedback-danger-foreground"><p>{error}</p><Button variant="outline" onClick={() => { setError(""); setState(null); setAttempt(value => value + 1); }}>ลองโหลดใหม่</Button></div> : null}
     {!state && !error ? <p role="status" className="text-sm text-text-secondary">กำลังโหลดภาระผ่อน…</p> : null}
     {state ? <>
-      <p className="text-sm">เหลือจ่ายตามแผนที่เปิดติดตาม <span className="font-medium tabular-nums">{formatCurrency(unpaidTotal)}</span> · {dues.length} งวด</p>
-      {state.plans.length === 0 ? <Card><CardContent><EmptyState size="sm" title="ยังไม่มีแผนผ่อน" description="เช่น 800 บาท 2 เดือน แล้ว 500 บาทอีก 2 เดือน จากนั้นจบแผน" /></CardContent></Card> : null}
+      {/* Totals and the how-to only once there is a plan; an empty list says it in the empty state instead. */}
+      {state.plans.length > 0 ? <>
+        <p className="text-sm">เหลือจ่ายตามแผนที่เปิดติดตาม <span className="font-medium tabular-nums">{formatCurrency(unpaidTotal)}</span> · {dues.length} งวด</p>
+        <p className="text-xs text-text-secondary">กรอกยอดเต็มเพื่อช่วยคำนวณงวด หรือใส่ยอดรายเดือนจาก Shopee หลายออเดอร์รวมเป็นแผนเดียวได้ การตั้งแผนยังไม่สร้างรายจ่าย</p>
+      </> : <Card><CardContent><EmptyState size="sm" icon={<CalendarClockIcon className="size-6" aria-hidden="true" />} title="ยังไม่มีแผนผ่อน" description="เช่น 800 บาท 2 เดือน แล้ว 500 บาทอีก 2 เดือน จากนั้นจบแผน การตั้งแผนยังไม่สร้างรายจ่าย" /></CardContent></Card>}
       {state.plans.map(plan => {
         const payments = new Map(state.payments.filter(payment => payment.planId === plan.id).map(payment => [payment.dueDate, payment]));
         const remaining = plan.terms.filter(term => !payments.has(term.dueDate));
@@ -59,7 +63,7 @@ export function InstallmentPlansContent({ demo }: { demo: boolean }) {
           <ul className="divide-y">{plan.terms.map((term, index) => {
             const payment = payments.get(term.dueDate);
             return <li key={term.dueDate} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="text-sm">งวด {index + 1} · {formatDate(term.dueDate)}</p><p className="text-sm font-medium tabular-nums">{formatCurrency(term.amount)} · {payment ? "เชื่อมยอดชำระแล้ว" : term.dueDate < toBangkokISODate(new Date()) ? "ค้างชำระตามแผน" : "ยังไม่เชื่อมยอดชำระ"}</p></div>
-              {payment ? <Button variant="ghost" disabled={confirmation.busy || !!error} onClick={() => confirmation.request({ title: "ยกเลิกการเชื่อมยอดชำระ?", description: "รายการ Statement ยังอยู่ครบ งวดนี้จะกลับมาเป็นยังไม่จ่ายและกันเงินอีกครั้ง", confirmLabel: "ยกเลิกการเชื่อม", action: async () => { if (demo) setState(current => current ? { ...current, payments: current.payments.filter(item => item.id !== payment.id) } : current); else { await unlinkInstallmentPayment(payment.id); await refreshAfterWrite(); } } })}>ยกเลิกการเชื่อม</Button> : <Button variant="outline" disabled={!plan.isActive || !!error} onClick={() => setPaying({ plan, term })}>เชื่อมยอดชำระ</Button>}
+              {payment ? <Button variant="ghost" disabled={confirmation.busy || !!error} onClick={() => confirmation.request({ title: "ยกเลิกการเชื่อมยอดชำระ?", description: "รายการ Statement ยังอยู่ครบ งวดนี้จะกลับมาเป็นยังไม่จ่ายและกันเงินอีกครั้ง", confirmLabel: "ยกเลิกการเชื่อม", destructive: true, action: async () => { if (demo) setState(current => current ? { ...current, payments: current.payments.filter(item => item.id !== payment.id) } : current); else { await unlinkInstallmentPayment(payment.id); await refreshAfterWrite(); } } })}>ยกเลิกการเชื่อม</Button> : <Button variant="outline" disabled={!plan.isActive || !!error} onClick={() => setPaying({ plan, term })}>เชื่อมยอดชำระ</Button>}
             </li>;
           })}</ul>
         </CardContent></Card>;
@@ -98,7 +102,7 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
   const confirmation = useConfirmedAction();
   const draft = JSON.stringify({ name, firstDate, count, amounts, active, calculationMode, fullAmount, annualRate, regularPayment });
   const [initialDraft] = useState(draft);
-  function close() { if (lock.current) return; if (draft !== initialDraft) confirmation.request({ title: "ทิ้งแผนที่ยังไม่บันทึก?", description: "ข้อมูลในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: onClose }); else onClose(); }
+  function close() { if (lock.current) return; if (draft !== initialDraft) confirmation.request({ title: "ทิ้งแผนที่ยังไม่บันทึก?", description: "ข้อมูลในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: onClose }); else onClose(); }
   let dates: string[] = [];
   try { dates = installmentDates(firstDate, Number(count)); } catch { /* Validation is shown on submit. */ }
   const paidDates = new Set(payments.filter(payment => payment.planId === plan?.id).map(payment => payment.dueDate));
@@ -121,20 +125,19 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
     } catch (error) { setError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ"); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <><Dialog open onOpenChange={open => { if (!open) close(); }}><DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
+  return <><Dialog open onOpenChange={open => { if (!open) close(); }}><DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg lg:max-w-4xl" showCloseButton={!busy}>
     <DialogHeader><DialogTitle>{plan ? "แก้แผนผ่อน" : "เพิ่มแผนผ่อน"}</DialogTitle><DialogDescription>ใส่ยอดเต็มและจำนวนเดือนเพื่อช่วยกรอกงวด หรือกรอกยอดตามใบแจ้งหนี้ Shopee ได้โดยตรง</DialogDescription></DialogHeader>
     <form onSubmit={submit} className="space-y-4"><fieldset disabled={busy} className="space-y-4">
+      <div className="grid gap-6 lg:grid-cols-2">
+      <section aria-label="ข้อมูลแผน" className="min-w-0 space-y-4">
       <div className="space-y-1.5"><Label htmlFor="installment-name">ชื่อแผน</Label><Input id="installment-name" value={name} maxLength={100} onChange={event => setName(event.target.value)} required /></div>
       <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="installment-first-date">วันครบกำหนดงวดแรก</Label><DatePicker id="installment-first-date" value={firstDate} onChange={setFirstDate} /></div><div className="space-y-1.5"><Label htmlFor="installment-count">จำนวนงวดที่ติดตาม</Label><Input id="installment-count" type="number" min="1" max="120" value={count} onChange={event => setCount(event.target.value)} required /></div></div>
       <p className="text-xs text-text-secondary">เริ่มจากงวดที่ต้องติดตาม ไม่ต้องเพิ่มงวดที่ชำระไปก่อนใช้แอป วันครบกำหนดในเดือนสั้นจะปรับเป็นวันสุดท้ายของเดือน</p>
       {dates.length ? <p className="text-sm">สิ้นสุด {formatDate(dates.at(-1)!)} · {dates.length} งวด</p> : null}
-      <details open={!plan} className="rounded-container-sm border p-3">
-        <summary className="cursor-pointer text-sm font-medium">คำนวณจากยอดเต็ม</summary>
-        {paidDates.size ? <p className="mt-3 text-sm text-text-secondary">แผนนี้มีงวดที่เชื่อมยอดชำระแล้ว จึงปรับยอดเต็มทั้งแผนไม่ได้ แก้ยอดงวดที่ยังไม่จ่ายด้านล่างได้</p> : <div className="mt-3 space-y-3">
-          <fieldset className="space-y-2 text-sm"><legend className="mb-2 font-medium">ยอดเต็มแบบไหน</legend>
-            <label className="flex min-h-9 items-center gap-2"><input type="radio" name="installment-calculation-mode" checked={calculationMode === "principal"} onChange={() => setCalculationMode("principal")} />ยอดซื้อก่อนดอกเบี้ย</label>
-            <label className="flex min-h-9 items-center gap-2"><input type="radio" name="installment-calculation-mode" checked={calculationMode === "repaymentTotal"} onChange={() => setCalculationMode("repaymentTotal")} />ยอดรวมชำระที่ Shopee แจ้งแล้ว</label>
-          </fieldset>
+      <div className="space-y-3 rounded-container-sm border p-3">
+        <h3 className="text-sm font-medium">คำนวณจากยอดเต็ม</h3>
+        {paidDates.size ? <p className="text-sm text-text-secondary">แผนนี้มีงวดที่เชื่อมยอดชำระแล้ว จึงปรับยอดเต็มทั้งแผนไม่ได้ แก้ยอดงวดที่ยังไม่จ่ายในตารางงวดได้</p> : <div className="space-y-3">
+          <SegmentedControl<"principal" | "repaymentTotal"> label="ยอดเต็มแบบไหน" fullWidth value={calculationMode} onChange={setCalculationMode} options={[["principal", "ยอดซื้อก่อนดอกเบี้ย"], ["repaymentTotal", "ยอดรวมที่ Shopee แจ้ง"]]} />
           <div className="space-y-1.5"><Label htmlFor="installment-full-amount">{calculationMode === "principal" ? "ยอดซื้อก่อนดอกเบี้ย (บาท)" : "ยอดรวมชำระ รวมดอกเบี้ย/ค่าธรรมเนียม (บาท)"}</Label><Input id="installment-full-amount" type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" value={fullAmount} onChange={event => setFullAmount(event.target.value)} /></div>
           {calculationMode === "principal" ? <>
             <div className="space-y-1.5"><Label htmlFor="installment-annual-rate">อัตราดอกเบี้ยต่อปี (%)</Label><Input id="installment-annual-rate" type="number" inputMode="decimal" min="0" max="100" step="any" value={annualRate} placeholder="กรอกตาม Shopee เช่น โปร 0% ให้กรอก 0" onChange={event => setAnnualRate(event.target.value)} /></div>
@@ -149,11 +152,16 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
           <Button type="button" variant="outline" disabled={!calculation || !dates.length} onClick={() => { if (calculation) { setAmounts(calculation.amounts.map(value => value.toFixed(2))); setError(""); } }}>ใส่ยอดคำนวณในทุกงวด</Button>
           <p className="text-xs text-text-secondary">ปุ่มนี้แทนยอดทุกงวดในฟอร์ม ยังไม่บันทึกแผน และแก้แต่ละงวดต่อได้</p>
         </div>}
-      </details>
-      <p className="text-sm font-medium">ยอดตามงวดด้านล่าง · รวม {formatCurrency(Number.isFinite(totalCents) ? totalCents / 100 : 0)}</p>
-      <div className="space-y-3">{dates.map((date, index) => <div key={index} className="space-y-1"><Label htmlFor={`installment-amount-${index}`}>งวด {index + 1} · {formatDate(date)}{paidDates.has(date) ? " · จ่ายแล้ว" : ""}</Label><Input id={`installment-amount-${index}`} type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" value={amounts[index] ?? ""} disabled={paidDates.has(date)} onChange={event => setAmounts(current => { const next = [...current]; next[index] = event.target.value; return next; })} required /></div>)}</div>
-      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={active} onChange={event => setActive(event.target.checked)} className="size-4 accent-action-primary-default" />เปิดติดตามและกันเงินตามงวด</label>
+      </div>
+      </section>
+      <section aria-labelledby="installment-terms-title" className="min-w-0 space-y-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 id="installment-terms-title" className="text-sm font-medium">ตารางงวด{dates.length ? ` (${dates.length})` : ""}</h3><p className="text-sm tabular-nums">รวม <span className="font-semibold">{formatCurrency(Number.isFinite(totalCents) ? totalCents / 100 : 0)}</span></p></div>
+        {dates.length ? <ol className="divide-y rounded-container-sm border lg:max-h-[52svh] lg:overflow-y-auto">{dates.map((date, index) => <li key={index} className="grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-3 px-3 py-2"><Label htmlFor={`installment-amount-${index}`} className="min-w-0 text-sm">งวด {index + 1} · {formatDate(date)}{paidDates.has(date) ? <span className="block text-xs text-text-secondary">จ่ายแล้ว</span> : null}</Label><Input id={`installment-amount-${index}`} className="text-right tabular-nums" type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" value={amounts[index] ?? ""} disabled={paidDates.has(date)} onChange={event => setAmounts(current => { const next = [...current]; next[index] = event.target.value; return next; })} required /></li>)}</ol>
+          : <p className="rounded-container-sm border p-3 text-sm text-text-secondary">ใส่วันครบกำหนดงวดแรกและจำนวนงวด แล้วตารางงวดจะขึ้นที่นี่</p>}
+        <Checkbox label="เปิดติดตามและกันเงินตามงวด" checked={active} onCheckedChange={value => setActive(value === true)} />
       {!active ? <p className="text-sm text-feedback-warning-foreground">พักแผนแล้วจะไม่กันเงินสำหรับงวดที่ยังไม่จ่าย ข้อมูลและประวัติยังอยู่ครบ</p> : null}
+      </section>
+      </div>
       {error ? <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p> : null}
       <DialogFooter><Button type="button" variant="outline" onClick={close}>ยกเลิก</Button><Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกแผนผ่อน"}</Button></DialogFooter>
     </fieldset></form>
@@ -167,7 +175,7 @@ function InstallmentPaymentDialog({ plan, term, usedIds, demo, onClose, onSave }
   const [acceptActual, setAcceptActual] = useState(false);
   useEffect(() => {
     let active = true;
-    const load = demo ? Promise.resolve(mockExpenses) : getExpenses("all");
+    const load = demo ? Promise.resolve(getDemoLedger().expenses) : getExpenses("all");
     load.then(items => { if (active) { setRows(items); setLoading(false); setError(""); } }).catch(() => { if (active) { setLoading(false); setError("โหลดรายจ่ายไม่สำเร็จ กรุณาลองใหม่"); } });
     return () => { active = false; };
   }, [demo, attempt]);

@@ -72,7 +72,7 @@ export function BillForm({
   const [frequency, setFrequency] = useState<BillFrequency>(bill?.frequency ?? "monthly");
   const [dueDay, setDueDay] = useState(bill ? String(bill.dueDay) : "1");
   const [dueMonth, setDueMonth] = useState(String(bill?.dueMonth ?? 1));
-  const [category, setCategory] = useState(bill?.category ?? "บิล");
+  const [category, setCategory] = useState(bill?.category ?? "สาธารณูปโภค");
   const [isActive, setIsActive] = useState(bill?.isActive ?? true);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
@@ -83,7 +83,7 @@ export function BillForm({
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
     if (writeLock.current || confirmation.busy) return;
-    if (!next && draft !== initialDraft) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
+    if (!next && draft !== initialDraft) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
     else onOpenChange(next);
   }
 
@@ -178,7 +178,7 @@ export function BillForm({
 
             <div className="space-y-1.5">
               <Label htmlFor="bill-amount">
-                จำนวนเงิน <span className="text-feedback-danger-foreground">*</span>
+                จำนวนเงิน (บาท) <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Input
                 id="bill-amount"
@@ -324,7 +324,7 @@ export function BillForm({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="bill-active">สถานะเปิดใช้งาน</Label>
+              <Label htmlFor="bill-active">การติดตาม</Label>
               <div className="flex h-9 items-center gap-2">
                 <Switch
                   id="bill-active"
@@ -332,7 +332,7 @@ export function BillForm({
                   onCheckedChange={(checked) => setIsActive(Boolean(checked))}
                 />
                 <span className="text-sm text-text-secondary">
-                  {isActive ? "เปิดใช้งาน" : "ปิดใช้งาน"}
+                  {isActive ? "เปิดติดตาม" : "พักติดตาม"}
                 </span>
               </div>
             </div>

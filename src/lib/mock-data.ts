@@ -80,7 +80,7 @@ const baseExpenses: Expense[] = [
     amount: 1_240,
     merchantName: "การไฟฟ้านครหลวง (MEA)",
     expenseDate: "2026-09-08",
-    category: "บิล",
+    category: "สาธารณูปโภค",
     paymentMethod: "โอนเงิน",
     source: "web",
     status: "pending",
@@ -91,7 +91,7 @@ const baseExpenses: Expense[] = [
     id: "exp-006",
     userId: MOCK_USER_ID,
     amount: 500,
-    merchantName: "Rabbit LINE Pay",
+    merchantName: "บัตร Rabbit เติมเงิน",
     expenseDate: "2026-09-10",
     category: "เดินทาง",
     paymentMethod: "กระเป๋าเงินดิจิทัล",
@@ -233,7 +233,7 @@ export const mockRecurringBills: RecurringBill[] = [
     frequency: "monthly",
     dueDay: 10,
     dueMonth: null,
-    category: "บิล",
+    category: "สาธารณูปโภค",
     isActive: true,
   },
   {
@@ -244,7 +244,7 @@ export const mockRecurringBills: RecurringBill[] = [
     frequency: "monthly",
     dueDay: 15,
     dueMonth: null,
-    category: "บิล",
+    category: "สาธารณูปโภค",
     isActive: true,
   },
   {
@@ -266,7 +266,7 @@ export const mockRecurringBills: RecurringBill[] = [
     frequency: "monthly",
     dueDay: 12,
     dueMonth: null,
-    category: "บิล",
+    category: "สาธารณูปโภค",
     isActive: false,
   },
 ];
@@ -340,19 +340,24 @@ function shiftDemoDate(iso: string, today: string = todayInBangkok()): string {
 /** Exported for tests: shift any anchor-month ISO date (or timestamp) relative to `today`. */
 export { shiftDemoDate };
 
-export const mockExpenses: Expense[] = baseExpenses.map(row => ({
-  ...row,
-  expenseDate: shiftDemoDate(row.expenseDate),
-  createdAt: shiftDemoDate(row.createdAt),
-}));
+type DemoSeed = { expenses: Expense[]; incomes: Income[]; budgets: Budget[] };
+let seedCache: { day: string; seed: DemoSeed } | null = null;
 
-export const mockIncomes: Income[] = baseIncomes.map(row => ({
-  ...row,
-  incomeDate: shiftDemoDate(row.incomeDate),
-  createdAt: shiftDemoDate(row.createdAt),
-}));
-
-export const mockBudgets: Budget[] = baseBudgets.map(row => ({
-  ...row,
-  monthStart: shiftDemoDate(row.monthStart),
-}));
+/**
+ * The demo rows shifted to `today`'s month, rebuilt when the Bangkok day changes. They used to be shifted once
+ * when this module loaded, so a server that stayed up across a month change rendered last month's demo data
+ * while the browser rendered this month's: ฿0 on the server, a hydration error, and stale numbers.
+ */
+export function demoSeed(today: string = todayInBangkok()): DemoSeed {
+  if (seedCache?.day !== today) {
+    seedCache = {
+      day: today,
+      seed: {
+        expenses: baseExpenses.map(row => ({ ...row, expenseDate: shiftDemoDate(row.expenseDate, today), createdAt: shiftDemoDate(row.createdAt, today) })),
+        incomes: baseIncomes.map(row => ({ ...row, incomeDate: shiftDemoDate(row.incomeDate, today), createdAt: shiftDemoDate(row.createdAt, today) })),
+        budgets: baseBudgets.map(row => ({ ...row, monthStart: shiftDemoDate(row.monthStart, today) })),
+      },
+    };
+  }
+  return seedCache.seed;
+}

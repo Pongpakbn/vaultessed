@@ -19,7 +19,16 @@ export type FinancialAccount = {
   /** Balance at the end of openingBalanceDate (migration 037). Null when not set or before 037. */
   openingBalance?: number | null;
   openingBalanceDate?: string | null;
+  /** Details from migration 041. Missing before it runs. */
+  kind?: AccountKind;
+  institution?: string | null;
+  /** Last 4 digits of the account or card number; never the full number. */
+  numberLast4?: string | null;
+  /** Set when the account was removed but still has history, so it is hidden instead of deleted. */
+  archivedAt?: string | null;
 };
+export type AccountKind = "bank" | "cash" | "credit_card" | "ewallet" | "other";
+export type AccountDetails = { name: string; kind: AccountKind; institution: string | null; numberLast4: string | null };
 export type SavingsGoal = {
   id: string;
   name: string;
@@ -35,8 +44,9 @@ export type ExpenseSource =
   | "web"
   | "discord_text"
   | "discord_receipt"
-  | "line_text"
-  | "line_receipt"
+  /** Recorded through the chat bots that have since been removed (kept for history). */
+  | "chat_text"
+  | "chat_receipt"
   | "import_csv"
   | "import_scb";
 

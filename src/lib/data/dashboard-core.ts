@@ -1,17 +1,15 @@
 // Shared finance snapshot core — the SINGLE implementation of the
-// dashboard's month metrics, consumed by BOTH:
-//   • the web dashboard (dashboard.ts passes the signed-in user's
-//     browser client — RLS scopes every row, userId stays null)
-//   • the LINE adapter (src/services/line-finance-adapter.ts passes
-//     the server-side service-role client plus the user id resolved
-//     exclusively from the profiles.line_user_id account link)
+// dashboard's month metrics. The web dashboard (dashboard.ts) passes the
+// signed-in user's browser client — RLS scopes every row, userId stays
+// null. A server-side caller would pass a service-role client plus the
+// user id it resolved.
 //
 // Status rules are the dashboard's own: expense totals include ONLY
 // status = "confirmed" — pending and cancelled never count.
 //
 // Aggregation reuses the pure helpers in finance-calc and
-// calculateSafeToSpend, so a LINE summary and the dashboard page can
-// never drift apart. Row mapping reuses expenses-core/incomes-core.
+// calculateSafeToSpend, so the dashboard and those helpers can never
+// drift apart. Row mapping reuses expenses-core/incomes-core.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadInstallmentState } from "./installments-core";
@@ -109,7 +107,7 @@ export type MonthSummary = {
   expenseFlow: MonthFlow;
 };
 
-/** Everything the dashboard page AND the LINE summary need, from one
+/** Everything the dashboard page needs, from one
  *  fetch per table. */
 export type FinanceSnapshot = MonthSummary & {
   installmentDues?: UnpaidInstallment[];
@@ -249,7 +247,7 @@ async function selectAll<T>(
 
 /**
  * Loads the finance snapshot for one month. `now` is injected so the
- * LINE summary, the dashboard and tests share one clock.
+ * dashboard and tests share one clock.
  */
 export async function loadFinanceSnapshot(
   supabase: SupabaseClient,

@@ -12,8 +12,9 @@
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, PlusIcon } from "@pongpakbn/icons";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
-import { TrendingUpIcon } from "@/components/shared/app-icons";
+import { ArrowDownLeftIcon } from "@/components/shared/app-icons";
 import { useEffect, useMemo, useState } from "react";
+import { todayInBangkok } from "@/lib/dates";
 import { useQueryFilter } from "@/hooks/use-query-filter";
 import { useRouter } from "next/navigation";
 import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
@@ -78,7 +79,9 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
 
   const [typeFilter, setTypeFilter] = useQueryFilter<string>("type", "all");
   const [search, setSearch] = useQueryFilter<string>("q", "");
-  const [monthFilter, setMonthFilter] = useQueryFilter<string>("month", "all");
+  // Same default as the dashboard and reports: this month ("YYYY-MM"); "ทุกเดือน" is ?month=all.
+  const currentMonth = todayInBangkok().slice(0, 7);
+  const [monthFilter, setMonthFilter] = useQueryFilter<string>("month", currentMonth);
   const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const [feedback, setFeedback] = useState("");
   const [savedId, setSavedId] = useState("");
@@ -100,7 +103,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
     router.replace(`/incomes${query.size ? `?${query}` : ""}`, { scroll: false });
   }, [initialAddOpen, router]);
 
-  const hasActiveFilters = typeFilter !== "all" || monthFilter !== "all" || search.trim() !== "";
+  const hasActiveFilters = typeFilter !== "all" || monthFilter !== currentMonth || search.trim() !== "";
 
   // ---------- Filtering (view only) ----------
 
@@ -117,8 +120,9 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   }, [incomes, typeFilter, monthFilter, search]);
 
   const monthOptions = useMemo(
-    () => buildMonthOptions(incomes.map((income) => income.incomeDate)),
-    [incomes]
+    // this month is always an option, so the default filter has a label even before the first income of the month
+    () => buildMonthOptions([`${currentMonth}-01`, ...incomes.map((income) => income.incomeDate)]),
+    [incomes, currentMonth]
   );
 
   const filteredTotal = filtered.reduce((sum, income) => sum + income.amount, 0);
@@ -133,7 +137,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
     setSearch("");
     setSelection({ key: "", ids: [] });
     setTypeFilter("all");
-    setMonthFilter("all");
+    setMonthFilter(currentMonth);
   }
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
@@ -149,8 +153,11 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
     setFormOpen(true);
   }
 
-  function revealSaved(id: string) {
-    resetFilters(); setSavedId(id); setSavedRevision(n => n + 1); setFeedback("บันทึกรายรับแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
+  /** Clear the filters but land on the saved row's month, so the row is on screen even when it is not this month's. */
+  function revealSaved(id: string, date: string) {
+    resetFilters();
+    if (date.slice(0, 7) !== currentMonth) setMonthFilter(date.slice(0, 7));
+    setSavedId(id); setSavedRevision(n => n + 1); setFeedback("บันทึกรายรับแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
   }
 
   async function handleSubmit(values: IncomeInput) {
@@ -170,7 +177,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
               ...prev,
             ]
       );
-      revealSaved(mockId);
+      revealSaved(mockId, values.incomeDate);
       notify.success(editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
@@ -183,12 +190,12 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
             prev.map((i) => (i.id === updated.id ? { ...updated, analysis: i.analysis } : i))
           );
         }
-        revealSaved(editing.id);
+        revealSaved(editing.id, values.incomeDate);
         notify.success("บันทึกการแก้ไขเรียบร้อย");
       } else {
         const created = await createIncome(values);
         setIncomes((prev) => [created, ...prev]);
-        revealSaved(created.id);
+        revealSaved(created.id, created.incomeDate);
         notify.success("เพิ่มรายรับเรียบร้อย");
       }
     } catch (error) {
@@ -302,7 +309,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
             <EmptyState
               variant={hasActiveFilters ? "no-results" : "first-use"}
               illustration={hasActiveFilters ? <NoResultsIllustration /> : <EmptyBoxIllustration />}
-              icon={hasActiveFilters ? undefined : <TrendingUpIcon className="size-8 text-text-secondary/60" />}
+              icon={hasActiveFilters ? undefined : <ArrowDownLeftIcon className="size-8 text-text-secondary/60" />}
               title={hasActiveFilters ? "ไม่พบรายการที่ตรงกับเงื่อนไข" : "ยังไม่มีรายรับ"}
               description={hasActiveFilters ? "ลองปรับตัวกรองใหม่" : "บันทึกรายการแรก หรือนำเข้าจาก Statement"}
               action={

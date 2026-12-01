@@ -69,7 +69,7 @@ export function IncomeForm({
   function changeOpen(next: boolean) {
     if (submitLock.current || confirmation.busy) return;
     if (!next && draft !== initialDraft) {
-      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", action: () => onOpenChange(false) });
+      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
     } else onOpenChange(next);
   }
 
@@ -140,7 +140,7 @@ export function IncomeForm({
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="income-amount">
-                จำนวนเงิน <span className="text-feedback-danger-foreground">*</span>
+                จำนวนเงิน (บาท) <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Input
                 id="income-amount"

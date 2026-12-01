@@ -13,7 +13,6 @@ import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
 import { getDemoLedger, subscribeDemoLedger, setDemoIncomes } from "@/lib/demo-ledger";
 
 import { getIncomes, isIncomesError } from "@/lib/data/incomes";
-import { mockIncomes } from "@/lib/mock-data";
 import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
 import type { Income } from "@/types/finance";
 
@@ -54,7 +53,7 @@ export function useIncomesSource() {
   const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
   const [loadedWriteRevision, setLoadedWriteRevision] = useState(-1);
   const [incomes, setIncomes] = useState<Income[]>(
-    initialMode === "mock" ? mockIncomes : []
+    initialMode === "mock" ? getDemoLedger().incomes : []
   );
   const [status, setStatus] = useState<IncomesStatus>(
     initialMode === "mock" ? "ready" : "loading"
@@ -95,7 +94,7 @@ export function useIncomesSource() {
 
   function switchToMock() {
     setMode("mock");
-    setIncomes(mockIncomes);
+    setIncomes(getDemoLedger().incomes);
     setStatus("ready");
     setLoadError(null);
   }

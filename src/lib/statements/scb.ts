@@ -18,6 +18,8 @@ export type StatementPreview = {
   pages: number;
   text: string;
   validation: StatementValidation;
+  /** Last 4 digits of the account number printed in the statement, used to suggest the account. */
+  accountLast4: string | null;
 };
 
 export type StatementValidation = {
@@ -70,6 +72,16 @@ function isoDate(match: RegExpMatchArray, years: number[]): string | null {
 }
 
 /** Conservative SCB text-table reader. Ambiguous rows stay visible but cannot be imported. */
+/**
+ * The last 4 digits of the account number in the statement header ("เลขที่บัญชี 123-4-56789-0",
+ * "Account No. XXX-X-X5678-9"). Masked characters are skipped. Null when no number is labelled.
+ */
+export function findAccountLast4(text: string): string | null {
+  const match = text.match(/(?:เลขที่บัญชี|Account\s*(?:No\.?|Number))\s*[:：]?\s*([0-9Xx*•][0-9Xx*•\- ]{5,22}[0-9])/i);
+  const digits = match?.[1].replace(/\D/g, "") ?? "";
+  return digits.length >= 4 ? digits.slice(-4) : null;
+}
+
 export function parseScbStatement(pages: StatementPage[]): StatementPreview {
   const allLines = pages.map(p => ({ number: p.number, lines: linesOf(p.items) }));
   const text = allLines.map(p => `หน้า ${p.number}\n${p.lines.map(l => l.map(i => i.text).join(" ")).join("\n")}`).join("\n\n");
@@ -188,5 +200,5 @@ export function parseScbStatement(pages: StatementPage[]): StatementPreview {
     openingBalance, closingBalance, expectedClosingBalance, incomeTotal: incomeCents / 100, expenseTotal: expenseCents / 100,
     declaredIncomeTotal, declaredExpenseTotal, outOfOrder, canImport: rows.length > 0 && !unread && !mismatch,
   };
-  return { rows, warnings, pages: pages.length, text, validation };
+  return { rows, warnings, pages: pages.length, text, validation, accountLast4: findAccountLast4(text) };
 }
