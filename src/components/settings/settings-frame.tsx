@@ -28,7 +28,7 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="grid w-full grid-cols-1 items-start gap-4 lg:grid-cols-[13rem_minmax(0,1fr)] lg:gap-8">
-      <Card className="gap-0 px-2 py-2 lg:sticky lg:top-8">
+      <Card className="gap-0 px-2 py-2 lg:sticky lg:top-[calc(var(--wds-sidebar-inset-header-height)+1.5rem)]">
         <nav
           aria-label="หมวดการตั้งค่า"
           className="flex gap-1 overflow-x-auto [scrollbar-width:none] lg:flex-col lg:overflow-visible"
