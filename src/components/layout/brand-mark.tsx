@@ -9,6 +9,7 @@ import Image from "next/image";
  */
 export function BrandMark({ size }: { size: number }) {
   return (
+    // wds-allow: the logo tile pads in proportion to its size so the artwork scales at every size
     <span className="flex shrink-0 items-center justify-center rounded-md bg-surface-card p-[8%] dark:bg-surface-inverse" style={{ width: size, height: size }}>
       <Image src="/brand/logo.png" alt="" width={size} height={size} unoptimized loading="eager" className="size-full" />
     </span>

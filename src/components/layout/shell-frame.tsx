@@ -34,7 +34,7 @@ export function ShellFrame({ children }: { children: React.ReactNode }) {
     >
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-container-sm focus:bg-action-primary-default focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-action-primary-foreground"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-tooltip focus:rounded-container-sm focus:bg-action-primary-default focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-action-primary-foreground"
       >
         ข้ามไปที่เนื้อหาหลัก
       </a>
@@ -44,6 +44,7 @@ export function ShellFrame({ children }: { children: React.ReactNode }) {
         <SidebarInsetHeader title={<span className="flex items-center gap-2 lg:hidden"><BrandMark size={24} />{APP_NAME}</span>} titleAs="p" className="lg:hidden [&>[data-slot=sidebar-trigger]]:hidden">
           <ThemeButton />
         </SidebarInsetHeader>
+        {/* wds-allow: the skip link target, focused only by script, so it needs no ring */}
         <main id="main-content" tabIndex={-1} className="outline-none">
           <div className="mx-auto w-full max-w-page px-4 pt-6 pb-24 md:px-6 lg:px-8 lg:pt-8 lg:pb-12 2xl:px-10">
             <DemoModeProvider>{children}</DemoModeProvider>

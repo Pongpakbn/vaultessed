@@ -149,7 +149,7 @@ export function ExpenseForm({
   return (
     <>
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg" showCloseButton={!submitting}>
+      <DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg" showCloseButton={!submitting}>
         <DialogHeader>
           <DialogTitle>{expense ? "แก้ไขรายจ่าย" : "เพิ่มรายจ่าย"}</DialogTitle>
           <DialogDescription>

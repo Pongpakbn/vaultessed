@@ -125,7 +125,7 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
     } catch (error) { setError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ"); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <><Dialog open onOpenChange={open => { if (!open) close(); }}><DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg lg:max-w-4xl" showCloseButton={!busy}>
+  return <><Dialog open onOpenChange={open => { if (!open) close(); }}><DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg lg:max-w-4xl" showCloseButton={!busy}>
     <DialogHeader><DialogTitle>{plan ? "แก้แผนผ่อน" : "เพิ่มแผนผ่อน"}</DialogTitle><DialogDescription>ใส่ยอดเต็มและจำนวนเดือนเพื่อช่วยกรอกงวด หรือกรอกยอดตามใบแจ้งหนี้ Shopee ได้โดยตรง</DialogDescription></DialogHeader>
     <form onSubmit={submit} className="space-y-4"><fieldset disabled={busy} className="space-y-4">
       <div className="grid gap-6 lg:grid-cols-2">
@@ -156,6 +156,7 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
       </section>
       <section aria-labelledby="installment-terms-title" className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 id="installment-terms-title" className="text-sm font-medium">ตารางงวด{dates.length ? ` (${dates.length})` : ""}</h3><p className="text-sm tabular-nums">รวม <span className="font-semibold">{formatCurrency(Number.isFinite(totalCents) ? totalCents / 100 : 0)}</span></p></div>
+        {/* wds-allow: the terms list scrolls inside the dialog from lg up; half the viewport keeps the summary in view */}
         {dates.length ? <ol className="divide-y rounded-container-sm border lg:max-h-[52svh] lg:overflow-y-auto">{dates.map((date, index) => <li key={index} className="grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-3 px-3 py-2"><Label htmlFor={`installment-amount-${index}`} className="min-w-0 text-sm">งวด {index + 1} · {formatDate(date)}{paidDates.has(date) ? <span className="block text-xs text-text-secondary">จ่ายแล้ว</span> : null}</Label><Input id={`installment-amount-${index}`} className="text-right tabular-nums" type="number" inputMode="decimal" min="0.01" max="10000000" step="0.01" value={amounts[index] ?? ""} disabled={paidDates.has(date)} onChange={event => setAmounts(current => { const next = [...current]; next[index] = event.target.value; return next; })} required /></li>)}</ol>
           : <p className="rounded-container-sm border p-3 text-sm text-text-secondary">ใส่วันครบกำหนดงวดแรกและจำนวนงวด แล้วตารางงวดจะขึ้นที่นี่</p>}
         <Checkbox label="เปิดติดตามและกันเงินตามงวด" checked={active} onCheckedChange={value => setActive(value === true)} />
@@ -190,7 +191,7 @@ function InstallmentPaymentDialog({ plan, term, usedIds, demo, onClose, onSave }
     try { await onSave(selectedExpense, differenceCents !== 0); onClose(); } catch (error) { setError(error instanceof Error ? error.message : "เชื่อมไม่สำเร็จ"); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <Dialog open onOpenChange={open => { if (!open && !lock.current) onClose(); }}><DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
+  return <Dialog open onOpenChange={open => { if (!open && !lock.current) onClose(); }}><DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
     <DialogHeader><DialogTitle>เชื่อมยอดชำระ {plan.name}</DialogTitle><DialogDescription>งวด {formatDate(term.dueDate)} · {formatCurrency(term.amount)} · ใช้รายจ่ายเดิมโดยไม่สร้างรายการใหม่</DialogDescription></DialogHeader>
     <form onSubmit={submit} className="space-y-4"><fieldset disabled={busy || loading} className="space-y-4"><div className="space-y-1.5"><Label htmlFor="installment-payment-search">ค้นหารายการชำระ</Label><Input id="installment-payment-search" value={search} onChange={event => setSearch(event.target.value)} /></div>
       <p className="text-xs text-text-secondary">เลือกรายการชำระเต็มงวดของแผนนี้ แสดงรายจ่ายยืนยันภายใน 31 วันก่อน–หลังงวด ยอดตรงแสดงก่อน ยอดต่างต้องยืนยันใช้ยอดจริง ยังไม่รองรับการทยอยจ่ายหลายรายการต่องวด</p>

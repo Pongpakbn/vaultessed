@@ -60,6 +60,7 @@ export function TransactionAnalysisDialog({ row, direction, demo = false, onClos
   }
   // Hidden (archived) accounts stay selectable only where this row already uses them.
   const accountOptions = accounts.filter(a => !a.archivedAt || a.id === row.analysis?.accountId).map(a => ({ value: a.id, label: a.name }));
+  // wds-allow: this dialog leaves more room above and below than the max-h-dialog default
   return <><Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}><DialogContent initialFocus={() => heading.current ?? true} className="max-h-[85dvh] overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
     <DialogHeader><DialogTitle ref={heading} tabIndex={-1}>จัดการรายการ</DialogTitle><DialogDescription>{formatDate(date)} · {formatCurrency(row.amount)} · เปลี่ยนหมวดหมู่ ระบุเงินโอน หรือเงินคืน</DialogDescription></DialogHeader>
     {demo && <p className="text-sm text-text-secondary">โหมดตัวอย่าง: การจัดหมวดและเชื่อมรายการใช้ได้เมื่อเข้าสู่ระบบและเชื่อมต่อฐานข้อมูล</p>}

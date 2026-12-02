@@ -57,7 +57,7 @@ export function BillHistoryDialog({
 
   return (
     <Dialog open onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-md">
+      <DialogContent className="max-h-dialog overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>ประวัติการจ่าย: {bill.name}</DialogTitle>
           <DialogDescription>

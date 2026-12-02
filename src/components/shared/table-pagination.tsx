@@ -11,8 +11,8 @@ export function TablePagination({ pagination }: { pagination: PaginationState })
   if (total <= PAGE_SIZES[0]) return null;
 
   return (
+    <div className="border-t px-4 py-3">
     <Pagination
-      className="border-t px-4 py-3"
       page={page}
       pageCount={pageCount}
       onPageChange={setPage}
@@ -21,5 +21,6 @@ export function TablePagination({ pagination }: { pagination: PaginationState })
       pageSize={pageSize}
       onPageSizeChange={(size) => setPageSize(size as PageSize)}
     />
+    </div>
   );
 }

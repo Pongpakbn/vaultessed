@@ -8,7 +8,7 @@ export default function NotFound() {
   return (
     <Card>
       <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
-        <NotFoundIllustration className="w-full max-w-[15rem]" />
+        <NotFoundIllustration className="w-full max-w-60" />
         <div>
           <h1 className="text-heading-sm">ไม่พบหน้าที่คุณกำลังมองหา</h1>
           <p className="mt-1 text-sm text-text-secondary">

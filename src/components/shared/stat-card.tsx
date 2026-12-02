@@ -57,10 +57,12 @@ export function StatCard({
         {badge}
       </p>
       <div className="mt-2 break-words text-heading-sm tabular-nums sm:text-heading-md">
+        {/* wds-allow: the skeleton is sized in em to match the line of text it stands in for */}
         {loading ? <Skeleton className={cn("inline-block h-[0.8em] w-32 align-middle", skeleton)} /> : value}
       </div>
       {hint || loading ? (
         <div className={cn("mt-1 text-xs", inverse ? "text-text-inverse/70" : "text-text-secondary")}>
+          {/* wds-allow: the skeleton is sized in em to match the line of text it stands in for */}
           {loading ? <Skeleton className={cn("inline-block h-[1em] w-40 align-middle", skeleton)} /> : hint}
         </div>
       ) : null}

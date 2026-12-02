@@ -54,12 +54,14 @@
 /* Set for one frame while ThemeProvider swaps the theme. */
 .theme-switching,
 .theme-switching * {
+  /* stylelint-disable-next-line declaration-no-important -- must beat every component transition for one frame */
   transition: none !important;
 }
 
 /* Respect users who prefer fewer animations: flatten every
    animation/transition to a near-instant duration. */
 @media (prefers-reduced-motion: reduce) {
+  /* stylelint-disable declaration-no-important -- the user's reduced-motion choice overrides every component */
   *,
   ::before,
   ::after {
@@ -68,6 +70,13 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+  /* stylelint-enable declaration-no-important */
+}
+
+/* Tallest a dialog may grow before its body scrolls: 90% of the small viewport, so the browser's toolbar never hides
+   its edge on phones. The design system has no token for this yet. */
+@utility max-h-dialog {
+  max-height: 90svh;
 }
 
 /* Small buttons are 32px tall; on touch screens give fingers a 40px target. */

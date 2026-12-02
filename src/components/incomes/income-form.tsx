@@ -123,7 +123,7 @@ export function IncomeForm({
   return (
     <>
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg" showCloseButton={!submitting}>
+      <DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg" showCloseButton={!submitting}>
         <DialogHeader>
           <DialogTitle>{income ? "แก้ไขรายรับ" : "เพิ่มรายรับ"}</DialogTitle>
           <DialogDescription>

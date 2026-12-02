@@ -64,7 +64,7 @@ export function TransactionDetailDialog({ row, open, onClose, onEdit, onAnalyze,
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   return <Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl" initialFocus={() => {
+    <DialogContent className="max-h-dialog overflow-y-auto sm:max-w-2xl" initialFocus={() => {
       if (!opener.current && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
       return heading.current ?? true;
     }} finalFocus={() => open ? opener.current : false}>
