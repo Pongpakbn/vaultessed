@@ -74,6 +74,7 @@ export function ExpenseFilters({
       >
         <SlidersHorizontalIcon className="size-4" aria-hidden="true" />
         ตัวกรอง
+        {/* wds-allow: the ring cuts the dot out from the button edge; it is not a focus indicator */}
         {hasActiveFilters ? <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-action-primary-default ring-2 ring-surface-card" aria-label="มีตัวกรองที่ใช้อยู่" /> : null}
       </Button>
       </div>

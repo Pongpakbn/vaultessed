@@ -32,7 +32,7 @@ export function MobileNavigation() {
   const pathname = usePathname();
   const [left, right] = [MOBILE_TABS.slice(0, 2), MOBILE_TABS.slice(2)];
   return <>
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t bg-surface-card lg:hidden" aria-label="เมนูหลักบนมือถือ" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+    <nav className="fixed inset-x-0 bottom-0 z-sticky border-t bg-surface-card lg:hidden" aria-label="เมนูหลักบนมือถือ" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
       <div className="grid grid-cols-5 items-start">
         {left.map(item => <Tab key={item.href} item={item} pathname={pathname} />)}
         <div className="flex justify-center">

@@ -70,7 +70,7 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   const items = [...candidates].sort((a, b) => Math.abs(a.amount - bill.amount) - Math.abs(b.amount - bill.amount) || Math.abs(Date.parse(a.expenseDate) - Date.parse(dueDate)) - Math.abs(Date.parse(b.expenseDate) - Date.parse(dueDate)))
     .filter(e => e.id === expenseId || `${e.merchantName ?? ""} ${e.note ?? ""} ${e.amount}`.toLowerCase().includes(search.trim().toLowerCase()))
     .map(e => ({ value: e.id, label: `${formatDate(e.expenseDate)} · ${e.merchantName ?? "ไม่ระบุ"} · ${formatCurrency(e.amount)}` }));
-  return <><Dialog open onOpenChange={open => { if (!open && !busyRef.current) onClose(); }}><DialogContent className="max-h-[90svh] overflow-y-auto sm:max-w-lg">
+  return <><Dialog open onOpenChange={open => { if (!open && !busyRef.current) onClose(); }}><DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg">
     <DialogHeader><DialogTitle>บันทึกจ่าย {bill.name}</DialogTitle><DialogDescription>งวด {formatDate(dueDate)} · ยอดที่ตั้งไว้ {formatCurrency(bill.amount)}{demo ? " · โหมดตัวอย่าง ไม่บันทึกข้อมูลจริง" : ""}</DialogDescription></DialogHeader>
     <form onSubmit={submit} className="space-y-4">
       <fieldset disabled={busy} className="space-y-4">
