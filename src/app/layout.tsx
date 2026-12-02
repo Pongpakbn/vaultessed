@@ -48,7 +48,7 @@ export default async function RootLayout({
             dangerouslySetInnerHTML={{ __html: SYSTEM_THEME_SCRIPT }}
           />
         ) : null}
-        <WdsProvider lang="th">
+        <WdsProvider lang="th" currency="THB">
           <ThemeProvider initialPreference={theme}>{children}</ThemeProvider>
           <Toaster />
         </WdsProvider>

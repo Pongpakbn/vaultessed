@@ -13,11 +13,11 @@
     "db": "node scripts/supabase.mjs"
   },
   "dependencies": {
-    "@pongpakbn/fonts": "0.13.0",
-    "@pongpakbn/icons": "0.13.0",
-    "@pongpakbn/illustrations": "0.13.0",
-    "@pongpakbn/tokens": "0.13.0",
-    "@pongpakbn/ui": "0.13.0",
+    "@pongpakbn/fonts": "0.14.0",
+    "@pongpakbn/icons": "0.14.0",
+    "@pongpakbn/illustrations": "0.14.0",
+    "@pongpakbn/tokens": "0.14.0",
+    "@pongpakbn/ui": "0.14.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "cn": "^0.5.2",
