@@ -3,8 +3,7 @@
 // Supabase directly.
 //
 // The expense write path (validation, row mapping, insert) lives in
-// expenses-core.ts and is shared with the Discord bot; this module
-// binds that core to the signed-in user's browser client.
+// expenses-core.ts; this module binds that core to the signed-in user's browser client.
 //
 // Auth model (mirrors the RLS policies in supabase/migrations/002):
 //   • not configured      → ExpensesError "not_configured"
@@ -108,23 +107,10 @@ export async function getExpenses(scope: ExpenseScope | "all"): Promise<Expense[
   return (await attachTransactionAnalysis(supabase, null, rows.map(mapRow), [])).expenses;
 }
 
-/** How many of the signed-in user's expenses wait for review. A
- *  head-only count: no rows travel. */
-export async function countPendingExpenses(): Promise<number> {
-  const { supabase } = await requireAuthContext();
-  const { count, error } = await supabase
-    .from("expenses")
-    .select("id", { count: "exact", head: true })
-    .eq("status", "pending");
-  if (error) throw toExpensesError(error);
-  return count ?? 0;
-}
-
 /**
  * Inserts one expense for the signed-in user; returns the stored row.
- * The insert itself lives in expenses-core (shared with the Discord
- * bot) — user_id here is the authenticated user's id, enforced again
- * by RLS.
+ * The insert itself lives in expenses-core — user_id here is the
+ * authenticated user's id, enforced again by RLS.
  */
 export async function createExpense(input: ExpenseInput): Promise<Expense> {
   const { supabase, userId } = await requireAuthContext();

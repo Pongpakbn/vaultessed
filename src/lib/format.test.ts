@@ -7,7 +7,6 @@ import {
   formatMonthChange,
   monthChangeDirection,
   formatSourceLabel,
-  spokenAmount,
 } from "./format";
 
 describe("formatMonthChange", () => {
@@ -39,18 +38,6 @@ describe("formatSourceLabel", () => {
     expect(formatSourceLabel("chat_text")).toBe("แชท (ข้อความ)");
     expect(formatSourceLabel("toString")).toBe("toString");
     expect(formatSourceLabel("bank_api")).toBe("bank_api");
-  });
-});
-
-describe("spokenAmount", () => {
-  it("reads the sign as a word and the currency as บาท", () => {
-    expect(spokenAmount("−", 120)).toBe("ลบ 120 บาท");
-    expect(spokenAmount("+", 1250.5)).toBe("บวก 1,250.5 บาท");
-    expect(spokenAmount("", 99.99)).toBe("99.99 บาท");
-  });
-
-  it("reads an unsigned negative amount as ลบ without a doubled minus", () => {
-    expect(spokenAmount("", -500)).toBe("ลบ 500 บาท");
   });
 });
 

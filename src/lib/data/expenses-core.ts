@@ -1,12 +1,8 @@
-// Shared expense domain core — the SINGLE source of truth for the
-// expense write path. Consumed by BOTH:
-//   • the web app  (expenses.ts — signed-in user's browser client,
-//     RLS re-checks ownership via auth.uid())
-//   • the Discord bot (discord-bot/src/services/expense-service.ts —
-//     server-side service-role client, user_id resolved exclusively
-//     from the profiles.discord_user_id account link)
+// Expense domain core — the SINGLE source of truth for the expense
+// write path, consumed by expenses.ts (signed-in user's browser client,
+// RLS re-checks ownership via auth.uid()).
 //
-// Portability rules for this module (the bot compiles it directly):
+// Rules for this module:
 //   • NO Next.js imports, NO "@/..." aliases — relative imports only
 //   • NO client construction — every function takes an injected
 //     SupabaseClient; ownership is never caller-supplied
@@ -36,7 +32,6 @@ export type ExpensesErrorKind =
   | "not_authenticated"
   | "not_found"
   | "invalid_input"
-  | "duplicate_receipt"
   | "database";
 
 export class ExpensesError extends Error {
@@ -229,20 +224,17 @@ export function toExpensesError(error: unknown): ExpensesError {
 
 /**
  * Inserts one expense as `userId` through the injected client and
- * returns the stored row. `options.receiptHash` fingerprints a slip
- * image; storing the same slip twice throws "duplicate_receipt".
+ * returns the stored row.
  *
  * This is the ONLY expense insert in the codebase. The web passes the
  * signed-in user's client (user_id must equal auth.uid() — enforced
- * again by RLS); the bot passes its service-role client after
- * resolving the user from the Discord account link. Callers must
- * derive `userId` from a trusted identity, never from user input.
+ * again by RLS). Callers must derive `userId` from a trusted identity,
+ * never from user input.
  */
 export async function insertExpenseRow(
   supabase: SupabaseClient,
   userId: string,
-  input: ExpenseInput,
-  options: { receiptHash?: string } = {}
+  input: ExpenseInput
 ): Promise<Expense> {
   assertValidExpenseInput(input);
   const { data, error } = await supabase
@@ -259,15 +251,9 @@ export async function insertExpenseRow(
       note: input.note,
       ai_confidence: input.aiConfidence ?? null,
       ...(input.occurredAt !== undefined ? { occurred_at: input.occurredAt } : {}),
-      ...(options.receiptHash ? { receipt_hash: options.receiptHash } : {}),
     })
     .select("*")
     .single();
-  if (error) {
-    if (options.receiptHash && (error as { code?: string }).code === "23505") {
-      throw new ExpensesError("duplicate_receipt", "receipt already recorded");
-    }
-    throw toExpensesError(error);
-  }
+  if (error) throw toExpensesError(error);
   return mapRow(data as ExpenseRow);
 }
