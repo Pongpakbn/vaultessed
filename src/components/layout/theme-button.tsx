@@ -17,7 +17,7 @@ function useMediaQuery(query: string) {
 }
 
 /**
- * Switch between light and dark: the app's only theme control, top right of every page. Until it is
+ * Switch between light and dark: the app's only theme control, in the sidebar footer from lg up and the panel header below lg. Until it is
  * used the theme follows the system; a click sets light or dark explicitly.
  */
 export function ThemeButton() {

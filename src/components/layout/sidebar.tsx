@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 
 import { BrandMark } from "@/components/layout/brand-mark";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { ThemeButton } from "@/components/layout/theme-button";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { APP_NAME, isActivePath, NAV_ITEMS, SECONDARY_NAV_ITEMS, SETTINGS_NAV_ITEM, type NavItem } from "@/lib/navigation";
@@ -37,7 +38,7 @@ function Item({ item, pathname }: { item: NavItem; pathname: string }) {
 /**
  * The app's side menu, the design system's Sidebar laid out like riphsa's and the Workspace site's:
  * SidebarBrand with the app logo (the cat curled round a V coin on a white tile, BrandMark), grouped items, settings pinned to
- * the bottom, a profile footer. The same on every page. ShellFrame passes it to SidebarFrame, which places it
+ * the bottom, a profile footer with the theme button and logout. The same on every page. ShellFrame passes it to SidebarFrame, which places it
  * (a sticky column on desktop, the phone drawer) and owns collapse: the Sidebar follows the frame, and the footer
  * reads `collapsed` from useSidebarFrame() (false in the drawer). Collapse/expand is CollapseButton beside the brand
  * (under it in the rail); on phones the panel header's menu button opens the drawer.
@@ -77,6 +78,7 @@ export function Sidebar() {
               </span>
             )}
           </Link>
+          <ThemeButton />
           {user ? <LogoutButton iconOnly /> : null}
           </div>
         }
