@@ -16,9 +16,9 @@ const COLLAPSED_KEY = "vaultessed:sidebar-collapsed";
  * The app frame, the design system's Inset Content layout (SidebarFrame), the same as riphsa and the Workspace site:
  * the sidebar on the subtle background (a drawer on phones) and the page as a rounded, viewport-high panel beside it
  * from lg up that scrolls itself. The frame owns the sidebar column, the phone drawer and the collapse state
- * (remembered on the device; until chosen it starts collapsed below xl). The panel's header holds the theme button
- * on the right. It shows no page title: each page names itself once, in its own PageHeader. Below lg, where there is
- * no sidebar, it shows the app name instead. Logout is the icon beside the user in the sidebar footer (and on the
+ * (remembered on the device; until chosen it starts collapsed below xl). The panel's header shows only below lg, where
+ * there is no sidebar: the app name on the left, the theme button on the right. From lg up the theme button sits in the
+ * sidebar footer and the page starts with its own PageHeader, with no empty bar above it. Logout is the icon beside the user in the sidebar footer (and on the
  * "เพิ่มเติม" page on phones). Bottom navigation on phones.
  */
 export function ShellFrame({ children }: { children: React.ReactNode }) {
@@ -41,7 +41,7 @@ export function ShellFrame({ children }: { children: React.ReactNode }) {
       <SidebarInset>
         {/* No menu button at any size: from lg the sidebar is on screen; below lg the bottom bar and its "เพิ่มเติม" page
             already reach every page, and a drawer with the same links was a third way to the same places. */}
-        <SidebarInsetHeader title={<span className="flex items-center gap-2 lg:hidden"><BrandMark size={24} />{APP_NAME}</span>} titleAs="p" className="[&>[data-slot=sidebar-trigger]]:hidden">
+        <SidebarInsetHeader title={<span className="flex items-center gap-2 lg:hidden"><BrandMark size={24} />{APP_NAME}</span>} titleAs="p" className="lg:hidden [&>[data-slot=sidebar-trigger]]:hidden">
           <ThemeButton />
         </SidebarInsetHeader>
         <main id="main-content" tabIndex={-1} className="outline-none">

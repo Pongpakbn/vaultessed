@@ -1,7 +1,7 @@
 "use client";
 
 import { CopyIcon, InfoIcon, LockIcon, UploadIcon } from "@pongpakbn/icons";
-import { Checkbox, SignedAmount, FileDropzone, Stepper } from "@pongpakbn/ui";
+import { Checkbox, SignedAmount, FileDropzone } from "@pongpakbn/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -154,23 +154,9 @@ export function StatementImport() {
     finally { busyRef.current = false; setSaving(false); setConfirmed(false); }
   }
 
-  const step = !preview ? 1 : rows.some(row => row.outcome) ? 3 : 2;
-
   return (
     <>
       <PageHeader title="นำเข้า Statement" description="อ่านรายการจาก PDF ของ SCB EASY แล้วเลือกบันทึกเฉพาะที่ต้องการ" />
-      {/* The design system's Stepper (was a hand-built list of cards). */}
-      <Stepper
-        className="mb-6"
-        label="ขั้นตอนนำเข้า"
-        current={step - 1}
-        statusText={{ complete: "เสร็จแล้ว", current: "ขั้นตอนปัจจุบัน" }}
-        steps={[
-          { id: "open", label: "เลือกไฟล์และเปิด PDF" },
-          { id: "review", label: "ตรวจรายการ" },
-          { id: "save", label: "บันทึก" },
-        ]}
-      />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="min-w-0 space-y-6">
         {preview && file && !reading ? (
@@ -291,7 +277,7 @@ export function StatementImport() {
           </>
         ) : null}
       </div>
-      <aside aria-label="สรุปการนำเข้า" className="space-y-4 lg:sticky lg:top-[calc(var(--wds-sidebar-inset-header-height)+1.5rem)]">
+      <aside aria-label="สรุปการนำเข้า" className="space-y-4 lg:sticky lg:top-6">
         {preview && rows.length ? <>
               {user && rows.length ? <Card><CardContent className="space-y-3">
                 <div className="grid gap-1.5">
