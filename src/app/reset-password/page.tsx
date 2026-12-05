@@ -1,15 +1,6 @@
-import type { Metadata } from "next";
+// Sign-in lives in the Workspace now. Keep the old URL working for bookmarks and old links.
+import { redirect } from "next/navigation";
 
-import { ResetPasswordForm } from "@/components/auth/ResetPasswordForm";
-
-export const metadata: Metadata = {
-  title: "ตั้งรหัสผ่านใหม่",
-};
-
-export default function ResetPasswordPage() {
-  return (
-    <main className="flex min-h-svh items-center justify-center bg-background-canvas px-4 py-10">
-      <ResetPasswordForm />
-    </main>
-  );
+export default function Page() {
+  redirect("/auth/login");
 }

@@ -12,6 +12,7 @@
 @import "@pongpakbn/tokens/css/locale-th.css";
 @import "@pongpakbn/tokens/tailwind/theme-compat.css";
 @import "@pongpakbn/ui/styles.css";
+@import "@pongpakbn/auth/styles.css";
 @import "@pongpakbn/fonts/styles.css";
 
 /* Dark mode follows the theme attribute: "dark" is set on <html> for an
