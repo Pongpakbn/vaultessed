@@ -9,6 +9,7 @@ function directive(csp: string, name: string): string {
 }
 
 const SUPABASE = "https://pbgsukwzcnahgayedylw.supabase.co";
+const WORKSPACE = "https://wds-workspace.vercel.app"; // the profile picture is saved there
 
 describe("buildCsp", () => {
   it("allows local PDF workers without allowing blob or external workers", () => {
@@ -17,7 +18,7 @@ describe("buildCsp", () => {
   it("lets the browser reach Supabase over https and realtime wss", () => {
     const csp = buildCsp({ nonce: "n", supabaseUrl: SUPABASE, isDev: false });
     expect(directive(csp, "connect-src")).toBe(
-      `connect-src 'self' ${SUPABASE} wss://pbgsukwzcnahgayedylw.supabase.co`
+      `connect-src 'self' ${WORKSPACE} ${SUPABASE} wss://pbgsukwzcnahgayedylw.supabase.co`
     );
   });
 
@@ -31,7 +32,7 @@ describe("buildCsp", () => {
   it("allows eval only in development", () => {
     const csp = buildCsp({ nonce: "abc", supabaseUrl: null, isDev: true });
     expect(directive(csp, "script-src")).toContain("'unsafe-eval'");
-    expect(directive(csp, "connect-src")).toBe("connect-src 'self'");
+    expect(directive(csp, "connect-src")).toBe(`connect-src 'self' ${WORKSPACE}`);
   });
 
   it("keeps inline styles working without a style nonce", () => {

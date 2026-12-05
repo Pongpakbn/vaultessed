@@ -11,6 +11,8 @@ export function createNonce(): string {
   return btoa(crypto.randomUUID());
 }
 
+const WORKSPACE_ORIGIN = "https://wds-workspace.vercel.app";
+
 export function buildCsp({
   nonce,
   supabaseUrl,
@@ -21,9 +23,8 @@ export function buildCsp({
   isDev: boolean;
 }): string {
   const supabase = supabaseUrl ? new URL(supabaseUrl) : null;
-  const connect = supabase
-    ? ` ${supabase.origin} wss://${supabase.host}`
-    : "";
+  // The Workspace is always allowed: changing the profile picture posts the project token there (POST /api/profile/).
+  const connect = ` ${WORKSPACE_ORIGIN}${supabase ? ` ${supabase.origin} wss://${supabase.host}` : ""}`;
   const directives = [
     "default-src 'self'",
     // React dev tooling rebuilds server error stacks with eval.

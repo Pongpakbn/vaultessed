@@ -1,16 +1,19 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon } from "@pongpakbn/icons";
-import { IconButton, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame, useWdsI18n } from "@pongpakbn/ui";
+import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon, LogOutIcon, SettingsIcon, UserIcon } from "@pongpakbn/icons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, IconButton, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame, useWdsI18n } from "@pongpakbn/ui";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useState } from "react";
 
+import { AvatarPicker } from "@/components/layout/avatar-picker";
 import { BrandMark } from "@/components/layout/brand-mark";
-import { LogoutButton } from "@/components/auth/LogoutButton";
+import { ProfileAvatar } from "@/components/layout/profile-avatar";
 import { ThemeButton } from "@/components/layout/theme-button";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { APP_NAME, isActivePath, NAV_ITEMS, SECONDARY_NAV_ITEMS, SETTINGS_NAV_ITEM, type NavItem } from "@/lib/navigation";
+import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
 /** Collapse or expand the sidebar from inside it (desktop). Hidden in the phone drawer, where the panel header's menu
@@ -45,9 +48,36 @@ function Item({ item, pathname }: { item: NavItem; pathname: string }) {
  */
 export function Sidebar() {
   const pathname = usePathname();
+  const router = useRouter();
   const { profile } = useFinance();
-  const { user } = useAuth();
+  const { user, signOut } = useAuth();
   const { collapsed } = useSidebarFrame();
+  const [pickerOpen, setPickerOpen] = useState(false);
+
+  async function handleSignOut() {
+    try {
+      await signOut();
+    } catch {
+      notify.error("ออกจากระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+    }
+  }
+
+  const profileLabel = collapsed ? `${profile.displayName} · ${user ? "โปรไฟล์และบัญชี" : "โหมดตัวอย่าง"}` : undefined;
+  const profileClass = cn(
+    "flex min-w-0 flex-1 items-center gap-3 rounded-control-md p-2 text-left transition-colors hover:bg-interactive-selected",
+    collapsed && "justify-center px-0"
+  );
+  const profileInner = (
+    <>
+      <ProfileAvatar avatar={user?.avatar} name={profile.displayName} />
+      {!collapsed && (
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium">{profile.displayName}</span>
+          <span className="block truncate text-xs text-text-secondary">{user ? "โปรไฟล์และบัญชี" : "โหมดตัวอย่าง"}</span>
+        </span>
+      )}
+    </>
+  );
 
   const menu = (
       <WdsSidebar
@@ -60,26 +90,38 @@ export function Sidebar() {
         }
         footer={
           <div className={cn("flex items-center gap-1 border-t pt-2", collapsed && "flex-col")}>
-          <Link
-            href="/settings"
-            aria-label={collapsed ? `${profile.displayName} · ${user ? "โปรไฟล์และบัญชี" : "โหมดตัวอย่าง"}` : undefined}
-            className={cn(
-              "flex min-w-0 flex-1 items-center gap-3 rounded-control-md p-2 transition-colors hover:bg-interactive-selected",
-              collapsed && "justify-center px-0"
-            )}
-          >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-background-subtle text-sm font-semibold text-text-secondary">
-              {profile.displayName.trim().charAt(0) || "U"}
-            </span>
-            {!collapsed && (
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{profile.displayName}</span>
-                <span className="block truncate text-xs text-text-secondary">{user ? "โปรไฟล์และบัญชี" : "โหมดตัวอย่าง"}</span>
-              </span>
-            )}
-          </Link>
+          {user ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label={profileLabel} className={profileClass}>{profileInner}</button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top">
+                <DropdownMenuLabel>
+                  <span className="block text-text-primary">{profile.displayName}</span>
+                  {user.email && !user.email.endsWith(".invalid") && <span className="block text-xs text-text-secondary" lang="en" dir="ltr">{user.email}</span>}
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {/* No asChild: the design system's DropdownMenuItem renders icon and label as several children, which a Slot rejects. */}
+                {/* /auth/account is a route handler that redirects off-site: a full navigation, not router.push. */}
+                <DropdownMenuItem icon={<UserIcon size="sm" />} onSelect={() => setPickerOpen(true)}>
+                  เปลี่ยนรูปโปรไฟล์
+                </DropdownMenuItem>
+                <DropdownMenuItem icon={<ExternalLinkIcon size="sm" />} onSelect={() => window.location.assign("/auth/account")}>
+                  แก้ไขโปรไฟล์ที่ Workspace
+                </DropdownMenuItem>
+                <DropdownMenuItem icon={<SettingsIcon size="sm" />} onSelect={() => router.push("/settings")}>
+                  ตั้งค่า
+                </DropdownMenuItem>
+                <DropdownMenuItem icon={<LogOutIcon size="sm" />} onSelect={() => void handleSignOut()}>
+                  ออกจากระบบ
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <Link href="/settings" aria-label={profileLabel} className={profileClass}>{profileInner}</Link>
+          )}
           <ThemeButton />
-          {user ? <LogoutButton iconOnly /> : null}
+          {user && <AvatarPicker open={pickerOpen} onOpenChange={setPickerOpen} current={user.avatar} />}
           </div>
         }
       >
