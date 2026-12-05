@@ -7,13 +7,41 @@
   "brand": "mono",
   "appUrl": "https://vaultessed.vercel.app/",
   "pages": [
-    { "id": "overview", "title": "Overview", "path": "/" },
-    { "id": "expenses", "title": "Expenses", "path": "/expenses" },
-    { "id": "incomes", "title": "Income", "path": "/incomes" },
-    { "id": "bills", "title": "Bills", "path": "/bills" },
-    { "id": "budgets", "title": "Budgets", "path": "/budgets" },
-    { "id": "goals", "title": "Goals", "path": "/goals" },
-    { "id": "reports", "title": "Reports", "path": "/reports" }
+    {
+      "id": "overview",
+      "title": "Overview",
+      "path": "/"
+    },
+    {
+      "id": "expenses",
+      "title": "Expenses",
+      "path": "/expenses"
+    },
+    {
+      "id": "incomes",
+      "title": "Income",
+      "path": "/incomes"
+    },
+    {
+      "id": "bills",
+      "title": "Bills",
+      "path": "/bills"
+    },
+    {
+      "id": "budgets",
+      "title": "Budgets",
+      "path": "/budgets"
+    },
+    {
+      "id": "goals",
+      "title": "Goals",
+      "path": "/goals"
+    },
+    {
+      "id": "reports",
+      "title": "Reports",
+      "path": "/reports"
+    }
   ],
   "project": {
     "lang": "th",
@@ -26,16 +54,28 @@
       "ก่อน push รัน npm run typecheck, npm run lint, npm test และ npm run build (CI รันชุดเดียวกัน)"
     ],
     "environments": [
-      { "name": "Production", "host": "Vercel", "url": "https://vaultessed.vercel.app/", "notes": "push เข้า master คือ deploy ทันที ควรผ่าน PR และรอ CI" },
-      { "name": "Database", "host": "Supabase", "notes": "Postgres + Auth + RLS ติดตั้ง migration ผ่าน SQL Editor ตามลำดับเลข ดู docs/deployments" }
+      {
+        "name": "Production",
+        "host": "Vercel",
+        "url": "https://vaultessed.vercel.app/",
+        "notes": "push เข้า master คือ deploy ทันที ควรผ่าน PR และรอ CI"
+      },
+      {
+        "name": "Database",
+        "host": "Supabase",
+        "notes": "Postgres + Auth + RLS ติดตั้ง migration ผ่าน SQL Editor ตามลำดับเลข ดู docs/deployments"
+      }
     ],
     "envNotes": {
       "NEXT_PUBLIC_SUPABASE_URL": "ที่อยู่โปรเจกต์ Supabase (ฝั่งเบราว์เซอร์)",
       "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "คีย์ฝั่งเบราว์เซอร์ ปลอดภัยได้เพราะจำกัดด้วย RLS",
-      "SUPABASE_SERVICE_ROLE_KEY": "ฝั่งเซิร์ฟเวอร์เท่านั้น ใช้ค้นหา username และลบบัญชี ห้ามให้ขึ้นเบราว์เซอร์",
+      "SUPABASE_SERVICE_ROLE_KEY": "ฝั่งเซิร์ฟเวอร์เท่านั้น ใช้ลบบัญชี ห้ามให้ขึ้นเบราว์เซอร์",
       "NEXT_PUBLIC_APP_URL": "URL ของแอปที่ใช้ redirect หลัง auth (ไม่มี / ท้าย)",
       "SENTRY_DSN": "ไม่บังคับ ไว้ติดตามข้อผิดพลาดของ auth และการลบบัญชี",
-      "APP_TIMEZONE": "วันที่ทางการเงินใช้ Asia/Bangkok"
+      "APP_TIMEZONE": "วันที่ทางการเงินใช้ Asia/Bangkok",
+      "WDS_AUTH_CLIENT_ID": "OAuth client ของ vaultessed ที่ Workspace (public) ตั้งคู่กับ WDS_AUTH_APP_URL, WDS_AUTH_HUB_URL, WDS_AUTH_ISSUER_URL",
+      "WDS_AUTH_CLIENT_SECRET": "secret ของ OAuth client ฝั่งเซิร์ฟเวอร์เท่านั้น ห้าม commit และห้ามขึ้นต้นด้วย NEXT_PUBLIC_",
+      "WDS_AUTH_ALLOWED_USER_IDS": "ไม่บังคับ: user id ที่เข้าแอปได้ คั่นด้วย comma ถ้าไม่ตั้งทุกบัญชี Workspace เข้าได้"
     },
     "notes": [
       {
@@ -67,6 +107,11 @@
         "title": "ไม่สร้างข้อมูลการเงินจำลองใน production",
         "level": "warning",
         "text": "ทดสอบด้วยข้อมูลชั่วคราวหรือโหมดเดโมในเครื่องเท่านั้น ห้ามเพิ่มรายการจำลองลงฐานข้อมูล production"
+      },
+      {
+        "title": "ล็อกอินผ่าน Workspace",
+        "level": "info",
+        "text": "แอปไม่มีหน้า login/register/reset เอง: src/proxy.ts ส่งคนที่ยังไม่ล็อกอินไป /auth/login แล้วไปหน้าล็อกอินของ Workspace ข้อมูลยังอ่านด้วย access token ของ Workspace ผ่าน supabase-js (RLS อ่าน auth.uid() จาก token เดิม) refresh token ไม่ถึง JavaScript เปลี่ยนรหัสผ่านที่หน้าบัญชีของ Workspace (/auth/account) หน้า /login /register /forgot-password /reset-password เดิม redirect ไป /auth/login ถ้าไม่ตั้ง WDS_AUTH_* บน production แอปตอบ 503"
       }
     ]
   }

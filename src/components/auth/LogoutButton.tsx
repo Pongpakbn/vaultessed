@@ -1,16 +1,15 @@
 "use client";
 
-// Signs the user out via Supabase Auth. The proxy then keeps every app
-// page behind /login; we also navigate there explicitly for instant
-// feedback.
+// Signs the user out of the Workspace (every project). The sign-out route
+// sends the browser on to the Workspace, so nothing navigates here.
 
 import { LogOutIcon } from "@pongpakbn/icons";
 import { IconButton } from "@pongpakbn/ui";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { Button } from "@/components/ui/button";
+import { notify } from "@/lib/notify";
 
 export function LogoutButton({
   variant = "outline",
@@ -23,7 +22,6 @@ export function LogoutButton({
   className?: string;
 }) {
   const { signOut } = useAuth();
-  const router = useRouter();
   const [busy, setBusy] = useState(false);
 
   async function handleLogout() {
@@ -31,9 +29,8 @@ export function LogoutButton({
     setBusy(true);
     try {
       await signOut();
-      router.replace("/login");
-      router.refresh();
-    } finally {
+    } catch {
+      notify.error("ออกจากระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
       setBusy(false);
     }
   }

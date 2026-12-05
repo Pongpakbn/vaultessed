@@ -11,7 +11,9 @@
 ใช้รายการใน .env.example:
 
 - NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
-- SUPABASE_SERVICE_ROLE_KEY เฉพาะ server สำหรับค้นหาชื่อผู้ใช้และลบบัญชี
+- SUPABASE_SERVICE_ROLE_KEY เฉพาะ server สำหรับลบบัญชี
+- WDS_AUTH_APP_URL, WDS_AUTH_HUB_URL, WDS_AUTH_ISSUER_URL, WDS_AUTH_CLIENT_ID, WDS_AUTH_CLIENT_SECRET สำหรับล็อกอินผ่าน Workspace (SSO) ถ้าไม่ตั้งบน production แอปตอบ 503 ไม่ปล่อยเปิด ดูขั้นตอนฝั่งเจ้าของใน docs/architecture/13-auth-sso.md ของ design system ตั้งหลัง Workspace เปิด OAuth client ของ vaultessed แล้วเท่านั้น
+- WDS_AUTH_ALLOWED_USER_IDS (ไม่บังคับ) จำกัดให้เฉพาะ user id ที่ระบุเข้าได้
 - NEXT_PUBLIC_APP_URL เป็น URL จริงของเว็บ สำหรับ auth redirects
 - SENTRY_DSN หากใช้ error monitoring
 

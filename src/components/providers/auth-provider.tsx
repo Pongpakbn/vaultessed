@@ -1,6 +1,6 @@
 "use client";
 
-// Auth context: the signed-in Supabase user plus their profile row.
+// Auth context: the signed-in Workspace user plus their profile row.
 // Everything the layout shows (display name, login status) and the
 // finance math (starting balance) reads from here — never from a
 // client-supplied user id.
@@ -18,24 +18,25 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import type { User } from "@supabase/supabase-js";
+import { signOut as signOutOfWorkspace } from "@pongpakbn/auth/browser";
+import type { AuthUser } from "@pongpakbn/auth";
 
 import { ensureProfile } from "@/lib/data/profiles";
 import { withRetries } from "@/lib/retry";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { getTokenCache } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { Profile } from "@/types/finance";
 
 type AuthContextValue = {
   /** False until the initial session check has finished. */
   ready: boolean;
-  /** The signed-in Supabase user, or null. */
-  user: User | null;
+  /** The signed-in Workspace user, or null. */
+  user: AuthUser | null;
   /** The signed-in user's profile row, or null. */
   profile: Profile | null;
   /** Reloads the profile row from the database. */
   refreshProfile: () => Promise<void>;
-  /** Signs the user out and returns to /login. */
+  /** Signs the user out of every project; the browser lands on the Workspace. */
   signOut: () => Promise<void>;
 };
 
@@ -44,10 +45,9 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 const PROFILE_RETRY_DELAYS_MS = [500, 2000];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const supabase = getSupabaseBrowserClient();
   const router = useRouter();
   const [ready, setReady] = useState(!isSupabaseConfigured);
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
 
   const loadProfile = useCallback(async () => {
@@ -65,61 +65,54 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!isSupabaseConfigured) return;
 
     let cancelled = false;
+    const cache = getTokenCache();
 
-    // Initial check + subscribe to every later change (login/logout
-    // anywhere in the app, token refresh, tab sync). getSession() reads
-    // the stored session — no network round-trip; token refreshes and
-    // sign-ins still arrive through onAuthStateChange below.
-    supabase.auth
-      .getSession()
-      .then(async ({ data }) => {
-        if (cancelled) return;
-        const user = data.session?.user ?? null;
-        setUser(user);
-        if (user) await loadProfile();
-        if (!cancelled) setReady(true);
-      })
-      .catch(() => {
-        if (!cancelled) setReady(true);
-      });
-
-    const { data: subscription } = supabase.auth.onAuthStateChange(
-      (event, session) => {
-        if (cancelled) return;
-        setUser(session?.user ?? null);
-        if (event === "SIGNED_IN" && session?.user) {
-          void loadProfile();
-        }
-        if (event === "SIGNED_OUT") {
-          setProfile(null);
-          // Signed out elsewhere (another tab, a revoked refresh token).
-          // Nav pages are prefetched and render from the router cache
-          // without reaching the proxy, so redirect here instead.
-          router.replace("/login");
-          router.refresh();
-        }
+    // The session belongs to the Workspace: ask the token route who is
+    // signed in. Rechecked when the tab regains focus, so a sign-out in
+    // another project or tab is noticed and this one leaves too.
+    const check = async (initial: boolean) => {
+      if (!initial) cache.clear();
+      const next = await cache.getUser();
+      if (cancelled) return;
+      setUser((current) => (current?.id === next?.id ? current : next));
+      if (next && initial) await loadProfile();
+      if (cancelled) return;
+      if (initial) setReady(true);
+      if (!next && !initial) {
+        // Nav pages are prefetched and render from the router cache
+        // without reaching the proxy, so redirect here instead.
+        setProfile(null);
+        router.replace("/auth/login");
+        router.refresh();
       }
-    );
+    };
+
+    void check(true).catch(() => {
+      if (!cancelled) setReady(true);
+    });
+    const onFocus = () => void check(false);
+    window.addEventListener("focus", onFocus);
 
     return () => {
       cancelled = true;
-      subscription.subscription.unsubscribe();
+      window.removeEventListener("focus", onFocus);
     };
-  }, [supabase, loadProfile, router]);
+  }, [loadProfile, router]);
 
   const refreshProfile = useCallback(async () => {
     if (user) await loadProfile();
   }, [user, loadProfile]);
 
+  // Signs out of every project: the route clears this app's cookies and
+  // sends the browser to the Workspace sign-out, which ends the rest.
   const signOut = useCallback(async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
-    // Context state is cleared by onAuthStateChange; the proxy bounces
-    // any app route back to /login on the next navigation.
-  }, [supabase]);
+    getTokenCache().clear();
+    const ok = await signOutOfWorkspace();
+    if (!ok) throw new Error("sign-out failed");
+  }, []);
 
   const value = useMemo<AuthContextValue>(
     () => ({ ready, user, profile, refreshProfile, signOut }),

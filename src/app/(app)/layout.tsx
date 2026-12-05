@@ -4,7 +4,9 @@ import { AuthProvider } from "@/components/providers/auth-provider";
 import { AuthReadyGate } from "@/components/providers/auth-ready-gate";
 import { AppShell } from "@/components/layout/app-shell";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { proxyPolicy } from "@pongpakbn/auth/next";
+
+import { getAuthConfig, getServerSession } from "@/lib/workspace-auth";
 
 /**
  * Layout for the signed-in application pages (dashboard, expenses,
@@ -15,22 +17,19 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  *
  * Server-side guard (defense in depth): the proxy already bounces
  * signed-out requests, but a misconfigured matcher must never expose
- * the app shell on its own. getSession() reads this request's cookies
- * with no network round-trip — the proxy's getUser() validated (and
- * refreshed) the very same token moments ago. Data stays RLS-scoped
- * either way.
+ * the app shell on its own. The session is the Workspace access-token
+ * cookie, verified against the identity provider's published keys (no
+ * per-request call). Data stays RLS-scoped either way.
  */
 export default async function AppGroupLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  if (isSupabaseConfigured) {
-    const supabase = await createSupabaseServerClient();
-    const { data } = await supabase.auth.getSession();
-    if (!data.session) {
-      redirect("/login");
-    }
+  const config = isSupabaseConfigured ? getAuthConfig() : null;
+  if (isSupabaseConfigured && proxyPolicy(config, process.env.NODE_ENV) !== "open") {
+    const session = config ? await getServerSession(config) : null;
+    if (!session) redirect("/auth/login");
   }
 
   return (

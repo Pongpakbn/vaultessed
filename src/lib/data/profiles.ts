@@ -5,7 +5,8 @@
 //
 // Error taxonomy mirrors @/lib/data/expenses.
 
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AuthUser } from "@pongpakbn/auth";
 
 import { resolveAuthContext } from "@/lib/data/auth-context";
 import {
@@ -56,9 +57,9 @@ function mapRow(row: ProfileRow): Profile {
  * row cannot be read.
  */
 export function fallbackProfile(
-  user: Pick<User, "id" | "email" | "user_metadata">
+  user: Pick<AuthUser, "id" | "email" | "displayName">
 ): Profile {
-  const metadataName = user.user_metadata?.display_name;
+  const metadataName = user.displayName;
   return {
     id: user.id,
     displayName:
@@ -73,7 +74,7 @@ export function fallbackProfile(
 
 async function requireAuthContext(): Promise<{
   supabase: SupabaseClient;
-  user: User;
+  user: AuthUser;
 }> {
   const ctx = await resolveAuthContext();
   if (!ctx.ok) {

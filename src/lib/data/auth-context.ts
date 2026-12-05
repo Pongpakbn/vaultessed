@@ -3,17 +3,18 @@
 // Each per-table layer used to carry its own copy of this guard, each
 // calling auth.getUser() — a NETWORK round-trip on every page load and
 // every mutation (the dashboard loader alone paid it five times).
-// getSession() reads the stored session instead and costs nothing on
-// the wire. Authorization is unchanged: every query still goes through
+// The token cache holds the signed-in user in memory (one fetch of
+// /auth/token per token lifetime) and costs nothing on the wire. Authorization is unchanged: every query still goes through
 // RLS, so a stale session can only fail — never read another user's
 // rows.
 
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { AuthUser } from "@pongpakbn/auth";
 
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
+import { getSupabaseBrowserClient, getTokenCache } from "@/lib/supabase/client";
 
 export type ResolvedAuthContext =
-  | { ok: true; supabase: SupabaseClient; user: User }
+  | { ok: true; supabase: SupabaseClient; user: AuthUser }
   | { ok: false; reason: "not_configured" | "not_authenticated" };
 
 /**
@@ -28,8 +29,7 @@ export async function resolveAuthContext(): Promise<ResolvedAuthContext> {
     return { ok: false, reason: "not_configured" };
   }
 
-  const { data } = await supabase.auth.getSession();
-  const user = data.session?.user;
+  const user = await getTokenCache().getUser();
   if (!user) {
     return { ok: false, reason: "not_authenticated" };
   }

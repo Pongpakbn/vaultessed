@@ -3,23 +3,28 @@
 // Permanently deletes the signed-in user's auth account. Every table
 // references profiles, and profiles references auth.users, all with
 // ON DELETE CASCADE, so this removes all of the user's data. The user
-// must type their own email; the id comes from the server session.
+// must type their own email; the id comes from the verified Workspace
+// session, never from the request.
 
 import { NextResponse } from "next/server";
-import type { SupabaseClient, User } from "@supabase/supabase-js";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { clearCookie, cookieNames } from "@pongpakbn/auth/core";
+import type { AuthUser } from "@pongpakbn/auth";
 
 import { deleteConfirmationMatches } from "@/lib/auth";
 import { captureException } from "@/lib/monitoring";
 import { getSupabaseServiceRoleClient } from "@/lib/supabase/service-role";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getAuthConfig, getServerSession } from "@/lib/workspace-auth";
 
 export async function POST(request: Request) {
-  let user: User | null = null;
-  let supabase: SupabaseClient;
+  let user: AuthUser | null = null;
   let service: SupabaseClient;
+  let secure = true;
   try {
-    supabase = await createSupabaseServerClient();
-    ({ data: { user } } = await supabase.auth.getUser());
+    const config = getAuthConfig();
+    if (!config) throw new Error("not configured");
+    secure = new URL(config.appUrl).protocol === "https:";
+    user = (await getServerSession(config))?.user ?? null;
     service = getSupabaseServiceRoleClient();
   } catch {
     return NextResponse.json(
@@ -44,9 +49,6 @@ export async function POST(request: Request) {
     );
   }
 
-  // End the session first (clears the auth cookies on this response):
-  // once the user is gone, a sign-out from the browser gets a 403.
-  await supabase.auth.signOut();
   const { error } = await service.auth.admin.deleteUser(user.id);
   if (error) {
     await captureException(error, { path: "account_delete" });
@@ -55,5 +57,13 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
-  return NextResponse.json({ ok: true });
+
+  // The account is gone: drop this app's session cookies too. (The Workspace's own
+  // session for that user stops working the moment the user no longer exists.)
+  const names = cookieNames(secure);
+  const response = NextResponse.json({ ok: true });
+  for (const name of [names.access, names.refresh, names.transaction]) {
+    response.headers.append("Set-Cookie", clearCookie(name, { secure, sameSite: "Lax" }));
+  }
+  return response;
 }

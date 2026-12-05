@@ -6,7 +6,6 @@
 
 import { TrashIcon } from "@pongpakbn/icons";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 
 import { SettingsSection } from "@/components/settings/settings-section";
 import {
@@ -25,7 +24,6 @@ import { deleteConfirmationMatches } from "@/lib/auth";
 import { notify } from "@/lib/notify";
 
 export function DeleteAccountSection({ email }: { email: string }) {
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -54,9 +52,10 @@ export function DeleteAccountSection({ email }: { email: string }) {
         setBusy(false);
         return;
       }
-      // The route already signed out and cleared the auth cookies.
-      router.replace("/login");
-      router.refresh();
+      // The route already cleared this app's session cookies; a full navigation
+      // goes back through the Workspace sign-in.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- /auth/login is a route handler that redirects off-site
+      window.location.assign("/auth/login");
     } catch {
       notify.error("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
       setBusy(false);
