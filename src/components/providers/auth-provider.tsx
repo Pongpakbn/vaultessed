@@ -44,6 +44,9 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 const PROFILE_RETRY_DELAYS_MS = [500, 2000];
 
+/** Fired after the profile picture was saved in the Workspace, so the user is read again. */
+export const PROFILE_CHANGED_EVENT = "wds-profile-changed";
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [ready, setReady] = useState(!isSupabaseConfigured);
@@ -77,7 +80,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (!initial) cache.clear();
       const next = await cache.getUser();
       if (cancelled) return;
-      setUser((current) => (current?.id === next?.id ? current : next));
+      // Keep the same object while nothing changed (no re-render); a new picture or name replaces it.
+      setUser((current) =>
+        current?.id === next?.id && current?.avatar === next?.avatar && current?.displayName === next?.displayName ? current : next
+      );
       if (next && initial) await loadProfile();
       if (cancelled) return;
       if (initial) setReady(true);
@@ -95,10 +101,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     const onFocus = () => void check(false);
     window.addEventListener("focus", onFocus);
+    // The picture was changed from this app: the token was already refreshed, so just read the new user.
+    window.addEventListener(PROFILE_CHANGED_EVENT, onFocus);
 
     return () => {
       cancelled = true;
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener(PROFILE_CHANGED_EVENT, onFocus);
     };
   }, [loadProfile, router]);
 
