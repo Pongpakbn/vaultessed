@@ -6,6 +6,7 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 
+import { ProfileAvatar } from "@/components/layout/profile-avatar";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -68,20 +69,29 @@ function ProfileSettingsForm() {
       >
         <div>
           {user ? (
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">
-                {profile.username
-                  ? `ชื่อผู้ใช้: ${profile.username}`
-                  : (user.email ?? "ไม่ทราบอีเมล")}
-              </p>
-              {profile.username && user.email ? (
-                <p className="mt-0.5 truncate text-xs text-text-secondary">
-                  อีเมล: {user.email}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
+              <ProfileAvatar avatar={user.avatar} name={profile.displayName} className="size-12" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium">
+                  {profile.username
+                    ? `ชื่อผู้ใช้: ${profile.username}`
+                    : (user.email ?? "ไม่ทราบอีเมล")}
                 </p>
-              ) : null}
-              <p className="mt-0.5 text-xs text-text-secondary">
-                รหัสผู้ใช้: {user.id}
-              </p>
+                {profile.username && user.email ? (
+                  <p className="mt-0.5 truncate text-xs text-text-secondary">
+                    อีเมล: {user.email}
+                  </p>
+                ) : null}
+                <p className="mt-0.5 text-xs text-text-secondary">
+                  รหัสผู้ใช้: {user.id}
+                </p>
+                <p className="mt-1 text-xs text-text-secondary">
+                  รูปแมวเหมือนกันทุกโปรเจกต์ เปลี่ยนได้ที่ Workspace
+                </p>
+              </div>
+              {/* Route handler that redirects off-site: it needs a full navigation, not <Link>. */}
+              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+              <a href="/auth/account" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">แก้ไขโปรไฟล์ที่ Workspace</a>
             </div>
           ) : (
             <p className="text-sm text-text-secondary">

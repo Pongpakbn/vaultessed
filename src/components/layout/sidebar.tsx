@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 
 import { BrandMark } from "@/components/layout/brand-mark";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { ProfileAvatar } from "@/components/layout/profile-avatar";
 import { ThemeButton } from "@/components/layout/theme-button";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
@@ -68,9 +69,7 @@ export function Sidebar() {
               collapsed && "justify-center px-0"
             )}
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-background-subtle text-sm font-semibold text-text-secondary">
-              {profile.displayName.trim().charAt(0) || "U"}
-            </span>
+            <ProfileAvatar avatar={user?.avatar} name={profile.displayName} />
             {!collapsed && (
               <span className="min-w-0">
                 <span className="block truncate text-sm font-medium">{profile.displayName}</span>
