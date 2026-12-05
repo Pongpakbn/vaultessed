@@ -7,6 +7,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 
 import { ProfileAvatar } from "@/components/layout/profile-avatar";
+import { ProfileManager } from "@/components/layout/profile-manager";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -30,6 +31,7 @@ function ProfileSettingsForm() {
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [nameError, setNameError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [manageOpen, setManageOpen] = useState(false);
 
   async function handleSaveProfile(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -86,12 +88,11 @@ function ProfileSettingsForm() {
                   รหัสผู้ใช้: {user.id}
                 </p>
                 <p className="mt-1 text-xs text-text-secondary">
-                  รูปแมวเหมือนกันทุกโปรเจกต์ เปลี่ยนได้ที่ Workspace
+                  ชื่อและรูปแมวเหมือนกันทุกโปรเจกต์ ใช้บัญชี Workspace เดียวกัน
                 </p>
               </div>
-              {/* Route handler that redirects off-site: it needs a full navigation, not <Link>. */}
-              {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-              <a href="/auth/account" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">แก้ไขโปรไฟล์ที่ Workspace</a>
+              <Button type="button" variant="outline" onClick={() => setManageOpen(true)}>จัดการโปรไฟล์</Button>
+              <ProfileManager open={manageOpen} onOpenChange={setManageOpen} user={user} />
             </div>
           ) : (
             <p className="text-sm text-text-secondary">
@@ -103,6 +104,7 @@ function ProfileSettingsForm() {
         </div>
       </SettingsSection>
 
+      {user ? null : (
       <SettingsSection
         title="โปรไฟล์"
         description={`ชื่อที่แสดงบนแดชบอร์ด${user ? "" : " (โหมดทดลอง)"}`}
@@ -132,6 +134,7 @@ function ProfileSettingsForm() {
           </Button>
         </form>
       </SettingsSection>
+      )}
     </>
   );
 }

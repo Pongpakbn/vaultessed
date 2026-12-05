@@ -1,12 +1,12 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, ExternalLinkIcon, LogOutIcon, SettingsIcon, UserIcon } from "@pongpakbn/icons";
+import { ChevronLeftIcon, ChevronRightIcon, LogOutIcon, SettingsIcon, UserIcon } from "@pongpakbn/icons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, IconButton, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame, useWdsI18n } from "@pongpakbn/ui";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
-import { AvatarPicker } from "@/components/layout/avatar-picker";
+import { ProfileManager } from "@/components/layout/profile-manager";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { ProfileAvatar } from "@/components/layout/profile-avatar";
 import { ThemeButton } from "@/components/layout/theme-button";
@@ -102,12 +102,8 @@ export function Sidebar() {
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {/* No asChild: the design system's DropdownMenuItem renders icon and label as several children, which a Slot rejects. */}
-                {/* /auth/account is a route handler that redirects off-site: a full navigation, not router.push. */}
                 <DropdownMenuItem icon={<UserIcon size="sm" />} onSelect={() => setPickerOpen(true)}>
-                  เปลี่ยนรูปโปรไฟล์
-                </DropdownMenuItem>
-                <DropdownMenuItem icon={<ExternalLinkIcon size="sm" />} onSelect={() => window.location.assign("/auth/account")}>
-                  แก้ไขโปรไฟล์ที่ Workspace
+                  จัดการโปรไฟล์
                 </DropdownMenuItem>
                 <DropdownMenuItem icon={<SettingsIcon size="sm" />} onSelect={() => router.push("/settings")}>
                   ตั้งค่า
@@ -121,7 +117,7 @@ export function Sidebar() {
             <Link href="/settings" aria-label={profileLabel} className={profileClass}>{profileInner}</Link>
           )}
           <ThemeButton />
-          {user && <AvatarPicker open={pickerOpen} onOpenChange={setPickerOpen} current={user.avatar} />}
+          {user && <ProfileManager open={pickerOpen} onOpenChange={setPickerOpen} user={user} />}
           </div>
         }
       >
