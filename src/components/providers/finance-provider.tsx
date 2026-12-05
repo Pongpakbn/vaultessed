@@ -40,7 +40,13 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     () => (authUser ? fallbackProfile(authUser) : null),
     [authUser]
   );
-  const profile = authProfile ?? accountProfile ?? demoProfile;
+  const baseProfile = authProfile ?? accountProfile ?? demoProfile;
+  // The name comes from the Workspace account (shared by every project); the profiles table name is no longer shown.
+  const workspaceName = authUser?.displayName?.trim();
+  const profile = useMemo(
+    () => (workspaceName ? { ...baseProfile, displayName: workspaceName } : baseProfile),
+    [baseProfile, workspaceName]
+  );
 
   const value = useMemo<FinanceContextValue>(
     () => ({
