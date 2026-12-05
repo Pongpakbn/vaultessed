@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, LogOutIcon, SettingsIcon, UserIcon } from "@pongpakbn/icons";
+import { ChevronLeftIcon, ChevronRightIcon, LogOutIcon, UserIcon } from "@pongpakbn/icons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, IconButton, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame, useWdsI18n } from "@pongpakbn/ui";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { ProfileManager } from "@/components/layout/profile-manager";
@@ -48,7 +48,6 @@ function Item({ item, pathname }: { item: NavItem; pathname: string }) {
  */
 export function Sidebar() {
   const pathname = usePathname();
-  const router = useRouter();
   const { profile } = useFinance();
   const { user, signOut } = useAuth();
   const { collapsed } = useSidebarFrame();
@@ -104,9 +103,6 @@ export function Sidebar() {
                 {/* No asChild: the design system's DropdownMenuItem renders icon and label as several children, which a Slot rejects. */}
                 <DropdownMenuItem icon={<UserIcon size="sm" />} onSelect={() => setPickerOpen(true)}>
                   จัดการโปรไฟล์
-                </DropdownMenuItem>
-                <DropdownMenuItem icon={<SettingsIcon size="sm" />} onSelect={() => router.push("/settings")}>
-                  ตั้งค่า
                 </DropdownMenuItem>
                 <DropdownMenuItem icon={<LogOutIcon size="sm" />} onSelect={() => void handleSignOut()}>
                   ออกจากระบบ
