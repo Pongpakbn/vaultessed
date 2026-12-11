@@ -30,6 +30,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { INCOME_TYPES, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import { toBangkokISODate } from "@/lib/finance-calc";
+import { AccountSelect } from "@/components/shared/account-select";
+import { useEntryAccounts } from "@/hooks/use-accounts";
 import type { Income, IncomeInput } from "@/types/finance";
 
 type FormErrors = {
@@ -64,7 +66,10 @@ export function IncomeForm({
   const submitLock = useRef(false);
   const [saveError, setSaveError] = useState("");
   const confirmation = useConfirmedAction();
-  const draft = JSON.stringify({ amount, incomeDate, incomeType, note, time });
+  const { accounts, defaultId } = useEntryAccounts();
+  const [accountChoice, setAccountChoice] = useState("");
+  const accountId = accountChoice === "none" ? "" : accountChoice || defaultId;
+  const draft = JSON.stringify({ amount, incomeDate, incomeType, note, time, accountChoice });
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
     if (submitLock.current || confirmation.busy) return;
@@ -106,6 +111,7 @@ export function IncomeForm({
         occurredAt: time ? new Date(`${incomeDate}T${time}+07:00`).toISOString() : null,
         incomeType,
         note: note.trim() || null,
+        ...(!income && accountId ? { accountId } : {}),
     };
     submitLock.current = true;
     setSubmitting(true);
@@ -198,6 +204,7 @@ export function IncomeForm({
             </div>
 
           </div>
+          {!income ? <AccountSelect id="income-account" className="space-y-1.5" accounts={accounts} value={accountId} onChange={id => setAccountChoice(id || "none")} /> : null}
           <details open={!!income && (!!income.occurredAt || !!income.note)} className="rounded-container-sm border p-3">
             <summary className="cursor-pointer text-sm font-medium">รายละเอียดเพิ่มเติม</summary>
             <div className="mt-4 space-y-4">
@@ -217,7 +224,7 @@ export function IncomeForm({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => changeOpen(false)}
               disabled={submitting}
             >

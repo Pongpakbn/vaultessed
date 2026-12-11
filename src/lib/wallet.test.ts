@@ -1,0 +1,65 @@
+import { describe, expect, it } from "vitest";
+import { accountDetail, billsForAccount, cardAccentSlot, cardVariant, maskedNumber, plansForAccount, walletCardSummary } from "./wallet";
+import type { AccountTransfer, Expense, FinancialAccount, TransactionAnalysis } from "@/types/finance";
+
+const analysis = (accountId: string): TransactionAnalysis => ({ category: null, kind: "normal", accountId, accountName: null, transferId: null, refundExpenseId: null, refundCategory: null, balanceTreatment: "auto", balanceAnchor: null });
+const spend = (amount: number, date: string, account: string): Expense => ({ id: `${account}${date}${amount}`, userId: "u", amount, merchantName: null, expenseDate: date, category: "อาหาร", paymentMethod: null, source: "web", status: "confirmed", note: null, createdAt: "", analysis: analysis(account) });
+const card: FinancialAccount = { id: "card", name: "Card", kind: "credit_card", numberLast4: "9012", openingBalance: 0, openingBalanceDate: "2026-01-01", statementDay: 20, dueDay: 5 };
+const transfers: AccountTransfer[] = [{ id: "t", fromAccountId: "scb", toAccountId: "card", amount: 3000, date: "2026-10-22", expenseId: null, incomeId: null }];
+
+describe("wallet cards", () => {
+  it("shows a bank account as a debit card", () => {
+    expect(["credit_card", "bank", "cash", "ewallet", "other", undefined].map(k => cardVariant(k as never))).toEqual(["credit", "debit", "cash", "ewallet", "other", "other"]);
+  });
+  it("masks the number and invents nothing when there is none", () => {
+    expect(maskedNumber(card)).toBe("•••• 9012");
+    expect(maskedNumber({ id: "c", name: "เงินสด" })).toBeNull();
+  });
+  it("prints a credit card's debt and cycle", () => {
+    const summary = walletCardSummary(card, [spend(8000, "2026-09-10", "card")], [], transfers, "2026-10-25");
+    expect(summary).toMatchObject({ variant: "credit", balance: -8000 + 3000, owed: 5000 });
+    expect(summary.statement).toMatchObject({ status: "ready", outstanding: 5000, dueDate: "2026-11-05" });
+  });
+  it("shows no balance when no opening balance was set, and no cycle for a debit card", () => {
+    expect(walletCardSummary({ id: "b", name: "B", kind: "bank" }, [], [], [], "2026-10-25")).toEqual({ variant: "debit", balance: null, owed: null, statement: null });
+  });
+});
+
+describe("per-account lists", () => {
+  it("keeps bills paid from the account or paying the card", () => {
+    const bills = [{ id: 1, accountId: "scb", cardAccountId: null }, { id: 2, accountId: null, cardAccountId: "card" }, { id: 3, accountId: "kbank", cardAccountId: null }, { id: 4 }];
+    expect(billsForAccount(bills, "scb").map(b => b.id)).toEqual([1]);
+    expect(billsForAccount(bills, "card").map(b => b.id)).toEqual([2]);
+  });
+  it("keeps installment plans paid with the account", () => {
+    expect(plansForAccount([{ accountId: "card" }, { accountId: null }, {}], "card")).toHaveLength(1);
+  });
+});
+
+describe("account detail", () => {
+  it("lists the newest tagged entries and this month's top categories", () => {
+    const rows = [spend(100, "2026-10-01", "scb"), spend(300, "2026-10-20", "scb"), spend(50, "2026-10-21", "other"), spend(200, "2026-09-30", "scb")];
+    const detail = accountDetail("scb", rows, [], "2026-10-01", 2);
+    expect(detail.recent.map(r => r.amount)).toEqual([300, 100]);
+    expect(detail.topCategories).toEqual([{ category: "อาหาร", total: 400 }]);
+    expect(detail.monthCount).toBe(2);
+    expect(detail.lastActivity).toBe("2026-10-20");
+  });
+  it("is empty for an account with no entries", () => {
+    expect(accountDetail("none", [], [], "2026-10-01")).toEqual({ recent: [], topCategories: [], monthCount: 0, lastActivity: null });
+  });
+});
+
+describe("cardAccentSlot", () => {
+  it("gives consecutive distinct slots by index and wraps after six", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map(i => cardAccentSlot("x", i))).toEqual([1, 2, 3, 4, 5, 6, 1, 2]);
+  });
+  it("falls back to a deterministic hash in 1..6 without a valid index", () => {
+    expect(cardAccentSlot("scb")).toBe(cardAccentSlot("scb"));
+    for (const id of ["", "a", "scb", "card-123", "ธนาคาร"]) for (const index of [undefined, -1, 1.5]) {
+      const slot = cardAccentSlot(id, index);
+      expect(slot).toBeGreaterThanOrEqual(1);
+      expect(slot).toBeLessThanOrEqual(6);
+    }
+  });
+});

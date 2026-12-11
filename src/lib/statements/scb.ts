@@ -1,44 +1,5 @@
-/** PDF text coordinates are retained so a credit is never guessed from a description. */
-export type StatementText = { text: string; x: number; y: number; width: number };
-export type StatementPage = { number: number; items: StatementText[] };
-export type StatementRow = {
-  key: string;
-  page: number;
-  date: string;
-  description: string;
-  amount: number;
-  direction: "income" | "expense" | "unknown";
-  balance: number | null;
-  rawText: string;
-  occurredAt?: string;
-};
-export type StatementPreview = {
-  rows: StatementRow[];
-  warnings: string[];
-  pages: number;
-  text: string;
-  validation: StatementValidation;
-  /** Last 4 digits of the account number printed in the statement, used to suggest the account. */
-  accountLast4: string | null;
-};
-
-export type StatementValidation = {
-  status: "matched" | "partial" | "mismatch";
-  detectedRows: number;
-  unreadRows: number;
-  unknownRows: number;
-  checkedBalances: number;
-  mismatchedBalances: number;
-  openingBalance: number | null;
-  closingBalance: number | null;
-  expectedClosingBalance: number | null;
-  incomeTotal: number;
-  expenseTotal: number;
-  declaredIncomeTotal: number | null;
-  declaredExpenseTotal: number | null;
-  outOfOrder: boolean;
-  canImport: boolean;
-};
+import type { StatementParser, StatementPage, StatementPreview, StatementRow, StatementText, StatementValidation } from "./types";
+export type { StatementPage, StatementPreview, StatementRow, StatementText, StatementValidation } from "./types";
 
 const MONEY = /[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}/g;
 const DATE = /^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})(?=\s|$)/;
@@ -202,3 +163,13 @@ export function parseScbStatement(pages: StatementPage[]): StatementPreview {
   };
   return { rows, warnings, pages: pages.length, text, validation, accountLast4: findAccountLast4(text) };
 }
+
+const pageText = (pages: StatementPage[]) => pages.map(page => page.items.map(item => item.text).join(" ")).join("\n");
+
+/** SCB deposit statements, through the shared parser interface. The result is the same as parseScbStatement plus the bank. */
+export const scbParser: StatementParser = {
+  bank: "SCB",
+  kind: "deposit",
+  detect: pages => /\bSCB\b|ไทยพาณิชย์|Siam\s+Commercial/i.test(pageText(pages)),
+  parse: pages => ({ ...parseScbStatement(pages), bank: "SCB", kind: "deposit" }),
+};

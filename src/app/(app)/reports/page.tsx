@@ -7,6 +7,7 @@
 // While this source uses the demo dataset, the banner says so
 // — real and mock are never silently blended.
 
+import { cn } from "@/lib/utils";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { AlertTriangleIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
 import { useMemo } from "react";
@@ -30,7 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { PageSkeleton, WidgetSkeleton } from "@/components/skeletons/page-skeleton";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
 import {
   cashFlowSeries,
   dailyExpenseSeries,
@@ -41,6 +42,11 @@ import {
   recentMonthOptions,
 } from "@/lib/finance-calc";
 import { formatMonthLabel } from "@/lib/format";
+import { summarizeMonth } from "@/lib/data/dashboard-core";
+import { useEntryAccounts } from "@/hooks/use-accounts";
+import { useAccountScope } from "@/hooks/use-account-scope";
+import { accountBalance } from "@/lib/account-activity";
+import { ACCOUNT_FILTER_NONE, matchesAccountFilter } from "@/lib/account-kinds";
 
 // recharts is the heaviest dependency in the app — each chart loads in
 // its own lazily-fetched chunk with the widget skeleton (same grid
@@ -51,33 +57,33 @@ const MonthlyIncomeExpenseChart = dynamic(
     import("@/components/charts/MonthlyIncomeExpenseChart").then(
       (m) => m.MonthlyIncomeExpenseChart
     ),
-  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-12" /> }
+  { ssr: false, loading: () => <WidgetSkeleton className="lg:col-span-7" /> }
 );
 const ExpenseByCategoryChart = dynamic(
   () =>
     import("@/components/charts/ExpenseByCategoryChart").then(
       (m) => m.ExpenseByCategoryChart
     ),
-  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-12" /> }
+  { ssr: false, loading: () => <WidgetSkeleton className="lg:col-span-5" /> }
 );
 const DailyExpenseTrendChart = dynamic(
   () =>
     import("@/components/charts/DailyExpenseTrendChart").then(
       (m) => m.DailyExpenseTrendChart
     ),
-  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-12" /> }
+  { ssr: false, loading: () => <WidgetSkeleton className="lg:col-span-6" /> }
 );
 const CashFlowChart = dynamic(
   () =>
     import("@/components/charts/CashFlowChart").then((m) => m.CashFlowChart),
-  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-8" /> }
+  { ssr: false, loading: () => <WidgetSkeleton className="lg:col-span-6" /> }
 );
 const BudgetUsageChart = dynamic(
   () =>
     import("@/components/charts/BudgetUsageChart").then(
       (m) => m.BudgetUsageChart
     ),
-  { ssr: false, loading: () => <WidgetSkeleton className="md:col-span-2 lg:col-span-12" /> }
+  { ssr: false, loading: () => <WidgetSkeleton className="lg:col-span-12" /> }
 );
 
 /** Placeholder card shown while a widget's data loads. */
@@ -96,8 +102,8 @@ function SparseChartNote({
   action?: React.ReactNode;
 }) {
   return (
-    <Card className={className}>
-      <CardContent>
+    <Card className={cn("h-full", className)}>
+      <CardContent className="flex flex-1 items-center justify-center py-8">
         <EmptyState size="sm" icon={<SignalIcon className="size-6" />} title={title} description={description} action={action} />
       </CardContent>
     </Card>
@@ -118,10 +124,19 @@ export default function DashboardPage() {
     switchToReal,
   } = useDashboardSource();
   // sample data → the shell shows the demo banner (one place, every page)
-  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
+  const { authConfigured } = useAuth();
+  useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
   const now = useMemo(() => new Date(), []);
   const months = useMemo(() => recentMonthOptions(), []);
 
+  // Account scope (the sidebar switcher, ?account=): the month figures and charts below follow it; budgets stay across all accounts.
+  const { accounts: allAccounts } = useEntryAccounts(true);
+  const [accountFilter] = useAccountScope(allAccounts);
+  const filterAccount = allAccounts.find(a => a.id === accountFilter) ?? null;
+  const filtering = accountFilter !== "all" && (accountFilter === ACCOUNT_FILTER_NONE || !!filterAccount);
+  const scopedExpenses = useMemo(() => filtering ? (data?.expenses ?? []).filter(e => matchesAccountFilter(e, accountFilter)) : data?.expenses ?? [], [data?.expenses, filtering, accountFilter]);
+  const scopedIncomes = useMemo(() => filtering ? (data?.incomes ?? []).filter(i => matchesAccountFilter(i, accountFilter)) : data?.incomes ?? [], [data?.incomes, filtering, accountFilter]);
+  const summary = useMemo(() => filtering && data ? summarizeMonth(scopedExpenses, scopedIncomes, data.monthStart) : null, [filtering, data, scopedExpenses, scopedIncomes]);
   const loading = status === "loading";
   const isDemoMode = mode === "mock";
   // Demo fallback for one source can only happen in development; the
@@ -137,24 +152,27 @@ export default function DashboardPage() {
   );
   const monthLabel = formatMonthLabel(monthStart.slice(0, 7));
   const dailyData = useMemo(
-    () => dailyExpenseSeries(data?.expenses ?? [], reportDate),
-    [data?.expenses, reportDate]
+    () => dailyExpenseSeries(scopedExpenses, reportDate),
+    [scopedExpenses, reportDate]
   );
   // Anchored to the live balance when Safe to Spend is set up, so the
   // last point is the real balance; otherwise the month starts at 0.
-  const liveBalance = isCurrentMonth && !data?.safeToSpend?.balanceReviewCount ? data?.safeToSpend?.liveBalance ?? null : null;
+  // With one account chosen the walk starts from that account's own balance on the last day of the previous month.
+  const dayBeforeMonth = useMemo(() => new Date(Date.parse(`${monthStart.slice(0, 7)}-01T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10), [monthStart]);
+  const accountOpening = useMemo(() => filterAccount && data ? accountBalance(filterAccount, data.expenses, data.incomes, data.transfers ?? [], dayBeforeMonth) : null, [filterAccount, data, dayBeforeMonth]);
+  const liveBalance = filtering ? null : isCurrentMonth && !data?.safeToSpend?.balanceReviewCount ? data?.safeToSpend?.liveBalance ?? null : null;
   const cashFlowData = useMemo(() => {
-    const incomes = data?.incomes ?? [];
-    const expenses = data?.expenses ?? [];
     const opening =
-      liveBalance === null
-        ? 0
-        : monthOpeningBalance(liveBalance, incomes, expenses, reportDate);
-    return cashFlowSeries(opening, incomes, expenses, reportDate);
-  }, [data?.incomes, data?.expenses, liveBalance, reportDate]);
+      filtering
+        ? accountOpening ?? 0
+        : liveBalance === null
+          ? 0
+          : monthOpeningBalance(liveBalance, scopedIncomes, scopedExpenses, reportDate);
+    return cashFlowSeries(opening, scopedIncomes, scopedExpenses, reportDate);
+  }, [scopedIncomes, scopedExpenses, liveBalance, reportDate, filtering, accountOpening]);
   const monthlyData = useMemo(
-    () => monthlySeries(data?.incomes ?? [], data?.expenses ?? []),
-    [data?.incomes, data?.expenses]
+    () => monthlySeries(scopedIncomes, scopedExpenses),
+    [scopedIncomes, scopedExpenses]
   );
 
   // First load, with nothing to show yet: draw the same skeleton the route's loading.tsx did, so the
@@ -171,31 +189,30 @@ export default function DashboardPage() {
             : "เลือกเดือนเพื่อดูรายรับ รายจ่าย และแนวโน้มของคุณ"
         }
         action={
-          <div className="flex flex-wrap items-center gap-2">
-          {!isDemoMode ? <Button variant="outline" disabled={loading} onClick={retryLoad} aria-label="โหลดข้อมูลล่าสุด"><RefreshCwIcon className="size-4" aria-hidden="true" /><span className="hidden sm:inline">โหลดล่าสุด</span></Button> : null}
-          <Select
-            value={monthStart}
-            onValueChange={(value) => switchMonth(String(value))}
-            items={months.map((m) => ({
-              value: m,
-              label: formatMonthLabel(m.slice(0, 7)),
-            }))}
-          >
-            <SelectTrigger className="w-36" aria-label="เลือกเดือนสำหรับรายงาน">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {months.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {formatMonthLabel(m.slice(0, 7))}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2">
+        <Select
+          value={monthStart}
+          onValueChange={(value) => switchMonth(String(value))}
+          items={months.map((m) => ({
+            value: m,
+            label: formatMonthLabel(m.slice(0, 7)),
+          }))}
+        >
+          <SelectTrigger className="w-36" aria-label="เลือกเดือนสำหรับรายงาน">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {months.map((m) => (
+              <SelectItem key={m} value={m}>
+                {formatMonthLabel(m.slice(0, 7))}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {!isDemoMode ? <Button variant="outline" disabled={loading} onClick={retryLoad} aria-label="โหลดข้อมูลล่าสุด"><RefreshCwIcon className="size-4" aria-hidden="true" /><span className="hidden sm:inline">โหลดล่าสุด</span></Button> : null}
           </div>
         }
       />
-
       {/* Data source: demo → the shell's banner (useDemoMode above); real → when it was loaded */}
       {isDemoMode ? null : (
         <p className="mb-4 text-xs text-text-secondary">
@@ -228,68 +245,65 @@ export default function DashboardPage() {
       {status !== "error" ? (
         <div className="space-y-6">
 
-          <h2 className="text-heading-sm">รายงานเดือน {monthLabel}</h2>
           <SummaryCards
-            monthIncome={data?.monthlyIncome ?? 0}
-            monthExpense={data?.monthlyExpense ?? 0}
-            monthGrossExpense={data?.monthlyGrossExpense}
-            monthRefund={data?.monthlyRefund}
-            monthBalance={data?.monthlyBalance ?? 0}
-            incomeFlow={data?.incomeFlow ?? null}
-            expenseFlow={data?.expenseFlow ?? null}
+            monthIncome={(summary ?? data)?.monthlyIncome ?? 0}
+            monthExpense={(summary ?? data)?.monthlyExpense ?? 0}
+            monthGrossExpense={(summary ?? data)?.monthlyGrossExpense}
+            monthRefund={(summary ?? data)?.monthlyRefund}
+            monthBalance={(summary ?? data)?.monthlyBalance ?? 0}
+            incomeFlow={(summary ?? data)?.incomeFlow ?? null}
+            expenseFlow={(summary ?? data)?.expenseFlow ?? null}
             periodLabel={monthLabel}
             mock={mockTag}
             loading={loading}
           />
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
-            {/* Row 2 — monthly comparison (full width), then where the money went (full width, 3-column list) */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+            {/* 12-column bento: income/expense 7 + categories 5, daily 6 + cash flow 6, budgets 12 */}
             {loading ? (
-              <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
+              <WidgetSkeleton className="lg:col-span-7" />
             ) : monthlyData.length < 2 ? (
               <SparseChartNote
-                className="md:col-span-2 lg:col-span-12"
+                className="lg:col-span-7"
                 title="ยังไม่มีข้อมูลเปรียบเทียบรายเดือน"
                 description="กราฟจะเริ่มแสดงเมื่อมีข้อมูลตั้งแต่ 2 เดือนขึ้นไป"
               />
             ) : (
               <MonthlyIncomeExpenseChart
                 data={monthlyData}
-                className="md:col-span-2 lg:col-span-12"
+                className="lg:col-span-7"
               />
             )}
             {loading ? (
-              <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
-            ) : (data?.categoryExpense ?? []).length === 0 ? (
+              <WidgetSkeleton className="lg:col-span-5" />
+            ) : ((summary ?? data)?.categoryExpense ?? []).length === 0 ? (
               <SparseChartNote
-                className="md:col-span-2 lg:col-span-12"
+                className="lg:col-span-5"
                 title="ยังไม่มีรายจ่ายในหมวดไหนเลย"
                 description="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้"
                 action={<Link href="/#quick-entry" className={buttonVariants({ variant: "outline", size: "sm" })}>เพิ่มรายการ</Link>}
               />
             ) : (
               <ExpenseByCategoryChart
-                data={(data?.categoryExpense ?? []).map(({ category, total }) => ({
+                data={((summary ?? data)?.categoryExpense ?? []).map(({ category, total }) => ({
                   category,
                   amount: total,
                   // Only compare when last month's totals were loaded; a missing category last month counts as 0.
-                  previous: data?.previousCategoryExpense
-                    ? data.previousCategoryExpense.find((row) => row.category === category)?.total ?? 0
+                  previous: (summary ?? data)?.previousCategoryExpense
+                    ? (summary ?? data)!.previousCategoryExpense!.find((row) => row.category === category)?.total ?? 0
                     : undefined,
                 }))}
-                className="md:col-span-2 lg:col-span-12"
+                className="lg:col-span-5"
               />
             )}
 
-          </div>
-          {/* The page exists to show reports: every chart is visible, none behind a toggle. */}
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-12">
+            {/* The page exists to show reports: every chart is visible, none behind a toggle. */}
             {/* Daily trend (selected month), full width */}
             {loading ? (
-              <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
+              <WidgetSkeleton className="lg:col-span-6" />
             ) : dailyData.every((point) => point.amount === 0) ? (
               <SparseChartNote
-                className="md:col-span-2 lg:col-span-12"
+                className="lg:col-span-6"
                 title="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้"
                 description="เริ่มบันทึกแล้วกราฟจะขึ้นที่นี่"
                 action={<Link href="/#quick-entry" className={buttonVariants({ variant: "outline", size: "sm" })}>เพิ่มรายการ</Link>}
@@ -298,16 +312,16 @@ export default function DashboardPage() {
               <DailyExpenseTrendChart
                 data={dailyData}
                 periodLabel={monthLabel}
-                className="md:col-span-2 lg:col-span-12"
+                className="lg:col-span-6"
               />
             )}
 
             {/* Cash flow (selected month), full width */}
             {loading ? (
-              <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
+              <WidgetSkeleton className="lg:col-span-6" />
             ) : cashFlowData.length === 0 ? (
               <SparseChartNote
-                className="md:col-span-2 lg:col-span-12"
+                className="lg:col-span-6"
                 title="ยังไม่มีรายรับหรือรายจ่ายที่ยืนยันแล้ว"
                 description="กราฟกระแสเงินสดจะขึ้นเองเมื่อเริ่มบันทึก"
                 action={<Link href="/#quick-entry" className={buttonVariants({ variant: "outline", size: "sm" })}>เพิ่มรายการ</Link>}
@@ -316,17 +330,17 @@ export default function DashboardPage() {
               <CashFlowChart
                 data={cashFlowData}
                 periodLabel={monthLabel}
-                anchored={liveBalance !== null}
-                className="md:col-span-2 lg:col-span-12"
+                anchored={liveBalance !== null || (filtering && accountOpening !== null)}
+                className="lg:col-span-6"
               />
             )}
 
             {/* Row 6 — budget summary for the selected month */}
             {loading ? (
-              <WidgetSkeleton className="md:col-span-2 lg:col-span-12" />
+              <WidgetSkeleton className="lg:col-span-12" />
             ) : (data?.budgetSummary ?? []).length === 0 ? (
               <SparseChartNote
-                className="md:col-span-2 lg:col-span-12"
+                className="lg:col-span-12"
                 title="ยังไม่ได้ตั้งงบประมาณสำหรับเดือนนี้"
                 description="ตั้งงบรายหมวดเพื่อดูว่าใช้ไปเท่าไรแล้ว"
                 action={<Link href="/budgets" className={buttonVariants({ variant: "outline", size: "sm" })}>ตั้งงบประมาณ</Link>}
@@ -338,7 +352,7 @@ export default function DashboardPage() {
                   budget: summary.budgetAmount,
                   used: summary.spentAmount,
                 }))}
-                className="md:col-span-2 lg:col-span-12"
+                className="lg:col-span-12"
               />
             )}
           </div>

@@ -35,7 +35,7 @@ export default async function RootLayout({
   return (
     <html
       lang="th"
-      data-brand="mono"
+      data-brand="default"
       data-theme={resolveTheme(theme, false)}
       suppressHydrationWarning
       className="h-full antialiased font-sans"

@@ -48,21 +48,22 @@ export function MonthlyIncomeExpenseChart({
   const last = data[data.length - 1]?.monthLabel ?? "";
 
   return (
-    <Card className={cn("h-full", className)}>
+    <Card className={cn("flex h-full flex-col", className)}>
       <CardHeader>
         <CardTitle>รายรับ–รายจ่ายรายเดือน</CardTitle>
         <CardDescription>
           เปรียบเทียบรายรับกับรายจ่ายสุทธิหลังหักเงินคืน ไม่รวมเงินโอนระหว่างบัญชี (บาท)
         </CardDescription>
       </CardHeader>
-      <CardContent className="relative">
+      <CardContent className="relative flex flex-1 flex-col">
         {hasData ? (
           <>
             <div
+              className="min-h-72 flex-1"
               role="img"
               aria-label={`กราฟแท่งเปรียบเทียบรายรับและรายจ่าย รายเดือน ช่วง ${first} ถึง ${last}`}
             >
-              <ResponsiveContainer width="100%" height={280}>
+              <ResponsiveContainer width="100%" height="100%" minHeight={288}>
                 <BarChart
                   data={data}
                   barGap={4}
@@ -144,7 +145,7 @@ export function MonthlyIncomeExpenseChart({
           </>
         ) : (
           <EmptyState
-            icon={<SignalIcon className="size-8 text-text-secondary/60" />}
+            icon={<SignalIcon className="size-6 text-text-secondary" aria-hidden="true" />}
             title="ยังไม่มีข้อมูลรายเดือน"
             description="กราฟจะแสดงเมื่อมีข้อมูลรายรับหรือรายจ่าย"
           />

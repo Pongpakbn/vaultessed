@@ -21,14 +21,18 @@ export type FinancialAccount = {
   openingBalanceDate?: string | null;
   /** Details from migration 041. Missing before it runs. */
   kind?: AccountKind;
+  statementDay?: number | null;
+  dueDay?: number | null;
   institution?: string | null;
   /** Last 4 digits of the account or card number; never the full number. */
   numberLast4?: string | null;
   /** Set when the account was removed but still has history, so it is hidden instead of deleted. */
   archivedAt?: string | null;
+  /** The account new entries are tagged with by default (migration 042). At most one per user. */
+  isDefault?: boolean;
 };
 export type AccountKind = "bank" | "cash" | "credit_card" | "ewallet" | "other";
-export type AccountDetails = { name: string; kind: AccountKind; institution: string | null; numberLast4: string | null };
+export type AccountDetails = { name: string; kind: AccountKind; institution: string | null; numberLast4: string | null; /** Credit cards only (migration 047): day of month the statement closes and the payment is due. */ statementDay?: number | null; dueDay?: number | null };
 export type SavingsGoal = {
   id: string;
   name: string;
@@ -51,9 +55,12 @@ export type ExpenseSource =
   | "import_scb";
 
 /** Original row retained with the transaction; no PDF bytes or password. */
+/** Banks whose statements the importer can read. A new bank adds its code here and a parser in lib/statements. */
+export type BankCode = "SCB";
+
 export type StatementOrigin = {
   version: 1;
-  bank: "SCB";
+  bank: BankCode;
   fingerprint?: string;
   row_key?: string;
   page?: number;
@@ -127,6 +134,10 @@ export type RecurringBill = {
   /** Due date (YYYY-MM-DD) of the newest occurrence marked paid; that
    *  occurrence and every earlier one no longer count as upcoming. */
   lastPaidDueDate?: string | null;
+  /** Account the bill is paid from (migration 047). */
+  accountId?: string | null;
+  /** Set when this bill is the payment of a credit card: paying it is a transfer into that card (migration 047). */
+  cardAccountId?: string | null;
   /** ISO datetime — set by the DB (DB rows only; mock rows omit it). */
   createdAt?: string;
   /** ISO datetime — set by the DB trigger on every update (DB rows only). */
@@ -181,12 +192,19 @@ export type FinancialSettings = {
   /** ISO date (YYYY-MM-DD) or null when not set. */
   nextIncomeDate: string | null;
   nextIncomeAmount: number | null;
+  /** Where the current balance comes from (migration 045). Missing before it runs: manual. */
+  balanceSource?: BalanceSource;
   createdAt: string;
   updatedAt: string;
 };
+export type BalanceSource = "manual" | "accounts";
 
 /** Breakdown of the safe-to-spend computation (all in THB). */
 export type SafeToSpendResult = {
+  /** Where the balance came from. Missing in results built before migration 045: manual. */
+  balanceSource?: BalanceSource;
+  /** accounts source only: entries with no account that could not be placed against the opening balances. */
+  unplacedEntries?: number;
   balanceReviewCount?: number;
   /** Forecast only; expected income is excluded from safeToSpend itself. */
   projectedAfterIncome?: number;
@@ -212,14 +230,17 @@ export type SafeToSpendResult = {
 };
 
 /** Payload for creating/updating an expense — id/userId/createdAt are generated. */
-export type ExpenseInput = Omit<Expense, "id" | "userId" | "createdAt" | "statementOrigin" | "analysis">;
+export type ExpenseInput = Omit<Expense, "id" | "userId" | "createdAt" | "statementOrigin" | "analysis"> & {
+  /** Tag the new expense with this account in the same write (needs migration 043). */
+  accountId?: string | null;
+};
 
 /** Payload for creating/updating an income. `source` (recording
  *  channel) is set by the data layer — forms never supply it. */
 export type IncomeInput = Omit<
   Income,
   "id" | "userId" | "createdAt" | "source" | "statementOrigin" | "analysis"
-> & { source?: string };
+> & { source?: string; accountId?: string | null };
 
 /** Payload for creating/updating a recurring bill. */
 export type BillInput = Omit<RecurringBill, "id" | "userId">;

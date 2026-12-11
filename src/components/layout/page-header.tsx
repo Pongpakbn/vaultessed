@@ -30,7 +30,7 @@ export function PageHeader({
       </Link>
     ) : null}
     <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-      <div className="min-w-64 flex-1">
+      <div className="min-w-0 flex-1">
         <h1 className="text-heading-md sm:text-heading-lg">{title}</h1>
         {description ? (
           <p className="mt-1 text-sm text-text-secondary">{description}</p>

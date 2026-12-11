@@ -7,6 +7,7 @@
 // the date and time the user checked their accounts; preference writes
 // preserve that anchor.
 
+import { BalanceSourceSection } from "@/components/settings/balance-source-section";
 import { CardsIcon, DatabaseIcon } from "@pongpakbn/icons";
 import { ErrorState, SignedAmount, type AmountSign } from "@pongpakbn/ui";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -45,8 +46,8 @@ import { notify } from "@/lib/notify";
 import {
   describeError,
   getSupabaseBrowserClient,
-  isSupabaseConfigured,
 } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
 
 const DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => ({
   value: String(index + 1),
@@ -83,6 +84,7 @@ function settingsErrorMessage(error: unknown): string {
 }
 
 export function FinanceSettingsContent() {
+  const { authConfigured } = useAuth();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -112,7 +114,7 @@ export function FinanceSettingsContent() {
   // Load the user's settings + bills once (mock mode without env never
   // reaches this page behind the proxy, but stays honest if it does).
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!authConfigured) return;
     let cancelled = false;
     const client = getSupabaseBrowserClient();
     if (!client) return;
@@ -146,7 +148,7 @@ export function FinanceSettingsContent() {
     return () => {
       cancelled = true;
     };
-  }, [loadAttempt]);
+  }, [authConfigured, loadAttempt]);
 
   /** What the dashboard will show right after saving: the typed
    *  balance restated as of now. */
@@ -275,7 +277,7 @@ export function FinanceSettingsContent() {
 
   // Inside the app the shell's demo banner already gives the warning; a second amber box said it again. Say only
   // what this page cannot do yet, as a neutral empty state. (Auth pages, which have no banner, keep DatabaseUnavailable.)
-  if (!isSupabaseConfigured) return <EmptyState size="sm" icon={<DatabaseIcon className="size-6" aria-hidden="true" />} title="ตั้งข้อมูลการเงินได้เมื่อใช้งานจริง" description="โหมดตัวอย่างบันทึกยอดเงินจริง รอบเงินเดือน และเงินสำรองไม่ได้ หน้าอื่นยังลองใช้กับข้อมูลตัวอย่างได้" />;
+  if (!authConfigured) return <EmptyState size="sm" icon={<DatabaseIcon className="size-6" aria-hidden="true" />} title="ตั้งข้อมูลการเงินได้เมื่อใช้งานจริง" description="โหมดตัวอย่างบันทึกยอดเงินจริง รอบเงินเดือน และเงินสำรองไม่ได้ หน้าอื่นยังลองใช้กับข้อมูลตัวอย่างได้" />;
   if (loadError) {
     return (
       <ErrorState
@@ -304,7 +306,8 @@ export function FinanceSettingsContent() {
   return (
     <>
       <ol className="flex flex-wrap gap-3 text-sm text-text-secondary" aria-label="ขั้นตอนตั้งยอดเงิน"><li>1. กรอกเงินรวมทุกบัญชีและเงินสด</li><li>2. ระบุเวลาที่ตรวจยอด</li><li>3. ตรวจรายการที่ยังไม่ทราบเวลา</li></ol>
-      {loaded.financialSettings ? <SettingsSection title="อัปเดตยอดเงินจริง" description="รวมเงินในบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอด การบันทึกนี้จะเปลี่ยนจุดอ้างอิงของเงินคงเหลือ">
+      {loaded.financialSettings ? <BalanceSourceSection source={loaded.financialSettings.balanceSource ?? "manual"} manualBalance={loaded.financialSettings.balanceSource === "accounts" ? null : loaded.safeToSpend?.liveBalance ?? null} onChanged={() => setLoadAttempt(n => n + 1)} /> : null}
+      {loaded.financialSettings && loaded.financialSettings.balanceSource !== "accounts" ? <SettingsSection title="อัปเดตยอดเงินจริง" description="รวมเงินในบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอด การบันทึกนี้จะเปลี่ยนจุดอ้างอิงของเงินคงเหลือ">
         <form onSubmit={handleBalanceSave} className="space-y-3">
           <fieldset disabled={savingBalance || saving} className="space-y-3">
           <p className="text-sm text-text-secondary">ยอดอ้างอิงเดิม {formatCurrency(loaded.financialSettings.currentBalance)} ณ {new Date(loaded.financialSettings.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>
@@ -315,6 +318,7 @@ export function FinanceSettingsContent() {
           </fieldset>
         </form>
       </SettingsSection> : null}
+      {loaded.financialSettings?.balanceSource === "accounts" ? <SettingsSection title="ยอดเงินจริง" description="ตอนนี้ยอดเงินมาจากบัญชีของคุณ"><p className="text-sm text-text-secondary">แก้ยอดตั้งต้นและเงินโอนได้ที่ <Link href="/accounts" className="text-text-link underline">หน้าบัญชี</Link> ยอดที่เคยกรอกเองยังเก็บไว้ ถ้ากลับไปใช้ยอดที่กรอกเอง</p></SettingsSection> : null}
       <SettingsSection
         title="ข้อมูลการเงินของคุณ"
         description={
@@ -563,7 +567,7 @@ export function FinanceSettingsContent() {
           </div>
         ) : (
           <EmptyState
-            icon={<CardsIcon className="size-8 text-text-secondary/60" />}
+            icon={<CardsIcon className="size-6 text-text-secondary" aria-hidden="true" />}
             title="กรอกตัวเลขในฟอร์มเพื่อดูผลการคำนวณ"
             description="ยอดใช้ได้อย่างปลอดภัยจะแสดงที่นี่และบนแดชบอร์ด"
           />

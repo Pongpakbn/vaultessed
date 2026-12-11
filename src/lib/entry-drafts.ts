@@ -10,6 +10,8 @@ export type EntryFields = {
   time: string;
   payment: string;
   note: string;
+  /** "" = not chosen yet (the default account applies), "none" = no account, otherwise an account id. */
+  account: string;
 };
 type Draft = { fields: EntryFields; status: "idle" | "saving" | "saved" | "error"; error: string; success: string };
 type Snapshot = { kind: EntryKind; drafts: Record<EntryKind, Draft>; revision: number; lastSaved: SavedEntry | null };
@@ -17,7 +19,7 @@ type Snapshot = { kind: EntryKind; drafts: Record<EntryKind, Draft>; revision: n
 /** A provider owns this store for one signed-in account. No browser storage
  * or server singleton: navigation retains drafts, reload/logout clears them. */
 export function createEntryDraftStore(today = () => toBangkokISODate(new Date())) {
-  const empty = (): Draft => ({ fields: { amount: "", description: "", category: "", date: today(), time: "", payment: "", note: "" }, status: "idle", error: "", success: "" });
+  const empty = (): Draft => ({ fields: { amount: "", description: "", category: "", date: today(), time: "", payment: "", note: "", account: "" }, status: "idle", error: "", success: "" });
   let snapshot: Snapshot = { kind: "expense", drafts: { expense: empty(), income: empty() }, revision: 0, lastSaved: null };
   const initialSnapshot = snapshot;
   const listeners = new Set<() => void>();
@@ -60,5 +62,5 @@ export function createEntryDraftStore(today = () => toBangkokISODate(new Date())
 export type EntryDraftStore = ReturnType<typeof createEntryDraftStore>;
 
 export function hasEntryDraft(fields: EntryFields) {
-  return fields.date !== toBangkokISODate(new Date()) || Object.entries(fields).some(([key, value]) => key !== "date" && value !== "");
+  return fields.date !== toBangkokISODate(new Date()) || Object.entries(fields).some(([key, value]) => key !== "date" && key !== "account" && value !== "");
 }

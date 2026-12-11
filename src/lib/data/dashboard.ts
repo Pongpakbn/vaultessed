@@ -26,9 +26,12 @@ import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
 import type { UpcomingBill } from "@/lib/finance-calc";
 import type { UnpaidInstallment } from "@/lib/installments";
 import { ExpensesError } from "@/lib/data/expenses";
+import type { AccountsTotal } from "@/lib/account-activity";
 import type {
+  AccountTransfer,
   BudgetSummary,
   Expense,
+  FinancialAccount,
   FinancialSettings,
   Income,
   RecurringBill,
@@ -74,6 +77,10 @@ export type DashboardData = {
   /** Safe-to-spend breakdown (computed here, never in a component),
    *  or null while not set up — the UI then shows the setup state. */
   safeToSpend: SafeToSpendResult | null;
+  /** Accounts, transfers and the account total when the balance source is accounts (empty / null otherwise). */
+  accounts?: FinancialAccount[];
+  transfers?: AccountTransfer[];
+  accountsTotal?: AccountsTotal | null;
 };
 
 /** Normalizes any "YYYY-MM-…" value to the month's first day. */
@@ -132,5 +139,8 @@ export async function getDashboardData(
     incomes: snapshot.incomes,
     financialSettings: snapshot.financialSettings,
     safeToSpend: snapshot.safeToSpend,
+    accounts: snapshot.accounts,
+    transfers: snapshot.transfers,
+    accountsTotal: snapshot.accountsTotal,
   };
 }

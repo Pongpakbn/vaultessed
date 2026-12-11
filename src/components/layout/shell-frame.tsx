@@ -2,10 +2,12 @@
 
 import { SidebarFrame, SidebarInset, SidebarInsetHeader } from "@pongpakbn/ui";
 
+import { GlobalAttentionBell } from "@/components/dashboard/attention-bell";
 import { DemoModeProvider } from "@/components/layout/demo-mode";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { Sidebar } from "@/components/layout/sidebar";
+import { SidebarAccountSwitcher } from "@/components/layout/sidebar-account-switcher";
 import { ThemeButton } from "@/components/layout/theme-button";
 import { APP_NAME } from "@/lib/navigation";
 
@@ -41,12 +43,16 @@ export function ShellFrame({ children }: { children: React.ReactNode }) {
       <SidebarInset>
         {/* No menu button at any size: from lg the sidebar is on screen; below lg the bottom bar and its "เพิ่มเติม" page
             already reach every page, and a drawer with the same links was a third way to the same places. */}
-        <SidebarInsetHeader title={<span className="flex items-center gap-2 lg:hidden"><BrandMark size={24} />{APP_NAME}</span>} titleAs="p" className="lg:hidden [&>[data-slot=sidebar-trigger]]:hidden">
-          <ThemeButton />
+        <SidebarInsetHeader title={<span className="flex items-center gap-2 lg:hidden"><BrandMark size={32} />{APP_NAME}</span>} titleAs="p" className="[&>[data-slot=sidebar-trigger]]:hidden">
+          <div className="flex items-center gap-1.5">
+            <SidebarAccountSwitcher compact />
+            <GlobalAttentionBell />
+            <div className="lg:hidden"><ThemeButton /></div>
+          </div>
         </SidebarInsetHeader>
         {/* wds-allow: the skip link target, focused only by script, so it needs no ring */}
         <main id="main-content" tabIndex={-1} className="outline-none">
-          <div className="mx-auto w-full max-w-page px-4 pt-6 pb-24 md:px-6 lg:px-8 lg:pt-8 lg:pb-12 2xl:px-10">
+          <div className="mx-auto w-full max-w-page px-4 pt-6 pb-28 md:px-6 lg:px-8 lg:pt-8 lg:pb-12 2xl:px-10">
             <DemoModeProvider>{children}</DemoModeProvider>
           </div>
         </main>

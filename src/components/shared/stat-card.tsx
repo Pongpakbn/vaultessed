@@ -36,11 +36,12 @@ export function StatCard({
       // inverse surface flips in dark mode; the marker keeps the hero card dark there (globals.css)
       data-hero-card={inverse ? "" : undefined}
       className={cn(
-        "min-w-0 rounded-container-md border p-4 sm:p-5",
+        "flex min-w-0 flex-col justify-between rounded-container-md border p-4 sm:p-5",
         inverse ? "border-transparent bg-surface-inverse text-text-inverse" : "bg-surface-card text-text-primary",
         className
       )}
     >
+      <div>
       <p className={cn("flex flex-wrap items-center gap-2 text-sm", inverse ? "text-text-inverse/70" : "text-text-secondary")}>
         {icon ? (
           <span
@@ -56,12 +57,13 @@ export function StatCard({
         {label}
         {badge}
       </p>
-      <div className="mt-2 break-words text-heading-sm tabular-nums sm:text-heading-md">
+      <div className="mt-2 break-words text-heading-md tabular-nums sm:text-heading-lg">
         {/* wds-allow: the skeleton is sized in em to match the line of text it stands in for */}
         {loading ? <Skeleton className={cn("inline-block h-[0.8em] w-32 align-middle", skeleton)} /> : value}
       </div>
+      </div>
       {hint || loading ? (
-        <div className={cn("mt-1 text-xs", inverse ? "text-text-inverse/70" : "text-text-secondary")}>
+        <div className={cn("mt-1 text-caption", inverse ? "text-text-inverse/70" : "text-text-secondary")}>
           {/* wds-allow: the skeleton is sized in em to match the line of text it stands in for */}
           {loading ? <Skeleton className={cn("inline-block h-[1em] w-40 align-middle", skeleton)} /> : hint}
         </div>
@@ -70,21 +72,22 @@ export function StatCard({
   );
 }
 
+const GRID_COLUMNS = {
+  4: "grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4",
+  3: "grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-3 sm:gap-4 sm:[&>*:last-child:nth-child(odd)]:col-span-1",
+  2: "grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4",
+} as const;
+
 /**
- * The row of StatCards on every page. From sm: a 3-column grid. Phones: two columns, an odd last card spanning
- * both, so every number is on screen (a sideways-scrolling row hid the third card with nothing to say it was there)
- * while three cards still take two short rows, not three tall ones.
+ * The row of StatCards on every page. `columns` (default 3) picks the layout:
+ * 3: from sm a 3-column grid; phones two columns, an odd last card spanning both, so every number is on screen
+ *    while three cards still take two short rows, not three tall ones.
+ * 4: two columns, four from xl; always even, so no orphan card.
+ * 2: one column on phones, two from sm.
  */
-export function StatGrid({ children, className, label }: { children: ReactNode; className?: string; label?: string }) {
+export function StatGrid({ children, className, label, columns = 3 }: { children: ReactNode; className?: string; label?: string; columns?: 2 | 3 | 4 }) {
   return (
-    <section
-      aria-label={label}
-      className={cn(
-        "grid grid-cols-2 gap-3 [&>*:last-child:nth-child(odd)]:col-span-2",
-        "sm:grid-cols-3 sm:gap-4 sm:[&>*:last-child:nth-child(odd)]:col-span-1",
-        className
-      )}
-    >
+    <section aria-label={label} className={cn(GRID_COLUMNS[columns], className)}>
       {children}
     </section>
   );

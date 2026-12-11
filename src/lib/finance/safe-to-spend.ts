@@ -25,6 +25,8 @@ import type { InstallmentTerm } from "../installments";
 export type SafeToSpendInput = {
   /** Only unpaid terms from active, finite installment plans. */
   installments?: InstallmentTerm[];
+  /** When set, the balance is the total of the user's accounts and currentBalance/balanceAsOf are not used. */
+  accountsBalance?: { liveBalance: number; unplaced: number };
   currentBalance: number;
   /** ISO datetime the balance was stated. */
   balanceAsOf: string;
@@ -35,7 +37,7 @@ export type SafeToSpendInput = {
   /** ISO date (YYYY-MM-DD) or null when not set. */
   nextIncomeDate: string | null;
   nextIncomeAmount: number | null;
-  bills: (Pick<RecurringBill, "amount" | "dueDay" | "isActive"> & Partial<Pick<RecurringBill, "lastPaidDueDate" | "createdAt" | "frequency" | "dueMonth">>)[];
+  bills: (Pick<RecurringBill, "amount" | "dueDay" | "isActive"> & Partial<Pick<RecurringBill, "lastPaidDueDate" | "createdAt" | "frequency" | "dueMonth" | "cardAccountId">>)[];
   expenses: (Pick<Expense, "amount" | "status" | "expenseDate" | "createdAt"> & Partial<Pick<Expense, "occurredAt" | "statementOrigin" | "analysis">>)[];
   incomes: (Pick<Income, "amount" | "incomeDate" | "createdAt"> & Partial<Pick<Income, "incomeType" | "occurredAt" | "statementOrigin" | "analysis">>)[];
   /** Injected clock — pass explicitly for deterministic tests. */
@@ -65,8 +67,9 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
   const statedDay = toBangkokISODate(new Date(statedAt));
   let balanceReviewCount = 0;
 
+  const fromAccounts = input.accountsBalance;
   let spentSinceBalance = 0;
-  for (const expense of expenses) {
+  for (const expense of fromAccounts ? [] : expenses) {
     if (
       expense.status === "confirmed" &&
       expense.expenseDate <= today && !isInternalTransfer(expense)
@@ -77,14 +80,15 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     }
   }
   let receivedSinceBalance = 0;
-  for (const income of incomes) {
+  for (const income of fromAccounts ? [] : incomes) {
     if (income.incomeDate <= today && !isInternalTransfer(income)) {
       const relation = relationToBalance(income, income.incomeDate, balanceAsOf, statedDay);
       if (relation === "review") balanceReviewCount++;
       if (relation === "after") receivedSinceBalance += income.amount;
     }
   }
-  const liveBalance = currentBalance - spentSinceBalance + receivedSinceBalance;
+  if (fromAccounts) balanceReviewCount = fromAccounts.unplaced;
+  const liveBalance = fromAccounts ? fromAccounts.liveBalance : currentBalance - spentSinceBalance + receivedSinceBalance;
 
   const nextIncomeDate =
     incomeDay != null
@@ -109,6 +113,8 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
   let overdueBills = 0;
   for (const bill of bills) {
     if (!bill.isActive) continue;
+    // With the balance from accounts, a credit card's debt has already lowered it: its bill is not set aside again.
+    if (fromAccounts && bill.cardAccountId) continue;
     const dates = billDueDatesISO(bill, unpaidBillStartISO(bill, today), windowEnd);
     upcomingBills += dates.length * bill.amount;
     overdueBills += dates.filter(date => date < today).length * bill.amount;
@@ -131,8 +137,10 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
         : "safe";
 
   return {
-    currentBalance,
-    balanceAsOf,
+    balanceSource: fromAccounts ? "accounts" : "manual",
+    ...(fromAccounts ? { unplacedEntries: fromAccounts.unplaced } : {}),
+    currentBalance: fromAccounts ? fromAccounts.liveBalance : currentBalance,
+    balanceAsOf: fromAccounts ? now.toISOString() : balanceAsOf,
     spentSinceBalance,
     receivedSinceBalance,
     liveBalance,

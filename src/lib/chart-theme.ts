@@ -6,18 +6,30 @@
 
 import type { BudgetStatus } from "@/lib/finance-calc";
 
-/** Income series. */
-export const CHART_INCOME = "var(--wds-color-feedback-success-solid)";
-/** Expense series. */
-export const CHART_EXPENSE = "var(--wds-color-feedback-danger-solid)";
+/** Income series: the chart accent, calm in both themes. */
+export const CHART_INCOME = "var(--wds-color-chart-categorical-1)";
+/** Expense series: categorical-2 (orange), distinguishable from the income blue without neon red. */
+export const CHART_EXPENSE = "var(--wds-color-chart-categorical-2)";
 /** Single-series accent for line/area charts. */
-export const CHART_ACCENT = "var(--wds-color-action-primary-default)";
+export const CHART_ACCENT = "var(--wds-color-chart-categorical-1)";
+
+/** Normal-state fill of every progress/meter bar (Progress, UsageMeter, budget and category bars): the action primary, so they all match. */
+export const CHART_METER = "var(--wds-color-action-primary-default)";
+
+/** Categorical series palette (six distinguishable hues), in order. */
+export const CHART_CATEGORICAL = [
+  "var(--wds-color-chart-categorical-1)",
+  "var(--wds-color-chart-categorical-2)",
+  "var(--wds-color-chart-categorical-3)",
+  "var(--wds-color-chart-categorical-4)",
+  "var(--wds-color-chart-categorical-5)",
+  "var(--wds-color-chart-categorical-6)",
+] as const;
 
 /** Budget usage bars: status colors, always paired with a visible label. */
-// The same tokens as the design system's UsageMeter (the budget cards), so a category reads the same colour on
-// the budgets page and in this chart.
+// "ok" uses the same primary as Progress/UsageMeter; warning and over keep their semantic feedback colours.
 export const CHART_BUDGET_STATUS: Record<BudgetStatus, string> = {
-  ok: "var(--wds-color-feedback-success-icon)",
+  ok: CHART_METER,
   warning: "var(--wds-color-feedback-warning-icon)",
   over: "var(--wds-color-feedback-danger-icon)",
 };
@@ -26,7 +38,7 @@ export const CHART_BUDGET_STATUS: Record<BudgetStatus, string> = {
 export const CHART_GRID = "var(--wds-color-chart-grid)";
 /** Axis tick ink. */
 export const CHART_AXIS_INK = "var(--wds-color-chart-axis)";
-/** Bar hover cursor + budget track fill. */
+/** Bar hover cursor + budget track fill: the same borderless background-subtle track as Progress/UsageMeter. */
 export const CHART_TRACK = "var(--wds-color-background-subtle)";
 
 /** Shared tooltip shell, styled like a popover. */

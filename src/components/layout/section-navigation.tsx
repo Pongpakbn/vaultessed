@@ -1,27 +1,35 @@
 "use client";
+import type { IconProps } from "@pongpakbn/icons";
 import { SegmentedNav } from "@pongpakbn/ui";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ComponentType } from "react";
+import { SlidingPill } from "@/components/shared/sliding-pill";
 import { RECORD_LINKS, isActivePath } from "@/lib/navigation";
 
+type SectionLink = { href: string; label: string; icon?: ComponentType<IconProps> };
+
 /**
- * Expense / income switch, passed to PageHeader `tabs` on the "รายการ" pages. They are two pages, so this is the
- * design system's SegmentedNav (links, aria-current) in the same solid look as the app's SegmentedControl.
+ * Sub-section switch, passed to PageHeader `tabs`. By default the expense / income switch of the "รายการ" pages;
+ * pass `links` (e.g. WALLET_LINKS) for another section. They are separate pages, so this is the design system's
+ * SegmentedNav (links, aria-current) in the same subtle look and sliding pill as the app's SegmentedControl.
  */
-export function SectionNavigation() {
+export function SectionNavigation({ links = RECORD_LINKS, label = "หมวดรายการ" }: { links?: SectionLink[]; label?: string }) {
   const pathname = usePathname();
-  if (!isActivePath(pathname, "/expenses")) return null;
+  if (links === RECORD_LINKS && !isActivePath(pathname, "/expenses")) return null;
   return (
+    <SlidingPill groupKey={label}>
     <SegmentedNav
-      aria-label="หมวดรายการ"
-      variant="solid"
+      aria-label={label}
+      variant="subtle"
       linkAs={Link}
-      items={RECORD_LINKS.map(item => ({
+      items={links.map(item => ({
         href: item.href,
         label: item.label,
-        icon: <item.icon className="size-4 shrink-0" aria-hidden="true" />,
-        current: pathname === item.href,
+        icon: item.icon ? <item.icon className="size-4 shrink-0" aria-hidden="true" /> : undefined,
+        current: pathname === item.href || pathname.startsWith(`${item.href}/`),
       }))}
     />
+    </SlidingPill>
   );
 }

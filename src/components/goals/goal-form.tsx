@@ -99,7 +99,7 @@ function GoalFormBody({ onOpenChange, goal, onSubmit }: { onOpenChange: (open: b
               {draft.date ? <Button type="button" variant="link" size="sm" className="px-0" onClick={() => set("date")("")}>ไม่กำหนดวันที่</Button> : null}
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={() => changeOpen(false)}>ยกเลิก</Button>
+              <Button type="button" variant="ghost" onClick={() => changeOpen(false)}>ยกเลิก</Button>
               <Button type="submit">{submitting ? "กำลังบันทึก…" : goal ? "บันทึกการแก้ไข" : "เพิ่มเป้าหมาย"}</Button>
             </DialogFooter>
           </fieldset>

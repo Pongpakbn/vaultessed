@@ -9,21 +9,23 @@ import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { ActionFeedback } from "@/components/shared/action-feedback";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageHeader } from "@/components/layout/page-header";
+import { SectionNavigation } from "@/components/layout/section-navigation";
+import { WALLET_LINKS } from "@/lib/navigation";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
-import { createFinancialAccount, getFinancialAccounts, getAccountTransfers, recordAccountTransfer, removeAccountTransfer, removeFinancialAccount, restoreFinancialAccount, setAccountOpeningBalance, updateFinancialAccount } from "@/lib/data/transaction-analysis";
+import { createFinancialAccount, getFinancialAccounts, getAccountTransfers, recordAccountTransfer, removeAccountTransfer, removeFinancialAccount, restoreFinancialAccount, setAccountOpeningBalance, setDefaultAccount, updateFinancialAccount } from "@/lib/data/transaction-analysis";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { AccountDetails, AccountTransfer, FinancialAccount } from "@/types/finance";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 import { todayInBangkok } from "@/lib/dates";
 import { accountActivity, accountBalance } from "@/lib/account-activity";
 import { OpeningBalanceDialog } from "@/components/accounts/opening-balance-dialog";
 import { AccountDialog } from "@/components/accounts/account-dialog";
 import { TransferDialog } from "@/components/accounts/transfer-dialog";
-import { accountDetailLine } from "@/lib/account-kinds";
+import { accountDetailLine, defaultAccount, sortAccounts } from "@/lib/account-kinds";
 import { notify } from "@/lib/notify";
+import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
 import { getDemoLedger } from "@/lib/demo-ledger";
-import { addDemoAccount, addDemoTransfer, getDemoAccounts, getDemoTransfers, removeDemoAccount, removeDemoTransfer, restoreDemoAccount, setDemoOpeningBalance, updateDemoAccount } from "@/lib/demo-accounts";
+import { addDemoAccount, addDemoTransfer, getDemoAccounts, getDemoTransfers, removeDemoAccount, removeDemoTransfer, restoreDemoAccount, setDemoDefaultAccount, setDemoOpeningBalance, updateDemoAccount } from "@/lib/demo-accounts";
 import { getExpenses } from "@/lib/data/expenses";
 import { getIncomes } from "@/lib/data/incomes";
 import type { Expense, Income } from "@/types/finance";
@@ -39,6 +41,7 @@ const demoApi = {
   updateFinancialAccount: async (id: string, details: AccountDetails) => updateDemoAccount(id, details),
   removeFinancialAccount: async (id: string) => removeDemoAccount(id),
   restoreFinancialAccount: async (id: string) => restoreDemoAccount(id),
+  setDefaultAccount: async (id: string) => setDemoDefaultAccount(id),
   recordAccountTransfer: async (from: string, to: string, amount: number, date: string) => addDemoTransfer(from, to, amount, date),
   removeAccountTransfer: async (id: string) => removeDemoTransfer(id),
 };
@@ -57,18 +60,21 @@ const realApi = {
   updateFinancialAccount: (id: string, details: AccountDetails) => updateFinancialAccount(id, details),
   removeFinancialAccount: (id: string) => removeFinancialAccount(id),
   restoreFinancialAccount: (id: string) => restoreFinancialAccount(id),
+  setDefaultAccount: (id: string) => setDefaultAccount(id),
   recordAccountTransfer: (from: string, to: string, amount: number, date: string) => recordAccountTransfer(from, to, amount, date),
   removeAccountTransfer: (id: string) => removeAccountTransfer(id),
 };
 
 export function AccountsContent() {
-  const { user, ready } = useAuth();
-  const demo = ready && !user && !isSupabaseConfigured;
+  const { user, ready, authConfigured } = useAuth();
+  const demo = ready && !user && !authConfigured;
   const api = demo ? demoApi : realApi;
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [transfers, setTransfers] = useState<AccountTransfer[]>([]);
   const [monthRows, setMonthRows] = useState<{ expenses: Expense[]; incomes: Income[] } | null>(null);
   const confirmation = useConfirmedAction();
+  const suggestions = useTransferSuggestions();
+  const suggestionCount = suggestions.status === "ready" ? suggestions.suggestions.confident.length + suggestions.suggestions.ambiguous.length + suggestions.suggestions.singles.length : 0;
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState(""); const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false); const lock = useRef(false);
@@ -96,7 +102,8 @@ export function AccountsContent() {
     lock.current = true; setBusy(true); setError("");
     try { await work(); } finally { lock.current = false; setBusy(false); }
   }
-  const visibleAccounts = accounts.filter(a => !a.archivedAt);
+  const visibleAccounts = sortAccounts(accounts.filter(a => !a.archivedAt));
+  const hasDefaultSupport = accounts.some(a => a.isDefault !== undefined);
   const hiddenAccounts = accounts.filter(a => a.archivedAt);
   const activity = monthRows ? accountActivity(accounts, monthRows.expenses, monthRows.incomes, transfers, thisMonth()) : null;
   const activityOf = (id: string) => activity?.rows.find(row => row.accountId === id);
@@ -106,7 +113,8 @@ export function AccountsContent() {
   const accountName = (id: string) => accounts.find(a => a.id === id)?.name ?? "บัญชี";
   const requestRemoveAccount = (a: FinancialAccount) => confirmation.request({
     title: `ลบบัญชี ${a.name}?`,
-    description: "ถ้าบัญชีนี้มีเงินโอนหรือรายการที่ระบุบัญชีไว้ ระบบจะซ่อนบัญชีแทนการลบ ประวัติและยอดเดิมยังอยู่ครบ และแสดงกลับได้ภายหลัง",
+    description: `ถ้าบัญชีนี้มีเงินโอนหรือรายการที่ระบุบัญชีไว้ ระบบจะซ่อนบัญชีแทนการลบ ประวัติและยอดเดิมยังอยู่ครบ และแสดงกลับได้ภายหลัง${(() => { const b = balanceOf(a); return b ? `
+บัญชีนี้ยังมียอด ${b < 0 ? "−" : ""}${formatCurrency(Math.abs(b))} ถ้าซ่อน ยอดนี้จะไม่ถูกนับในยอดรวมและเงินที่ใช้ได้` : ""; })()}`,
     confirmLabel: "ลบบัญชี", destructive: true,
     action: () => guarded(async () => {
       const outcome = await api.removeFinancialAccount(a.id);
@@ -119,12 +127,14 @@ export function AccountsContent() {
     confirmLabel: "ยกเลิกการโอน", destructive: true,
     action: () => guarded(async () => { await api.removeAccountTransfer(t.id); await saved("ยกเลิกการโอนแล้ว"); }),
   });
+  const makeDefault = (a: FinancialAccount) => void guarded(async () => { await api.setDefaultAccount(a.id); await saved(`ตั้ง ${a.name} เป็นบัญชีหลักแล้ว`); })
+    .catch(cause => setError(cause instanceof Error ? cause.message : "ตั้งบัญชีหลักไม่สำเร็จ"));
   const restore = (a: FinancialAccount) => void guarded(async () => { await api.restoreFinancialAccount(a.id); await saved(`แสดงบัญชี ${a.name} กลับแล้ว`); })
     .catch(cause => setError(cause instanceof Error ? cause.message : "แสดงบัญชีกลับไม่สำเร็จ"));
   const signedIn = ready && (user || demo);
   return <>
     <ActionFeedback message={feedback} />
-    <PageHeader title="บัญชีและเงินโอน" description="บัญชีทั้งหมดเป็นของคุณ เงินโอนระหว่างกันจึงไม่ใช่รายรับหรือรายจ่าย" action={signedIn ? <div className="flex flex-wrap gap-2">
+    <PageHeader title="บัญชีและเงินโอน" tabs={<SectionNavigation links={WALLET_LINKS} label="ส่วนกระเป๋าบัตรและบัญชี" />} description="บัญชีทั้งหมดเป็นของคุณ เงินโอนระหว่างกันจึงไม่ใช่รายรับหรือรายจ่าย" action={signedIn ? <div className="flex flex-wrap gap-2">
       <Button variant="outline" disabled={!loaded || busy || visibleAccounts.length < 2} onClick={() => setTransferring(true)}><ShuffleIcon className="size-4" aria-hidden="true" />บันทึกเงินโอน</Button>
       <Button disabled={!loaded || busy} onClick={() => setEditing("new")}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มบัญชี</Button>
     </div> : undefined} />
@@ -133,10 +143,11 @@ export function AccountsContent() {
       {!loaded && !error && <p role="status">กำลังโหลด…</p>}
       <SectionCard title="บัญชีของฉัน" description={<>ตั้ง “ยอดตั้งต้น” จากเมนู … ของแต่ละบัญชี แล้วหน้านี้จะคำนวณยอดคงเหลือให้</>}><div className="space-y-4">
         <details className="text-xs text-text-secondary"><summary className="cursor-pointer font-medium text-text-primary">วิธีคำนวณยอด</summary><p className="mt-2">ยอดคงเหลือ = ยอดตั้งต้น + รายการที่ระบุบัญชีไว้ + เงินโอน บัญชีที่ยังไม่ตั้งยอดจะแสดงแค่เงินเข้า–ออกของเดือนนี้ ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี ถ้ารายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้น แล้วเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></p></details>
-        {activity && activity.unassigned > 0 && visibleAccounts.length ? <p className="text-xs text-text-secondary">เดือนนี้มี {activity.unassigned} รายการที่ยังไม่ระบุบัญชี ระบุได้ที่ปุ่มจัดหมวด/เชื่อมในรายละเอียดรายการ</p> : null}
+        {hasDefaultSupport && visibleAccounts.length && !defaultAccount(accounts) ? <p className="text-xs text-text-secondary">ยังไม่มีบัญชีหลัก เลือกจากเมนู … ของบัญชี ระบบจะใช้บัญชีหลักเป็นค่าเริ่มต้นตอนบันทึกรายการ</p> : null}
+        {activity && activity.unassigned > 0 && visibleAccounts.length ? <p className="text-xs text-text-secondary">เดือนนี้มี {activity.unassigned} รายการที่ยังไม่ระบุบัญชี <Link href="/expenses?account=none" className="text-text-link underline">ดูรายจ่าย</Link> · <Link href="/incomes?account=none" className="text-text-link underline">ดูรายรับ</Link> แล้วระบุบัญชีทีละหลายรายการได้</p> : null}
         {knownTotal !== null ? <p className="text-sm">ยอดรวมทุกบัญชี <span className="font-semibold tabular-nums">{formatCurrency(knownTotal)}</span></p> : null}
         {visibleAccounts.length ? <ul className="divide-y rounded-container-sm border">{visibleAccounts.map((a, index) => <AccountRow key={a.id} account={a} balance={balances[index]} activity={activityOf(a.id)}
-          onEdit={() => setEditing(a)} onRemove={() => requestRemoveAccount(a)} onSetBalance={() => setBalancing(a)}
+          onEdit={() => setEditing(a)} onMakeDefault={() => makeDefault(a)} onRemove={() => requestRemoveAccount(a)} onSetBalance={() => setBalancing(a)}
           onClearBalance={() => confirmation.request({ title: `ล้างยอดตั้งต้นของ ${a.name}?`, description: "บัญชีนี้จะกลับไปแสดงแค่เงินเข้า–ออกของเดือนนี้ ตั้งยอดใหม่ได้ทุกเมื่อ", confirmLabel: "ล้างยอด", successMessage: "ล้างยอดตั้งต้นแล้ว", action: async () => { await api.setOpeningBalance(a.id, null, null); await load(); } })} />)}</ul>
           : loaded ? <EmptyState size="sm" title="ยังไม่มีบัญชี" description="กด “เพิ่มบัญชี” ด้านบน เช่น บัญชีธนาคาร บัตร หรือเงินสด แล้วใช้บันทึกเงินโอนระหว่างกันได้" /> : null}
         {hiddenAccounts.length ? <details className="text-sm"><summary className="cursor-pointer text-text-secondary">บัญชีที่ซ่อนไว้ ({hiddenAccounts.length})</summary>
@@ -145,6 +156,7 @@ export function AccountsContent() {
         </details> : null}
       </div></SectionCard>
       <SectionCard className="mt-6" title={`ประวัติเงินโอน (${transfers.length})`} action={<SegmentedControl label="กรองการเชื่อมเงินโอน" value={filter} onChange={setFilter} options={[["incomplete", "ยังเชื่อมไม่ครบ"], ["complete", "เชื่อมครบแล้ว"], ["all", "ทั้งหมด"]] as const} />}>
+      {suggestionCount > 0 ? <p className="mb-3 rounded-container-sm border p-3 text-sm">พบ {suggestionCount} รายการที่น่าจะเป็นเงินโอนระหว่างบัญชีของคุณ <Link href="/accounts/transfers-review" className="text-text-link underline">ตรวจและยืนยัน</Link></p> : null}
       {loaded && !transfers.length && <EmptyState size="sm" icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="ยังไม่มีรายการโอน" description={visibleAccounts.length < 2 ? "ต้องมีอย่างน้อย 2 บัญชีถึงจะบันทึกเงินโอนได้" : "กด “บันทึกเงินโอน” ด้านบนเมื่อย้ายเงินระหว่างบัญชีของคุณ"} />}
       {loaded && transfers.length > 0 && !visibleTransfers.length ? <p className="text-sm text-text-secondary">ไม่มีเงินโอนในสถานะนี้</p> : null}
       <ul className="-my-1 divide-y">{visibleTransfers.map(t => <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p>{accountName(t.fromAccountId)} → {accountName(t.toAccountId)}</p><p className="text-sm text-text-secondary">{formatDate(t.date)} · {formatCurrency(t.amount)} · ขาออก {t.expenseId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"} · ขาเข้า {t.incomeId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"}</p><div className="mt-2 flex flex-wrap gap-3 text-sm">{!t.expenseId ? <Link href="/expenses" className="text-text-brand underline">เลือกขาเงินออกจากรายจ่าย</Link> : null}{!t.incomeId ? <Link href="/incomes" className="text-text-brand underline">เลือกขาเงินเข้าจากรายรับ</Link> : null}</div><p className="mt-1 text-xs text-text-secondary">ที่รายการ กดจัดหมวด/เชื่อม → เงินโอน → เลือกเงินโอนเดิม</p></div>
@@ -168,13 +180,13 @@ export function AccountsContent() {
 type Activity = ReturnType<typeof accountActivity>["rows"][number];
 
 /** One account: name, current balance when an opening balance is set, otherwise this month's in/out. */
-function AccountRow({ account, balance, activity, onEdit, onRemove, onSetBalance, onClearBalance }: { account: FinancialAccount; balance: number | null; activity: Activity | undefined; onEdit: () => void; onRemove: () => void; onSetBalance: () => void; onClearBalance: () => void }) {
+function AccountRow({ account, balance, activity, onEdit, onMakeDefault, onRemove, onSetBalance, onClearBalance }: { account: FinancialAccount; balance: number | null; activity: Activity | undefined; onEdit: () => void; onMakeDefault: () => void; onRemove: () => void; onSetBalance: () => void; onClearBalance: () => void }) {
   const detail = accountDetailLine(account);
   const hasOpening = account.openingBalance != null;
   return <li className="flex items-center gap-3 p-3">
     <span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-sm font-semibold" aria-hidden="true">{account.name.trim().charAt(0)}</span>
     <span className="min-w-0 flex-1">
-      <span className="block font-medium">{account.name}</span>
+      <span className="block font-medium">{account.name}{account.isDefault ? <span className="ml-2 rounded-container-sm bg-background-subtle px-1.5 py-0.5 text-xs font-normal text-text-secondary">บัญชีหลัก</span> : null}</span>
       {detail ? <span className="block text-xs text-text-secondary">{detail}</span> : null}
       {activity ? <span className="block text-xs tabular-nums text-text-secondary">เดือนนี้ เข้า {formatCurrency(activity.moneyIn + activity.transferIn)} · ออก {formatCurrency(activity.moneyOut + activity.transferOut)}</span> : null}
       {hasOpening ? <span className="block text-xs text-text-secondary">ตั้งต้น {formatCurrency(account.openingBalance!)} ณ สิ้นวัน {formatDate(account.openingBalanceDate!)}</span> : null}
@@ -185,6 +197,7 @@ function AccountRow({ account, balance, activity, onEdit, onRemove, onSetBalance
     </span>
     <ActionMenu label={`ตัวเลือกของบัญชี ${account.name}`} items={[
       { label: "แก้ไขบัญชี", onSelect: onEdit },
+      ...(account.isDefault === false ? [{ label: "ตั้งเป็นบัญชีหลัก", onSelect: onMakeDefault }] : []),
       { label: hasOpening ? "แก้ยอดตั้งต้น" : "ตั้งยอดตั้งต้น", onSelect: onSetBalance },
       ...(hasOpening ? [{ label: "ล้างยอดตั้งต้น", destructive: true, onSelect: onClearBalance }] : []),
       { label: "ลบบัญชี", destructive: true, onSelect: onRemove },

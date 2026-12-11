@@ -221,7 +221,7 @@ export function BudgetUsageChart({
           </>
         ) : (
           <EmptyState
-            icon={<CardsIcon className="size-8 text-text-secondary/60" />}
+            icon={<CardsIcon className="size-6 text-text-secondary" aria-hidden="true" />}
             title="ยังไม่มีงบประมาณ"
             description="ตั้งงบรายหมวดในหน้างบประมาณเพื่อดูภาพรวมการใช้งบ"
           />

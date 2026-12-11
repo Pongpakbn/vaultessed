@@ -28,6 +28,8 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import type { Profile } from "@/types/finance";
 
 type AuthContextValue = {
+  /** True when sign-in is enforced here: Supabase is configured and the proxy is not in open local-dev mode. */
+  authConfigured: boolean;
   /** False until the initial session check has finished. */
   ready: boolean;
   /** The signed-in Workspace user, or null. */
@@ -47,9 +49,9 @@ const PROFILE_RETRY_DELAYS_MS = [500, 2000];
 /** Fired after the profile picture was saved in the Workspace, so the user is read again. */
 export const PROFILE_CHANGED_EVENT = "wds-profile-changed";
 
-export function AuthProvider({ children }: { children: ReactNode }) {
+export function AuthProvider({ children, authConfigured = isSupabaseConfigured }: { children: ReactNode; authConfigured?: boolean }) {
   const router = useRouter();
-  const [ready, setReady] = useState(!isSupabaseConfigured);
+  const [ready, setReady] = useState(!authConfigured);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
 
@@ -68,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!authConfigured) return;
 
     let cancelled = false;
     const cache = getTokenCache();
@@ -109,7 +111,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("focus", onFocus);
       window.removeEventListener(PROFILE_CHANGED_EVENT, onFocus);
     };
-  }, [loadProfile, router]);
+  }, [authConfigured, loadProfile, router]);
 
   const refreshProfile = useCallback(async () => {
     if (user) await loadProfile();
@@ -124,8 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthContextValue>(
-    () => ({ ready, user, profile, refreshProfile, signOut }),
-    [ready, user, profile, refreshProfile, signOut]
+    () => ({ authConfigured, ready, user, profile, refreshProfile, signOut }),
+    [authConfigured, ready, user, profile, refreshProfile, signOut]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

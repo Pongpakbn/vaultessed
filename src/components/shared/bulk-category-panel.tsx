@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
 import { CATEGORIES, INCOME_TYPES } from "@/lib/constants";
+import { bulkDemoCategorize } from "@/lib/demo-ledger";
 import { bulkCategorize, getCategoryRules, removeCategoryRule, type CategoryRule } from "@/lib/data/transaction-analysis";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import type { Expense, Income } from "@/types/finance";
@@ -39,7 +40,7 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
   }
   function save() {
     const ids = picked.map(row => row.id);
-    const saveRules = remember && canRemember;
+    const saveRules = remember && canRemember && !demo;
     confirmation.request({
       title: `ยืนยันจัด${noun}หลายรายการ`,
       description: `จัด ${ids.length} รายการเป็น “${category}”\n${noun}วิเคราะห์เดิมของรายการที่เลือกจะถูกแทนที่` +
@@ -47,39 +48,41 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
         "\nข้อมูลต้นฉบับ บัญชี และจุดตัดยอดยังคงเดิม",
       successMessage: `จัด${noun}รายการที่เลือกเรียบร้อยแล้ว`,
       action: async () => {
-        const count = await bulkCategorize(direction, ids, category, saveRules);
+        const count = demo ? bulkDemoCategorize(direction, ids, category) : await bulkCategorize(direction, ids, category, saveRules);
         onSelect([]); setRemember(false);
         onSaved(`จัด${noun} ${count} รายการเป็น ${category} แล้ว${saveRules ? " · จำกฎสำหรับ Statement ถัดไปแล้ว" : ""}`);
         if (rules !== null) void loadRules();
       },
     });
   }
-  return <section aria-label={`จัด${noun}หลายรายการ`} className="mb-4 space-y-3 rounded-container-md border bg-surface-card p-4">
+  return <section aria-label={`จัด${noun}หลายรายการ`} className="space-y-3 rounded-container-md border bg-surface-card p-4">
     <details open={picked.length > 0}>
-      <summary className="cursor-pointer text-sm font-medium">จัด{noun}หลายรายการ{picked.length ? ` · เลือก ${picked.length} รายการ` : ""}</summary>
+      <summary className="summary-full cursor-pointer text-sm font-medium">จัด{noun}หลายรายการ{picked.length ? ` · เลือก ${picked.length} รายการ` : ""}</summary>
       <div className="mt-3 space-y-3">
-    <div className="flex flex-wrap items-center gap-2">
-      <p className="mr-auto font-medium">จัด{noun}หลายรายการ · เลือก {picked.length} รายการ</p>
-      <Button variant="outline" disabled={demo || confirmation.busy || !eligible.length} onClick={() => onSelect(eligible.slice(0, 500).map(row => row.id))}>เลือกทั้งหมดที่ตรงตัวกรอง{eligible.length > 500 ? " (500 รายการแรก)" : ""}</Button>
-      <Button variant="outline" disabled={demo || confirmation.busy || !eligible.some(row => !row.analysis?.category)} onClick={() => onSelect(eligible.filter(row => !row.analysis?.category).slice(0, 500).map(row => row.id))}>เลือกที่ยังไม่จัด{noun}</Button>
-      <Button variant="ghost" disabled={!picked.length || confirmation.busy} onClick={() => onSelect([])}>ล้างที่เลือก</Button>
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm font-medium">เลือก {picked.length} รายการ</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <Button variant="outline" disabled={confirmation.busy || !eligible.length} onClick={() => onSelect(eligible.slice(0, 500).map(row => row.id))}>เลือกทั้งหมดที่ตรงตัวกรอง{eligible.length > 500 ? " (500 รายการแรก)" : ""}</Button>
+        <Button variant="outline" disabled={confirmation.busy || !eligible.some(row => !row.analysis?.category)} onClick={() => onSelect(eligible.filter(row => !row.analysis?.category).slice(0, 500).map(row => row.id))}>เลือกที่ยังไม่จัด{noun}</Button>
+        <Button variant="ghost" disabled={!picked.length || confirmation.busy} onClick={() => onSelect([])}>ล้างที่เลือก</Button>
+      </div>
     </div>
-    <p className="text-xs text-text-secondary">เลือกข้ามหน้าได้ ครั้งละไม่เกิน 500 รายการ · “ยังไม่จัด{noun}” คือยังไม่มี{noun}วิเคราะห์ · เว้นรายการเงินโอน เงินคืน และรายการยกเลิก</p>
-    <div className="flex flex-wrap items-end gap-3">
-      <div className="grid gap-1 text-sm"><label htmlFor="bulk-category">{noun}ที่ต้องการ</label><FieldSelect id="bulk-category" className="w-full" value={category} disabled={confirmation.busy} onValueChange={setCategory} emptyLabel={`เลือก${noun}`} options={(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => ({ value, label: value }))} /></div>
-      <Button disabled={demo || !category || !picked.length || confirmation.busy} onClick={save}>จัด{noun} {picked.length} รายการ</Button>
+    <p className="text-caption text-text-secondary">เลือกข้ามหน้าได้ ครั้งละไม่เกิน 500 รายการ · “ยังไม่จัด{noun}” คือยังไม่มี{noun}วิเคราะห์ · เว้นรายการเงินโอน เงินคืน และรายการยกเลิก</p>
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+      <div className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-xs"><label htmlFor="bulk-category">{noun}ที่ต้องการ</label><FieldSelect id="bulk-category" className="w-full" value={category} disabled={confirmation.busy} onValueChange={setCategory} emptyLabel={`เลือก${noun}`} options={(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => ({ value, label: value }))} /></div>
+      <Button className="shrink-0" disabled={!category || !picked.length || confirmation.busy} onClick={save}>จัด{noun} {picked.length} รายการ</Button>
     </div>
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-action-primary-default" checked={remember && canRemember} disabled={!canRemember || demo || confirmation.busy} onChange={event => setRemember(event.target.checked)} />จำ{noun}นี้สำหรับ Statement ถัดไปที่ชื่อร้านหรือรายละเอียดตรงกัน</label>
-    {picked.length > 0 && !canRemember && <p className="text-xs text-text-secondary">บางรายการไม่มีชื่อร้านหรือรายละเอียด หรือยาวเกิน 2,000 ตัวอักษร จัด{noun}ครั้งนี้ได้ แต่ยังจำกฎให้ไม่ได้</p>}
+    {picked.length > 0 && !canRemember && <p className="text-caption text-text-secondary">บางรายการไม่มีชื่อร้านหรือรายละเอียด หรือยาวเกิน 2,000 ตัวอักษร จัด{noun}ครั้งนี้ได้ แต่ยังจำกฎให้ไม่ได้</p>}
     <details onToggle={event => { if (event.currentTarget.open && rules === null && !demo && !loading) void loadRules(); }}>
-      <summary className="cursor-pointer text-sm font-medium">กฎจำ{noun}ของฉัน</summary>
-      <p className="mt-2 text-xs text-text-secondary">ใช้กับรายการใหม่จาก SCB ที่รายละเอียดตรงกันเท่านั้น การปิดกฎไม่เปลี่ยนรายการที่จัดไปแล้ว หากต้องการเปลี่ยนกฎ ให้เลือกชื่อเดิมและบันทึก{noun}ใหม่พร้อมจำกฎ</p>
+      <summary className="summary-full cursor-pointer text-sm font-medium">กฎจำ{noun}ของฉัน</summary>
+      <p className="mt-2 text-caption text-text-secondary">ใช้กับรายการใหม่จาก SCB ที่รายละเอียดตรงกันเท่านั้น การปิดกฎไม่เปลี่ยนรายการที่จัดไปแล้ว หากต้องการเปลี่ยนกฎ ให้เลือกชื่อเดิมและบันทึก{noun}ใหม่พร้อมจำกฎ</p>
       {loading && <p role="status">กำลังโหลดกฎ…</p>}
       {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => void loadRules()}>ลองใหม่</Button></div>}
       {rules?.length === 0 && <p className="mt-2 text-sm text-text-secondary">ยังไม่มีกฎที่บันทึกไว้</p>}
       <ul className="mt-2 divide-y">{rules?.map(rule => <li key={rule.id} className="flex items-center gap-3 py-2"><p className="min-w-0 flex-1 break-words text-sm">{rule.match_text} · {rule.category}</p><Button variant="outline" disabled={confirmation.busy} onClick={() => confirmation.request({ title: `ปิดกฎจำ${noun}นี้?`, description: `${rule.match_text} · ${rule.category}\nรายการที่จัดไว้แล้วจะยังคงเดิม`, confirmLabel: "ปิดกฎ", successMessage: "ปิดกฎแล้ว", action: async () => { await removeCategoryRule(rule.id); setRules(previous => previous?.filter(item => item.id !== rule.id) ?? null); } })}>ปิดกฎ</Button></li>)}</ul>
     </details>
-    {demo && <p className="text-xs text-text-secondary">เข้าสู่ระบบเพื่อจัด{noun}หลายรายการและบันทึกกฎ</p>}
+    {demo && <p className="text-caption text-text-secondary">โหมดตัวอย่างจัด{noun}หลายรายการได้ทันที ส่วนการจำกฎสำหรับ Statement ถัดไปใช้ได้เมื่อเข้าสู่ระบบ</p>}
       </div>
     </details>
     {confirmation.confirmation}

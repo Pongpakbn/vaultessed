@@ -71,8 +71,8 @@ export function Sidebar() {
       <ProfileAvatar avatar={user?.avatar} name={profile.displayName} />
       {!collapsed && (
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium">{profile.displayName}</span>
-          <span className="block truncate text-xs text-text-secondary">{user ? "โปรไฟล์และบัญชี" : "โหมดตัวอย่าง"}</span>
+          <span className="block truncate whitespace-nowrap text-sm font-medium">{profile.displayName}</span>
+          <span className="block truncate whitespace-nowrap text-xs text-text-secondary">{user ? "โปรไฟล์และบัญชี" : "โหมดตัวอย่าง"}</span>
         </span>
       )}
     </>

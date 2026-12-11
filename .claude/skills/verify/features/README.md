@@ -10,6 +10,7 @@ when this map lists others.
 | แดชบอร์ด (overview + charts) | [dashboard-overview.md](dashboard-overview.md) | / |
 | รายจ่าย (expenses CRUD) | [expense-tracking.md](expense-tracking.md) | /expenses |
 | การตั้งค่า (หมวดซ้าย เนื้อหาขวา, เปลี่ยนรหัสผ่าน) | [settings.md](settings.md) | /settings/* |
+| หลายบัญชี (แท็บ บัญชีหลัก เงินโอน บัตรเครดิต) | [multi-account.md](multi-account.md) | /, /accounts |
 
 ไม่ได้ทำแผนที่ไว้ (ยังไม่มี driver เฉพาะ): รายรับ, บิลประจำ, งบ
 ประมาณ — drive ด้วยวิธีเดียวกับ expense-tracking (ฟอร์ม + ตาราง)

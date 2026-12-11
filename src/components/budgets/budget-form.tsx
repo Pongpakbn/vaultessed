@@ -173,7 +173,7 @@ export function BudgetForm({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => changeOpen(false)}
               disabled={submitting}
             >

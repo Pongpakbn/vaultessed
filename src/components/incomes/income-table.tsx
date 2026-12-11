@@ -2,7 +2,7 @@
 import { incomeCategory } from "@/lib/transaction-analysis";
 import { SignedAmount } from "@pongpakbn/ui";
 import { canBulkCategorize } from "@/components/shared/bulk-category-panel";
-import { AnalysisBadges } from "@/components/shared/analysis-badges";
+import { AnalysisBadges, analysisSummary } from "@/components/shared/analysis-badges";
 
 
 import { ChevronRightIcon } from "@pongpakbn/icons";
@@ -16,7 +16,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { formatDate, formatSourceLabel } from "@/lib/format";
-import { Badge } from "@/components/ui/badge";
 import type { Income } from "@/types/finance";
 
 /** What the money was: the bank's description for Statement rows, otherwise the note. Mirrors the
@@ -50,7 +49,6 @@ export function IncomeTable({
               <TableHead>รายละเอียด</TableHead>
               <TableHead>ประเภทรายรับ</TableHead>
               <TableHead className="text-right">จำนวนเงิน</TableHead>
-              <TableHead>ที่มา</TableHead>
               <TableHead className="w-12 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -69,9 +67,6 @@ export function IncomeTable({
                 <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-feedback-success-foreground">
                   <SignedAmount sign="+" amount={income.amount} />
                 </TableCell>
-                <TableCell>
-                  <Badge variant="outline">{formatSourceLabel(income.source)}</Badge>
-                </TableCell>
                 <TableCell className="text-right">
                   <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(income); }} aria-label={`ดูรายละเอียดรายรับ ${incomeCategory(income)} วันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
                 </TableCell>
@@ -81,30 +76,25 @@ export function IncomeTable({
         </Table>
       </div>
 
-      {/* Mobile cards */}
-      <ul className="divide-y md:hidden">
-        {incomes.map((income) => (
-          <li key={income.id} onClick={() => onView(income)} className="p-4 cursor-pointer transition-colors hover:bg-interactive-hover">
-            <div className="flex items-start justify-between gap-3">
-              {onToggleSelection && <label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></label>}
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">
-                  {incomeDetail(income) ?? incomeCategory(income)}
-                </p>
-                <p className="mt-0.5 truncate text-xs text-text-secondary">
-                  {formatDate(income.incomeDate)} · {incomeCategory(income)} · {formatSourceLabel(income.source)}
-                </p>
-              </div>
-              <span className="shrink-0 text-sm font-bold tabular-nums text-feedback-success-foreground">
-                <SignedAmount sign="+" amount={income.amount} />
-              </span>
-            </div>
-
-            <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(income); }} aria-label={`ดูรายละเอียดรายรับ ${incomeCategory(income)} วันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
-            <AnalysisBadges analysis={income.analysis} />
-          </li>
-        ))}
-      </ul>
+      {/* Mobile list: one compact row per entry */}
+      <div className="md:hidden">
+            <ul className="divide-y">
+            {incomes.map((income) => (
+                <li key={income.id} onClick={() => onView(income)} className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2 transition-colors hover:bg-interactive-hover">
+                  {onToggleSelection && <label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></label>}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold">{incomeDetail(income) ?? incomeCategory(income)}</p>
+                    <p className="truncate text-caption text-text-secondary">
+                      {[formatDate(income.incomeDate), incomeCategory(income), formatSourceLabel(income.source), income.analysis ? analysisSummary(income.analysis) : null].filter(Boolean).join(" · ")}
+                    </p>
+                  </div>
+                  <span className="shrink-0 text-sm font-bold tabular-nums text-feedback-success-foreground">
+                    <SignedAmount sign="+" amount={income.amount} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+      </div>
     </>
   );
 }

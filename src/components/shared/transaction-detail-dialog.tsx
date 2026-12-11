@@ -7,8 +7,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Button } from "@/components/ui/button";
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
+import { SourceIcon, SourceTag } from "@/components/shared/source-tag";
 import { StatementOriginDetails } from "@/components/shared/statement-origin-details";
 import { formatCategory, formatDate, formatSourceLabel } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { isStatementRecord } from "@/lib/statement-record";
 import { expenseCategory, incomeCategory } from "@/lib/transaction-analysis";
 import type { Expense, Income } from "@/types/finance";
@@ -30,26 +32,53 @@ export function TransactionDetails({ row, onEdit, onAnalyze, onDelete }: {
     : "ไม่ได้ระบุเวลา";
   const category = expense ? expenseCategory(row) : incomeCategory(row);
   const originalCategory = expense ? row.category : row.incomeType;
-  const fields = [
-    ["วันที่เกิดรายการ", formatDate(expense ? row.expenseDate : row.incomeDate)],
+  const date = formatDate(expense ? row.expenseDate : row.incomeDate);
+  const sourceLabel = statement ? "SCB Statement" : formatSourceLabel(row.source);
+  const transactionFields = [
+    ["วันที่เกิดรายการ", date],
     ["เวลา (ประเทศไทย)", time],
     ["หมวดหมู่สำหรับรายงาน", formatCategory(category)],
     ...(category !== originalCategory ? [["หมวดหมู่เดิม", formatCategory(originalCategory)]] : []),
-    ...(expense ? [["วิธีชำระเงิน", row.paymentMethod || "ไม่ได้ระบุ"]] : []),
-    ["แหล่งที่มา", statement ? "SCB Statement" : formatSourceLabel(row.source)],
     ["บัญชี", row.analysis?.accountName || "ยังไม่ได้ระบุบัญชี"],
   ];
+  const amountTone = expense ? "text-feedback-danger-foreground" : "text-feedback-success-foreground";
   return <div className="space-y-5">
-    <div className="rounded-container-sm border bg-background-subtle/30 p-4">
-      <div className="mb-2 flex flex-wrap items-center gap-2"><span className="text-xs text-text-secondary">{expense ? "เงินออก" : "เงินเข้า"}</span>{expense && <ExpenseStatusBadge status={row.status} />}</div>
-      <p className={`text-heading-lg tabular-nums ${expense ? "text-feedback-danger-foreground" : "text-feedback-success-foreground"}`}><SignedAmount sign={expense ? "-" : "+"} amount={row.amount} /></p>
-      <p className="mt-2 break-words font-medium">{expense ? row.merchantName || row.statementOrigin?.description || "ไม่ระบุผู้รับเงิน" : row.incomeType}</p>
-      <AnalysisBadges analysis={row.analysis} />
+    <div className="flex flex-wrap items-start justify-between gap-4 rounded-container-sm border bg-background-subtle p-4">
+      <div className="min-w-0 flex-1 space-y-1.5">
+        <div className="flex flex-wrap items-center gap-2"><span className="text-caption text-text-secondary">{expense ? "เงินออก" : "เงินเข้า"}</span>{expense && <ExpenseStatusBadge status={row.status} />}</div>
+        <p className="break-words text-heading-sm font-semibold">{expense ? row.merchantName || row.statementOrigin?.description || "ไม่ระบุผู้รับเงิน" : row.incomeType}</p>
+        <AnalysisBadges analysis={row.analysis} />
+      </div>
+      <div className="shrink-0 text-right tabular-nums">
+        <p className={cn("text-heading-lg font-semibold", amountTone)}><SignedAmount sign={expense ? "-" : "+"} amount={row.amount} /></p>
+        <p className="mt-1 text-caption text-text-secondary">{date} · {time}</p>
+      </div>
     </div>
-    <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2">{fields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-xs text-text-secondary">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}<div className="sm:col-span-2"><dt className="text-xs text-text-secondary">หมายเหตุ</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm">{row.note || "ไม่มีหมายเหตุ"}</dd></div></dl>
+    <div className="grid gap-5 sm:grid-cols-2">
+      <section aria-labelledby="tx-group-info" className="min-w-0 space-y-3">
+        <h3 id="tx-group-info" className="text-label-md text-text-secondary">ข้อมูลรายการ</h3>
+        <dl className="space-y-3">{transactionFields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-caption text-text-secondary">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}</dl>
+      </section>
+      <section aria-labelledby="tx-group-source" className="min-w-0 space-y-3">
+        <h3 id="tx-group-source" className="text-label-md text-text-secondary">แหล่งที่มาและการชำระ</h3>
+        <dl className="space-y-3">
+          <div className="min-w-0"><dt className="text-caption text-text-secondary">แหล่งที่มา</dt><dd className="mt-1"><SourceTag icon={<SourceIcon source={statement ? "import_scb" : row.source} />} label={sourceLabel} /></dd></div>
+          {expense && <div className="min-w-0"><dt className="text-caption text-text-secondary">วิธีชำระเงิน</dt><dd className="mt-1 break-words text-sm">{row.paymentMethod ? <SourceTag variant="muted" label={row.paymentMethod} /> : "ไม่ได้ระบุ"}</dd></div>}
+          <div className="min-w-0"><dt className="text-caption text-text-secondary">หมายเหตุ</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm">{row.note || "ไม่มีหมายเหตุ"}</dd></div>
+        </dl>
+      </section>
+    </div>
     {statement && <div className="rounded-container-sm border p-3"><p className="text-sm text-text-secondary">รายการจาก Statement เก็บข้อมูลต้นฉบับไว้ แก้ได้เฉพาะหมวดสำหรับรายงานและการเชื่อมรายการ</p><StatementOriginDetails record={row} /></div>}
-    <div className="space-y-3 border-t pt-4"><p className="text-sm font-medium">จัดการรายการนี้</p><div className="flex flex-wrap gap-2">{!statement && <Button onClick={onEdit}><EditIcon aria-hidden="true" />แก้ไขรายการ</Button>}<Button variant="outline" onClick={onAnalyze}><SettingsIcon aria-hidden="true" />หมวดหมู่ / เงินโอน / เงินคืน</Button></div><p className="text-xs text-text-secondary">การเปลี่ยนหมวดและการเชื่อมเงินโอนหรือเงินคืนมีผลต่อการคำนวณในรายงาน</p></div>
-    <div className="flex justify-end border-t pt-3"><Button variant="ghost" className="text-feedback-danger-foreground" onClick={onDelete}><TrashIcon aria-hidden="true" />ลบรายการ…</Button></div>
+    <div className="space-y-3 border-t pt-4">
+      <p className="text-caption text-text-secondary">การเปลี่ยนหมวดและการเชื่อมเงินโอนหรือเงินคืนมีผลต่อการคำนวณในรายงาน</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="ghost" className="text-feedback-danger-foreground" onClick={onDelete}><TrashIcon className="size-4" aria-hidden="true" />ลบรายการ…</Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button variant="outline" onClick={onAnalyze}><SettingsIcon className="size-4" aria-hidden="true" />หมวดหมู่ / เงินโอน / เงินคืน</Button>
+          {!statement && <Button onClick={onEdit}><EditIcon className="size-4" aria-hidden="true" />แก้ไขรายการ</Button>}
+        </div>
+      </div>
+    </div>
   </div>;
 }
 

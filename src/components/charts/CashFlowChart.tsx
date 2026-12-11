@@ -193,7 +193,7 @@ export function CashFlowChart({
           </>
         ) : (
           <EmptyState
-            icon={<TrendingUpIcon className="size-8 text-text-secondary/60" />}
+            icon={<TrendingUpIcon className="size-6 text-text-secondary" aria-hidden="true" />}
             title="ยังไม่มีข้อมูลกระแสเงินสด"
             description="กราฟจะแสดงเมื่อมีรายรับหรือรายจ่าย"
           />

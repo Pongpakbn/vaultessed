@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { cardDueRows, cardStatementDue, cardSetupHint } from "./card-statement";
+import type { AccountTransfer, Expense, FinancialAccount, Income, TransactionAnalysis } from "@/types/finance";
+
+const analysis = (accountId: string): TransactionAnalysis => ({ category: null, kind: "normal", accountId, accountName: null, transferId: null, refundExpenseId: null, refundCategory: null, balanceTreatment: "auto", balanceAnchor: null });
+const spend = (id: string, amount: number, date: string): Expense => ({ id, userId: "u", amount, merchantName: null, expenseDate: date, category: "อาหาร", paymentMethod: null, source: "web", status: "confirmed", note: null, createdAt: "", analysis: analysis("card") });
+const card = (extra: Partial<FinancialAccount> = {}): FinancialAccount => ({ id: "card", name: "Card", kind: "credit_card", openingBalance: 0, openingBalanceDate: "2026-01-01", statementDay: 20, dueDay: 5, ...extra });
+const pay = (date: string, amount: number): AccountTransfer => ({ id: `t${date}`, fromAccountId: "scb", toAccountId: "card", amount, date, expenseId: null, incomeId: null });
+const noIncomes: Income[] = [];
+
+describe("cardStatementDue", () => {
+  it("works out the spec example: closing 20th owing 8,000, paid 3,000, due on the 5th of next month", () => {
+    const result = cardStatementDue(card(), [spend("a", 5000, "2026-09-25"), spend("b", 3000, "2026-10-10")], noIncomes, [pay("2026-10-22", 3000)], "2026-10-25");
+    expect(result).toEqual({ status: "ready", statementDate: "2026-10-20", dueDate: "2026-11-05", statementAmount: 8000, paid: 3000, outstanding: 5000 });
+  });
+  it("uses last month's closing date before this month's closing day", () => {
+    const result = cardStatementDue(card(), [spend("a", 1000, "2026-09-10")], noIncomes, [], "2026-10-12");
+    expect(result).toMatchObject({ status: "ready", statementDate: "2026-09-20", dueDate: "2026-10-05", statementAmount: 1000 });
+  });
+  it("counts a payment made before the closing date toward the balance, not as paid for the cycle", () => {
+    const result = cardStatementDue(card(), [spend("a", 4000, "2026-10-01")], noIncomes, [pay("2026-10-15", 4000)], "2026-10-25");
+    expect(result).toMatchObject({ statementAmount: 0, paid: 0, outstanding: 0 });
+  });
+  it("never goes below zero when paid more than the statement", () => {
+    const result = cardStatementDue(card(), [spend("a", 1000, "2026-10-01")], noIncomes, [pay("2026-10-22", 1500)], "2026-10-25");
+    expect(result).toMatchObject({ statementAmount: 1000, paid: 1500, outstanding: 0 });
+  });
+  it("puts a due day on or before the closing day in the next month", () => {
+    const result = cardStatementDue(card({ statementDay: 10, dueDay: 28 }), [], noIncomes, [], "2026-10-12");
+    expect(result).toMatchObject({ statementDate: "2026-10-10", dueDate: "2026-10-28" });
+  });
+  it("uses the last day of short months", () => {
+    const result = cardStatementDue(card({ statementDay: 31, dueDay: 31 }), [], noIncomes, [], "2027-03-05");
+    expect(result).toMatchObject({ statementDate: "2027-02-28", dueDate: "2027-03-31" });
+  });
+  it("asks for what is missing instead of guessing", () => {
+    expect(cardStatementDue(card({ openingBalance: null, openingBalanceDate: null, statementDay: null }), [], noIncomes, [], "2026-10-12"))
+      .toEqual({ status: "needs_setup", missing: ["opening_balance", "statement_day"] });
+    expect(cardStatementDue(card({ openingBalanceDate: "2026-10-22" }), [], noIncomes, [], "2026-10-25"))
+      .toEqual({ status: "needs_setup", missing: ["opening_after_statement"] });
+  });
+  it("describes what to set", () => {
+    expect(cardSetupHint(["statement_day", "due_day"])).toBe("ตั้งวันตัดรอบ วันครบกำหนดชำระของบัตรเพื่อดูยอดที่ต้องจ่าย");
+  });
+});
+
+describe("cardDueRows", () => {
+  const spent = [spend("a", 8000, "2026-09-10")];
+  it("lists a card with an outstanding amount and its due date", () => {
+    expect(cardDueRows([card()], [], spent, noIncomes, [pay("2026-10-22", 3000)], "2026-10-25")).toEqual([{ id: "card", name: "Card", dueDate: "2026-11-05", amount: 5000, daysUntil: 11 }]);
+  });
+  it("leaves out a card that has its own bill, a settled card, an archived card and a card that needs setup", () => {
+    expect(cardDueRows([card()], [{ cardAccountId: "card", isActive: true }], spent, noIncomes, [], "2026-10-25")).toEqual([]);
+    expect(cardDueRows([card()], [], spent, noIncomes, [pay("2026-10-22", 8000)], "2026-10-25")).toEqual([]);
+    expect(cardDueRows([card({ archivedAt: "2026-10-01T00:00:00Z" })], [], spent, noIncomes, [], "2026-10-25")).toEqual([]);
+    expect(cardDueRows([card({ dueDay: null })], [], spent, noIncomes, [], "2026-10-25")).toEqual([]);
+  });
+  it("still lists the card when its bill is paused", () => {
+    expect(cardDueRows([card()], [{ cardAccountId: "card", isActive: false }], spent, noIncomes, [], "2026-10-25")).toHaveLength(1);
+  });
+});
