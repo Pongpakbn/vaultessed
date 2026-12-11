@@ -18,11 +18,17 @@ import type { ExpenseInput, IncomeInput } from "@/types/finance";
 import { useEntryDrafts } from "@/components/providers/entry-drafts-provider";
 import { hasEntryDraft } from "@/lib/entry-drafts";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
+import { useAccounts } from "@/hooks/use-accounts";
+import { AccountSelect } from "@/components/shared/account-select";
+import { defaultAccount, paymentMethodForKind } from "@/lib/account-kinds";
 
-export function QuickEntry({ demo, onExpense, onIncome, onSaved }: { demo: boolean; onExpense: (input: ExpenseInput) => Promise<unknown>; onIncome: (input: IncomeInput) => Promise<unknown>; onSaved: () => void }) {
+export function QuickEntry({ demo, preferredAccountId, onExpense, onIncome, onSaved }: { demo: boolean; /** Account chosen on the home page tab; wins over the default account. */ preferredAccountId?: string | null; onExpense: (input: ExpenseInput) => Promise<unknown>; onIncome: (input: IncomeInput) => Promise<unknown>; onSaved: () => void }) {
   const { store, kind, drafts } = useEntryDrafts(demo);
   const draft = drafts[kind];
-  const { amount, description, category, date, time, payment, note } = draft.fields;
+  const { amount, description, category, date, time, payment, note, account } = draft.fields;
+  const { accounts } = useAccounts(demo);
+  const preferred = accounts.find(a => a.id === preferredAccountId) ?? defaultAccount(accounts);
+  const accountId = account === "none" ? "" : account || preferred?.id || "";
   const setAmount = (value: string) => store.update(kind, { amount: value });
   const setDescription = (value: string) => store.update(kind, { description: value });
   const setCategory = (value: string) => store.update(kind, { category: value });
@@ -30,6 +36,10 @@ export function QuickEntry({ demo, onExpense, onIncome, onSaved }: { demo: boole
   const setTime = (value: string) => store.update(kind, { time: value });
   const setPayment = (value: string) => store.update(kind, { payment: value });
   const setNote = (value: string) => store.update(kind, { note: value });
+  const chooseAccount = (id: string) => {
+    const implied = kind === "expense" ? paymentMethodForKind(accounts.find(a => a.id === id)?.kind) : null;
+    store.update(kind, { account: id || "none", ...(implied && !payment ? { payment: implied } : {}) });
+  };
   const [error, setError] = useState("");
   const success = error ? "" : draft.success;
   const busy = Object.values(drafts).some(value => value.status === "saving");
@@ -66,8 +76,8 @@ export function QuickEntry({ demo, onExpense, onIncome, onSaved }: { demo: boole
       // not silently assume it happened at the time it was entered.
       const saved = await store.save(kind, async fields => {
         const occurredAt = fields.time ? new Date(`${fields.date}T${fields.time}+07:00`).toISOString() : null;
-        if (kind === "expense") await onExpense({ amount: Number(fields.amount), merchantName: fields.description.trim() || null, category: fields.category || "อื่น ๆ", expenseDate: fields.date, status: "confirmed", paymentMethod: fields.payment || null, note: fields.note.trim() || null, source: "web", occurredAt });
-        else await onIncome({ amount: Number(fields.amount), incomeType: fields.category || "อื่น ๆ", incomeDate: fields.date, note: fields.description.trim() || null, occurredAt });
+        if (kind === "expense") await onExpense({ amount: Number(fields.amount), merchantName: fields.description.trim() || null, category: fields.category || "อื่น ๆ", expenseDate: fields.date, status: "confirmed", paymentMethod: fields.payment || null, note: fields.note.trim() || null, source: "web", occurredAt, accountId: accountId || null });
+        else await onIncome({ amount: Number(fields.amount), incomeType: fields.category || "อื่น ๆ", incomeDate: fields.date, note: fields.description.trim() || null, occurredAt, accountId: accountId || null });
       }, `บันทึก${kind === "expense" ? "รายจ่าย" : "รายรับ"} ${formatCurrency(value)} แล้ว${demo ? " · ข้อมูลตัวอย่าง" : ""}`);
       if (saved) { onSaved(); requestAnimationFrame(() => amountRef.current?.focus()); }
     } catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ ข้อมูลยังอยู่ครบ กรุณาลองใหม่"); }
@@ -82,6 +92,7 @@ export function QuickEntry({ demo, onExpense, onIncome, onSaved }: { demo: boole
       <div className="space-y-2 xl:col-span-2"><Label htmlFor="quick-entry-amount">จำนวนเงิน (บาท)</Label><Input ref={amountRef} id="quick-entry-amount" name="amount" type="number" min="0.01" max={MAX_TRANSACTION_AMOUNT} step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} aria-invalid={!!error} aria-describedby={displayError ? "quick-entry-error" : undefined} className="h-16 px-4 sm:h-20 text-heading-xl md:text-heading-xl" /></div>
       <div className="space-y-2"><Label htmlFor="quick-entry-description">{kind === "expense" ? "จ่ายให้ใคร" : "รับจากใคร / รายละเอียด"} <span className="font-normal text-text-secondary">(ไม่บังคับ)</span></Label><Input id="quick-entry-description" value={description} onChange={e => setDescription(e.target.value)} maxLength={kind === "expense" ? MAX_MERCHANT_LENGTH : MAX_NOTE_LENGTH} placeholder={kind === "expense" ? "เช่น กาแฟ ค่าเดินทาง อาหารกลางวัน" : "เช่น เงินเดือน งานพิเศษ"} className="h-12" /></div>
       <div className="space-y-2"><Label htmlFor="quick-entry-category">หมวดหมู่</Label><FieldSelect id="quick-entry-category" className="h-12 w-full" value={category} onValueChange={setCategory} emptyLabel="อื่น ๆ (ยังไม่เลือกหมวด)" options={categories.map(c => ({ value: c, label: c }))} /></div>
+      <AccountSelect id="quick-entry-account" accounts={accounts} value={accountId} onChange={chooseAccount} />
       <details ref={detailsRef} className="border-t pt-3 xl:col-span-2"><summary className="min-h-11 cursor-pointer py-2 text-sm text-text-secondary">รายละเอียดเพิ่มเติม{date !== toBangkokISODate(new Date()) ? ` · ${formatDate(date)}` : ""}</summary><div className="mt-3 space-y-4"><div className="space-y-2"><Label htmlFor="quick-entry-date">วันที่ทำรายการ</Label><DatePicker id="quick-entry-date" value={date} onChange={setDate} /></div><div className="space-y-2"><Label htmlFor="quick-entry-time">เวลาที่ทำรายการจริง (ไม่บังคับ)</Label><TimeField id="quick-entry-time" value={time} onChange={setTime} /><p className="text-xs text-text-secondary">เว้นว่างหากไม่ทราบ ใช้ตรวจเทียบกับยอดเงินจริงที่คุณอัปเดต</p></div>{kind === "expense" ? <><div className="block space-y-2 text-sm"><label htmlFor="quick-entry-payment">วิธีชำระเงิน</label><FieldSelect id="quick-entry-payment" className="h-12 w-full" value={payment} onValueChange={setPayment} emptyLabel="ยังไม่ระบุ" options={PAYMENT_METHODS.map(method => ({ value: method, label: method }))} /></div><div className="space-y-2"><Label htmlFor="quick-entry-note">หมายเหตุ (ไม่บังคับ)</Label><Input id="quick-entry-note" value={note} maxLength={MAX_NOTE_LENGTH} onChange={e => setNote(e.target.value)} /></div></> : null}</div></details>
     </fieldset>{displayError ? <p id="quick-entry-error" role="alert" className="text-sm text-feedback-danger-foreground">{displayError}</p> : null}
     <Button type="submit" disabled={busy} className="h-12 w-full">{busy ? <><RefreshCwIcon className="size-4 animate-spin" aria-hidden="true" /> กำลังบันทึก…</> : `บันทึก${kind === "expense" ? "รายจ่าย" : "รายรับ"}`}</Button>

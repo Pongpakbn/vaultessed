@@ -2,8 +2,9 @@
 
 
 import { RotateCcwIcon, SearchIcon, SlidersHorizontalIcon } from "@pongpakbn/icons";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { ActiveFilterChips, type ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -34,7 +35,13 @@ export function IncomeFilters({
   monthOptions,
   hasActiveFilters,
   onReset,
+  accountFilter,
+  chips = [],
 }: {
+  /** Filters in effect (non-default), shown as removable chips under the search bar. */
+  chips?: ActiveFilterChip[];
+  /** Account select rendered at the far right of the filter row. */
+  accountFilter?: ReactNode;
   search: string;
   onSearchChange: (value: string) => void;
   incomeType: string;
@@ -48,8 +55,8 @@ export function IncomeFilters({
 }) {
   const [open, setOpen] = useState(false);
   return (
-    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div className="flex gap-2 sm:max-w-xl sm:flex-1">
+    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+      <div className="flex gap-2 sm:min-w-48 sm:flex-1">
       {/* min-w-0: without it the input's intrinsic width pushed the filter button off a 390px screen */}
       <div className="relative min-w-0 flex-1">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" />
@@ -70,13 +77,14 @@ export function IncomeFilters({
         onClick={() => setOpen((v) => !v)}
       >
         <SlidersHorizontalIcon className="size-4" aria-hidden="true" />
-        ตัวกรอง
+        ตัวกรอง{chips.length > 0 ? ` (${chips.length})` : ""}
         {/* wds-allow: the ring cuts the dot out from the button edge; it is not a focus indicator */}
         {hasActiveFilters ? <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-action-primary-default ring-2 ring-surface-card" aria-label="มีตัวกรองที่ใช้อยู่" /> : null}
       </Button>
       </div>
+      <div className="min-w-0 empty:hidden sm:order-last sm:basis-full"><ActiveFilterChips chips={chips} onClearAll={onReset} /></div>
 
-      <div id="income-filter-fields" className={cn("flex-wrap items-center gap-2 sm:flex", open ? "flex" : "hidden")}>
+      <div id="income-filter-fields" className={cn("flex-wrap items-center gap-2 sm:flex sm:flex-wrap", open ? "flex" : "hidden")}>
         {/* Month first, as on the expenses page (month · category · status). */}
         <Select
           value={month}
@@ -119,6 +127,8 @@ export function IncomeFilters({
             ))}
           </SelectContent>
         </Select>
+
+        {accountFilter}
 
         {hasActiveFilters ? (
           <Button

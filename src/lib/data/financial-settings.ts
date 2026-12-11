@@ -12,7 +12,7 @@ import {
   SUPABASE_NOT_CONFIGURED_MESSAGE,
 } from "@/lib/supabase/env";
 import { MAX_SETTINGS_AMOUNT } from "@/lib/constants";
-import type { FinancialSettings } from "@/types/finance";
+import type { BalanceSource, FinancialSettings } from "@/types/finance";
 
 // ---------- Errors ----------
 
@@ -51,6 +51,7 @@ type FinancialSettingsRow = {
   income_day: number | null;
   next_income_date: string | null;
   next_income_amount: number | string | null;
+  balance_source?: "manual" | "accounts" | null;
   created_at: string;
   updated_at: string;
 };
@@ -67,6 +68,7 @@ function mapRow(row: FinancialSettingsRow): FinancialSettings {
     nextIncomeDate: row.next_income_date,
     nextIncomeAmount:
       row.next_income_amount == null ? null : Number(row.next_income_amount),
+    balanceSource: row.balance_source === "accounts" ? "accounts" : "manual",
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -266,4 +268,23 @@ export async function updateActualBalance(currentBalance: number, balanceAsOf?: 
   }).eq("user_id", userId).select("*").single();
   if (error) throw toError(error);
   return mapRow(data as FinancialSettingsRow);
+}
+
+/** Chooses where Safe-to-Spend takes the balance from. The typed balance is kept, so switching back is lossless. Needs migration 045. */
+export async function updateBalanceSource(source: BalanceSource): Promise<FinancialSettings> {
+  const { supabase, userId } = await requireAuthContext();
+  const { data, error } = await supabase.from("financial_settings").update({ balance_source: source }).eq("user_id", userId).select("*").single();
+  if (error) {
+    const missing = error.code === "42703" || error.code === "PGRST204" || /balance_source/.test(error.message ?? "");
+    throw new FinancialSettingsError(missing ? "database" : "database", missing ? "ยังเปลี่ยนแหล่งยอดเงินไม่ได้ ต้องติดตั้ง migration 045 ก่อน" : describeError(error));
+  }
+  return mapRow(data as FinancialSettingsRow);
+}
+
+/** Where Safe-to-Spend takes its balance from. Manual when there is no row or migration 045 has not run. */
+export async function getBalanceSource(): Promise<BalanceSource> {
+  const { supabase, userId } = await requireAuthContext();
+  const { data, error } = await supabase.from("financial_settings").select("balance_source").eq("user_id", userId).maybeSingle();
+  if (error || !data) return "manual";
+  return (data as { balance_source?: string | null }).balance_source === "accounts" ? "accounts" : "manual";
 }

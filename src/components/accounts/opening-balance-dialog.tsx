@@ -61,7 +61,7 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
               <DatePicker id="opening-balance-date" value={date} onChange={setDate} />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
+              <Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button>
               <Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกยอด"}</Button>
             </DialogFooter>
           </fieldset>

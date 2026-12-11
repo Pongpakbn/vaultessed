@@ -16,6 +16,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { describeError } from "../supabase/env";
+import { accountWriteError } from "../account-kinds";
 import { MAX_TRANSACTION_AMOUNT } from "../constants";
 import type { Income, IncomeInput } from "../../types/finance";
 
@@ -164,6 +165,17 @@ export async function insertIncomeRow(
   input: IncomeInput & { source: string }
 ): Promise<Income> {
   assertValidIncomeInput(input);
+  if (input.accountId) {
+    // Entry and account in one transaction, so a failure never leaves an income without its account.
+    const { data, error } = await supabase.rpc("create_income_with_account", {
+      p_amount: input.amount, p_income_type: input.incomeType, p_income_date: input.incomeDate, p_note: input.note,
+      p_occurred_at: input.occurredAt ?? null, p_account_id: input.accountId,
+    });
+    const reason = accountWriteError(error);
+    if (reason) throw new IncomesError("invalid_input", reason);
+    if (error) throw toIncomesError(error);
+    return mapRow(data as IncomeRow);
+  }
   const { data, error } = await supabase
     .from("incomes")
     .insert({

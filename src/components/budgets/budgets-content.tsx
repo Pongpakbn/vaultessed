@@ -10,6 +10,7 @@
 // confirms a mutation. Duplicate categories in one month are blocked
 // both in the UI and by the DB's UNIQUE constraint (error 23505).
 
+import { SelectedAccountBar } from "@/components/wallet/selected-account-bar";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { PlusIcon, TagsIcon } from "@pongpakbn/icons";
 import { EmptyBoxIllustration } from "@pongpakbn/illustrations";
@@ -49,7 +50,7 @@ import {
 } from "@/lib/data/budgets";
 import { CATEGORIES } from "@/lib/constants";
 import { recentMonthOptions } from "@/lib/finance-calc";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { getDemoLedger } from "@/lib/demo-ledger";
@@ -72,7 +73,8 @@ export function BudgetsContent() {
     switchToReal,
   } = useBudgetsSource();
   // sample data → the shell shows the demo banner (one place, every page)
-  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
+  const { authConfigured } = useAuth();
+  useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Budget | null>(null);
@@ -223,6 +225,7 @@ export function BudgetsContent() {
           </Button></div>
         }
       />
+      <SelectedAccountBar note="งบประมาณตั้งตามหมวด เป็นยอดรวมทุกบัญชี" />
 
 
 
@@ -291,7 +294,7 @@ export function BudgetsContent() {
         <Card>
           <CardContent>
             <EmptyState
-              icon={<TagsIcon className="size-8 text-text-secondary/60" />}
+              icon={<TagsIcon className="size-6 text-text-secondary" aria-hidden="true" />}
               illustration={<EmptyBoxIllustration />}
               title={`ยังไม่มีงบประมาณของเดือน ${monthLabel}`}
               description="กำหนดงบรายเดือนเพื่อคุมค่าใช้จ่ายแยกตามหมวดหมู่"

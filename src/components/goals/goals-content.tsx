@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectedAccountBar } from "@/components/wallet/selected-account-bar";
 import { BookmarkIcon, EditIcon, FlagIcon, MinusIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
 import { SavingsIllustration } from "@pongpakbn/illustrations";
 import { ActionMenu } from "@pongpakbn/ui";
@@ -11,6 +12,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/components/providers/auth-provider";
 import { EmptyState } from "@/components/shared/empty-state";
 import { SegmentedControl } from "@/components/shared/segmented-control";
+import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -25,7 +27,6 @@ import {
 import { formatCurrency, formatDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { goalProgress } from "@/lib/savings-goal-progress";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
 import type { SavingsGoal } from "@/types/finance";
 
 // Sample mode: in-memory goals, reset on reload (same approach as the demo ledger and demo accounts).
@@ -45,8 +46,8 @@ const realApi = { list: getSavingsGoals, create: createSavingsGoal, update: upda
 type LoadState = "loading" | "ready" | "error" | "migration";
 
 export function GoalsContent() {
-  const { user, ready } = useAuth();
-  const demo = ready && !user && !isSupabaseConfigured;
+  const { user, ready, authConfigured } = useAuth();
+  const demo = ready && !user && !authConfigured;
   const api = demo ? demoApi : realApi;
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [state, setState] = useState<LoadState>("loading");
@@ -87,8 +88,11 @@ export function GoalsContent() {
       description={state === "ready" && active.length ? `เก็บแล้ว ${formatCurrency(totalSaved)} จาก ${formatCurrency(totalTarget)} รวม ${active.length} เป้าหมาย` : "ตั้งยอดที่อยากเก็บ แล้วดูว่าต้องเก็บเดือนละเท่าไร"}
       action={<Button disabled={!canAdd} onClick={() => { setEditing(null); setFormOpen(true); }}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มเป้าหมาย</Button>}
     />
+      <SelectedAccountBar note="เป้าหมายออมเป็นยอดรวมทุกบัญชี" />
 
-    {!ready || state === "loading" ? <p role="status" className="text-sm text-text-secondary">กำลังโหลดเป้าหมาย…</p>
+    {!ready || state === "loading" ? <div role="status" aria-busy="true" aria-label="กำลังโหลดเป้าหมาย" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+      {[0, 1, 2].map(i => <div key={i} className="space-y-3 rounded-container-md border bg-surface-card p-5"><Skeleton className="h-5 w-32" /><Skeleton className="h-8 w-40" /><Skeleton className="h-2.5 w-full" /><Skeleton className="h-4 w-24" /></div>)}
+    </div>
       : !user && !demo ? <p className="text-sm">เข้าสู่ระบบเพื่อจัดการเป้าหมายออม</p>
       : state === "migration" ? <MigrationNotice />
       : state === "error" ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-feedback-danger-foreground">โหลดเป้าหมายไม่สำเร็จ<Button variant="outline" size="sm" onClick={() => { setState("loading"); void load(); }}>ลองอีกครั้ง</Button></div>
@@ -99,7 +103,7 @@ export function GoalsContent() {
         {!visible.length ? (
           <div className="rounded-container-md border bg-surface-card p-5">
             <EmptyState
-              icon={<FlagIcon className="size-8 text-text-secondary/60" />}
+              icon={<FlagIcon className="size-6 text-text-secondary" aria-hidden="true" />}
               illustration={view === "active" ? <SavingsIllustration /> : undefined}
               title={view === "archived" ? "ยังไม่มีเป้าหมายที่ปิด" : "ยังไม่มีเป้าหมายออม"}
               description={view === "archived" ? "เป้าหมายที่ปิดแล้ว (ครบหรือเลิกเก็บ) จะแสดงที่นี่ เปิดกลับมาเก็บต่อได้ทุกเมื่อ" : "เช่น เงินสำรองฉุกเฉิน 3 เดือน ค่าเทอม หรือทริปปีหน้า"}
@@ -114,7 +118,7 @@ export function GoalsContent() {
                 <li key={goal.id} className="flex flex-col gap-4 rounded-container-md border bg-surface-card p-5">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <h2 className="break-words text-label-lg">{goal.name}</h2>
+                      <h2 className="break-words text-heading-sm">{goal.name}</h2>
                       <p className="mt-1 text-xs text-text-secondary">{goal.targetDate ? `ภายใน ${formatDate(goal.targetDate)}` : "ไม่กำหนดวันที่"}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
@@ -139,8 +143,8 @@ export function GoalsContent() {
                   </div>
                   {!goal.isArchived ? (
                     <div className="mt-auto flex flex-wrap gap-2">
-                      <Button variant="outline" onClick={() => setMoving({ goal, direction: "add" })}><PlusIcon />เพิ่มเงิน</Button>
-                      <Button variant="outline" disabled={goal.savedAmount <= 0} onClick={() => setMoving({ goal, direction: "withdraw" })}><MinusIcon />ถอนเงิน</Button>
+                      <Button variant="outline" onClick={() => setMoving({ goal, direction: "add" })}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มเงิน</Button>
+                      <Button variant="outline" disabled={goal.savedAmount <= 0} onClick={() => setMoving({ goal, direction: "withdraw" })}><MinusIcon className="size-4" aria-hidden="true" />ถอนเงิน</Button>
                     </div>
                   ) : null}
                 </li>
@@ -214,7 +218,7 @@ function MoveMoneyDialog({ goal, direction, onClose, onSave }: { goal: SavingsGo
               <Input id="goal-move-amount" autoFocus type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} />
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
+              <Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button>
               <Button type="submit">{busy ? "กำลังบันทึก…" : direction === "add" ? "เพิ่มเงิน" : "ถอนเงิน"}</Button>
             </DialogFooter>
           </fieldset>

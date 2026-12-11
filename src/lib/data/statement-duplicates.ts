@@ -1,5 +1,6 @@
 import { resolveAuthContext } from "./auth-context";
 import { readAllRows } from "./read-all";
+import type { BankCode } from "@/types/finance";
 import { statementRowId, type ImportableStatementRow } from "./statement-import";
 
 export type DuplicateCandidate = {
@@ -28,6 +29,7 @@ type ExistingRow = {
 export async function findStatementDuplicates(
   fingerprint: string,
   rows: ImportableStatementRow[],
+  bank: BankCode = "SCB",
 ): Promise<StatementDuplicates> {
   if (!rows.length) return {};
   const ctx = await resolveAuthContext();
@@ -54,7 +56,7 @@ export async function findStatementDuplicates(
       byAmountAndDate.set(key, [...(byAmountAndDate.get(key) ?? []), item]);
     }
     await Promise.all(selection.map(async row => {
-      const ownId = await statementRowId(ctx.user.id, fingerprint, row.key);
+      const ownId = await statementRowId(ctx.user.id, fingerprint, row.key, bank);
       const matches = byAmountAndDate.get(`${row.date}:${Math.round(row.amount * 100)}`) ?? [];
       // Already imported rows will be skipped automatically, not reviewed again.
       if (matches.some(item => item.id === ownId)) return;

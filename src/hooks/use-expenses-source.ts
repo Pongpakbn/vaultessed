@@ -17,7 +17,8 @@ import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
 
 import { getExpenses, isExpensesError } from "@/lib/data/expenses";
 import type { ExpenseScope } from "@/lib/finance-calc";
-import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
+import { describeError } from "@/lib/supabase/client";
 import type { Expense } from "@/types/finance";
 
 export type ExpensesMode = "real" | "mock";
@@ -55,7 +56,8 @@ export function useExpensesSource(scope: ExpenseScope) {
   const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
   // Real mode whenever credentials exist; mock only as the labelled
   // demo (no credentials) or via the dev-only fallback switch.
-  const initialMode: ExpensesMode = isSupabaseConfigured ? "real" : "mock";
+  const { authConfigured } = useAuth();
+  const initialMode: ExpensesMode = authConfigured ? "real" : "mock";
   const [mode, setMode] = useState<ExpensesMode>(initialMode);
   const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
   const [loadedWriteRevision, setLoadedWriteRevision] = useState(-1);

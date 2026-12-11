@@ -31,7 +31,7 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
       <Card className="gap-0 px-2 py-2 lg:sticky lg:top-6">
         <nav
           aria-label="หมวดการตั้งค่า"
-          className="flex gap-1 overflow-x-auto [scrollbar-width:none] lg:flex-col lg:overflow-visible"
+          className="flex gap-1 overflow-x-auto scrollbar-hidden lg:flex-col lg:overflow-visible"
         >
           {SETTINGS_SECTIONS.map((section) => {
             const active = section.href === pathname;
@@ -46,7 +46,7 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
                 className={cn(
                   "flex shrink-0 items-center gap-3 rounded-control-md px-3 py-2 text-sm whitespace-nowrap transition-colors",
                   active
-                    ? "bg-action-primary-subtle font-medium text-text-brand"
+                    ? "bg-nav-item-background-active font-medium text-nav-item-foreground-active"
                     : "text-text-secondary hover:bg-interactive-selected hover:text-text-primary"
                 )}
               >
@@ -61,7 +61,6 @@ export function SettingsFrame({ children }: { children: React.ReactNode }) {
       <Card
         role={current ? "region" : undefined}
         aria-labelledby={current ? "settings-panel-title" : undefined}
-        className="lg:[--card-spacing:--spacing(6)]"
       >
         {current ? (
           <CardHeader className="border-b">

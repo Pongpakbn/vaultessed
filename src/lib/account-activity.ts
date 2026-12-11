@@ -65,12 +65,58 @@ export function accountBalance(
   expenses: Expense[],
   incomes: Income[],
   transfers: AccountTransfer[],
+  /** Last day (inclusive, YYYY-MM-DD) to count; later entries are ignored. Omit to count everything. */
+  through?: string,
 ): number | null {
   if (account.openingBalance == null || !account.openingBalanceDate) return null;
   const since = account.openingBalanceDate;
-  const out = expenses.filter(row => row.status === "confirmed" && !isInternalTransfer(row) && row.analysis?.accountId === account.id && row.expenseDate > since);
-  const into = incomes.filter(row => !isInternalTransfer(row) && row.analysis?.accountId === account.id && row.incomeDate > since);
-  const tIn = transfers.filter(row => row.toAccountId === account.id && row.date > since);
-  const tOut = transfers.filter(row => row.fromAccountId === account.id && row.date > since);
+  const upTo = (date: string) => date > since && (!through || date <= through);
+  const out = expenses.filter(row => row.status === "confirmed" && !isInternalTransfer(row) && row.analysis?.accountId === account.id && upTo(row.expenseDate));
+  const into = incomes.filter(row => !isInternalTransfer(row) && row.analysis?.accountId === account.id && upTo(row.incomeDate));
+  const tIn = transfers.filter(row => row.toAccountId === account.id && upTo(row.date));
+  const tOut = transfers.filter(row => row.fromAccountId === account.id && upTo(row.date));
   return sum([account.openingBalance, ...into.map(r => r.amount), ...out.map(r => -r.amount), ...tIn.map(r => r.amount), ...tOut.map(r => -r.amount)]);
+}
+
+export type AccountsTotal =
+  | { status: "none" }
+  /** Some visible accounts have no opening balance, so a total would be partial. */
+  | { status: "missing"; missing: FinancialAccount[] }
+  | {
+      status: "ready";
+      total: number;
+      accounts: number;
+      /** Entries with no account dated between the oldest and newest opening balance: they may or may not already be inside one. Not counted. */
+      ambiguous: number;
+      /** Entries with no account dated after every opening balance: counted in the total. */
+      unassignedCounted: number;
+    };
+
+/**
+ * Money across all visible accounts as of `today`. Needs every visible account to have an opening balance.
+ * Entries without an account dated after the newest opening balance certainly happened after every opening
+ * balance, so they are counted; entries before that, but after the oldest one, cannot be placed and are only counted
+ * in `ambiguous`. Hidden accounts are left out. Pending, cancelled and linked transfer legs never count.
+ */
+export function accountsTotal(accounts: FinancialAccount[], expenses: Expense[], incomes: Income[], transfers: AccountTransfer[], today: string): AccountsTotal {
+  const visible = accounts.filter(a => !a.archivedAt);
+  if (!visible.length) return { status: "none" };
+  const missing = visible.filter(a => a.openingBalance == null || !a.openingBalanceDate);
+  if (missing.length) return { status: "missing", missing };
+  const dates = visible.map(a => a.openingBalanceDate!);
+  const oldest = dates.reduce((a, b) => (a < b ? a : b));
+  const newest = dates.reduce((a, b) => (a > b ? a : b));
+  const cents = visible.reduce((total, a) => total + Math.round((accountBalance(a, expenses, incomes, transfers, today) ?? 0) * 100), 0);
+  let adjust = 0, ambiguous = 0, unassignedCounted = 0;
+  for (const row of expenses) {
+    if (row.status !== "confirmed" || isInternalTransfer(row) || row.analysis?.accountId || row.expenseDate > today) continue;
+    if (row.expenseDate > newest) { adjust -= Math.round(row.amount * 100); unassignedCounted++; }
+    else if (row.expenseDate > oldest) ambiguous++;
+  }
+  for (const row of incomes) {
+    if (isInternalTransfer(row) || row.analysis?.accountId || row.incomeDate > today) continue;
+    if (row.incomeDate > newest) { adjust += Math.round(row.amount * 100); unassignedCounted++; }
+    else if (row.incomeDate > oldest) ambiguous++;
+  }
+  return { status: "ready", total: (cents + adjust) / 100, accounts: visible.length, ambiguous, unassignedCounted };
 }

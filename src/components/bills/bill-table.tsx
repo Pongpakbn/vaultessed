@@ -118,7 +118,7 @@ export function BillTable({
                 key={bill.id}
                 className={cn(!bill.isActive && "[&>td]:text-text-secondary")}
               >
-                <TableCell className="font-medium">{bill.name}</TableCell>
+                <TableCell className="font-medium">{bill.name}{bill.cardAccountId ? <span className="block text-xs font-normal text-text-secondary">ค่าบัตรเครดิต จ่ายด้วยเงินโอนเข้าบัตร</span> : null}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">
                   {formatCurrency(bill.amount)}
                 </TableCell>
@@ -161,6 +161,7 @@ export function BillTable({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{bill.name}</p>
+                {bill.cardAccountId ? <p className="mt-0.5 text-xs text-text-secondary">ค่าบัตรเครดิต จ่ายด้วยเงินโอนเข้าบัตร</p> : null}
                 <p className="mt-0.5 text-xs text-text-secondary">
                   {formatBillSchedule(bill)} · {formatCategory(bill.category)}
                 </p>

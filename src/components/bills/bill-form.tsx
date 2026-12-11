@@ -28,6 +28,10 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { CATEGORIES, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import { THAI_MONTHS, THAI_WEEKDAYS } from "@/lib/format";
+import { AccountSelect } from "@/components/shared/account-select";
+import { FieldSelect } from "@/components/shared/field-select";
+import { useEntryAccounts } from "@/hooks/use-accounts";
+import { accountOptionLabel } from "@/lib/account-kinds";
 import type { BillFrequency, BillInput, RecurringBill } from "@/types/finance";
 
 const FREQUENCY_OPTIONS: { value: BillFrequency; label: string }[] = [
@@ -74,12 +78,18 @@ export function BillForm({
   const [dueMonth, setDueMonth] = useState(String(bill?.dueMonth ?? 1));
   const [category, setCategory] = useState(bill?.category ?? "สาธารณูปโภค");
   const [isActive, setIsActive] = useState(bill?.isActive ?? true);
+  // Accounts (migration 047): where the bill is paid from, or which credit card it pays.
+  const { accounts } = useEntryAccounts();
+  const cards = accounts.filter(a => a.kind === "credit_card");
+  const [isCardBill, setIsCardBill] = useState(!!bill?.cardAccountId);
+  const [cardId, setCardId] = useState(bill?.cardAccountId ?? "");
+  const [payFrom, setPayFrom] = useState(bill?.accountId ?? "");
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const writeLock = useRef(false);
   const [saveError, setSaveError] = useState("");
   const confirmation = useConfirmedAction();
-  const draft = JSON.stringify({ name, amount, frequency, dueDay, dueMonth, category, isActive });
+  const draft = JSON.stringify({ name, amount, frequency, dueDay, dueMonth, category, isActive, isCardBill, cardId, payFrom });
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
     if (writeLock.current || confirmation.busy) return;
@@ -118,6 +128,7 @@ export function BillForm({
           ? "กรุณาเลือกวันในสัปดาห์"
           : "กรุณาระบุวันที่ครบกำหนดเป็นจำนวนเต็ม 1–31";
     }
+    if (isCardBill && !cardId) { setSaveError("เลือกบัตรเครดิตที่บิลนี้ใช้จ่าย"); return; }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -132,6 +143,9 @@ export function BillForm({
         dueMonth: frequency === "yearly" ? Number(dueMonth) : null,
         category,
         isActive,
+        // Sent only when set or being cleared, so a database from before migration 047 still saves ordinary bills.
+        ...(isCardBill && cardId ? { cardAccountId: cardId, accountId: null } : bill?.cardAccountId ? { cardAccountId: null } : {}),
+        ...(!isCardBill && payFrom ? { accountId: payFrom } : bill?.accountId && (isCardBill || !payFrom) ? { accountId: null } : {}),
       });
       onOpenChange(false); // close only after the write succeeded
     } catch (error) {
@@ -323,6 +337,19 @@ export function BillForm({
               </Select>
             </div>
 
+            {accounts.length ? <div className="space-y-3 sm:col-span-2">
+              {cards.length ? <div className="flex items-center gap-2">
+                <Switch id="bill-is-card" checked={isCardBill} onCheckedChange={checked => setIsCardBill(Boolean(checked))} />
+                <Label htmlFor="bill-is-card" className="text-sm font-normal">บิลนี้คือค่าบัตรเครดิต</Label>
+              </div> : null}
+              {isCardBill ? <div className="space-y-1.5">
+                <Label htmlFor="bill-card">บัตรที่ต้องจ่าย</Label>
+                <FieldSelect id="bill-card" className="w-full" value={cardId} onValueChange={setCardId} emptyLabel="เลือกบัตร" options={cards.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} />
+                <p className="text-xs text-text-secondary">การจ่ายบัตรเป็นเงินโอนเข้าบัตร ไม่ใช่รายจ่าย จึงบันทึกจ่ายโดยเชื่อมกับรายการโอนเข้าบัตร หนี้บัตรลดยอดที่ใช้ได้แล้ว บิลนี้จึงไม่ถูกกันเงินซ้ำเมื่อใช้ยอดจากบัญชี</p>
+              </div> : <AccountSelect id="bill-account" accounts={accounts} value={payFrom} onChange={setPayFrom} className="space-y-1.5" />}
+              {!isCardBill ? <p className="-mt-2 text-xs text-text-secondary">ไม่บังคับ ถ้าเลือก เวลากดจ่ายแบบสร้างรายจ่ายใหม่ รายจ่ายจะอยู่ในบัญชีนี้โดยไม่ต้องเลือกอีก</p> : null}
+            </div> : null}
+
             <div className="space-y-1.5">
               <Label htmlFor="bill-active">การติดตาม</Label>
               <div className="flex h-9 items-center gap-2">
@@ -341,7 +368,7 @@ export function BillForm({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => changeOpen(false)}
               disabled={submitting}
             >

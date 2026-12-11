@@ -1,4 +1,4 @@
--- Read-only checks for the final application schema after migrations 001-041.
+-- Read-only checks for the final application schema after migrations 001-048.
 with checks(check_name, passed) as (
   select '01 Application tables (10)', count(*)=10 from information_schema.tables
     where table_schema='public' and table_type='BASE TABLE' and table_name in
@@ -14,7 +14,7 @@ with checks(check_name, passed) as (
     from pg_trigger t join pg_class c on c.oid=t.tgrelid join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='public' and t.tgname in ('expenses_statement_read_only','incomes_statement_read_only') and t.tgenabled='O'
   union all select '06 SCB source supported', exists(select 1 from pg_constraint where conrelid='public.expenses'::regclass
-    and conname='expenses_source_check' and pg_get_constraintdef(oid) like '%import_scb%')
+    and conname='expenses_source_check' and (pg_get_constraintdef(oid) like '%import_scb%' or pg_get_constraintdef(oid) like '%import_[a-z]{2,12}%'))
   union all select '07 Analysis view uses caller RLS', exists(select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
     where n.nspname='public' and c.relname='transaction_analysis' and c.reloptions @> array['security_invoker=true'])
   union all select '08 Integrity triggers enabled (8)', count(*)=8
@@ -48,6 +48,31 @@ with checks(check_name, passed) as (
     and table_name='financial_accounts' and column_name in ('kind','institution','number_last4','archived_at'))=4
     and has_function_privilege('authenticated','public.remove_financial_account(uuid)','EXECUTE')
     and not has_function_privilege('anon','public.remove_financial_account(uuid)','EXECUTE')
+  union all select '20 Default account (042)', exists(select 1 from information_schema.columns where table_schema='public'
+    and table_name='financial_accounts' and column_name='is_default')
+    and has_function_privilege('authenticated','public.set_default_account(uuid)','EXECUTE')
+    and not has_function_privilege('anon','public.set_default_account(uuid)','EXECUTE')
+  union all select '21 Create with account (043)', to_regprocedure('public.create_expense_with_account(numeric,text,date,text,text,text,text,timestamptz,uuid)') is not null
+    and to_regprocedure('public.create_income_with_account(numeric,text,date,text,timestamptz,uuid)') is not null
+    and to_regprocedure('public.record_bill_payment_with_account(uuid,date,numeric,date,uuid,uuid)') is not null
+  union all select '22 Bulk account (044)', to_regprocedure('public.bulk_set_account(text,uuid[],uuid)') is not null
+    and to_regprocedure('public.assign_account_if_missing(text,uuid,uuid)') is not null
+  union all select '23 Balance source (045)', exists(select 1 from information_schema.columns where table_schema='public'
+    and table_name='financial_settings' and column_name='balance_source')
+  union all select '24 Transfer matching (046)', to_regclass('public.transfer_match_dismissals') is not null
+    and to_regprocedure('public.link_transfer_pairs(jsonb)') is not null
+  union all select '25 Bills, cards and installments with accounts (047)', (select count(*) from information_schema.columns where table_schema='public'
+    and ((table_name='recurring_bills' and column_name in ('account_id','card_account_id'))
+      or (table_name='installment_plans' and column_name='account_id')
+      or (table_name='financial_accounts' and column_name in ('statement_day','due_day'))))=5
+    and to_regprocedure('public.save_installment_plan(uuid,text,jsonb,boolean,uuid)') is not null
+    and to_regprocedure('public.save_installment_plan(uuid,text,jsonb,boolean)') is null
+    and has_function_privilege('authenticated','public.save_installment_plan(uuid,text,jsonb,boolean,uuid)','EXECUTE')
+    and not has_function_privilege('anon','public.save_installment_plan(uuid,text,jsonb,boolean,uuid)','EXECUTE')
+  union all select '26 Statements from other banks (048)', exists(select 1 from pg_constraint where conrelid='public.expenses'::regclass
+      and conname='expenses_source_check' and pg_get_constraintdef(oid) like '%import_[a-z]{2,12}%')
+    and (select prosrc from pg_proc where oid='public.guard_statement_record()'::regprocedure) like '%upper(substring(new.source from 8))%'
+    and (select prosrc from pg_proc where oid='public.apply_statement_category_rule()'::regprocedure) like '%import_csv%'
   union all select '16 No anonymous/public RLS policies', not exists(select 1 from pg_policies
     where schemaname='public' and (roles @> array['anon']::name[] or roles @> array['public']::name[]))
 )

@@ -2,13 +2,13 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Workspace Design System: tokens (base + brand mono + Thai locale), the
-   component styles and the fonts. <html> carries data-brand="mono" and
+/* Workspace Design System: tokens (base + brand default + Thai locale), the
+   component styles and the fonts. <html> carries data-brand="default" and
    data-theme="light|dark" (see app/layout.tsx and ThemeProvider).
    theme-compat (not theme.css) keeps Tailwind's standard spacing scale
    (p-4, gap-2, h-9); colors, type, radius and shadows all come from tokens. */
 @import "@pongpakbn/tokens/css/base.css";
-@import "@pongpakbn/tokens/css/mono.css";
+@import "@pongpakbn/tokens/css/default.css";
 @import "@pongpakbn/tokens/css/locale-th.css";
 @import "@pongpakbn/tokens/tailwind/theme-compat.css";
 @import "@pongpakbn/ui/styles.css";
@@ -91,9 +91,10 @@
    makes a large white block on a dark page (and a white flash while it loads). In dark mode
    keep them on the normal dark card surface instead. */
 [data-theme="dark"] [data-hero-card] {
-  --wds-color-surface-inverse: var(--wds-color-surface-card);
+  --wds-color-surface-inverse: var(--wds-color-surface-raised);
   --wds-color-text-inverse: var(--wds-color-text-primary);
-  border: 1px solid var(--wds-color-border-subtle);
+  border: 1px solid var(--wds-color-border-default);
+  box-shadow: var(--wds-elevation-raised);
 }
 
 /* The design-system Select is a Radix button, and its disabled colours only match native inputs, so a
@@ -135,4 +136,65 @@ details[open] > summary:not(.list-none)::after {
 }
 @media (prefers-reduced-motion: reduce) {
   summary:not(.list-none)::after { transition: none; }
+}
+summary.summary-full:not(.list-none) {
+  width: 100%;
+  justify-content: space-between;
+}
+
+/* A horizontally scrolling strip (the settings section nav) that hides its scrollbar but still scrolls. */
+.scrollbar-hidden {
+  scrollbar-width: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+}
+
+/* Wallet cards: each card wears one of six accent tones (the chart categorical colours). */
+.wallet-card-slot-1 { --wallet-accent: var(--wds-color-chart-categorical-1); }
+.wallet-card-slot-2 { --wallet-accent: var(--wds-color-chart-categorical-2); }
+.wallet-card-slot-3 { --wallet-accent: var(--wds-color-chart-categorical-3); }
+.wallet-card-slot-4 { --wallet-accent: var(--wds-color-chart-categorical-4); }
+.wallet-card-slot-5 { --wallet-accent: var(--wds-color-chart-categorical-5); }
+.wallet-card-slot-6 { --wallet-accent: var(--wds-color-chart-categorical-6); }
+
+.wallet-accent-dot {
+  background-color: var(--wallet-accent);
+}
+
+/* color-mix is banned by the design-system stylelint config, so tints are token-coloured layers with opacity. */
+.wallet-accent-glow {
+  background-image: radial-gradient(circle at 92% 10%, var(--wallet-accent), transparent 58%);
+  opacity: 0.24;
+}
+
+.wallet-card-tinted {
+  border-color: var(--wds-color-border-default);
+}
+
+.wallet-card-tinted::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: var(--wallet-accent);
+  opacity: 0.08;
+}
+
+/* Secondary text and decoration printed on a wallet card face. */
+.wallet-text-muted {
+  opacity: 0.75;
+}
+
+.wallet-text-soft {
+  opacity: 0.85;
+}
+
+/* A soft diagonal sheen across the face, like polished metal; it sits under the text and never touches legibility. */
+.wallet-sheen {
+  background-image:
+    linear-gradient(115deg, transparent 30%, var(--wds-color-surface-card) 48%, transparent 66%),
+    radial-gradient(circle at 12% 0%, var(--wds-color-surface-card), transparent 55%);
+  opacity: 0.1;
 }

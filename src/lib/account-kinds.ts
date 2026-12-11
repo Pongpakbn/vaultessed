@@ -23,3 +23,36 @@ export function accountDetailLine(account: FinancialAccount): string {
 /** Accounts whose last 4 digits match the number found in a statement. */
 export const accountsMatchingNumber = (accounts: FinancialAccount[], last4: string | null) =>
   last4 ? accounts.filter(a => !a.archivedAt && a.numberLast4 === last4) : [];
+
+const KIND_ORDER: Record<AccountKind, number> = { bank: 0, credit_card: 1, ewallet: 2, cash: 3, other: 4 };
+
+/** Order used wherever accounts are listed or picked: default first, then by kind, then by name. */
+export const sortAccounts = (accounts: FinancialAccount[]): FinancialAccount[] =>
+  [...accounts].sort((a, b) =>
+    Number(!!b.isDefault) - Number(!!a.isDefault)
+    || KIND_ORDER[a.kind ?? "other"] - KIND_ORDER[b.kind ?? "other"]
+    || a.name.localeCompare(b.name, "th"));
+
+/** The default account, ignoring one that has been hidden. */
+export const defaultAccount = (accounts: FinancialAccount[]): FinancialAccount | null =>
+  accounts.find(a => a.isDefault && !a.archivedAt) ?? null;
+
+/** "SCB ออมทรัพย์ ••4821" - the name, plus the last 4 digits when set. */
+export const accountOptionLabel = (a: FinancialAccount) => a.numberLast4 ? `${a.name} ••${a.numberLast4}` : a.name;
+
+/** Payment method a kind of account implies for a new expense; null when it implies none. */
+export const paymentMethodForKind = (kind: AccountKind | undefined): string | null =>
+  kind === "cash" ? "เงินสด" : kind === "credit_card" ? "บัตรเครดิต" : null;
+
+/** Message for errors from the create-with-account RPCs (migration 043). */
+export function accountWriteError(error: { code?: string; message?: string } | null): string | null {
+  if (!error) return null;
+  if (error.code === "PGRST202" || error.code === "42883") return "ยังระบุบัญชีตอนบันทึกไม่ได้ ต้องติดตั้ง migration 043 ก่อน ข้อมูลที่กรอกยังอยู่ครบ";
+  if (/account_not_found/.test(error.message ?? "")) return "ไม่พบบัญชีนี้ หรือบัญชีถูกซ่อนอยู่ กรุณาเลือกบัญชีใหม่";
+  return null;
+}
+
+/** Filter value for entries that have no account. Any other value besides "all" is an account id. */
+export const ACCOUNT_FILTER_NONE = "none";
+export const matchesAccountFilter = (row: { analysis?: { accountId: string | null } }, filter: string) =>
+  filter === "all" || (filter === ACCOUNT_FILTER_NONE ? !row.analysis?.accountId : row.analysis?.accountId === filter);

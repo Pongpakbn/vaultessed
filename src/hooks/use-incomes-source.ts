@@ -13,7 +13,8 @@ import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
 import { getDemoLedger, subscribeDemoLedger, setDemoIncomes } from "@/lib/demo-ledger";
 
 import { getIncomes, isIncomesError } from "@/lib/data/incomes";
-import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
+import { describeError } from "@/lib/supabase/client";
 import type { Income } from "@/types/finance";
 
 export type IncomesMode = "real" | "mock";
@@ -48,7 +49,8 @@ export function incomesErrorMessage(error: unknown): string {
  */
 export function useIncomesSource() {
   const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
-  const initialMode: IncomesMode = isSupabaseConfigured ? "real" : "mock";
+  const { authConfigured } = useAuth();
+  const initialMode: IncomesMode = authConfigured ? "real" : "mock";
   const [mode, setMode] = useState<IncomesMode>(initialMode);
   const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
   const [loadedWriteRevision, setLoadedWriteRevision] = useState(-1);

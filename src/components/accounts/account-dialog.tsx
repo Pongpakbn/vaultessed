@@ -21,6 +21,8 @@ export function AccountDialog({ account, onClose, onSave }: {
   const [kind, setKind] = useState<AccountKind>(account?.kind ?? "bank");
   const [institution, setInstitution] = useState(account?.institution ?? "");
   const [last4, setLast4] = useState(account?.numberLast4 ?? "");
+  const [statementDay, setStatementDay] = useState(account?.statementDay ? String(account.statementDay) : "");
+  const [dueDay, setDueDay] = useState(account?.dueDay ? String(account.dueDay) : "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -31,7 +33,7 @@ export function AccountDialog({ account, onClose, onSave }: {
     if (lock.current) return;
     let details: AccountDetails;
     try {
-      details = cleanAccountDetails({ name, kind, institution: hasNumber ? institution : null, numberLast4: hasNumber ? last4 : null });
+      details = cleanAccountDetails({ name, kind, institution: hasNumber ? institution : null, numberLast4: hasNumber ? last4 : null, statementDay: statementDay ? Number(statementDay) : null, dueDay: dueDay ? Number(dueDay) : null });
     } catch (cause) { setError(cause instanceof Error ? cause.message : "ข้อมูลไม่ถูกต้อง"); return; }
     lock.current = true; setBusy(true); setError("");
     try { await onSave(details); onClose(); }
@@ -72,8 +74,19 @@ export function AccountDialog({ account, onClose, onSave }: {
               </div>
               <p id="account-last4-help" className="text-xs text-text-secondary sm:col-span-2">ไม่บังคับ ใส่ 4 ตัวท้ายของเลขบัญชีหรือเลขบัตร หรือวางเลขเต็มก็ได้ ระบบเก็บแค่ 4 ตัวท้าย</p>
             </div> : null}
+            {kind === "credit_card" ? <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="account-statement-day">วันตัดรอบ</Label>
+                <Input id="account-statement-day" type="number" inputMode="numeric" min={1} max={31} placeholder="เช่น 20" className="tabular-nums" value={statementDay} onChange={e => setStatementDay(e.target.value)} />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="account-due-day">วันครบกำหนดชำระ</Label>
+                <Input id="account-due-day" type="number" inputMode="numeric" min={1} max={31} placeholder="เช่น 5" className="tabular-nums" value={dueDay} onChange={e => setDueDay(e.target.value)} />
+              </div>
+              <p className="text-xs text-text-secondary sm:col-span-2">ไม่บังคับ ใส่แล้วหน้าแรกจะบอกยอดบัตรที่ต้องจ่ายรอบนี้และวันครบกำหนด (ต้องตั้งยอดตั้งต้นของบัตรด้วย) เดือนที่สั้นกว่าจะใช้วันสุดท้ายของเดือน</p>
+            </div> : null}
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
+              <Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button>
               <Button type="submit">{busy ? "กำลังบันทึก…" : account ? "บันทึกการแก้ไข" : "เพิ่มบัญชี"}</Button>
             </DialogFooter>
           </fieldset>

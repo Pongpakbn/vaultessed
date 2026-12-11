@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { SegmentedControl as WdsSegmentedControl } from "@pongpakbn/ui";
+import { SlidingPill } from "@/components/shared/sliding-pill";
 
 /**
  * Adapter over the design system's SegmentedControl that keeps the app's
@@ -32,17 +33,18 @@ export function SegmentedControl<T extends string>({
   className?: string;
 }) {
   return (
-    <WdsSegmentedControl<T>
-      aria-label={label}
-      options={options.map(([optionValue, text, extra]) => ({ value: optionValue, label: text, icon: extra?.icon, count: extra?.count }))}
-      value={value}
-      onValueChange={onChange}
-      // solid: the subtle variant's selected segment is ~1.2:1 against its track in dark mode.
-      variant="solid"
-      disabled={disabled}
-      fullWidth={fullWidth}
-      scrollable={scrollable}
-      className={className}
-    />
+    <SlidingPill fullWidth={fullWidth} className={className}>
+      <WdsSegmentedControl<T>
+        aria-label={label}
+        options={options.map(([optionValue, text, extra]) => ({ value: optionValue, label: text, icon: extra?.icon, count: extra?.count }))}
+        value={value}
+        onValueChange={onChange}
+        // subtle: the selected segment is a raised pill with a border-strong edge (3:1), which slides between options.
+        variant="subtle"
+        disabled={disabled}
+        fullWidth={fullWidth}
+        scrollable={scrollable}
+      />
+    </SlidingPill>
   );
 }

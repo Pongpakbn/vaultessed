@@ -9,6 +9,8 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
+import { SelectedAccountBar } from "@/components/wallet/selected-account-bar";
+import { withDemoAccount } from "@/lib/demo-accounts";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, ListIcon, PlusIcon } from "@pongpakbn/icons";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
@@ -16,6 +18,11 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryFilter } from "@/hooks/use-query-filter";
+import { useAccountScope } from "@/hooks/use-account-scope";
+import { BulkAccountPanel } from "@/components/shared/bulk-account-panel";
+import { AccountFilter } from "@/components/shared/account-filter";
+import { useEntryAccounts } from "@/hooks/use-accounts";
+import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { ActionFeedback } from "@/components/shared/action-feedback";
 import { TransactionDetailDialog } from "@/components/shared/transaction-detail-dialog";
@@ -23,6 +30,7 @@ import { TransactionAnalysisDialog } from "@/components/shared/transaction-analy
 import { expenseCategory } from "@/lib/transaction-analysis";
 import { isStatementRecord } from "@/lib/statement-record";
 
+import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { ExpenseFilters } from "@/components/expenses/expense-filters";
 import { ExpenseForm } from "@/components/expenses/expense-form";
 import { ExpenseTable } from "@/components/expenses/expense-table";
@@ -51,7 +59,7 @@ import {
   updateExpense,
 } from "@/lib/data/expenses";
 import { downloadCsv, expensesCsv } from "@/lib/csv-export";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
 import {
   expenseInScope,
   expenseListTotal,
@@ -59,7 +67,7 @@ import {
   sortExpensesByDateDesc,
   type ExpenseScope,
 } from "@/lib/finance-calc";
-import { formatCurrency, getStatusLabel } from "@/lib/format";
+import { formatCurrency, formatMonthLabel, getStatusLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
@@ -81,6 +89,9 @@ export function ExpensesContent({
   const [search, setSearch] = useQueryFilter<string>("q", "");
   const [category, setCategory] = useQueryFilter<string>("category", "all");
   const [statusFilter, setStatusFilter] = useQueryFilter<ExpenseStatus | "all">("status", "all");
+  const { accounts: allAccounts } = useEntryAccounts(true);
+  const [accountFilter, setAccountFilter] = useAccountScope(allAccounts);
+  const pickableAccounts = allAccounts.filter(a => !a.archivedAt);
   const scope: ExpenseScope =
     statusFilter === "pending" ? "pending" : (month as ExpenseScope);
 
@@ -95,7 +106,8 @@ export function ExpensesContent({
     switchToReal,
   } = useExpensesSource(scope);
   // sample data → the shell shows the demo banner (one place, every page)
-  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
+  const { authConfigured } = useAuth();
+  useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
 
   const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const [feedback, setFeedback] = useState("");
@@ -124,6 +136,7 @@ export function ExpensesContent({
     search.trim() !== "" ||
     category !== "all" ||
     statusFilter !== "all" ||
+    accountFilter !== "all" ||
     month !== currentMonth;
 
   // ---------- Filtering (view only — same rules as before) ----------
@@ -136,30 +149,40 @@ export function ExpensesContent({
           expenseInScope(expense, scope) &&
           (category === "all" || expenseCategory(expense) === category) &&
           (statusFilter === "all" || expense.status === statusFilter) &&
+          matchesAccountFilter(expense, accountFilter) &&
           (!query ||
             `${expense.merchantName ?? ""} ${expense.statementOrigin?.description ?? ""}`.toLowerCase().includes(query))
       )
     );
-  }, [expenses, scope, search, category, statusFilter]);
+  }, [expenses, scope, search, category, statusFilter, accountFilter]);
 
   const listTotal = expenseListTotal(filtered, statusFilter);
 
   const pagination = usePagination(
     filtered,
-    [scope, search, category, statusFilter, savedId, savedRevision].join("|"),
+    [scope, search, category, statusFilter, accountFilter, savedId, savedRevision].join("|"),
     filtered.findIndex(row => row.id === savedId)
   );
 
-  const selectionKey = [scope, search, category, statusFilter].join("|");
+  const selectionKey = [scope, search, category, statusFilter, accountFilter].join("|");
   const selectedIds = selection.key === selectionKey ? selection.ids.filter(id => filtered.some(row => row.id === id && canBulkCategorize(row))) : [];
   function selectIds(ids: string[]) { setSelection({ key: selectionKey, ids }); }
   function toggleSelection(id: string) { selectIds(selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id].slice(0, 500)); }
+
+  const filterChips: ActiveFilterChip[] = [
+    ...(month !== currentMonth ? [{ key: "month", label: `เดือน: ${month === "all" ? "ทุกเดือน" : formatMonthLabel(month.slice(0, 7))}`, onRemove: () => { setSelection({ key: "", ids: [] }); setMonth(currentMonth); } }] : []),
+    ...(category !== "all" ? [{ key: "category", label: `หมวด: ${category}`, onRemove: () => { setSelection({ key: "", ids: [] }); setCategory("all"); } }] : []),
+    ...(statusFilter !== "all" ? [{ key: "status", label: `สถานะ: ${getStatusLabel(statusFilter)}`, onRemove: () => { setSelection({ key: "", ids: [] }); setStatusFilter("all"); } }] : []),
+    ...(accountFilter !== "all" ? [{ key: "account", label: `บัญชี: ${accountFilter === ACCOUNT_FILTER_NONE ? "ยังไม่ระบุบัญชี" : allAccounts.find(a => a.id === accountFilter)?.name ?? "บัญชีนี้"}`, onRemove: () => { setSelection({ key: "", ids: [] }); setAccountFilter("all"); } }] : []),
+    ...(search.trim() !== "" ? [{ key: "search", label: `ค้นหา: ${search.trim()}`, onRemove: () => { setSelection({ key: "", ids: [] }); setSearch(""); } }] : []),
+  ];
 
   function resetFilters() {
     setSelection({ key: "", ids: [] });
     setSearch("");
     setCategory("all");
     setStatusFilter("all");
+    setAccountFilter("all");
     setMonth(currentMonth);
   }
 
@@ -201,7 +224,7 @@ export function ExpensesContent({
           ? prev.map((e) => (e.id === editing.id ? { ...e, ...values } : e))
           : [
               {
-                ...values,
+                ...withDemoAccount(values),
                 id: mockId,
                 userId: MOCK_USER_ID,
                 createdAt: new Date().toISOString(),
@@ -285,6 +308,7 @@ export function ExpensesContent({
           </div>
         }
       />
+      <SelectedAccountBar note="รายการด้านล่างกรองตามบัตรนี้" />
 
 
       <ActionFeedback message={feedback} />
@@ -302,9 +326,14 @@ export function ExpensesContent({
         onStatusChange={value => { setSelection({ key: "", ids: [] }); setStatusFilter(value); }}
         hasActiveFilters={hasActiveFilters}
         onReset={resetFilters}
+        chips={filterChips}
+        accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setSelection({ key: "", ids: [] }); setAccountFilter(value); }} />}
       />
 
-      {status === "ready" && <BulkCategoryPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={mode === "mock"} onSaved={message => { setFeedback(message); retryLoad(); }} />}
+      {status === "ready" && <div className="mb-4 grid items-start gap-3 md:grid-cols-2">
+        <BulkAccountPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} accounts={sortAccounts(pickableAccounts)} demo={mode === "mock"} onSaved={message => { setFeedback(message); retryLoad(); }} />
+        <BulkCategoryPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={mode === "mock"} onSaved={message => { setFeedback(message); retryLoad(); }} />
+      </div>}
 
       {status === "loading" ? (
         <ListLoadingCard rows={6} />
@@ -341,7 +370,7 @@ export function ExpensesContent({
             <EmptyState
               variant={hasActiveFilters ? "no-results" : "first-use"}
               illustration={hasActiveFilters ? <NoResultsIllustration /> : <EmptyBoxIllustration />}
-              icon={hasActiveFilters ? undefined : <ListIcon className="size-8 text-text-secondary/60" />}
+              icon={hasActiveFilters ? undefined : <ListIcon className="size-6 text-text-secondary" aria-hidden="true" />}
               title={hasActiveFilters ? "ไม่พบรายการที่ตรงกับเงื่อนไข" : "ยังไม่มีรายจ่าย"}
               description={hasActiveFilters ? "ลองปรับคำค้นหาหรือตัวกรองใหม่" : "บันทึกรายการแรก หรือนำเข้าจาก Statement"}
               action={

@@ -72,7 +72,7 @@ export function TransferDialog({ accounts, onClose, onSave }: {
               </div>
             </div>
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
+              <Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button>
               <Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกเงินโอน"}</Button>
             </DialogFooter>
           </fieldset>

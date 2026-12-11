@@ -1,4 +1,5 @@
-import { parseScbStatement, type StatementPage, type StatementPreview } from "./scb";
+import { selectParser } from "./parsers";
+import type { StatementPage, StatementPreview } from "./types";
 
 export const MAX_STATEMENT_BYTES = 20 * 1024 * 1024;
 export class StatementPasswordError extends Error {
@@ -40,7 +41,7 @@ export async function readStatementPdf(
       onProgress(n, pdf.numPages);
     }
     signal.throwIfAborted();
-    const preview = parseScbStatement(pages);
+    const preview = selectParser(pages).parse(pages);
     if (preview.rows.length > 2000) throw new Error("รองรับไม่เกิน 2,000 รายการต่อไฟล์ กรุณาแบ่งไฟล์แล้วลองใหม่");
     return { ...preview, fingerprint };
   } catch (error) {

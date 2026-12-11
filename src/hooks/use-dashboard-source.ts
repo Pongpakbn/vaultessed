@@ -13,6 +13,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
 import { createExpense } from "@/lib/data/expenses";
 import { createIncome } from "@/lib/data/incomes";
+import { demoAnalysisFor, getDemoAccounts, getDemoTransfers } from "@/lib/demo-accounts";
 import { getDemoLedger, subscribeDemoLedger, setDemoExpenses, setDemoIncomes } from "@/lib/demo-ledger";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { Expense, Income, ExpenseInput, IncomeInput } from "@/types/finance";
@@ -31,7 +32,8 @@ import { monthKeyOf, upcomingBills } from "@/lib/finance-calc";
 import {
   mockRecurringBills,
 } from "@/lib/mock-data";
-import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
+import { describeError } from "@/lib/supabase/client";
 
 export type DashboardMode = "real" | "mock";
 export type DashboardStatus = "loading" | "error" | "ready";
@@ -88,13 +90,16 @@ function mockDashboardData(monthStart: string, expenses: Expense[] = getDemoLedg
     // setup state (never fake numbers).
     financialSettings: null,
     safeToSpend: null,
+    accounts: getDemoAccounts(),
+    transfers: getDemoTransfers(),
   };
 }
 
 /** Dashboard metrics for the selected month + source state. */
 export function useDashboardSource() {
   const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
-  const initialMode: DashboardMode = isSupabaseConfigured ? "real" : "mock";
+  const { authConfigured } = useAuth();
+  const initialMode: DashboardMode = authConfigured ? "real" : "mock";
   const [mode, setMode] = useState<DashboardMode>(initialMode);
   const writes = useEntryWrites(mode === "mock");
   const writeStore = writes.store;
@@ -167,7 +172,7 @@ export function useDashboardSource() {
 
   async function recordExpense(input: ExpenseInput) {
     if (mode === "mock") {
-      setDemoExpenses(rows => [{ ...input, id: crypto.randomUUID(), userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...rows]);
+      { const { accountId, ...rest } = input; const analysis = demoAnalysisFor(accountId); setDemoExpenses(rows => [{ ...rest, ...(analysis ? { analysis } : {}), id: crypto.randomUUID(), userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...rows]); }
     } else {
       try { await createExpense(input); } catch (error) { throw new Error(expensesErrorMessage(error)); }
       setStatus("loading");
@@ -175,7 +180,7 @@ export function useDashboardSource() {
   }
   async function recordIncome(input: IncomeInput) {
     if (mode === "mock") {
-      setDemoIncomes(rows => [{ ...input, source: "web", id: crypto.randomUUID(), userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...rows]);
+      { const { accountId, ...rest } = input; const analysis = demoAnalysisFor(accountId); setDemoIncomes(rows => [{ ...rest, ...(analysis ? { analysis } : {}), source: "web", id: crypto.randomUUID(), userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...rows]); }
     } else {
       try { await createIncome(input); } catch (error) { throw new Error(incomesErrorMessage(error)); }
       setStatus("loading");

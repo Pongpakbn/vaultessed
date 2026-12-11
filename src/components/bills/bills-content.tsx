@@ -15,7 +15,13 @@ import { AlertCircleIcon, CalendarClockIcon, CheckCircleIcon, PlusIcon } from "@
 import { EmptyBoxIllustration } from "@pongpakbn/illustrations";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { getBalanceSource } from "@/lib/data/financial-settings";
+import { unlinkedCardBills } from "@/lib/card-bill-hint";
+import { useEntryAccounts } from "@/hooks/use-accounts";
+import { useSelectedAccount } from "@/lib/selected-account";
+import { billsForAccount } from "@/lib/wallet";
+import { SelectedAccountBar } from "@/components/wallet/selected-account-bar";
 
 import { BillPaymentDialog } from "@/components/bills/bill-payment-dialog";
 import { BillForm } from "@/components/bills/bill-form";
@@ -46,7 +52,7 @@ import {
   toggleRecurringBill,
   updateRecurringBill,
 } from "@/lib/data/recurring-bills";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
 import { sortBillsByUrgency, summarizeBills } from "@/lib/bill-summary";
 import { formatCurrency } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
@@ -57,7 +63,7 @@ export function BillsContent() {
   const {
     mode,
     status,
-    bills,
+    bills: allBills,
     setBills,
     loadError,
     retryLoad,
@@ -65,7 +71,8 @@ export function BillsContent() {
     switchToReal,
   } = useBillsSource();
   // sample data → the shell shows the demo banner (one place, every page)
-  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
+  const { authConfigured } = useAuth();
+  useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<RecurringBill | null>(null);
@@ -77,6 +84,22 @@ export function BillsContent() {
   const [historyFor, setHistoryFor] = useState<RecurringBill | null>(null);
   const [filter, setFilter] = useState<"all" | "active" | "paused">("all");
 
+  // Only with the balance taken from accounts: a card bill that is not linked to its card is set aside twice.
+  const [accountsMode, setAccountsMode] = useState(false);
+  const [cardHintHidden, setCardHintHidden] = useState(() => { try { return typeof window !== "undefined" && window.localStorage.getItem("vaultessed:card-bill-hint") === "off"; } catch { return false; } });
+  useEffect(() => {
+    if (mode !== "real") return;
+    let active = true;
+    getBalanceSource().then(source => { if (active) setAccountsMode(source === "accounts"); }, () => undefined);
+    return () => { active = false; };
+  }, [mode]);
+  const cardLooking = accountsMode && !cardHintHidden ? unlinkedCardBills(allBills) : [];
+  // With a card chosen (see the wallet page) only its bills show, until "show all bills" is pressed on this page.
+  const { accounts: knownAccounts } = useEntryAccounts(true);
+  const { account: chosenAccount } = useSelectedAccount(knownAccounts);
+  const [showAllBills, setShowAllBills] = useState(false);
+  const scoped = chosenAccount && !showAllBills ? chosenAccount : null;
+  const bills = scoped ? billsForAccount(allBills, scoped.id) : allBills;
   const now = useMemo(() => new Date(), []);
   const activeBills = bills.filter((bill) => bill.isActive);
   const sorted = sortBillsByUrgency(bills, now).filter(bill => filter === "all" || bill.isActive === (filter === "active"));
@@ -194,6 +217,12 @@ export function BillsContent() {
       />
 
 
+      <SelectedAccountBar note={scoped ? `แสดงเฉพาะบิลและแผนผ่อนของบัตรนี้ (${bills.length} บิล)` : "ตอนนี้แสดงบิลทั้งหมด"} />
+      {chosenAccount ? <div className="-mt-2 mb-4"><Button variant="outline" size="sm" onClick={() => setShowAllBills(value => !value)}>{showAllBills ? "แสดงเฉพาะบัตรที่เลือก" : "ดูบิลทั้งหมด"}</Button></div> : null}
+      {cardLooking.length ? <div role="note" className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-container-md border bg-surface-card p-4 text-sm">
+        <p className="min-w-0 flex-1">ถ้า {cardLooking.map(b => `“${b.name}”`).join(" ")} คือค่าบัตรเครดิต ให้ผูกกับบัตรในหน้าแก้ไขบิล ไม่งั้นยอดใช้ได้จะถูกหักซ้ำ เพราะหนี้บัตรลดยอดรวมจากบัญชีไปแล้ว</p>
+        <Button variant="outline" size="sm" onClick={() => { setCardHintHidden(true); try { window.localStorage.setItem("vaultessed:card-bill-hint", "off"); } catch { /* ignore */ } }}>ปิดคำเตือน</Button>
+      </div> : null}
       {status === "ready" && bills.length > 0 ? <div className="mb-5 space-y-4">
         <StatGrid>
           <StatCard label="ค้างจากก่อนเดือนนี้" icon={<AlertCircleIcon />} value={formatCurrency(totals.overdueBeforeMonth)} hint={totals.overdueBeforeMonth > 0 ? "ควรบันทึกจ่ายก่อน" : "ไม่มีบิลค้าง"} />
@@ -242,7 +271,7 @@ export function BillsContent() {
         <Card>
           <CardContent>
             <EmptyState
-              icon={<CalendarClockIcon className="size-8 text-text-secondary/60" />}
+              icon={<CalendarClockIcon className="size-6 text-text-secondary" aria-hidden="true" />}
               illustration={<EmptyBoxIllustration />}
               title="ยังไม่มีบิลประจำ"
               description="เพิ่มบิลที่ต้องจ่ายซ้ำทุกเดือน เช่น ค่าเช่า ค่าไฟ แล้วระบบจะเตือนก่อนถึงกำหนด"
@@ -252,7 +281,7 @@ export function BillsContent() {
         </Card>
       )}
 
-      <InstallmentPlansContent key={mode} demo={mode === "mock"} />
+      <InstallmentPlansContent key={mode} demo={mode === "mock"} accountId={scoped?.id ?? null} />
       {paying ? <BillPaymentDialog key={paying.bill.id + paying.dueDate}
         bill={paying.bill} dueDate={paying.dueDate} demo={mode === "mock"}
         onClose={() => setPaying(null)} onSaved={() => {

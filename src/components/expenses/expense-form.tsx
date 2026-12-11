@@ -37,6 +37,9 @@ import {
 } from "@/lib/constants";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { getStatusLabel } from "@/lib/format";
+import { AccountSelect } from "@/components/shared/account-select";
+import { useEntryAccounts } from "@/hooks/use-accounts";
+import { paymentMethodForKind } from "@/lib/account-kinds";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
 
 const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
@@ -75,12 +78,16 @@ export function ExpenseForm({
   );
   const [note, setNote] = useState(expense?.note ?? "");
   const [time, setTime] = useState(() => expense?.occurredAt ? new Date(Date.parse(expense.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : "");
+  const { accounts, defaultId } = useEntryAccounts();
+  // "" = untouched (default account), "none" = no account. Only used when creating; editing keeps the account.
+  const [accountChoice, setAccountChoice] = useState("");
+  const accountId = accountChoice === "none" ? "" : accountChoice || defaultId;
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
   const [saveError, setSaveError] = useState("");
   const confirmation = useConfirmedAction();
-  const draft = JSON.stringify({ amount, expenseDate, merchantName, category, paymentMethod, status, note, time });
+  const draft = JSON.stringify({ amount, expenseDate, merchantName, category, paymentMethod, status, note, time, accountChoice });
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
     if (submitLock.current || confirmation.busy) return;
@@ -132,6 +139,7 @@ export function ExpenseForm({
         source: expense?.source ?? "web",
         status,
         note: note.trim() || null,
+        ...(!expense && accountId ? { accountId } : {}),
     };
     submitLock.current = true;
     setSubmitting(true);
@@ -242,6 +250,8 @@ export function ExpenseForm({
             </div>
 
           </div>
+          {!expense ? <AccountSelect id="expense-account" className="space-y-1.5" accounts={accounts} value={accountId}
+            onChange={id => { setAccountChoice(id || "none"); const implied = paymentMethodForKind(accounts.find(a => a.id === id)?.kind); if (implied && paymentMethod === "none") setPaymentMethod(implied); }} /> : null}
           <details open={!!expense && (!!expense.occurredAt || !!expense.paymentMethod || !!expense.note || expense.status !== "confirmed")} className="rounded-container-sm border p-3">
             <summary className="cursor-pointer text-sm font-medium">รายละเอียดเพิ่มเติม</summary>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -310,7 +320,7 @@ export function ExpenseForm({
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => changeOpen(false)}
               disabled={submitting}
             >

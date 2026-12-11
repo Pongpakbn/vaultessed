@@ -7,7 +7,7 @@ describe("quick-entry drafts", () => {
   it("keeps complete expense and income drafts separate when switching views", () => {
     const store = create();
     const initial = store.getSnapshot();
-    const expense = { amount: "55.50", description: "กาแฟ", category: "อาหาร", date: "2026-11-06", time: "09:30", payment: "เงินสด", note: "นัดทีม" };
+    const expense = { amount: "55.50", description: "กาแฟ", category: "อาหาร", date: "2026-11-06", time: "09:30", payment: "เงินสด", note: "นัดทีม", account: "" };
     store.update("expense", expense);
     store.select("income");
     store.update("income", { amount: "2000", description: "งานพิเศษ", category: "ฟรีแลนซ์" });

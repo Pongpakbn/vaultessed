@@ -1,5 +1,5 @@
 export type InstallmentTerm = { dueDate: string; amount: number };
-export type InstallmentPlan = { id: string; name: string; isActive: boolean; terms: InstallmentTerm[] };
+export type InstallmentPlan = { id: string; name: string; isActive: boolean; terms: InstallmentTerm[]; /** Account or card the plan is paid with (migration 047). */ accountId?: string | null };
 export type InstallmentPayment = { id: string; planId: string; dueDate: string; expenseId: string };
 export type UnpaidInstallment = InstallmentTerm & { planId: string; name: string };
 export type InstallmentState = { plans: InstallmentPlan[]; payments: InstallmentPayment[] };

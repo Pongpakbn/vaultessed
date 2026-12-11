@@ -55,7 +55,7 @@ function AlertDialogAction(props: ComponentProps<typeof Button>) {
   )
 }
 
-function AlertDialogCancel({ variant = "outline", ...props }: ComponentProps<typeof Button>) {
+function AlertDialogCancel({ variant = "ghost", ...props }: ComponentProps<typeof Button>) {
   return (
     <ModalClose asChild>
       <Button variant={variant} {...props} />

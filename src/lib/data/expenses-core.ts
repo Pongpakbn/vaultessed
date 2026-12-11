@@ -13,6 +13,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import { describeError } from "../supabase/env";
+import { accountWriteError } from "../account-kinds";
 import {
   MAX_MERCHANT_LENGTH,
   MAX_NOTE_LENGTH,
@@ -237,6 +238,18 @@ export async function insertExpenseRow(
   input: ExpenseInput
 ): Promise<Expense> {
   assertValidExpenseInput(input);
+  if (input.accountId && input.status !== "cancelled") {
+    // Entry and account in one transaction, so a failure never leaves an expense without its account.
+    const { data, error } = await supabase.rpc("create_expense_with_account", {
+      p_amount: input.amount, p_merchant_name: input.merchantName, p_expense_date: input.expenseDate,
+      p_category: input.category, p_payment_method: input.paymentMethod, p_status: input.status, p_note: input.note,
+      p_occurred_at: input.occurredAt ?? null, p_account_id: input.accountId,
+    });
+    const reason = accountWriteError(error);
+    if (reason) throw new ExpensesError("invalid_input", reason);
+    if (error) throw toExpensesError(error);
+    return mapRow(data as ExpenseRow);
+  }
   const { data, error } = await supabase
     .from("expenses")
     .insert({

@@ -2,7 +2,7 @@
 
 import { CopyIcon, InfoIcon, LockIcon, UploadIcon } from "@pongpakbn/icons";
 import { Checkbox, SignedAmount, FileDropzone } from "@pongpakbn/ui";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageHeader } from "@/components/layout/page-header";
@@ -10,12 +10,14 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { StatementPinDialog } from "./statement-pin-dialog";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Label } from "@/components/ui/label";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { TablePagination } from "@/components/shared/table-pagination";
 import { usePagination } from "@/hooks/use-pagination";
+import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
+import { transferSuggestionCount } from "@/lib/transfer-matching";
 import { importStatementRows, type ImportableStatementRow } from "@/lib/data/statement-import";
 import { findStatementDuplicates, type StatementDuplicates } from "@/lib/data/statement-duplicates";
 import { formatCurrency, formatDate, formatSourceLabel } from "@/lib/format";
@@ -31,9 +33,9 @@ type Preview = StatementPreview & { fingerprint: string };
 export function StatementImport() {
   const { user, ready } = useAuth();
   const [file, setFile] = useState<File | null>(null);
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
+  const [unlockError, setUnlockError] = useState("");
+  const [failureCount, setFailureCount] = useState(0);
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -50,7 +52,6 @@ export function StatementImport() {
   const [accountId, setAccountId] = useState("");
   const controller = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
-  const passwordRef = useRef<HTMLInputElement>(null);
   const reviewRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => () => { controller.current?.abort(); }, []);
   // Accounts are optional here: without them the import still works, untagged.
@@ -64,6 +65,11 @@ export function StatementImport() {
   const pagination = usePagination(visibleRows, `${preview?.fingerprint ?? ""}:${filter}:${focusRowKey}`, visibleRows.findIndex(row => row.key === focusRowKey));
   const selected = rows.filter(r => r.selected && !r.outcome);
   const saved = rows.filter(r => r.outcome === "saved").length;
+  // Counted again each time more rows are saved, so the link says how many guesses are waiting.
+  const transferHints = useTransferSuggestions();
+  const reloadHints = transferHints.reload;
+  useEffect(() => { if (saved > 0) reloadHints(); }, [saved, reloadHints]);
+  const hintCount = transferHints.status === "ready" ? transferSuggestionCount(transferHints.suggestions) : 0;
   const duplicates = rows.filter(r => r.outcome === "duplicate").length;
   const canImport = preview?.validation?.canImport ?? false;
   const eligible = canImport ? rows.filter(r => r.direction !== "unknown" && !r.outcome) : [];
@@ -83,7 +89,7 @@ export function StatementImport() {
     if (!preview || !user || busyRef.current) return;
     busyRef.current = true; setSaving(true); setError(""); setConfirmed(false);
     try {
-      setPossibleDuplicates(await findStatementDuplicates(preview.fingerprint, rows.filter(row => !row.outcome)));
+      setPossibleDuplicates(await findStatementDuplicates(preview.fingerprint, rows.filter(row => !row.outcome), preview.bank));
       setCheckedOwner(user.id);
     } catch { setCheckedOwner(null); setError("ตรวจรายการซ้ำไม่สำเร็จ กรุณาลองตรวจอีกครั้งก่อนบันทึก"); }
     finally { busyRef.current = false; setSaving(false); }
@@ -94,22 +100,26 @@ export function StatementImport() {
     setRows(current => current.map(r => r.key === key && !r.outcome && r.direction !== "unknown" ? { ...r, selected } : r));
   }
 
-  async function read(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function openUnlock() {
     if (!file || busyRef.current) return;
     if (file.size > MAX_STATEMENT_BYTES) { setError("ไฟล์ใหญ่เกิน 20 MB"); return; }
+    setError(""); setUnlockError(""); setUnlockOpen(true);
+  }
+
+  async function runRead(submittedPassword: string) {
+    if (!file || busyRef.current) return;
+    if (file.size > MAX_STATEMENT_BYTES) { setUnlockOpen(false); setError("ไฟล์ใหญ่เกิน 20 MB"); return; }
     busyRef.current = true;
-    setReading(true); setError(""); setPasswordError(false); setPreview(null); setRows([]); setConfirmed(false);
+    setReading(true); setError(""); setUnlockError(""); setPreview(null); setRows([]); setConfirmed(false);
     setPossibleDuplicates({}); setKeptDuplicates({}); setCheckedOwner(null);
     setFilter("all"); setFocusRowKey("");
     setProgress("กำลังเปิด PDF…");
     const abort = new AbortController();
     controller.current = abort;
-    const submittedPassword = password;
-    setPassword(""); setShowPassword(false);
     try {
       const result = await readStatementPdf(file, submittedPassword, abort.signal, (n, total) => setProgress(`อ่านหน้า ${n} จาก ${total}`));
       if (abort.signal.aborted) return;
+      setUnlockOpen(false);
       setPreview(result);
       const matches = accountsMatchingNumber(accounts, result.accountLast4);
       setAccountId(matches.length === 1 ? matches[0].id : "");
@@ -117,18 +127,21 @@ export function StatementImport() {
       setProgress(`อ่านแล้ว ${result.pages} หน้า พบ ${result.rows.length} รายการ`);
       if (user) {
         try {
-          setPossibleDuplicates(await findStatementDuplicates(result.fingerprint, result.rows.map(row => ({ ...row, category: "อื่น ๆ" }))));
+          setPossibleDuplicates(await findStatementDuplicates(result.fingerprint, result.rows.map(row => ({ ...row, category: "อื่น ๆ" })), result.bank));
           setCheckedOwner(user.id);
         } catch { setError("อ่านไฟล์แล้ว แต่ตรวจรายการซ้ำไม่สำเร็จ กรุณาลองตรวจอีกครั้งก่อนบันทึก"); }
       }
       requestAnimationFrame(() => reviewRef.current?.focus());
     } catch (cause) {
-      if (abort.signal.aborted) { setProgress("ยกเลิกการอ่านแล้ว"); return; }
-      const locked = cause instanceof StatementPasswordError;
-      setPasswordError(locked);
-      setError(locked ? cause.message : cause instanceof Error && !/PDF|Worker|fetch|Font/i.test(cause.message) ? cause.message : "อ่าน PDF ไม่สำเร็จ ไฟล์อาจเสียหายหรือไม่รองรับ กรุณาตรวจสอบแล้วลองใหม่");
+      if (abort.signal.aborted) { setUnlockOpen(false); setProgress("ยกเลิกการอ่านแล้ว"); return; }
       setProgress("");
-      if (locked) requestAnimationFrame(() => passwordRef.current?.focus());
+      if (cause instanceof StatementPasswordError) {
+        // Keep the dialog open so the user can retry right away.
+        setUnlockError(cause.message); setFailureCount(n => n + 1);
+      } else {
+        setUnlockOpen(false);
+        setError(cause instanceof Error && !/PDF|Worker|fetch|Font/i.test(cause.message) ? cause.message : "อ่าน PDF ไม่สำเร็จ ไฟล์อาจเสียหายหรือไม่รองรับ กรุณาตรวจสอบแล้วลองใหม่");
+      }
     } finally {
       busyRef.current = false; setReading(false); controller.current = null;
     }
@@ -139,7 +152,7 @@ export function StatementImport() {
     busyRef.current = true; setSaving(true); setError("");
     try {
       // Refresh before writing: another channel may have recorded a transaction since preview.
-      const latest = await findStatementDuplicates(preview.fingerprint, selected);
+      const latest = await findStatementDuplicates(preview.fingerprint, selected, preview.bank);
       setPossibleDuplicates(current => ({ ...current, ...latest }));
       if (selected.some(row => latest[row.key]?.length && keptDuplicates[row.key] !== duplicateSignature(latest, row.key))) {
         setConfirmed(false);
@@ -149,7 +162,7 @@ export function StatementImport() {
       }
       await importStatementRows(preview.fingerprint, selected, (key, outcome) => {
         setRows(current => current.map(r => r.key === key ? { ...r, outcome, selected: false } : r));
-      }, accountId || null);
+      }, accountId || null, preview.bank ?? "SCB");
     } catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); }
     finally { busyRef.current = false; setSaving(false); setConfirmed(false); }
   }
@@ -171,7 +184,7 @@ export function StatementImport() {
                 </div>
               </div>
               <Button type="button" variant="outline" disabled={saving} onClick={() => {
-                setFile(null); setPassword(""); setShowPassword(false); setPasswordError(false);
+                setFile(null); setUnlockError("");
                 setPreview(null); setRows([]); setError(""); setProgress(""); setConfirmed(false);
                 setPossibleDuplicates({}); setKeptDuplicates({}); setCheckedOwner(null);
               }}>อ่านไฟล์อื่น</Button>
@@ -181,29 +194,25 @@ export function StatementImport() {
         <Card>
           <CardHeader><CardTitle className="flex items-center gap-2"><LockIcon className="size-5" aria-hidden="true" /> เปิด Statement</CardTitle></CardHeader>
           <CardContent>
-            <form onSubmit={read} className="space-y-4">
+            <div className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="statement-file">ไฟล์ PDF จาก SCB EASY</Label>
                 <FileDropzone id="statement-file" accept=".pdf,application/pdf" file={file} hint="PDF ไม่เกิน 20 MB / 100 หน้า" disabled={reading || saving} onFileChange={picked => {
-                  setFile(picked); setPassword(""); setShowPassword(false); setPasswordError(false);
+                  setFile(picked); setUnlockError("");
                   setPreview(null); setRows([]); setError(""); setProgress(""); setConfirmed(false);
                   setPossibleDuplicates({}); setKeptDuplicates({}); setCheckedOwner(null);
                 }} />
               </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="statement-password">รหัสเปิดไฟล์ PDF</Label>
-                <Input ref={passwordRef} id="statement-password" type={showPassword ? "text" : "password"} autoComplete="off" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} disabled={reading || saving} aria-invalid={passwordError} aria-describedby={passwordError ? "statement-error" : "statement-password-help"} />
-                <p id="statement-password-help" className="text-xs text-text-secondary">เว้นว่างได้ถ้าไฟล์ไม่ติดรหัส</p>
-                <Checkbox className="min-h-11" label="แสดงรหัสผ่าน" checked={showPassword} onCheckedChange={value => setShowPassword(value === true)} disabled={reading || saving} />
-              </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="submit" variant={preview ? "outline" : "default"} disabled={!file || reading || saving}><UploadIcon className="size-4" aria-hidden="true" />{reading ? "กำลังอ่าน…" : "อ่าน Statement"}</Button>
+                <Button type="button" variant={preview ? "outline" : "default"} disabled={!file || reading || saving} onClick={openUnlock}><UploadIcon className="size-4" aria-hidden="true" />{reading ? "กำลังอ่าน…" : "อ่าน Statement"}</Button>
                 {reading ? <Button type="button" variant="outline" onClick={() => controller.current?.abort()}>ยกเลิกการอ่าน</Button> : null}
               </div>
-            </form>
+            </div>
           </CardContent>
         </Card>
         )}
+        <StatementPinDialog open={unlockOpen && !!file} fileName={file?.name ?? ""} reading={reading} error={unlockError} failureCount={failureCount}
+          onOpenChange={setUnlockOpen} onSubmit={pw => void runRead(pw)} onNoPassword={() => void runRead("")} />
         {/* Stays in the DOM so the result is announced; visually the compact file card shows it once read. */}
         <p role="status" className={preview && !reading ? "sr-only" : "text-sm text-text-secondary"}>{progress}</p>
         {error ? <p id="statement-error" role="alert" className="rounded-container-sm bg-feedback-danger-background p-4 text-sm text-feedback-danger-foreground">{error}</p> : null}
@@ -217,7 +226,7 @@ export function StatementImport() {
             </div>
             {preview.validation ? <Card><CardContent className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-heading-sm">ผลตรวจรายการ</h3>
+                <h3 className="text-label-md">ผลตรวจรายการ</h3>
                 <StatusBadge tone={preview.validation.status === "matched" ? "success" : preview.validation.status === "mismatch" ? "danger" : "warning"}>{preview.validation.status === "matched" ? "ยอดที่ตรวจได้ตรงกัน" : preview.validation.status === "mismatch" ? "พบข้อมูลไม่ตรงกัน" : "ยังตรวจยอดได้ไม่ครบ"}</StatusBadge>
               </div>
               <p className="text-sm">พบแถวรายการ {preview.validation.detectedRows} แถว · อ่านได้ {rows.length} แถว · อ่านไม่ได้ {preview.validation.unreadRows} แถว</p>
@@ -290,6 +299,7 @@ export function StatementImport() {
               {rows.length ? <Card><CardContent className="space-y-3">
                 {!user && ready ? <p className="text-sm text-text-secondary">อ่านตัวอย่างได้โดยไม่เข้าสู่ระบบ หากต้องการบันทึกให้ <Link href="/login?next=/statements" className="text-text-link underline">เข้าสู่ระบบ</Link> แล้วเลือกไฟล์อีกครั้ง</p> : null}
                 <p role="status" className="text-sm">บันทึกสำเร็จ {saved} รายการ · ข้ามรายการเดิม {duplicates} รายการ · เลือกไว้ {selected.length} รายการ</p>
+                {saved > 0 && accounts.length >= 2 ? <p className="text-sm text-text-secondary">ย้ายเงินระหว่างบัญชีของคุณ? <Link href="/accounts/transfers-review" className="text-text-link underline">ตรวจรายการที่น่าจะเป็นเงินโอน{hintCount > 0 ? ` (${hintCount} รายการ)` : ""}</Link> จะได้ไม่นับเป็นรายรับและรายจ่าย</p> : null}
                 <p className="text-sm tabular-nums">รายรับที่เลือก {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · รายจ่ายที่เลือก {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
                 <Checkbox className="min-h-11" label="ตรวจสอบวันที่ จำนวนเงิน และเงินเข้า–ออกเทียบกับ PDF แล้ว" checked={confirmed} disabled={saving || !selected.length} onCheckedChange={value => setConfirmed(value === true)} />
                 <p className="text-xs text-text-secondary">ไฟล์เดิมจะข้ามรายการที่เคยนำเข้าโดยอัตโนมัติ ส่วนรายการจากช่องทางอื่นจะแจ้งเมื่อวันที่ ทิศทางเงิน และยอดตรงกัน การตรวจนี้อาจไม่พบรายการที่ลงวันที่ต่างกัน และไม่รวมรายการที่ยกเลิก หากบันทึกสะดุดสามารถลองรายการที่เหลือต่อได้</p>

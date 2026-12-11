@@ -15,7 +15,8 @@ import {
   isRecurringBillsError,
 } from "@/lib/data/recurring-bills";
 import { mockRecurringBills } from "@/lib/mock-data";
-import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
+import { describeError } from "@/lib/supabase/client";
 import type { RecurringBill } from "@/types/finance";
 
 export type BillsMode = "real" | "mock";
@@ -49,7 +50,8 @@ export function billsErrorMessage(error: unknown): string {
  * the list through `setBills` only AFTER the database confirms.
  */
 export function useBillsSource() {
-  const initialMode: BillsMode = isSupabaseConfigured ? "real" : "mock";
+  const { authConfigured } = useAuth();
+  const initialMode: BillsMode = authConfigured ? "real" : "mock";
   const [mode, setMode] = useState<BillsMode>(initialMode);
   const [bills, setBills] = useState<RecurringBill[]>(
     initialMode === "mock" ? mockRecurringBills : []

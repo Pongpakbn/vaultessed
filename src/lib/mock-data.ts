@@ -4,6 +4,7 @@
 // is the single source of truth — real data replaces all of this on
 // load, and an empty database shows the app's empty states.
 
+import { demoAnalysisFor } from "@/lib/demo-accounts";
 import { todayInBangkok } from "@/lib/dates";
 import type {
   Budget,
@@ -348,13 +349,16 @@ let seedCache: { day: string; seed: DemoSeed } | null = null;
  * when this module loaded, so a server that stayed up across a month change rendered last month's demo data
  * while the browser rendered this month's: ฿0 on the server, a hydration error, and stale numbers.
  */
+/** Sample entries are spread over the sample accounts (null = no account, so the "unassigned" line has a case). */
+const DEMO_SPREAD = ["acc-demo-1", "acc-demo-4", "acc-demo-3", "acc-demo-1", "acc-demo-4", null, "acc-demo-3"];
+
 export function demoSeed(today: string = todayInBangkok()): DemoSeed {
   if (seedCache?.day !== today) {
     seedCache = {
       day: today,
       seed: {
-        expenses: baseExpenses.map(row => ({ ...row, expenseDate: shiftDemoDate(row.expenseDate, today), createdAt: shiftDemoDate(row.createdAt, today) })),
-        incomes: baseIncomes.map(row => ({ ...row, incomeDate: shiftDemoDate(row.incomeDate, today), createdAt: shiftDemoDate(row.createdAt, today) })),
+        expenses: baseExpenses.map((row, i) => ({ ...row, analysis: row.analysis ?? demoAnalysisFor(DEMO_SPREAD[i % DEMO_SPREAD.length]), expenseDate: shiftDemoDate(row.expenseDate, today), createdAt: shiftDemoDate(row.createdAt, today) })),
+        incomes: baseIncomes.map(row => ({ ...row, analysis: row.analysis ?? demoAnalysisFor("acc-demo-1"), incomeDate: shiftDemoDate(row.incomeDate, today), createdAt: shiftDemoDate(row.createdAt, today) })),
         budgets: baseBudgets.map(row => ({ ...row, monthStart: shiftDemoDate(row.monthStart, today) })),
       },
     };

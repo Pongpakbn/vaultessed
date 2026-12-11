@@ -21,6 +21,14 @@ vi.mock("@/hooks/use-account-total", () => ({
   useAccountTotal: () => ({ status: "hidden" }),
 }));
 
+vi.mock("@/hooks/use-transfer-suggestions", () => ({
+  useTransferSuggestions: () => ({ status: "loading" }),
+}));
+
+vi.mock("@/components/providers/auth-provider", () => ({
+  useAuth: () => ({ authConfigured: true, ready: true, user: null }),
+}));
+
 vi.mock("@/components/providers/finance-provider", () => ({
   useFinance: () => ({ profile: { displayName: "ทดสอบ" } }),
 }));

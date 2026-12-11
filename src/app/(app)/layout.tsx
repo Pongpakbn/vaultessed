@@ -27,13 +27,15 @@ export default async function AppGroupLayout({
   children: React.ReactNode;
 }) {
   const config = isSupabaseConfigured ? getAuthConfig() : null;
-  if (isSupabaseConfigured && proxyPolicy(config, process.env.NODE_ENV) !== "open") {
+  // Production never resolves to "open" (fail closed); only local dev without WDS_AUTH_* runs on demo data.
+  const authConfigured = isSupabaseConfigured && proxyPolicy(config, process.env.NODE_ENV) !== "open";
+  if (authConfigured) {
     const session = config ? await getServerSession(config) : null;
     if (!session) redirect("/auth/login");
   }
 
   return (
-    <AuthProvider>
+    <AuthProvider authConfigured={authConfigured}>
       <AuthReadyGate><AppShell>{children}</AppShell></AuthReadyGate>
     </AuthProvider>
   );

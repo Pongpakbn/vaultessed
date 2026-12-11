@@ -20,7 +20,7 @@ where n.nspname = 'public'
   and not t.tgisinternal
 order by c.relname;
 
--- Expected: the definition includes 'import_scb'.
+-- Expected: the definition includes 'import_scb' (after migration 048, the pattern import_[a-z]{2,12} that covers it).
 select pg_catalog.pg_get_constraintdef(con.oid) as source_constraint
 from pg_catalog.pg_constraint con
 where con.conrelid = 'public.expenses'::regclass

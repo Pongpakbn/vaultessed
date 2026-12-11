@@ -131,7 +131,7 @@ export function DailyExpenseTrendChart({
           </>
         ) : (
           <EmptyState
-            icon={<SignalIcon className="size-8 text-text-secondary/60" />}
+            icon={<SignalIcon className="size-6 text-text-secondary" aria-hidden="true" />}
             title="ยังไม่มีข้อมูลรายจ่ายรายวัน"
             description="กราฟจะแสดงเมื่อมีรายจ่ายที่ยืนยันแล้ว"
           />

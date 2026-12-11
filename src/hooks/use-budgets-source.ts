@@ -17,7 +17,8 @@ import {
   getBudgetsWithSummaries,
   isBudgetsError,
 } from "@/lib/data/budgets";
-import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
+import { describeError } from "@/lib/supabase/client";
 import { monthKeyOf } from "@/lib/finance-calc";
 import type { Budget, BudgetSummary } from "@/types/finance";
 
@@ -66,7 +67,8 @@ export const mockBudgetSummaries = demoBudgetSummaries;
  */
 export function useBudgetsSource() {
   const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
-  const initialMode: BudgetsMode = isSupabaseConfigured ? "real" : "mock";
+  const { authConfigured } = useAuth();
+  const initialMode: BudgetsMode = authConfigured ? "real" : "mock";
   const [mode, setMode] = useState<BudgetsMode>(initialMode);
   const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
   const [loaded, setLoaded] = useState<{ month: string; revision: number } | null>(null);

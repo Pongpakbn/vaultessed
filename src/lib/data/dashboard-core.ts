@@ -15,7 +15,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadInstallmentState } from "./installments-core";
 import { unpaidInstallments, type UnpaidInstallment } from "../installments";
 import { readAllRows } from "./read-all";
-import { attachTransactionAnalysis } from "./transaction-analysis";
+import { attachTransactionAnalysis, mapAccountRow, mapTransferRow, type AccountRow, type TransferRow } from "./transaction-analysis";
+import { accountsTotal, type AccountsTotal } from "../account-activity";
 import { isInternalTransfer, isRefund } from "../transaction-analysis";
 
 import { mapRow as mapExpenseRow, type ExpenseRow } from "./expenses-core";
@@ -31,7 +32,9 @@ import {
 } from "../finance-calc";
 import { calculateSafeToSpend } from "../finance/safe-to-spend";
 import type {
+  AccountTransfer,
   Expense,
+  FinancialAccount,
   FinancialSettings,
   Income,
   RecurringBill,
@@ -52,6 +55,9 @@ type RecurringBillRow = {
   category: string;
   is_active: boolean;
   last_paid_due_date?: string | null;
+  /** Missing before migration 047. */
+  account_id?: string | null;
+  card_account_id?: string | null;
   created_at: string;
   updated_at: string;
 };
@@ -69,6 +75,8 @@ type FinancialSettingsRow = {
   income_day?: number | null;
   next_income_date: string | null;
   next_income_amount: number | string | null;
+  /** Missing on rows read before migration 045: manual. */
+  balance_source?: "manual" | "accounts" | null;
   created_at: string;
   updated_at: string;
 };
@@ -120,6 +128,11 @@ export type FinanceSnapshot = MonthSummary & {
   financialSettings: FinancialSettings | null;
   /** Safe-to-spend breakdown, or null while not set up. */
   safeToSpend: SafeToSpendResult | null;
+  /** Own accounts and transfers (empty when they could not be read and the balance does not depend on them). */
+  accounts: FinancialAccount[];
+  transfers: AccountTransfer[];
+  /** The account total behind Safe-to-Spend when the balance source is accounts; null otherwise. */
+  accountsTotal: AccountsTotal | null;
   /** Raw own lists (charts, reminders, derivations). */
   expenses: Expense[];
   incomes: Income[];
@@ -212,7 +225,9 @@ export const SNAPSHOT_HISTORY_MONTHS = 12;
 function historyStart(
   month: string,
   now: Date,
-  settings: FinancialSettingsRow | null
+  settings: FinancialSettingsRow | null,
+  /** Oldest account opening balance date, when the balance comes from accounts. */
+  oldestOpening: string | null = null
 ): string {
   const windowStart = recentMonthOptions(now, {
     back: SNAPSHOT_HISTORY_MONTHS - 1,
@@ -224,7 +239,7 @@ function historyStart(
   const statedDay = balanceAsOf
     ? toBangkokISODate(new Date(Date.parse(balanceAsOf)))
     : windowStart;
-  return [windowStart, previousMonthStart(month), statedDay].sort()[0];
+  return [windowStart, previousMonthStart(month), statedDay, ...(oldestOpening ? [oldestOpening] : [])].sort()[0];
 }
 
 type TableQuery = ReturnType<ReturnType<SupabaseClient["from"]>["select"]>;
@@ -249,6 +264,14 @@ async function selectAll<T>(
  * Loads the finance snapshot for one month. `now` is injected so the
  * dashboard and tests share one clock.
  */
+async function loadAccountsAndTransfers(supabase: SupabaseClient, userId: string | null): Promise<{ accounts: FinancialAccount[]; transfers: AccountTransfer[] }> {
+  const [accountRows, transferRows] = await Promise.all([
+    selectAll<AccountRow>(supabase, "financial_accounts", userId),
+    selectAll<TransferRow>(supabase, "account_transfers", userId),
+  ]);
+  return { accounts: accountRows.map(mapAccountRow), transfers: transferRows.map(mapTransferRow) };
+}
+
 export async function loadFinanceSnapshot(
   supabase: SupabaseClient,
   userId: string | null,
@@ -266,7 +289,16 @@ export async function loadFinanceSnapshot(
     throw new Error(`financial_settings lookup failed: ${settingsError.message}`);
   }
   const settingsResult = settingsData as FinancialSettingsRow | null;
-  const from = historyStart(month, now, settingsResult);
+  // The account total needs every entry since the oldest opening balance, however long ago it was set.
+  const usesAccounts = settingsResult?.balance_source === "accounts";
+  // The home page tabs and the transfer count need the accounts whatever the balance source is, but a failed
+  // read only matters when the balance depends on it.
+  const { accounts, transfers } = await loadAccountsAndTransfers(supabase, userId).catch(error => {
+    if (usesAccounts) throw error;
+    return { accounts: [] as FinancialAccount[], transfers: [] as AccountTransfer[] };
+  });
+  const openings = accounts.filter(a => !a.archivedAt && a.openingBalanceDate).map(a => a.openingBalanceDate!).sort();
+  const from = historyStart(month, now, settingsResult, openings[0] ?? null);
 
   const [expenseRows, incomeRows, billRows, installmentState] = await Promise.all([
     // Pending rows stay visible whatever their date until reviewed.
@@ -292,6 +324,8 @@ export async function loadFinanceSnapshot(
     category: row.category,
     isActive: row.is_active,
     lastPaidDueDate: row.last_paid_due_date ?? null,
+    accountId: row.account_id ?? null,
+    cardAccountId: row.card_account_id ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }));
@@ -311,11 +345,13 @@ export async function loadFinanceSnapshot(
           settingsResult.next_income_amount == null
             ? null
             : Number(settingsResult.next_income_amount),
+        balanceSource: settingsResult.balance_source === "accounts" ? "accounts" : "manual",
         createdAt: settingsResult.created_at,
         updatedAt: settingsResult.updated_at,
       }
     : null;
 
+  const total: AccountsTotal | null = usesAccounts ? accountsTotal(accounts, expenses, incomes, transfers, toBangkokISODate(now)) : null;
   const pendingExpenses = [...expenses]
     .filter((e) => e.status === "pending")
     .sort(
@@ -331,8 +367,14 @@ export async function loadFinanceSnapshot(
     pendingExpenses,
     upcomingBills: upcomingBills(bills, now, 4),
     financialSettings,
-    safeToSpend: financialSettings
+    accounts,
+    transfers,
+    accountsTotal: total,
+    // With the accounts source a total that cannot be worked out gives no number at all: falling back to the
+    // typed balance would quietly show a different amount than the user chose.
+    safeToSpend: financialSettings && (!usesAccounts || total?.status === "ready")
       ? calculateSafeToSpend({
+          ...(total?.status === "ready" ? { accountsBalance: { liveBalance: total.total, unplaced: total.ambiguous } } : {}),
           currentBalance: financialSettings.currentBalance,
           balanceAsOf: financialSettings.balanceAsOf,
           safetyBuffer: financialSettings.safetyBuffer,

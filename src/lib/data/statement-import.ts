@@ -2,13 +2,15 @@ import { resolveAuthContext } from "./auth-context";
 import { assertValidExpenseInput } from "./expenses-core";
 import { assertValidIncomeInput } from "./incomes-core";
 import { CATEGORIES, INCOME_TYPES, MAX_MERCHANT_LENGTH, MAX_NOTE_LENGTH } from "@/lib/constants";
-import type { StatementRow } from "@/lib/statements/scb";
+import { BANKS, type StatementRow } from "@/lib/statements/types";
+import type { BankCode } from "@/types/finance";
 
 export type ImportableStatementRow = StatementRow & { category: string };
 
 /** Identity is independent of edited categories/direction and isolated per account. */
-export async function statementRowId(userId: string, fingerprint: string, key: string): Promise<string> {
-  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`scb-statement:${userId}:${fingerprint}:${key}`)));
+export async function statementRowId(userId: string, fingerprint: string, key: string, bank: BankCode = "SCB"): Promise<string> {
+  // SCB keeps its original prefix so files imported before other banks existed are still recognised.
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${BANKS[bank].idPrefix}:${userId}:${fingerprint}:${key}`)));
   bytes[6] = (bytes[6] & 15) | 80;
   bytes[8] = (bytes[8] & 63) | 128;
   const hex = [...bytes.slice(0, 16)].map(b => b.toString(16).padStart(2, "0")).join("");
@@ -23,6 +25,8 @@ export async function importStatementRows(
   onSaved: (key: string, outcome: "saved" | "duplicate") => void,
   /** Tag each newly saved row with this account (rows skipped as already imported keep their tag). */
   accountId: string | null = null,
+  /** The bank whose parser read the file. */
+  bank: BankCode = "SCB",
 ): Promise<void> {
   if (!/^[a-f0-9]{64}$/.test(fingerprint) || rows.length === 0 || rows.length > 2000) throw new Error("ข้อมูลนำเข้าไม่ถูกต้อง");
   if (new Set(rows.map(r => r.key)).size !== rows.length) throw new Error("มีรายการซ้ำในชุดนำเข้า");
@@ -41,15 +45,20 @@ export async function importStatementRows(
   const ctx = await resolveAuthContext();
   if (!ctx.ok) throw new Error("กรุณาเข้าสู่ระบบก่อนบันทึก Statement");
   for (const row of rows) {
-    const id = await statementRowId(ctx.user.id, fingerprint, row.key);
+    const id = await statementRowId(ctx.user.id, fingerprint, row.key, bank);
     // Check both tables so changing a classification cannot reimport an existing row.
     const existing = await Promise.all(["expenses", "incomes"].map(table => ctx.supabase.from(table).select("id").eq("id", id).eq("user_id", ctx.user.id).maybeSingle()));
     if (existing.some(r => r.error)) throw new Error("ตรวจสอบรายการซ้ำไม่สำเร็จ กรุณาลองใหม่ รายการที่บันทึกแล้วจะไม่ถูกเพิ่มซ้ำ");
-    if (existing.some(r => r.data)) { onSaved(row.key, "duplicate"); continue; }
-    const note = `SCB Statement · ${row.description}`.slice(0, MAX_NOTE_LENGTH);
-    const common = { id, user_id: ctx.user.id, amount: row.amount, source: "import_scb", note,
+    if (existing.some(r => r.data)) {
+      onSaved(row.key, "duplicate");
+      // An earlier import may have saved this row but failed to tag it. Fill the account in, never override one.
+      if (accountId) await ctx.supabase.rpc("assign_account_if_missing", { p_direction: row.direction, p_id: id, p_account_id: accountId });
+      continue;
+    }
+    const note = `${BANKS[bank].label} Statement · ${row.description}`.slice(0, MAX_NOTE_LENGTH);
+    const common = { id, user_id: ctx.user.id, amount: row.amount, source: BANKS[bank].source, note,
       statement_origin: {
-        version: 1, bank: "SCB", fingerprint, row_key: row.key, page: row.page,
+        version: 1, bank, fingerprint, row_key: row.key, page: row.page,
         date: row.date, description: row.description, amount: row.amount,
         direction: row.direction, balance: row.balance, raw_text: row.rawText,
         ...(row.occurredAt ? { occurred_at: row.occurredAt } : {}),
@@ -64,7 +73,11 @@ export async function importStatementRows(
     }
     onSaved(row.key, result.error ? "duplicate" : "saved");
     if (accountId && !result.error) {
-      const tagged = await ctx.supabase.rpc("save_transaction_analysis", { p_direction: row.direction, p_id: id, p_category: null, p_account_id: accountId, p_balance_treatment: null });
+      // assign_account_if_missing (044) keeps a category a saved rule already applied; before it, tag the old way.
+      let tagged = await ctx.supabase.rpc("assign_account_if_missing", { p_direction: row.direction, p_id: id, p_account_id: accountId });
+      if (tagged.error && (tagged.error.code === "PGRST202" || tagged.error.code === "42883")) {
+        tagged = await ctx.supabase.rpc("save_transaction_analysis", { p_direction: row.direction, p_id: id, p_category: null, p_account_id: accountId, p_balance_treatment: null });
+      }
       if (tagged.error) throw new Error("บันทึกรายการแล้ว แต่ระบุบัญชีไม่สำเร็จ รายการที่เหลือยังไม่ถูกบันทึก ระบุบัญชีเองได้ที่ปุ่มจัดหมวด/เชื่อมของรายการ แล้วลองบันทึกต่อ");
     }
   }
