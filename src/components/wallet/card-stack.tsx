@@ -1,44 +1,48 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { KeyboardEvent, ReactNode } from "react";
+import type { KeyboardEvent, PointerEvent, ReactNode } from "react";
 
 import { ChevronLeftIcon, ChevronRightIcon } from "@pongpakbn/icons";
 
 import { Button } from "@/components/ui/button";
-import { SegmentedControl } from "@/components/shared/segmented-control";
 import { cn } from "@/lib/utils";
 import type { CardAccentSlot } from "@/lib/wallet";
-import { CARD_STYLES, type CardStyle } from "@/lib/wallet-card-style";
+import type { CardStyle } from "@/lib/wallet-card-style";
+import { designAccentSlot, type WalletCardDesign } from "@/lib/wallet-card-design";
+import styles from "./card-stack.module.css";
 
 export type StackItem = { id: string; label: string; accentSlot?: CardAccentSlot; subtitle?: string; face: (style: { className: string; style: React.CSSProperties }) => ReactNode };
 
 const SLOT_CLASS: Record<CardAccentSlot, string> = { 1: "wallet-card-slot-1", 2: "wallet-card-slot-2", 3: "wallet-card-slot-3", 4: "wallet-card-slot-4", 5: "wallet-card-slot-5", 6: "wallet-card-slot-6" };
-const PEEK = 16; // px each card behind shows below the one in front
-const VISIBLE_BEHIND = 3;
 
-/**
- * Where one card sits, by its distance `depth` from the chosen one. The chosen card is in front at full size,
- * the next ones sit behind it, a little lower and smaller, so their edges peek out below. A card already
- * passed lifts up and fades away; going back brings it down again.
- */
+/** The selected card stays centred; neighbours sit on either side on the same horizontal rail. */
 export function stackPosition(depth: number): { transform: string; opacity: number; zIndex: number } {
-  if (depth < 0) return { transform: "translateY(-48px) scale(1.04)", opacity: 0, zIndex: 40 };
-  const level = Math.min(depth, VISIBLE_BEHIND);
-  return { transform: `translateY(${level * PEEK}px) scale(${1 - level * 0.06})`, opacity: depth > VISIBLE_BEHIND ? 0 : 1, zIndex: 30 - depth };
+  const distance = Math.abs(depth);
+  return {
+    transform: `translateX(${depth * 94}%) scale(${depth === 0 ? 1 : 0.9}) rotate(${Math.sign(depth) * 4}deg)`,
+    opacity: distance > 1 ? 0 : depth === 0 ? 1 : 0.72,
+    zIndex: Math.max(0, 20 - distance),
+  };
 }
 
-const WHEEL_STEP = 40; // wheel travel that counts as one step
-const WHEEL_PAUSE = 320; // ms between steps so one flick moves one card
+/** Trackpads can scroll horizontally; a mouse's vertical wheel moves along the same rail. */
+export function cardWheelDelta(deltaX: number, deltaY: number): number {
+  return Math.abs(deltaX) > Math.abs(deltaY) ? deltaX : deltaY;
+}
+
+const WHEEL_STEP = 40;
+const WHEEL_PAUSE = 360;
 
 /**
- * Cards stacked like a deck: one card in front, the rest behind it. Scroll over the stack (wheel, arrow keys)
- * and the front card lifts away while the next one moves forward, one card per step.
+ * One horizontal rail controlled by the wheel, keyboard, swipe, arrows or account picker.
  */
-export function CardStack({ items, selectedId, onSelect, cardStyle, onCardStyle }: { items: StackItem[]; selectedId: string; onSelect: (id: string) => void; cardStyle: CardStyle; onCardStyle: (style: CardStyle) => void }) {
+export function CardStack({ items, selectedId, onSelect, cardStyle, design }: { items: StackItem[]; selectedId: string; onSelect: (id: string) => void; cardStyle: CardStyle; design: WalletCardDesign }) {
   const index = Math.max(0, items.findIndex(item => item.id === selectedId));
   const go = (to: number) => { const next = items[Math.min(items.length - 1, Math.max(0, to))]; if (next && next.id !== selectedId) onSelect(next.id); };
   const area = useRef<HTMLDivElement>(null);
+  const gesture = useRef<{ x: number; y: number; id: number } | null>(null);
+  const swiped = useRef(false);
   const latest = useRef({ index, go });
   useEffect(() => { latest.current = { index, go }; });
 
@@ -49,11 +53,16 @@ export function CardStack({ items, selectedId, onSelect, cardStyle, onCardStyle 
     let travel = 0, last = 0;
     const onWheel = (event: WheelEvent) => {
       const { index: current, go: step } = latest.current;
-      const dir = Math.sign(event.deltaY);
+      if (event.ctrlKey) return;
+      const delta = cardWheelDelta(event.deltaX, event.deltaY) * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? el.clientWidth : 1);
+      const dir = Math.sign(delta);
       if (!dir || (dir < 0 && current === 0) || (dir > 0 && current === items.length - 1)) { travel = 0; return; }
       event.preventDefault();
-      travel += event.deltaY;
       const now = Date.now();
+      // Consume the tail of a flick without letting its momentum skip several cards.
+      if (now - last <= WHEEL_PAUSE) { last = now; travel = 0; return; }
+      if (Math.sign(travel) !== dir) travel = 0;
+      travel += delta;
       if (Math.abs(travel) >= WHEEL_STEP && now - last > WHEEL_PAUSE) { step(current + Math.sign(travel)); travel = 0; last = now; }
     };
     el.addEventListener("wheel", onWheel, { passive: false });
@@ -65,12 +74,31 @@ export function CardStack({ items, selectedId, onSelect, cardStyle, onCardStyle 
     if (event.key === "ArrowUp" || event.key === "ArrowLeft") { event.preventDefault(); go(index - 1); }
   };
 
-  // Constant so the deck box and the pills below never move when the selection changes.
-  const deckPad = Math.min(Math.max(items.length - 1, 0), VISIBLE_BEHIND) * PEEK;
+  const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    gesture.current = { x: event.clientX, y: event.clientY, id: event.pointerId };
+    swiped.current = false;
+  };
+  const onPointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const start = gesture.current;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x, dy = event.clientY - start.y;
+    if (Math.abs(dx) > 12 && Math.abs(dx) > Math.abs(dy)) {
+      swiped.current = true;
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
+  };
+  const onPointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const start = gesture.current;
+    gesture.current = null;
+    if (!start || start.id !== event.pointerId) return;
+    const dx = event.clientX - start.x, dy = event.clientY - start.y;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy)) go(index - Math.sign(dx));
+  };
 
   return <div className="space-y-4">
     <div className="flex items-center justify-between gap-3">
-      <p className="text-sm text-text-secondary">เลื่อนเมาส์หรือคลิกชื่อบัตรด้านล่าง</p>
+      <p className="text-body-sm text-text-secondary">สกอลหรือปัด เพื่อเลื่อนดูบัตร</p>
       <div className="flex items-center gap-1">
         <Button type="button" size="icon-sm" variant="outline" aria-label="บัตรก่อนหน้า" disabled={index <= 0} onClick={() => go(index - 1)}><ChevronLeftIcon className="size-4" aria-hidden="true" /></Button>
         <p className="min-w-12 text-center text-sm tabular-nums text-text-secondary" aria-live="polite">{index + 1} / {items.length}</p>
@@ -78,14 +106,17 @@ export function CardStack({ items, selectedId, onSelect, cardStyle, onCardStyle 
       </div>
     </div>
 
-    <div ref={area} role="group" aria-label="บัตรของคุณ" onKeyDown={onKeyDown} className="relative mx-auto w-full max-w-md" style={{ paddingBottom: deckPad }}>
-      <div className="relative aspect-[1.586/1]">
+    <div ref={area} role="region" aria-roledescription="carousel" aria-label="บัตรของคุณ" tabIndex={0} onKeyDown={onKeyDown}
+      onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { gesture.current = null; }}
+      onClickCapture={event => { if (swiped.current) { event.preventDefault(); event.stopPropagation(); swiped.current = false; } }}
+      className={cn(styles.stage, "wds-focus-ring")}>
+      <div className={styles.frame}>
         {items.map((item, i) => {
-          const depth = i - index, front = depth === 0, hidden = depth < 0 || depth > VISIBLE_BEHIND;
+          const depth = i - index, front = depth === 0, hidden = Math.abs(depth) > 1;
           const { transform, opacity, zIndex } = stackPosition(depth);
           const face = item.face({ className: "aspect-auto h-full", style: {} });
-          return <div key={item.id} aria-hidden={hidden || undefined} style={{ transform, opacity, zIndex, pointerEvents: hidden ? "none" : undefined }}
-            className="absolute inset-0 origin-bottom transition-all duration-moderate ease-out motion-reduce:transition-none">
+          return <div key={item.id} aria-hidden={hidden || undefined} data-card-position={front ? "center" : depth < 0 ? "left" : "right"} style={{ transform, opacity, zIndex, pointerEvents: hidden ? "none" : undefined }}
+            className={cn("absolute inset-0", styles.slide)}>
             {front ? <div aria-current="true" className="h-full">{face}</div>
               : <button type="button" tabIndex={hidden ? -1 : 0} aria-label={`เลือก ${item.label}`} onClick={() => onSelect(item.id)} className="block h-full w-full rounded-container-md text-left wds-focus-ring">{face}</button>}
           </div>;
@@ -99,15 +130,11 @@ export function CardStack({ items, selectedId, onSelect, cardStyle, onCardStyle 
         return <button key={item.id} type="button" aria-pressed={active} onClick={() => onSelect(item.id)}
           className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium wds-focus-ring",
             active ? "border-border-strong bg-surface-inverse text-text-inverse" : "border-border-subtle bg-surface-card text-text-secondary hover:bg-background-subtle hover:text-text-primary")}>
-          <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", item.accentSlot ? `${SLOT_CLASS[item.accentSlot]} wallet-accent-dot` : "bg-text-secondary")} />
+          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", cardStyle === "color" ? `${SLOT_CLASS[designAccentSlot(design.tone, item.accentSlot ?? 6)]} wallet-accent-dot` : "bg-current")} />
           {item.label}
         </button>;
       })}
     </div>
 
-    <div className="flex flex-wrap items-center justify-center gap-2 border-t pt-3">
-      <span className="text-xs text-text-secondary">รูปแบบบัตร</span>
-      <SegmentedControl<CardStyle> label="รูปแบบบัตร" value={cardStyle} onChange={onCardStyle} scrollable options={CARD_STYLES.map(style => [style.id, style.label] as const)} />
-    </div>
   </div>;
 }

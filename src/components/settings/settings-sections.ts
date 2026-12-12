@@ -1,4 +1,4 @@
-import { DatabaseIcon, InfoIcon, LockIcon, UserIcon, type IconProps } from "@pongpakbn/icons";
+import { CardsIcon, DatabaseIcon, InfoIcon, LockIcon, UserIcon, type IconProps } from "@pongpakbn/icons";
 import type { ComponentType } from "react";
 
 export type SettingsSection = {
@@ -28,6 +28,12 @@ export const SETTINGS = {
     description:
       "ข้อมูลสำหรับคำนวณยอดที่ใช้ได้อย่างปลอดภัย (Safe to Spend) — กรอกเอง ไม่มีการเชื่อมต่อบัญชีธนาคาร",
     icon: DatabaseIcon,
+  },
+  appearance: {
+    href: "/settings/appearance",
+    label: "รูปแบบบัตร",
+    description: "เลือกสี ลวดลาย และรูปประกอบที่ใช้กับบัตรทุกใบ",
+    icon: CardsIcon,
   },
   about: {
     href: "/settings/about",

@@ -29,6 +29,7 @@ import { useSelectedAccount } from "@/lib/selected-account";
 import { useAuth } from "@/components/providers/auth-provider";
 import { accountDetail, billsForAccount, cardAccentSlot, walletCardSummary } from "@/lib/wallet";
 import { useCardStyle } from "@/lib/wallet-card-style";
+import { useWalletCardDesign } from "@/lib/wallet-card-design";
 
 export function WalletContent() {
   const source = useDashboardSource();
@@ -38,7 +39,8 @@ export function WalletContent() {
   const today = useMemo(() => toBangkokISODate(new Date()), []);
   const accounts = useMemo(() => sortAccounts((data?.accounts ?? []).filter(a => !a.archivedAt)), [data?.accounts]);
   const { selected, account, select } = useSelectedAccount(accounts);
-  const [cardStyle, setCardStyle] = useCardStyle();
+  const [cardStyle] = useCardStyle();
+  const [cardDesign] = useWalletCardDesign();
 
   if (status === "loading" && !data) return <PageSkeleton layout="dashboard" title="กระเป๋าบัตร" description="บัญชีและบัตรทั้งหมดของคุณ เลือกใบไหน หน้าอื่นก็ดูตามใบนั้น" />;
   if (status === "error") return <><PageHeader title="กระเป๋าบัตร" tabs={<SectionNavigation links={WALLET_LINKS} label="ส่วนกระเป๋าบัตรและบัญชี" />} /><DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /></>;
@@ -56,8 +58,8 @@ export function WalletContent() {
   const manage = <Link href="/accounts" className={buttonVariants({ variant: "outline" })}>จัดการบัญชี</Link>;
 
   const items: StackItem[] = [
-    { id: ALL_ACCOUNTS, label: "ทุกบัญชี", face: f => <AllAccountsCard total={allTotal} count={accounts.length} cardStyle={cardStyle} {...f} /> },
-    ...accounts.map((a, i) => { const slot = cardAccentSlot(a.id, i); return { id: a.id, label: a.name, accentSlot: slot, face: (f: { className: string; style: React.CSSProperties }) => <WalletCard account={a} summary={walletCardSummary(a, expenses, incomes, transfers, today)} cardStyle={cardStyle} accentSlot={slot} {...f} /> }; }),
+    { id: ALL_ACCOUNTS, label: "ทุกบัญชี", face: f => <AllAccountsCard total={allTotal} count={accounts.length} cardStyle={cardStyle} design={cardDesign} {...f} /> },
+    ...accounts.map((a, i) => { const slot = cardAccentSlot(a.id, i); return { id: a.id, label: a.name, accentSlot: slot, face: (f: { className: string; style: React.CSSProperties }) => <WalletCard account={a} summary={walletCardSummary(a, expenses, incomes, transfers, today)} cardStyle={cardStyle} design={cardDesign} accentSlot={slot} {...f} /> }; }),
   ];
 
   return <>
@@ -81,7 +83,7 @@ export function WalletContent() {
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
         <div className="rounded-container-md border bg-surface-card p-4 sm:p-5 lg:col-span-8">
-          <CardStack items={items} selectedId={selected} onSelect={select} cardStyle={cardStyle} onCardStyle={setCardStyle} />
+          <CardStack items={items} selectedId={selected} onSelect={select} cardStyle={cardStyle} design={cardDesign} />
         </div>
         <div className="lg:col-span-4">
           {account && summary

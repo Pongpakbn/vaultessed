@@ -6,9 +6,9 @@ import { useCallback, useSyncExternalStore } from "react";
 export type CardStyle = "color" | "light" | "dark";
 
 export const CARD_STYLES: { id: CardStyle; label: string }[] = [
-  { id: "color", label: "สีตามประเภท" },
-  { id: "light", label: "ขาวเรียบ" },
-  { id: "dark", label: "เข้มทั้งหมด" },
+  { id: "color", label: "พื้นสี" },
+  { id: "light", label: "พื้นขาว" },
+  { id: "dark", label: "พื้นเข้ม" },
 ];
 
 export const CARD_STYLE_STORAGE_KEY = "vaultessed:wallet-card-style";
