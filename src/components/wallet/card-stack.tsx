@@ -8,11 +8,10 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@pongpakbn/icons";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { CardAccentSlot } from "@/lib/wallet";
-import type { CardStyle } from "@/lib/wallet-card-style";
-import { designAccentSlot, type WalletCardDesign } from "@/lib/wallet-card-design";
 import styles from "./card-stack.module.css";
+import { TiltCard } from "./tilt-card";
 
-export type StackItem = { id: string; label: string; accentSlot?: CardAccentSlot; subtitle?: string; face: (style: { className: string; style: React.CSSProperties }) => ReactNode };
+export type StackItem = { id: string; label: string; accentSlot?: CardAccentSlot; subtitle?: string; face: (style: { className: string; style: React.CSSProperties }) => ReactNode; back?: (style: { className: string }) => ReactNode };
 
 const SLOT_CLASS: Record<CardAccentSlot, string> = { 1: "wallet-card-slot-1", 2: "wallet-card-slot-2", 3: "wallet-card-slot-3", 4: "wallet-card-slot-4", 5: "wallet-card-slot-5", 6: "wallet-card-slot-6" };
 
@@ -37,7 +36,7 @@ const WHEEL_PAUSE = 360;
 /**
  * One horizontal rail controlled by the wheel, keyboard, swipe, arrows or account picker.
  */
-export function CardStack({ items, selectedId, onSelect, cardStyle, design }: { items: StackItem[]; selectedId: string; onSelect: (id: string) => void; cardStyle: CardStyle; design: WalletCardDesign }) {
+export function CardStack({ items, selectedId, onSelect }: { items: StackItem[]; selectedId: string; onSelect: (id: string) => void }) {
   const index = Math.max(0, items.findIndex(item => item.id === selectedId));
   const go = (to: number) => { const next = items[Math.min(items.length - 1, Math.max(0, to))]; if (next && next.id !== selectedId) onSelect(next.id); };
   const area = useRef<HTMLDivElement>(null);
@@ -117,7 +116,7 @@ export function CardStack({ items, selectedId, onSelect, cardStyle, design }: { 
           const face = item.face({ className: "aspect-auto h-full", style: {} });
           return <div key={item.id} aria-hidden={hidden || undefined} data-card-position={front ? "center" : depth < 0 ? "left" : "right"} style={{ transform, opacity, zIndex, pointerEvents: hidden ? "none" : undefined }}
             className={cn("absolute inset-0", styles.slide)}>
-            {front ? <div aria-current="true" className="h-full">{face}</div>
+            {front ? <div aria-current="true" className="h-full"><TiltCard front={face} back={item.back?.({ className: "aspect-auto h-full" })} /></div>
               : <button type="button" tabIndex={hidden ? -1 : 0} aria-label={`เลือก ${item.label}`} onClick={() => onSelect(item.id)} className="block h-full w-full rounded-container-md text-left wds-focus-ring">{face}</button>}
           </div>;
         })}
@@ -130,7 +129,7 @@ export function CardStack({ items, selectedId, onSelect, cardStyle, design }: { 
         return <button key={item.id} type="button" aria-pressed={active} onClick={() => onSelect(item.id)}
           className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium wds-focus-ring",
             active ? "border-border-strong bg-surface-inverse text-text-inverse" : "border-border-subtle bg-surface-card text-text-secondary hover:bg-background-subtle hover:text-text-primary")}>
-          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", cardStyle === "color" ? `${SLOT_CLASS[designAccentSlot(design.tone, item.accentSlot ?? 6)]} wallet-accent-dot` : "bg-current")} />
+          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", SLOT_CLASS[item.accentSlot ?? 6], "wallet-accent-dot")} />
           {item.label}
         </button>;
       })}

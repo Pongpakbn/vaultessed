@@ -14,7 +14,7 @@ import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-ico
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
 import { AllAccountsInfoPanel, AllAccountsSections, CardInfoPanel, CardSections } from "@/components/wallet/card-details";
 import { CardStack, type StackItem } from "@/components/wallet/card-stack";
-import { AllAccountsCard, WalletCard } from "@/components/wallet/wallet-card";
+import { AllAccountsCard, WalletCard, WalletCardBack } from "@/components/wallet/wallet-card";
 import { buttonVariants } from "@/components/ui/button";
 import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error";
 import { useDashboardSource } from "@/hooks/use-dashboard-source";
@@ -27,9 +27,8 @@ import { accountMonthView, unassignedThisMonth } from "@/lib/home-account-view";
 import { ALL_ACCOUNTS } from "@/lib/home-account-view";
 import { useSelectedAccount } from "@/lib/selected-account";
 import { useAuth } from "@/components/providers/auth-provider";
-import { accountDetail, billsForAccount, cardAccentSlot, walletCardSummary } from "@/lib/wallet";
-import { useCardStyle } from "@/lib/wallet-card-style";
-import { useWalletCardDesign } from "@/lib/wallet-card-design";
+import { accountDetail, billsForAccount, cardVariant, walletCardSummary } from "@/lib/wallet";
+import { ALL_ACCOUNTS_DESIGN, cardDesign, presetDesign, toneSlot, useWalletCardDesigns } from "@/lib/wallet-card-design";
 
 export function WalletContent() {
   const source = useDashboardSource();
@@ -39,8 +38,7 @@ export function WalletContent() {
   const today = useMemo(() => toBangkokISODate(new Date()), []);
   const accounts = useMemo(() => sortAccounts((data?.accounts ?? []).filter(a => !a.archivedAt)), [data?.accounts]);
   const { selected, account, select } = useSelectedAccount(accounts);
-  const [cardStyle] = useCardStyle();
-  const [cardDesign] = useWalletCardDesign();
+  const [designs] = useWalletCardDesigns();
 
   if (status === "loading" && !data) return <PageSkeleton layout="dashboard" title="กระเป๋าบัตร" description="บัญชีและบัตรทั้งหมดของคุณ เลือกใบไหน หน้าอื่นก็ดูตามใบนั้น" />;
   if (status === "error") return <><PageHeader title="กระเป๋าบัตร" tabs={<SectionNavigation links={WALLET_LINKS} label="ส่วนกระเป๋าบัตรและบัญชี" />} /><DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /></>;
@@ -57,9 +55,16 @@ export function WalletContent() {
   const statement = summary?.statement?.status === "ready" ? summary.statement : null;
   const manage = <Link href="/accounts" className={buttonVariants({ variant: "outline" })}>จัดการบัญชี</Link>;
 
+  const allDesign = cardDesign(designs, ALL_ACCOUNTS, ALL_ACCOUNTS_DESIGN);
   const items: StackItem[] = [
-    { id: ALL_ACCOUNTS, label: "ทุกบัญชี", face: f => <AllAccountsCard total={allTotal} count={accounts.length} cardStyle={cardStyle} design={cardDesign} {...f} /> },
-    ...accounts.map((a, i) => { const slot = cardAccentSlot(a.id, i); return { id: a.id, label: a.name, accentSlot: slot, face: (f: { className: string; style: React.CSSProperties }) => <WalletCard account={a} summary={walletCardSummary(a, expenses, incomes, transfers, today)} cardStyle={cardStyle} design={cardDesign} accentSlot={slot} {...f} /> }; }),
+    { id: ALL_ACCOUNTS, label: "ทุกบัญชี", accentSlot: toneSlot(allDesign.tone), face: f => <AllAccountsCard total={allTotal} count={accounts.length} design={allDesign} {...f} /> },
+    ...accounts.map(a => {
+      // Keyed on the stored order, not the sorted one, so making a card the default does not repaint it.
+      const design = cardDesign(designs, a.id, presetDesign((data.accounts ?? []).findIndex(other => other.id === a.id)));
+      const variant = cardVariant(a.kind);
+      const back = variant === "credit" || variant === "debit" ? (f: { className: string }) => <WalletCardBack account={a} summary={walletCardSummary(a, expenses, incomes, transfers, today)} month={accountMonthView(expenses, incomes, transfers, a.id, data.monthStart)} design={design} {...f} /> : undefined;
+      return { id: a.id, label: a.name, accentSlot: toneSlot(design.tone), back, face: (f: { className: string; style: React.CSSProperties }) => <WalletCard account={a} summary={walletCardSummary(a, expenses, incomes, transfers, today)} design={design} {...f} /> };
+    }),
   ];
 
   return <>
@@ -83,7 +88,8 @@ export function WalletContent() {
 
       <div className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
         <div className="rounded-container-md border bg-surface-card p-4 sm:p-5 lg:col-span-8">
-          <CardStack items={items} selectedId={selected} onSelect={select} cardStyle={cardStyle} design={cardDesign} />
+          <CardStack items={items} selectedId={selected} onSelect={select} />
+          <p className="mt-3 text-center"><Link href="/settings/appearance" className={buttonVariants({ variant: "outline", size: "sm" })}>ปรับแต่งบัตรใบนี้</Link></p>
         </div>
         <div className="lg:col-span-4">
           {account && summary

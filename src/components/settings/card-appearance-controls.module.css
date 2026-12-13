@@ -32,6 +32,17 @@
   background-color: var(--wallet-accent);
 }
 
+.characterPreview {
+  display: block;
+  width: 100%;
+  height: 3rem;
+  border-radius: var(--wds-radius-container-sm);
+  background-color: var(--wallet-accent);
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: cover;
+}
+
 .patternPreview {
   display: block;
   width: 100%;
@@ -45,16 +56,4 @@
 .patternPreview > svg {
   width: 100%;
   height: 100%;
-}
-
-.artworkPreview {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 4rem;
-  height: 3rem;
-}
-
-.artworkPreview > svg {
-  max-height: 3rem;
 }

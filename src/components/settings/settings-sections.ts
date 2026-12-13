@@ -32,7 +32,7 @@ export const SETTINGS = {
   appearance: {
     href: "/settings/appearance",
     label: "รูปแบบบัตร",
-    description: "เลือกสี ลวดลาย และรูปประกอบที่ใช้กับบัตรทุกใบ",
+    description: "เลือกตัวละคร สีบัตร และลวดลายของบัตรแต่ละใบ",
     icon: CardsIcon,
   },
   about: {
