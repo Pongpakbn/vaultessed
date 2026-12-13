@@ -1,0 +1,154 @@
+.face {
+  container-type: inline-size;
+  isolation: isolate;
+  background-color: var(--wds-color-surface-card);
+}
+
+/* The chosen colour, laid over the dark surface. */
+.face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--wallet-accent);
+  opacity: 0.38;
+  pointer-events: none;
+}
+
+.decoration {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pattern {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--wallet-accent);
+  opacity: 0.65;
+}
+
+/* The character stands in the right part of the card and leaves the left to the labels. */
+.character {
+  position: absolute;
+  inset-block: 6% 0;
+  inset-inline: 46% 0;
+  background-repeat: no-repeat;
+  background-position: right bottom;
+  background-size: contain;
+}
+
+.content {
+  padding: 6%;
+  gap: 0.5rem;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  min-height: 0;
+  gap: 0.75rem;
+}
+
+.magstripe {
+  position: absolute;
+  inset-inline: 0;
+  top: 12%;
+  height: 18%;
+  background-color: var(--wds-color-surface-card);
+}
+
+/* The stripe takes the top of the back, so the figures start below it. */
+.backFigures {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 19%;
+}
+
+.numberMask {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.numberMask > span {
+  width: 0.25rem;
+  height: 0.25rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.footer {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: end;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.defaultBadge {
+  border: 1px solid currentColor;
+  border-radius: var(--wds-radius-container-sm);
+  padding: 0 0.25rem;
+  flex-shrink: 0;
+}
+
+.statement {
+  text-align: right;
+}
+
+@container (max-width: 340px) {
+  .content {
+    gap: 0.375rem;
+    padding: 5%;
+  }
+
+  .footer {
+    padding-top: 0.5rem;
+  }
+
+  .balance > :last-child {
+    font-size: var(--wds-typography-heading-sm-font-size);
+  }
+}
+
+@container (max-width: 280px) {
+  .identity {
+    gap: 0.375rem;
+  }
+
+  .content {
+    gap: 0.25rem;
+  }
+}
+
+/* Labels run the full width, over the character; a scrim keeps the bottom row readable. */
+.face:not([data-card-character="none"]) .decoration::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(to top, var(--wds-color-surface-card), transparent 50%);
+}
+
+/* A narrow back gives the figures the room: a shorter stripe, then no name line (the front carries it). */
+@container (max-width: 340px) {
+  .magstripe {
+    top: 7%;
+    height: 15%;
+  }
+
+  .backFigures {
+    gap: 0;
+    margin-top: 12%;
+  }
+}
+
+@container (max-width: 280px) {
+  .backName {
+    display: none;
+  }
+}
