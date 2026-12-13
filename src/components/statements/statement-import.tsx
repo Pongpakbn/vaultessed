@@ -24,14 +24,15 @@ import { formatCurrency, formatDate, formatSourceLabel } from "@/lib/format";
 import { MAX_STATEMENT_BYTES, readStatementPdf, StatementPasswordError } from "@/lib/statements/read-pdf";
 import type { StatementPreview } from "@/lib/statements/scb";
 import { getFinancialAccounts } from "@/lib/data/transaction-analysis";
-import { accountsMatchingNumber } from "@/lib/account-kinds";
+import { accountsMatchingNumber, hasStatementAccount } from "@/lib/account-kinds";
+import { getDemoAccounts } from "@/lib/demo-accounts";
 import type { FinancialAccount } from "@/types/finance";
 
 type ReviewRow = Readonly<ImportableStatementRow> & { selected: boolean; outcome?: "saved" | "duplicate" };
 type Preview = StatementPreview & { fingerprint: string };
 
 export function StatementImport() {
-  const { user, ready } = useAuth();
+  const { user, ready, authConfigured } = useAuth();
   const [file, setFile] = useState<File | null>(null);
   const [unlockOpen, setUnlockOpen] = useState(false);
   const [unlockError, setUnlockError] = useState("");
@@ -48,19 +49,29 @@ export function StatementImport() {
   const [checkedOwner, setCheckedOwner] = useState<string | null>(null);
   const [filter, setFilter] = useState<"all" | "possible" | "unselected" | "saved">("all");
   const [focusRowKey, setFocusRowKey] = useState("");
-  const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
+  // null until read; a failed read stays null so it is never reported as "you have no account".
+  const [loadedAccounts, setLoadedAccounts] = useState<FinancialAccount[] | null>(null);
+  const [accountsFailed, setAccountsFailed] = useState(false);
   const [accountId, setAccountId] = useState("");
   const controller = useRef<AbortController | null>(null);
   const busyRef = useRef(false);
   const reviewRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => () => { controller.current?.abort(); }, []);
-  // Accounts are optional here: without them the import still works, untagged.
+  // A statement needs a bank account to belong to, so the upload waits for one. Signed out (with sign-in
+  // available) there are no accounts to check, and reading a preview stays open.
+  const hasAccounts = !!user || !authConfigured;
   useEffect(() => {
-    if (!user) return;
+    if (!ready || !hasAccounts) return;
     let active = true;
-    getFinancialAccounts().then(list => { if (active) setAccounts(list.filter(a => !a.archivedAt)); }, () => {});
+    (user ? getFinancialAccounts() : Promise.resolve(getDemoAccounts())).then(
+      list => { if (active) { setLoadedAccounts(list.filter(a => !a.archivedAt)); setAccountsFailed(false); } },
+      () => { if (active) setAccountsFailed(true); },
+    );
     return () => { active = false; };
-  }, [user]);
+  }, [user, ready, hasAccounts]);
+  const accounts = loadedAccounts ?? [];
+  const checkingAccounts = !ready || (hasAccounts && !loadedAccounts && !accountsFailed);
+  const needsBankAccount = ready && hasAccounts && !!loadedAccounts && !hasStatementAccount(loadedAccounts);
   const visibleRows = rows.filter(row => filter === "all" || (filter === "possible" ? !row.outcome && !!possibleDuplicates[row.key]?.length : filter === "unselected" ? !row.outcome && !row.selected : !!row.outcome));
   const pagination = usePagination(visibleRows, `${preview?.fingerprint ?? ""}:${filter}:${focusRowKey}`, visibleRows.findIndex(row => row.key === focusRowKey));
   const selected = rows.filter(r => r.selected && !r.outcome);
@@ -172,7 +183,13 @@ export function StatementImport() {
       <PageHeader title="นำเข้า Statement" description="อ่านรายการจาก PDF ของ SCB EASY แล้วเลือกบันทึกเฉพาะที่ต้องการ" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="min-w-0 space-y-6">
-        {preview && file && !reading ? (
+        {needsBankAccount ? (
+          <Card>
+            <CardContent>
+              <EmptyState title="ต้องมีบัญชีธนาคารก่อนนำเข้า" description="เพิ่มบัญชีธนาคารที่หน้าบัญชี แล้วกลับมาเลือกไฟล์ Statement" action={<Link href="/accounts" className={buttonVariants({})}>เพิ่มบัญชี</Link>} />
+            </CardContent>
+          </Card>
+        ) : preview && file && !reading ? (
           // After reading, the file card shrinks to one row so the review starts near the top.
           <Card>
             <CardContent className="flex flex-row flex-wrap items-center justify-between gap-3">
@@ -197,7 +214,7 @@ export function StatementImport() {
             <div className="space-y-4">
               <div className="space-y-1.5">
                 <Label htmlFor="statement-file">ไฟล์ PDF จาก SCB EASY</Label>
-                <FileDropzone id="statement-file" accept=".pdf,application/pdf" file={file} hint="PDF ไม่เกิน 20 MB / 100 หน้า" disabled={reading || saving} onFileChange={picked => {
+                <FileDropzone id="statement-file" accept=".pdf,application/pdf" file={file} hint="PDF ไม่เกิน 20 MB / 100 หน้า" disabled={checkingAccounts || reading || saving} onFileChange={picked => {
                   setFile(picked); setUnlockError("");
                   setPreview(null); setRows([]); setError(""); setProgress(""); setConfirmed(false);
                   setPossibleDuplicates({}); setKeptDuplicates({}); setCheckedOwner(null);

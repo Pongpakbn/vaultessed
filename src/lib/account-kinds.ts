@@ -24,6 +24,11 @@ export function accountDetailLine(account: FinancialAccount): string {
 export const accountsMatchingNumber = (accounts: FinancialAccount[], last4: string | null) =>
   last4 ? accounts.filter(a => !a.archivedAt && a.numberLast4 === last4) : [];
 
+/** Whether a statement has an account to belong to. The importer reads bank (deposit) statements only; accounts
+ *  saved before kinds existed count, because nothing says they are not bank accounts. */
+export const hasStatementAccount = (accounts: FinancialAccount[]) =>
+  accounts.some(a => !a.archivedAt && (a.kind ?? "bank") === "bank");
+
 const KIND_ORDER: Record<AccountKind, number> = { bank: 0, credit_card: 1, ewallet: 2, cash: 3, other: 4 };
 
 /** Order used wherever accounts are listed or picked: default first, then by kind, then by name. */

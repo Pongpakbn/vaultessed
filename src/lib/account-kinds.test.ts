@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultAccount, sortAccounts } from "./account-kinds";
+import { defaultAccount, hasStatementAccount, sortAccounts } from "./account-kinds";
 import type { FinancialAccount } from "@/types/finance";
 
 const acc = (name: string, extra: Partial<FinancialAccount> = {}): FinancialAccount => ({ id: name, name, ...extra });
@@ -16,6 +16,16 @@ describe("sortAccounts", () => {
     const input = [acc("B"), acc("A")];
     expect(sortAccounts(input).map(a => a.name)).toEqual(["A", "B"]);
     expect(input.map(a => a.name)).toEqual(["B", "A"]);
+  });
+});
+
+describe("hasStatementAccount", () => {
+  it("needs a bank account that is not hidden", () => {
+    expect(hasStatementAccount([])).toBe(false);
+    expect(hasStatementAccount([acc("A", { kind: "cash" }), acc("B", { kind: "credit_card" })])).toBe(false);
+    expect(hasStatementAccount([acc("A", { kind: "bank", archivedAt: "2026-12-01T00:00:00Z" })])).toBe(false);
+    expect(hasStatementAccount([acc("A", { kind: "cash" }), acc("B", { kind: "bank" })])).toBe(true);
+    expect(hasStatementAccount([acc("A")])).toBe(true);
   });
 });
 
