@@ -11,6 +11,7 @@ import { GoalForm } from "@/components/goals/goal-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/components/providers/auth-provider";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Card, CardContent } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -101,7 +102,8 @@ export function GoalsContent() {
             first goal doesn't make the switch appear and push the page down. */}
         {goals.length ? <SegmentedControl label="แสดงเป้าหมาย" className="mb-4" value={view} onChange={setView} options={[["active", "กำลังเก็บ", { count: goals.filter(g => !g.isArchived).length }], ["archived", "ปิดแล้ว", { count: goals.filter(g => g.isArchived).length }]] as const} /> : null}
         {!visible.length ? (
-          <div className="rounded-container-md border bg-surface-card p-5">
+          <Card>
+            <CardContent>
             <EmptyState
               icon={<FlagIcon className="size-6 text-text-secondary" aria-hidden="true" />}
               illustration={view === "active" ? <SavingsIllustration /> : undefined}
@@ -109,7 +111,8 @@ export function GoalsContent() {
               description={view === "archived" ? "เป้าหมายที่ปิดแล้ว (ครบหรือเลิกเก็บ) จะแสดงที่นี่ เปิดกลับมาเก็บต่อได้ทุกเมื่อ" : "เช่น เงินสำรองฉุกเฉิน 3 เดือน ค่าเทอม หรือทริปปีหน้า"}
               action={view === "active" ? <Button variant="outline" onClick={() => { setEditing(null); setFormOpen(true); }}>เพิ่มเป้าหมายแรก</Button> : undefined}
             />
-          </div>
+            </CardContent>
+          </Card>
         ) : (
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {visible.map(goal => {

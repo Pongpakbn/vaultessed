@@ -10,6 +10,7 @@ import { WALLET_LINKS } from "@/lib/navigation";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { PageSkeleton } from "@/components/skeletons/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Card, CardContent } from "@/components/ui/card";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
 import { AllAccountsInfoPanel, AllAccountsSections, CardInfoPanel, CardSections } from "@/components/wallet/card-details";
@@ -69,7 +70,7 @@ export function WalletContent() {
 
   return <>
     <PageHeader title="กระเป๋าบัตร" tabs={<SectionNavigation links={WALLET_LINKS} label="ส่วนกระเป๋าบัตรและบัญชี" />} description="เลือกบัตรหรือบัญชี หน้ารายการ รายงาน บิล และหน้าแรกจะดูตามที่เลือก" action={manage} />
-    {!accounts.length ? <EmptyState title="ยังไม่มีบัญชีหรือบัตร" description="เพิ่มบัญชีธนาคาร บัตรเครดิต หรือเงินสด แล้วจะแสดงเป็นบัตรที่นี่" action={<Link href="/accounts" className={buttonVariants({})}>เพิ่มบัญชี</Link>} /> : <div className="space-y-6">
+    {!accounts.length ? <Card><CardContent><EmptyState title="ยังไม่มีบัญชีหรือบัตร" description="เพิ่มบัญชีธนาคาร บัตรเครดิต หรือเงินสด แล้วจะแสดงเป็นบัตรที่นี่" action={<Link href="/accounts" className={buttonVariants({})}>เพิ่มบัญชี</Link>} /></CardContent></Card> : <div className="space-y-6">
       <StatGrid columns={4} label={account ? `สรุปของ ${account.name}` : "สรุปทุกบัญชี"}>
         {account && summary && view ? <>
           <StatCard label={summary.variant === "credit" ? "ยอดค้าง" : "ยอดคงเหลือ"} icon={<CardsIcon className="size-4" aria-hidden="true" />} value={summary.variant === "credit" ? (summary.owed === null ? "ยังไม่ตั้งยอด" : formatCurrency(summary.owed)) : summary.balance === null ? "ยังไม่ตั้งยอด" : formatCurrency(summary.balance)} />

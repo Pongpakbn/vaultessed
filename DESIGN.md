@@ -52,6 +52,9 @@ production, so a person merges after checking the Vercel preview.
   Change emphasis with the variant, not with `bg-*` overrides.
 - **Every data view designs all of its states**: loading, empty, error, and partial (some data loaded,
   some failed). An empty state names what is missing and links to the task that fills it.
+- **An empty state is `EmptyState` on exactly one surface.** On a bare page, wrap it in a `Card`. A card
+  section, chart or dialog is already that surface, so add no card or box inside it, and use `size="sm"`
+  there. A field hint or a single value ("not set") is plain text, not an empty state.
 
 Changes to the look of a shared component belong in the design system repo, not here.
 

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/shared/empty-state";
 import { FieldSelect } from "@/components/shared/field-select";
 import { CATEGORIES, INCOME_TYPES } from "@/lib/constants";
 import { bulkDemoCategorize } from "@/lib/demo-ledger";
@@ -79,7 +80,7 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
       <p className="mt-2 text-caption text-text-secondary">ใช้กับรายการใหม่จาก SCB ที่รายละเอียดตรงกันเท่านั้น การปิดกฎไม่เปลี่ยนรายการที่จัดไปแล้ว หากต้องการเปลี่ยนกฎ ให้เลือกชื่อเดิมและบันทึก{noun}ใหม่พร้อมจำกฎ</p>
       {loading && <p role="status">กำลังโหลดกฎ…</p>}
       {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => void loadRules()}>ลองใหม่</Button></div>}
-      {rules?.length === 0 && <p className="mt-2 text-sm text-text-secondary">ยังไม่มีกฎที่บันทึกไว้</p>}
+      {rules?.length === 0 && <EmptyState size="sm" title="ยังไม่มีกฎที่บันทึกไว้" />}
       <ul className="mt-2 divide-y">{rules?.map(rule => <li key={rule.id} className="flex items-center gap-3 py-2"><p className="min-w-0 flex-1 break-words text-sm">{rule.match_text} · {rule.category}</p><Button variant="outline" disabled={confirmation.busy} onClick={() => confirmation.request({ title: `ปิดกฎจำ${noun}นี้?`, description: `${rule.match_text} · ${rule.category}\nรายการที่จัดไว้แล้วจะยังคงเดิม`, confirmLabel: "ปิดกฎ", successMessage: "ปิดกฎแล้ว", action: async () => { await removeCategoryRule(rule.id); setRules(previous => previous?.filter(item => item.id !== rule.id) ?? null); } })}>ปิดกฎ</Button></li>)}</ul>
     </details>
     {demo && <p className="text-caption text-text-secondary">โหมดตัวอย่างจัด{noun}หลายรายการได้ทันที ส่วนการจำกฎสำหรับ Statement ถัดไปใช้ได้เมื่อเข้าสู่ระบบ</p>}

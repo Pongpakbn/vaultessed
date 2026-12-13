@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { ListIcon } from "@pongpakbn/icons";
+import { EmptyState } from "@/components/shared/empty-state";
 import { buttonVariants } from "@/components/ui/button";
 import type { CardDueRow } from "@/lib/card-statement";
 import { cardSetupHint } from "@/lib/card-statement";
@@ -73,7 +75,7 @@ export function CardSections({ summary, detail, bills }: { summary: WalletCardSu
       {detail.recent.length ? <ul className="divide-y text-sm">{detail.recent.map(row => <li key={row.id} className="flex justify-between gap-3 py-2">
         <span className="min-w-0 truncate">{row.label}<span className="ml-2 text-caption text-text-secondary">{formatDayMonth(row.date)}</span></span>
         <span className="tabular-nums">{row.direction === "in" ? "+" : "−"}{formatCurrency(row.amount)}</span></li>)}</ul>
-        : <p className="text-sm text-text-secondary">ยังไม่มีรายการที่ระบุบัญชีนี้</p>}
+        : <EmptyState size="sm" icon={<ListIcon className="size-6" aria-hidden="true" />} title="ยังไม่มีรายการที่ระบุบัญชีนี้" />}
     </Section>,
     bills.length ? <Section key="bills" title={`บิลที่ผูกกับบัตรนี้ (${bills.length})`}>
       <ul className="divide-y text-sm">{bills.map(b => <li key={b.id} className="flex justify-between gap-3 py-2"><span className="truncate">{b.name}{b.cardAccountId ? " · ค่าบัตร" : ""}</span><span className="tabular-nums">{formatCurrency(b.amount)}</span></li>)}</ul>
@@ -105,7 +107,7 @@ export function AllAccountsSections({ dueRows, unassigned, monthStart }: { dueRo
   return <div className={`grid gap-6 ${unassigned > 0 ? "lg:grid-cols-2" : ""}`}>
     <div className={CARD}><Section title="บัตรเครดิตที่ใกล้ครบกำหนด">
       {dueRows.length ? <ul className="divide-y text-sm">{dueRows.map(row => <li key={row.id} className="flex justify-between gap-3 py-2"><span className="min-w-0 truncate">{row.name}<span className="ml-2 text-xs text-text-secondary">{formatDate(row.dueDate)}</span></span><span className="tabular-nums">{formatCurrency(row.amount)}</span></li>)}</ul>
-        : <p className="text-sm text-text-secondary">ไม่มียอดบัตรเครดิตที่ต้องจ่ายตอนนี้</p>}
+        : <EmptyState size="sm" variant="cleared" title="ไม่มียอดบัตรเครดิตที่ต้องจ่ายตอนนี้" />}
     </Section></div>
     {unassigned > 0 ? <div className={CARD}><Section title="รายการที่ยังไม่ระบุบัญชี">
       <p className="text-sm text-text-secondary">เดือนนี้มี <Link className="text-text-brand underline" href={`/expenses?account=none&month=${monthStart}`}>{unassigned} รายการ</Link> ที่ยังไม่ระบุบัญชี</p>

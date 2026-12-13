@@ -82,6 +82,7 @@ export function UpcomingBills({
           </ul>
         ) : (
           <EmptyState
+            size="sm"
             icon={<CalendarClockIcon className="size-6 text-text-secondary" aria-hidden="true" />}
             title="ไม่มีบิลที่กำลังจะถึงกำหนด"
             description="บิลประจำที่เปิดติดตามจะแสดงที่นี่"

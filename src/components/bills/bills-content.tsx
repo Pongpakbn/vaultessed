@@ -264,7 +264,7 @@ export function BillsContent() {
             onPay={(bill, dueDate) => setPaying({ bill, dueDate })}
             onHistory={setHistoryFor}
           />
-          {sorted.length === 0 ? <p className="p-4 text-sm text-text-secondary">ไม่มีบิลในสถานะนี้</p> : null}
+          {sorted.length === 0 ? <EmptyState size="sm" variant="no-results" title="ไม่มีบิลในสถานะนี้" /> : null}
           <TablePagination pagination={pagination} />
         </DataTableCard>
       ) : (

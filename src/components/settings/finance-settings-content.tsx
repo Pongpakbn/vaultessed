@@ -567,6 +567,7 @@ export function FinanceSettingsContent() {
           </div>
         ) : (
           <EmptyState
+            size="sm"
             icon={<CardsIcon className="size-6 text-text-secondary" aria-hidden="true" />}
             title="กรอกตัวเลขในฟอร์มเพื่อดูผลการคำนวณ"
             description="ยอดใช้ได้อย่างปลอดภัยจะแสดงที่นี่และบนแดชบอร์ด"
