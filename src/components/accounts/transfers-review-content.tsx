@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { ShuffleIcon } from "@pongpakbn/icons";
 import Link from "next/link";
 import { useRef, useState } from "react";
@@ -8,6 +9,7 @@ import { ActionFeedback } from "@/components/shared/action-feedback";
 import { EmptyState } from "@/components/shared/empty-state";
 import { FieldSelect } from "@/components/shared/field-select";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { SectionCard } from "@pongpakbn/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
@@ -83,8 +85,8 @@ export function TransfersReviewContent() {
     {state.status === "loading" ? <p role="status">กำลังตรวจรายการ…</p> : null}
     {state.status === "error" ? <div role="alert" className="text-sm text-feedback-danger-foreground">โหลดรายการไม่สำเร็จ <Button variant="outline" size="sm" onClick={state.reload}>ลองอีกครั้ง</Button></div> : null}
     {error ? <p role="alert" className="mb-4 text-sm text-feedback-danger-foreground">{error}</p> : null}
-    {ready && accounts.filter(a => !a.archivedAt).length < 2 ? <EmptyState size="sm" icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="ต้องมีอย่างน้อย 2 บัญชี" description="เพิ่มบัญชีที่หน้าบัญชี แล้วระบุบัญชีให้รายการ ระบบจะหาเงินโอนระหว่างบัญชีให้" action={<Link href="/accounts" className="text-text-link underline">ไปหน้าบัญชี</Link>} /> : null}
-    {ready && accounts.filter(a => !a.archivedAt).length >= 2 && total === 0 ? <EmptyState size="sm" icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="ไม่มีรายการที่น่าจะเป็นเงินโอน" description="ระบบดูเฉพาะรายการที่ระบุบัญชีแล้ว ยอดเท่ากัน ต่างบัญชี และห่างกันไม่เกิน 3 วัน ระบุบัญชีให้รายการเพิ่มได้ที่หน้ารายจ่ายและรายรับ" /> : null}
+    {ready && accounts.filter(a => !a.archivedAt).length < 2 ? <Card><CardContent><EmptyState icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="ต้องมีอย่างน้อย 2 บัญชี" description="เพิ่มบัญชีที่หน้าบัญชี แล้วระบุบัญชีให้รายการ ระบบจะหาเงินโอนระหว่างบัญชีให้" action={<Link href="/accounts" className="text-text-link underline">ไปหน้าบัญชี</Link>} /></CardContent></Card> : null}
+    {ready && accounts.filter(a => !a.archivedAt).length >= 2 && total === 0 ? <Card><CardContent><EmptyState icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="ไม่มีรายการที่น่าจะเป็นเงินโอน" description="ระบบดูเฉพาะรายการที่ระบุบัญชีแล้ว ยอดเท่ากัน ต่างบัญชี และห่างกันไม่เกิน 3 วัน ระบุบัญชีให้รายการเพิ่มได้ที่หน้ารายจ่ายและรายรับ" /></CardContent></Card> : null}
     {ready && ready.suggestions.confident.length > 0 ? <SectionCard className="mb-6" title={`ตรงกันชัดเจน (${ready.suggestions.confident.length})`} description="รายจ่ายหนึ่งรายการกับรายรับหนึ่งรายการที่ตรงกันเพียงคู่เดียว" action={<Button disabled={busy || confirmation.busy} onClick={() => confirmAll(ready.suggestions.confident)}>ยืนยันทั้งหมด ({ready.suggestions.confident.length} คู่)</Button>}>
       <ul className="divide-y">{ready.suggestions.confident.map(p => <PairRow key={`${p.expense.id}${p.income.id}`} pair={p} nameOf={nameOf} busy={busy} onConfirm={() => void link([p], "ยืนยันเงินโอน")} onDismiss={() => void dismiss(p.expense.id, p.income.id)} />)}</ul>
     </SectionCard> : null}
@@ -97,8 +99,8 @@ export function TransfersReviewContent() {
         const date = s.direction === "expense" ? s.row.expenseDate : s.row.incomeDate;
         return <li key={s.row.id} className="flex flex-wrap items-end justify-between gap-3 py-4">
           <div className="min-w-0 flex-1"><p className="break-words font-medium">{text(s.row)}</p><p className="text-sm text-text-secondary">{formatDate(date)} · {nameOf(own)} · {s.direction === "expense" ? "เงินออก" : "เงินเข้า"} {formatCurrency(s.row.amount)} · {HINT_LABEL[s.hint]}</p></div>
-          <div className="w-56"><label className="text-xs text-text-secondary" htmlFor={`counterpart-${s.row.id}`}>{s.direction === "expense" ? "ไปบัญชี" : "จากบัญชี"}</label><FieldSelect id={`counterpart-${s.row.id}`} className="w-full" value={counterpart[s.row.id] ?? s.counterpartId ?? ""} disabled={busy} onValueChange={v => setCounterpart(c => ({ ...c, [s.row.id]: v }))} placeholder="เลือกบัญชี" options={options(accounts).filter(o => o.value !== own)} /></div>
-          <div className="flex gap-2"><Button disabled={busy} onClick={() => void saveSingle(s)}>บันทึกเป็นเงินโอน</Button><Button variant="outline" disabled={busy} onClick={() => void dismiss(s.direction === "expense" ? s.row.id : null, s.direction === "income" ? s.row.id : null)}>ไม่ใช่</Button></div>
+          <div className="w-56"><Label className="text-xs text-text-secondary" htmlFor={`counterpart-${s.row.id}`}>{s.direction === "expense" ? "ไปบัญชี" : "จากบัญชี"}</Label><FieldSelect id={`counterpart-${s.row.id}`} className="w-full" value={counterpart[s.row.id] ?? s.counterpartId ?? ""} disabled={busy} onValueChange={v => setCounterpart(c => ({ ...c, [s.row.id]: v }))} placeholder="เลือกบัญชี" options={options(accounts).filter(o => o.value !== own)} /></div>
+          <div className="flex gap-2"><Button variant="ghost" disabled={busy} onClick={() => void dismiss(s.direction === "expense" ? s.row.id : null, s.direction === "income" ? s.row.id : null)}>ไม่ใช่</Button><Button disabled={busy} onClick={() => void saveSingle(s)}>บันทึกเป็นเงินโอน</Button></div>
         </li>;
       })}</ul>
     </SectionCard> : null}
@@ -115,6 +117,6 @@ function PairRow({ pair, nameOf, busy, onConfirm, onDismiss }: { pair: TransferP
       <p className="break-words text-sm text-text-secondary">ออก {formatDate(expense.expenseDate)} · {text(expense)}</p>
       <p className="break-words text-sm text-text-secondary">เข้า {formatDate(income.incomeDate)} · {text(income)}</p>
     </div>
-    <div className="flex gap-2"><Button disabled={busy} onClick={onConfirm}>ยืนยันเป็นเงินโอน</Button><Button variant="outline" disabled={busy} onClick={onDismiss}>ไม่ใช่</Button></div>
+    <div className="flex gap-2"><Button variant="ghost" disabled={busy} onClick={onDismiss}>ไม่ใช่</Button><Button disabled={busy} onClick={onConfirm}>ยืนยันเป็นเงินโอน</Button></div>
   </li>;
 }

@@ -2,8 +2,6 @@ import { summarizeMonth, type MonthSummary } from "@/lib/data/dashboard-core";
 import { isInternalTransfer } from "@/lib/transaction-analysis";
 import type { AccountTransfer, Expense, FinancialAccount, Income } from "@/types/finance";
 
-/** Key the home page remembers the chosen account tab under. */
-export const HOME_ACCOUNT_STORAGE_KEY = "vaultessed:home-account";
 export const ALL_ACCOUNTS = "all";
 
 /** The tabs: visible accounts in the order used everywhere. Fewer than two accounts means no tabs. */

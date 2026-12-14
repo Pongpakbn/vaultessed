@@ -45,8 +45,9 @@ import { formatMonthLabel } from "@/lib/format";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { useAccountScope } from "@/hooks/use-account-scope";
+import { AccountFilter } from "@/components/shared/account-filter";
 import { accountBalance } from "@/lib/account-activity";
-import { ACCOUNT_FILTER_NONE, matchesAccountFilter } from "@/lib/account-kinds";
+import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 
 // recharts is the heaviest dependency in the app — each chart loads in
 // its own lazily-fetched chunk with the widget skeleton (same grid
@@ -129,9 +130,9 @@ export default function DashboardPage() {
   const now = useMemo(() => new Date(), []);
   const months = useMemo(() => recentMonthOptions(), []);
 
-  // Account scope (the sidebar switcher, ?account=): the month figures and charts below follow it; budgets stay across all accounts.
+  // Account scope (the account filter beside the month, ?account=): the month figures and charts below follow it; budgets stay across all accounts.
   const { accounts: allAccounts } = useEntryAccounts(true);
-  const [accountFilter] = useAccountScope(allAccounts);
+  const [accountFilter, setAccountFilter] = useAccountScope();
   const filterAccount = allAccounts.find(a => a.id === accountFilter) ?? null;
   const filtering = accountFilter !== "all" && (accountFilter === ACCOUNT_FILTER_NONE || !!filterAccount);
   const scopedExpenses = useMemo(() => filtering ? (data?.expenses ?? []).filter(e => matchesAccountFilter(e, accountFilter)) : data?.expenses ?? [], [data?.expenses, filtering, accountFilter]);
@@ -209,6 +210,7 @@ export default function DashboardPage() {
             ))}
           </SelectContent>
         </Select>
+        {allAccounts.some(a => !a.archivedAt) ? <AccountFilter className="w-40 sm:w-52" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={setAccountFilter} /> : null}
         {!isDemoMode ? <Button variant="outline" disabled={loading} onClick={retryLoad} aria-label="โหลดข้อมูลล่าสุด"><RefreshCwIcon className="size-4" aria-hidden="true" /><span className="hidden sm:inline">โหลดล่าสุด</span></Button> : null}
           </div>
         }
@@ -344,6 +346,12 @@ export default function DashboardPage() {
                 title="ยังไม่ได้ตั้งงบประมาณสำหรับเดือนนี้"
                 description="ตั้งงบรายหมวดเพื่อดูว่าใช้ไปเท่าไรแล้ว"
                 action={<Link href="/budgets" className={buttonVariants({ variant: "outline", size: "sm" })}>ตั้งงบประมาณ</Link>}
+              />
+            ) : filtering ? (
+              <SparseChartNote
+                className="lg:col-span-12"
+                title="งบประมาณแสดงเฉพาะเมื่อดูทุกบัญชี"
+                description="งบประมาณตั้งตามหมวดเป็นยอดรวมทุกบัญชี เลือก “ทุกบัญชี” เพื่อดูการใช้งบ"
               />
             ) : (
               <BudgetUsageChart

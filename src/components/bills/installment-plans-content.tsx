@@ -7,6 +7,7 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ListErrorCard, ListLoadingCard } from "@/components/shared/list-page";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,14 +54,14 @@ export function InstallmentPlansContent({ demo, accountId = null }: { demo: bool
   const unpaidTotal = dues.reduce((sum, term) => sum + Math.round(term.amount * 100), 0) / 100;
   return <section id="installments" className="mt-8 scroll-mt-20 space-y-4" aria-labelledby="installments-title">
     <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="installments-title" className="text-heading-sm">แผนผ่อน</h2><p className="mt-1 text-sm text-text-secondary">เช่น SPayLater ยอดแต่ละงวดเปลี่ยนได้ มีงวดสุดท้าย และเชื่อมยอดจ่ายจาก Statement ได้</p></div><Button variant="outline" disabled={!state || !!error} onClick={() => setEditing("new")}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มแผนผ่อน</Button></div>
-    {error ? <div role="alert" className="space-y-2 text-sm text-feedback-danger-foreground"><p>{error}</p><Button variant="outline" onClick={() => { setError(""); setState(null); setAttempt(value => value + 1); }}>ลองโหลดใหม่</Button></div> : null}
-    {!state && !error ? <p role="status" className="text-sm text-text-secondary">กำลังโหลดภาระผ่อน…</p> : null}
+    {error ? <ListErrorCard title="โหลดแผนผ่อนไม่สำเร็จ" description={error} onRetry={() => { setError(""); setState(null); setAttempt(value => value + 1); }} /> : null}
+    {!state && !error ? <ListLoadingCard rows={2} /> : null}
     {state ? <>
       {/* Totals and the how-to only once there is a plan; an empty list says it in the empty state instead. */}
       {shownPlans.length > 0 ? <>
         <p className="text-sm">เหลือจ่ายตามแผนที่เปิดติดตาม <span className="font-medium tabular-nums">{formatCurrency(unpaidTotal)}</span> · {dues.length} งวด</p>
         <p className="text-xs text-text-secondary">กรอกยอดเต็มเพื่อช่วยคำนวณงวด หรือใส่ยอดรายเดือนจาก Shopee หลายออเดอร์รวมเป็นแผนเดียวได้ การตั้งแผนยังไม่สร้างรายจ่าย</p>
-      </> : <Card><CardContent><EmptyState size="md" icon={<CalendarClockIcon className="size-6" aria-hidden="true" />} title={accountId && state.plans.length ? "ไม่มีแผนผ่อนของบัตรนี้" : "ยังไม่มีแผนผ่อน"} description={accountId && state.plans.length ? "แผนของบัตรอื่นถูกซ่อนไว้ กด “ดูบิลทั้งหมด” ด้านบนเพื่อดู" : "เช่น 800 บาท 2 เดือน แล้ว 500 บาทอีก 2 เดือน จากนั้นจบแผน การตั้งแผนยังไม่สร้างรายจ่าย"} /></CardContent></Card>}
+      </> : <Card><CardContent><EmptyState size="sm" icon={<CalendarClockIcon className="size-6" aria-hidden="true" />} title={accountId && state.plans.length ? "ไม่มีแผนผ่อนของบัตรนี้" : "ยังไม่มีแผนผ่อน"} description={accountId && state.plans.length ? "แผนของบัญชีอื่นถูกซ่อนไว้ เลือก “ทุกบัญชี” ในตัวกรองด้านบนเพื่อดู" : "เช่น 800 บาท 2 เดือน แล้ว 500 บาทอีก 2 เดือน จากนั้นจบแผน การตั้งแผนยังไม่สร้างรายจ่าย"} /></CardContent></Card>}
       {shownPlans.map(plan => {
         const payments = new Map(state.payments.filter(payment => payment.planId === plan.id).map(payment => [payment.dueDate, payment]));
         const remaining = plan.terms.filter(term => !payments.has(term.dueDate));

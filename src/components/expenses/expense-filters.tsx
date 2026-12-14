@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { ActiveFilterChips, type ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -88,66 +89,75 @@ export function ExpenseFilters({
       <div className="min-w-0 empty:hidden sm:order-last sm:basis-full"><ActiveFilterChips chips={chips} onClearAll={onReset} /></div>
 
       <div id="expense-filter-fields" className={cn("flex-wrap items-center gap-2 sm:flex sm:flex-wrap", open ? "flex" : "hidden")}>
-        <Select
-          value={allMonths ? "all" : month}
-          onValueChange={(value) => onMonthChange(String(value))}
-          disabled={allMonths}
-          items={[
-            { value: "all", label: "ทุกเดือน" },
-            ...monthOptions.map((m) => ({ value: m, label: m === "all" ? "ทุกเดือน" : formatMonthLabel(m.slice(0, 7)) })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-36" aria-label="เลือกเดือน">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกเดือน</SelectItem>
-            {monthOptions.map((m) => (
-              <SelectItem key={m} value={m}>
-                {m === "all" ? "ทุกเดือน" : formatMonthLabel(m.slice(0, 7))}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="w-full space-y-1 sm:w-auto"><Label htmlFor="expense-filter-month" className="text-xs text-text-secondary sm:sr-only">เดือน</Label>
+          <Select
+            prefix="เดือน"
+            value={allMonths ? "all" : month}
+            onValueChange={(value) => onMonthChange(String(value))}
+            disabled={allMonths}
+            items={[
+              { value: "all", label: "ทุกเดือน" },
+              ...monthOptions.map((m) => ({ value: m, label: m === "all" ? "ทุกเดือน" : formatMonthLabel(m.slice(0, 7)) })),
+            ]}
+          >
+            <SelectTrigger id="expense-filter-month" className="w-full sm:w-48 max-sm:[&>span:first-child]:before:hidden" aria-label="เลือกเดือน">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">ทุกเดือน</SelectItem>
+              {monthOptions.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {m === "all" ? "ทุกเดือน" : formatMonthLabel(m.slice(0, 7))}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-        <Select
-          value={category}
-          onValueChange={(value) => onCategoryChange(String(value))}
-          items={[{ value: "all", label: "ทุกหมวดหมู่" }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]}
-        >
-          <SelectTrigger className="w-full sm:w-40" aria-label="กรองตามหมวดหมู่">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกหมวดหมู่</SelectItem>
-            {CATEGORIES.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c === "อื่น ๆ" ? "อื่น ๆ (ยังไม่จัดหมวด)" : c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="w-full space-y-1 sm:w-auto"><Label htmlFor="expense-filter-category" className="text-xs text-text-secondary sm:sr-only">หมวดหมู่</Label>
+          <Select
+            prefix="หมวด"
+            value={category}
+            onValueChange={(value) => onCategoryChange(String(value))}
+            items={[{ value: "all", label: "ทุกหมวดหมู่" }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]}
+          >
+            <SelectTrigger id="expense-filter-category" className="w-full sm:w-52 max-sm:[&>span:first-child]:before:hidden" aria-label="กรองตามหมวดหมู่">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">ทุกหมวดหมู่</SelectItem>
+              {CATEGORIES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {c === "อื่น ๆ" ? "อื่น ๆ (ยังไม่จัดหมวด)" : c}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-        <Select
-          value={status}
-          onValueChange={(value) => onStatusChange(value as ExpenseStatus | "all")}
-          items={[
-            { value: "all", label: "ทุกสถานะ" },
-            ...STATUS_OPTIONS.map((s) => ({ value: s, label: getStatusLabel(s) })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-36" aria-label="กรองตามสถานะ">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกสถานะ</SelectItem>
-            {STATUS_OPTIONS.map((s) => (
-              <SelectItem key={s} value={s}>
-                {getStatusLabel(s)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="w-full space-y-1 sm:w-auto"><Label htmlFor="expense-filter-status" className="text-xs text-text-secondary sm:sr-only">สถานะ</Label>
+          <Select
+            prefix="สถานะ"
+            value={status}
+            onValueChange={(value) => onStatusChange(value as ExpenseStatus | "all")}
+            items={[
+              { value: "all", label: "ทุกสถานะ" },
+              ...STATUS_OPTIONS.map((s) => ({ value: s, label: getStatusLabel(s) })),
+            ]}
+          >
+            <SelectTrigger id="expense-filter-status" className="w-full sm:w-48 max-sm:[&>span:first-child]:before:hidden" aria-label="กรองตามสถานะ">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">ทุกสถานะ</SelectItem>
+              {STATUS_OPTIONS.map((s) => (
+                <SelectItem key={s} value={s}>
+                  {getStatusLabel(s)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         {accountFilter}
 

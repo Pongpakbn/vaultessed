@@ -7,6 +7,7 @@ import { accessSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn } from "./session.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { fileURLToPath } from "node:url";
 
@@ -74,11 +75,7 @@ try {
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) consoleErrors.push(m.text().slice(0, 200)); });
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-username", USERNAME);
-  await page.fill("#login-password", PASSWORD);
-  await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+  await signIn(page, BASE);
   await page.goto(`${BASE}/expenses`);
   await page.waitForSelector("text=/พบ \\d+ รายการ/", { timeout: 30_000 });
 

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { PageSkeleton, type PageSkeletonLayout } from "./page-skeleton";
 
-const LAYOUTS: PageSkeletonLayout[] = ["dashboard", "list", "cards", "reports", "form"];
+const LAYOUTS: PageSkeletonLayout[] = ["dashboard", "list", "cards", "reports", "table", "form"];
 
 describe("PageSkeleton", () => {
   it.each(LAYOUTS)("%s layout draws skeleton blocks and announces loading", (layout) => {

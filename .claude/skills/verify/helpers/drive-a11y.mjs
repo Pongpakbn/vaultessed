@@ -6,6 +6,7 @@ import { execSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn } from "./session.mjs";
 
 const PORT = 9343;
 const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? ".claude/skills/verify/evidence";
@@ -15,14 +16,6 @@ let failed = false;
 const errors = [];
 const assert = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) failed = true; };
 
-async function login(page) {
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-username", "verify.bot");
-  await page.fill("#login-password", "VerifyBot1234!");
-  await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
-}
-
 try {
   for (let i = 0; i < 40; i++) { try { if ((await fetch(`http://127.0.0.1:${PORT}/json/version`)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 500)); }
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
@@ -30,7 +23,7 @@ try {
   const desk = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await desk.newPage();
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) errors.push(m.text().slice(0, 160)); });
-  await login(page);
+  await signIn(page, BASE);
   await page.goto(`${BASE}/incomes`, { waitUntil: "networkidle" });
 
   await page.keyboard.press("Tab");
@@ -89,7 +82,7 @@ try {
   const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
   const phone = await touch.newPage();
   phone.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) errors.push(m.text().slice(0, 160)); });
-  await login(phone);
+  await signIn(phone, BASE);
   await phone.goto(`${BASE}/bills`, { waitUntil: "networkidle" });
   await phone.waitForSelector("ul li button", { timeout: 30_000 });
   const coarse = await phone.evaluate(() => matchMedia("(pointer: coarse)").matches);

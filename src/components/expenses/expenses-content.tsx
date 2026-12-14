@@ -9,13 +9,12 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
-import { SelectedAccountBar } from "@/components/wallet/selected-account-bar";
-import { withDemoAccount } from "@/lib/demo-accounts";
+import { applyDemoEdit, withDemoAccount } from "@/lib/demo-accounts";
+import { saveTransactionAnalysis } from "@/lib/data/transaction-analysis";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, ListIcon, PlusIcon } from "@pongpakbn/icons";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
 import { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryFilter } from "@/hooks/use-query-filter";
 import { useAccountScope } from "@/hooks/use-account-scope";
@@ -24,7 +23,6 @@ import { AccountFilter } from "@/components/shared/account-filter";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
-import { ActionFeedback } from "@/components/shared/action-feedback";
 import { TransactionDetailDialog } from "@/components/shared/transaction-detail-dialog";
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
 import { expenseCategory } from "@/lib/transaction-analysis";
@@ -90,7 +88,7 @@ export function ExpensesContent({
   const [category, setCategory] = useQueryFilter<string>("category", "all");
   const [statusFilter, setStatusFilter] = useQueryFilter<ExpenseStatus | "all">("status", "all");
   const { accounts: allAccounts } = useEntryAccounts(true);
-  const [accountFilter, setAccountFilter] = useAccountScope(allAccounts);
+  const [accountFilter, setAccountFilter] = useAccountScope();
   const pickableAccounts = allAccounts.filter(a => !a.archivedAt);
   const scope: ExpenseScope =
     statusFilter === "pending" ? "pending" : (month as ExpenseScope);
@@ -110,7 +108,6 @@ export function ExpensesContent({
   useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
 
   const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
-  const [feedback, setFeedback] = useState("");
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
   const [formOpen, setFormOpen] = useState(initialAddOpen);
@@ -213,7 +210,7 @@ export function ExpensesContent({
     resetFilters();
     const savedMonth = `${date.slice(0, 7)}-01`;
     if (savedMonth !== currentMonth) setMonth(months.includes(savedMonth) ? savedMonth : "all");
-    setSavedId(id); setSavedRevision(n => n + 1); setFeedback("บันทึกรายจ่ายแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
+    setSavedId(id); setSavedRevision(n => n + 1);
   }
 
   async function handleSubmit(values: ExpenseInput) {
@@ -221,7 +218,7 @@ export function ExpensesContent({
       const mockId = editing?.id ?? newId("exp");
       setExpenses((prev) =>
         editing
-          ? prev.map((e) => (e.id === editing.id ? { ...e, ...values } : e))
+          ? prev.map((e) => (e.id === editing.id ? applyDemoEdit(e, values) : e))
           : [
               {
                 ...withDemoAccount(values),
@@ -241,11 +238,17 @@ export function ExpensesContent({
 
     try {
       if (editing) {
-        const updated = await updateExpense(editing.id, values);
+        const { accountId: nextAccountId, ...changes } = values;
+        const updated = await updateExpense(editing.id, changes);
         if (updated) {
           setExpenses((prev) =>
             prev.map((e) => (e.id === updated.id ? { ...updated, analysis: e.analysis } : e))
           );
+        }
+        if (nextAccountId !== undefined) {
+          // The account lives in the analysis block, so it is saved there, keeping the row's category and cut-off treatment.
+          await saveTransactionAnalysis("expense", editing.id, editing.analysis?.category ?? null, nextAccountId, editing.analysis?.balanceTreatment ?? null);
+          retryLoad();
         }
         revealSaved(editing.id, values.expenseDate);
         notify.success("บันทึกการแก้ไขเรียบร้อย");
@@ -266,7 +269,6 @@ export function ExpensesContent({
     if (mode === "mock") {
       setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
       setDeleting(null);
-      setFeedback("ลบรายการแล้ว · รายการและยอดรวมอัปเดตแล้ว");
       notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
@@ -275,7 +277,6 @@ export function ExpensesContent({
       await deleteExpense(deleting.id);
       setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
       setDeleting(null);
-      setFeedback("ลบรายการแล้ว · รายการและยอดรวมอัปเดตแล้ว");
       notify.success("ลบรายจ่ายเรียบร้อย");
     } catch (error) {
       notify.error(expensesErrorMessage(error));
@@ -308,11 +309,7 @@ export function ExpensesContent({
           </div>
         }
       />
-      <SelectedAccountBar note="รายการด้านล่างกรองตามบัตรนี้" />
 
-
-      <ActionFeedback message={feedback} />
-      {feedback.includes("เงินคืน") && <p className="mb-4 text-sm"><Link href="/incomes" className="text-text-link underline">ดูเงินคืนในหน้ารายรับ</Link></p>}
 
       <ExpenseFilters
         search={search}
@@ -330,9 +327,10 @@ export function ExpensesContent({
         accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setSelection({ key: "", ids: [] }); setAccountFilter(value); }} />}
       />
 
-      {status === "ready" && <div className="mb-4 grid items-start gap-3 md:grid-cols-2">
-        <BulkAccountPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} accounts={sortAccounts(pickableAccounts)} demo={mode === "mock"} onSaved={message => { setFeedback(message); retryLoad(); }} />
-        <BulkCategoryPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={mode === "mock"} onSaved={message => { setFeedback(message); retryLoad(); }} />
+      {/* Row checkboxes are hidden in sample mode, so the bulk panels would have nothing to act on. */}
+      {status === "ready" && mode === "real" && <div className="mb-4 grid items-start gap-3 md:grid-cols-2">
+        <BulkAccountPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} accounts={sortAccounts(pickableAccounts)} demo={false} onSaved={retryLoad} />
+        <BulkCategoryPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={false} onSaved={retryLoad} />
       </div>}
 
       {status === "loading" ? (
@@ -379,7 +377,7 @@ export function ExpensesContent({
                     ล้างตัวกรอง
                   </Button>
                 ) : (
-                  <Button onClick={openAddForm}>เพิ่มรายจ่าย</Button>
+                  <Button variant="outline" onClick={openAddForm}>เพิ่มรายจ่าย</Button>
                 )
               }
             />
@@ -404,7 +402,7 @@ export function ExpensesContent({
         onDelete={() => setDeleting(detail)}
       />}
 
-      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setSavedRevision(n => n + 1); setFeedback(message); retryLoad(); }} />}
+      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setSavedRevision(n => n + 1); notify.success(message); retryLoad(); }} />}
 
       <ConfirmDeleteDialog
         open={deleting !== null}

@@ -6,6 +6,7 @@ import { execSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn } from "./session.mjs";
 
 const PORT = 9348;
 const BASE = "http://localhost:4000";
@@ -26,11 +27,7 @@ async function sidebarNameAfterLogin(browser, failures) {
     }
     return route.continue();
   });
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-username", "verify.bot");
-  await page.fill("#login-password", "VerifyBot1234!");
-  await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+  await signIn(page, BASE);
   await page.waitForTimeout(6000); // longer than every retry delay
   const name = (await page.locator("aside a[href='/settings'] .font-medium").first().innerText()).trim();
   await context.close();

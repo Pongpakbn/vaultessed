@@ -72,3 +72,13 @@ export function withDemoAccount<T extends { accountId?: string | null }>(input: 
   const analysis = demoAnalysisFor(accountId);
   return analysis ? { ...rest, analysis } : rest;
 }
+
+/** Sample-mode edit: applies the input's fields to a row and moves its analysis to the new account only when the input names one. */
+export function applyDemoEdit<R extends { analysis?: TransactionAnalysis }, T extends { accountId?: string | null }>(row: R, input: T): R {
+  const { analysis, ...rest } = withDemoAccount(input);
+  if (!("accountId" in input)) return { ...row, ...rest };
+  const moved = analysis
+    ? { ...(row.analysis ?? analysis), accountId: analysis.accountId, accountName: analysis.accountName }
+    : row.analysis ? { ...row.analysis, accountId: null, accountName: null } : undefined;
+  return { ...row, ...rest, analysis: moved };
+}

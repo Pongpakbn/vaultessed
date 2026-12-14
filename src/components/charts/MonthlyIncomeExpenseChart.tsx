@@ -145,6 +145,7 @@ export function MonthlyIncomeExpenseChart({
           </>
         ) : (
           <EmptyState
+            size="sm"
             icon={<SignalIcon className="size-6 text-text-secondary" aria-hidden="true" />}
             title="ยังไม่มีข้อมูลรายเดือน"
             description="กราฟจะแสดงเมื่อมีข้อมูลรายรับหรือรายจ่าย"

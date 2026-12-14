@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
@@ -48,9 +49,9 @@ export function BulkAccountPanel({ direction, rows, selected, onSelect, accounts
         </div>
         <p className="text-caption text-text-secondary">รายการจาก Statement ไม่ได้เก็บว่ามาจากบัญชีไหน กรองตามเดือนหรือคำค้น เลือกทั้งหมด แล้วระบุบัญชี ครั้งละไม่เกิน 500 รายการ เว้นรายการเงินโอน เงินคืน และรายการยกเลิก</p>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-          <div className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-xs"><label htmlFor="bulk-account">บัญชีที่ต้องการ</label>
+          <div className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-xs"><Label htmlFor="bulk-account">บัญชีที่ต้องการ</Label>
             <FieldSelect id="bulk-account" className="w-full" value={accountId} disabled={confirmation.busy} onValueChange={setAccountId} emptyLabel="เลือกบัญชี" options={accounts.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} /></div>
-          <Button className="shrink-0" disabled={!accountId || !picked.length || confirmation.busy} onClick={save}>ระบุบัญชี {picked.length} รายการ</Button>
+          <Button variant="outline" className="shrink-0" disabled={!accountId || !picked.length || confirmation.busy} onClick={save}>ระบุบัญชี {picked.length} รายการ</Button>
         </div>
         {demo ? <p className="text-caption text-text-secondary">โหมดตัวอย่าง: ระบุบัญชีหลายรายการได้ทันที (รีเซ็ตเมื่อรีโหลดหน้า)</p> : null}
       </div>

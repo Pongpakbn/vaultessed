@@ -3,7 +3,7 @@
 import { EditIcon, SettingsIcon, TrashIcon } from "@pongpakbn/icons";
 import { SignedAmount } from "@pongpakbn/ui";
 import { useRef } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
@@ -71,13 +71,11 @@ export function TransactionDetails({ row, onEdit, onAnalyze, onDelete }: {
     {statement && <div className="rounded-container-sm border p-3"><p className="text-sm text-text-secondary">รายการจาก Statement เก็บข้อมูลต้นฉบับไว้ แก้ได้เฉพาะหมวดสำหรับรายงานและการเชื่อมรายการ</p><StatementOriginDetails record={row} /></div>}
     <div className="space-y-3 border-t pt-4">
       <p className="text-caption text-text-secondary">การเปลี่ยนหมวดและการเชื่อมเงินโอนหรือเงินคืนมีผลต่อการคำนวณในรายงาน</p>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button variant="ghost" className="text-feedback-danger-foreground" onClick={onDelete}><TrashIcon className="size-4" aria-hidden="true" />ลบรายการ…</Button>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="outline" onClick={onAnalyze}><SettingsIcon className="size-4" aria-hidden="true" />หมวดหมู่ / เงินโอน / เงินคืน</Button>
-          {!statement && <Button onClick={onEdit}><EditIcon className="size-4" aria-hidden="true" />แก้ไขรายการ</Button>}
-        </div>
-      </div>
+      <DialogFooter>
+        <Button variant="ghost" className="text-feedback-danger-foreground sm:mr-auto" onClick={onDelete}><TrashIcon className="size-4" aria-hidden="true" />ลบรายการ…</Button>
+        <Button variant="outline" onClick={onAnalyze}><SettingsIcon className="size-4" aria-hidden="true" />หมวดหมู่ / เงินโอน / เงินคืน</Button>
+        {!statement && <Button onClick={onEdit}><EditIcon className="size-4" aria-hidden="true" />แก้ไขรายการ</Button>}
+      </DialogFooter>
     </div>
   </div>;
 }

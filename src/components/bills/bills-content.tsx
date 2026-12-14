@@ -19,9 +19,12 @@ import { useEffect, useMemo, useState } from "react";
 import { getBalanceSource } from "@/lib/data/financial-settings";
 import { unlinkedCardBills } from "@/lib/card-bill-hint";
 import { useEntryAccounts } from "@/hooks/use-accounts";
-import { useSelectedAccount } from "@/lib/selected-account";
+import { useAccountScope } from "@/hooks/use-account-scope";
+import { useAddIntent } from "@/hooks/use-add-intent";
+import { useQueryFilter } from "@/hooks/use-query-filter";
+import { AccountFilter } from "@/components/shared/account-filter";
+import { sortAccounts } from "@/lib/account-kinds";
 import { billsForAccount } from "@/lib/wallet";
-import { SelectedAccountBar } from "@/components/wallet/selected-account-bar";
 
 import { BillPaymentDialog } from "@/components/bills/bill-payment-dialog";
 import { BillForm } from "@/components/bills/bill-form";
@@ -82,7 +85,9 @@ export function BillsContent() {
   /** Bill occurrence awaiting the "paid" confirmation dialog. */
   const [paying, setPaying] = useState<{ bill: RecurringBill; dueDate: string } | null>(null);
   const [historyFor, setHistoryFor] = useState<RecurringBill | null>(null);
-  const [filter, setFilter] = useState<"all" | "active" | "paused">("all");
+  // The status switch is part of the URL (?filter=), so Back and shared links restore it.
+  const [rawFilter, setFilter] = useQueryFilter<"all" | "active" | "paused">("filter", "all");
+  const filter = rawFilter === "active" || rawFilter === "paused" ? rawFilter : "all";
 
   // Only with the balance taken from accounts: a card bill that is not linked to its card is set aside twice.
   const [accountsMode, setAccountsMode] = useState(false);
@@ -94,17 +99,18 @@ export function BillsContent() {
     return () => { active = false; };
   }, [mode]);
   const cardLooking = accountsMode && !cardHintHidden ? unlinkedCardBills(allBills) : [];
-  // With a card chosen (see the wallet page) only its bills show, until "show all bills" is pressed on this page.
+  // With an account picked in the filter (?account=) only its bills and plans show.
   const { accounts: knownAccounts } = useEntryAccounts(true);
-  const { account: chosenAccount } = useSelectedAccount(knownAccounts);
-  const [showAllBills, setShowAllBills] = useState(false);
-  const scoped = chosenAccount && !showAllBills ? chosenAccount : null;
+  const [accountParam, setAccountParam] = useAccountScope();
+  const scoped = accountParam !== "all" ? knownAccounts.find(a => a.id === accountParam) ?? null : null;
   const bills = scoped ? billsForAccount(allBills, scoped.id) : allBills;
   const now = useMemo(() => new Date(), []);
   const activeBills = bills.filter((bill) => bill.isActive);
   const sorted = sortBillsByUrgency(bills, now).filter(bill => filter === "all" || bill.isActive === (filter === "active"));
-  const pagination = usePagination(sorted, filter);
+  // Back to page 1 when the status or the account filter changes.
+  const pagination = usePagination(sorted, `${filter}|${scoped?.id ?? "all"}`);
   const totals = summarizeBills(bills, now);
+  const accountFilterShown = knownAccounts.filter(a => !a.archivedAt).length >= 2;
 
   // ---------- CRUD (state changes only AFTER a successful request) ----------
 
@@ -112,6 +118,9 @@ export function BillsContent() {
     setEditing(null);
     setFormOpen(true);
   }
+
+  // The mobile + button arrives as /bills?add=1.
+  useAddIntent(openAddForm);
 
   function openEditForm(bill: RecurringBill) {
     setEditing(bill);
@@ -161,6 +170,7 @@ export function BillsContent() {
       setBills((prev) =>
         prev.map((b) => (b.id === bill.id ? { ...b, isActive } : b))
       );
+      notify.success(isActive ? `เปิดติดตาม "${bill.name}" แล้ว (โหมดตัวอย่าง)` : `พักติดตาม "${bill.name}" แล้ว (โหมดตัวอย่าง)`);
       return;
     }
 
@@ -216,9 +226,6 @@ export function BillsContent() {
         }
       />
 
-
-      <SelectedAccountBar note={scoped ? `แสดงเฉพาะบิลและแผนผ่อนของบัตรนี้ (${bills.length} บิล)` : "ตอนนี้แสดงบิลทั้งหมด"} />
-      {chosenAccount ? <div className="-mt-2 mb-4"><Button variant="outline" size="sm" onClick={() => setShowAllBills(value => !value)}>{showAllBills ? "แสดงเฉพาะบัตรที่เลือก" : "ดูบิลทั้งหมด"}</Button></div> : null}
       {cardLooking.length ? <div role="note" className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-container-md border bg-surface-card p-4 text-sm">
         <p className="min-w-0 flex-1">ถ้า {cardLooking.map(b => `“${b.name}”`).join(" ")} คือค่าบัตรเครดิต ให้ผูกกับบัตรในหน้าแก้ไขบิล ไม่งั้นยอดใช้ได้จะถูกหักซ้ำ เพราะหนี้บัตรลดยอดรวมจากบัญชีไปแล้ว</p>
         <Button variant="outline" size="sm" onClick={() => { setCardHintHidden(true); try { window.localStorage.setItem("vaultessed:card-bill-hint", "off"); } catch { /* ignore */ } }}>ปิดคำเตือน</Button>
@@ -226,13 +233,14 @@ export function BillsContent() {
       {status === "ready" && bills.length > 0 ? <div className="mb-5 space-y-4">
         <StatGrid>
           <StatCard label="ค้างจากก่อนเดือนนี้" icon={<AlertCircleIcon />} value={formatCurrency(totals.overdueBeforeMonth)} hint={totals.overdueBeforeMonth > 0 ? "ควรบันทึกจ่ายก่อน" : "ไม่มีบิลค้าง"} />
-          <StatCard label="งวดเดือนนี้ที่ยังไม่จ่าย" icon={<CalendarClockIcon />} value={formatCurrency(totals.unpaidThisMonth)} hint={`เปิดติดตาม ${activeBills.length} จาก ${bills.length} บิล`} />
+          <StatCard label="งวดเดือนนี้ที่ยังไม่จ่าย" icon={<CalendarClockIcon />} value={formatCurrency(totals.unpaidThisMonth)} hint={`เปิดติดตาม ${activeBills.length} จาก ${bills.length} บิล · ใช้ยอดประมาณการ`} />
           <StatCard label="จ่ายแล้วเดือนนี้" icon={<CheckCircleIcon />} value={formatCurrency(totals.paidThisMonth)} hint={`เฉลี่ยต่อเดือน ${formatCurrency(totals.averageMonthly)} (รวมบิลรายปีและรายสัปดาห์)`} />
         </StatGrid>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <SegmentedControl label="กรองสถานะบิล" value={filter} onChange={setFilter} options={[["all", "ทั้งหมด"], ["active", "เปิดติดตาม"], ["paused", "พักติดตาม"]] as const} />
-          <p className="text-xs text-text-secondary">ยอดที่ต้องจ่ายใช้ยอดประมาณการของบิลที่เปิดติดตาม</p>
-        </div>
+      </div> : null}
+      {/* One filter row under the summary: the account (when there are two or more) and the status switch. */}
+      {accountFilterShown || (status === "ready" && bills.length > 0) ? <div className="mb-4 flex flex-wrap items-center gap-3">
+        {accountFilterShown ? <AccountFilter className="sm:w-64" accounts={sortAccounts(knownAccounts)} value={scoped ? scoped.id : "all"} onChange={setAccountParam} /> : null}
+        {status === "ready" && bills.length > 0 ? <SegmentedControl label="กรองสถานะบิล" value={filter} onChange={setFilter} options={[["all", "ทั้งหมด"], ["active", "เปิดติดตาม"], ["paused", "พักติดตาม"]] as const} /> : null}
       </div> : null}
       {status === "loading" ? (
         <ListLoadingCard rows={5} />
@@ -264,7 +272,7 @@ export function BillsContent() {
             onPay={(bill, dueDate) => setPaying({ bill, dueDate })}
             onHistory={setHistoryFor}
           />
-          {sorted.length === 0 ? <p className="p-4 text-sm text-text-secondary">ไม่มีบิลในสถานะนี้</p> : null}
+          {sorted.length === 0 ? <EmptyState size="sm" variant="no-results" title="ไม่มีบิลในสถานะนี้" /> : null}
           <TablePagination pagination={pagination} />
         </DataTableCard>
       ) : (

@@ -37,6 +37,7 @@ import type { Income, IncomeInput } from "@/types/finance";
 type FormErrors = {
   amount?: string;
   incomeDate?: string;
+  incomeType?: string;
 };
 
 export function IncomeForm({
@@ -56,9 +57,8 @@ export function IncomeForm({
   const [incomeDate, setIncomeDate] = useState(
     income?.incomeDate ?? toBangkokISODate(new Date())
   );
-  const [incomeType, setIncomeType] = useState(
-    income?.incomeType ?? INCOME_TYPES[0]
-  );
+  // No preselected type (it was เงินเดือน, which feeds Safe-to-Spend): the field is required.
+  const [incomeType, setIncomeType] = useState(income?.incomeType ?? "");
   const [note, setNote] = useState(income?.note ?? "");
   const [time, setTime] = useState(() => income?.occurredAt ? new Date(Date.parse(income.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : "");
   const [errors, setErrors] = useState<FormErrors>({});
@@ -67,8 +67,10 @@ export function IncomeForm({
   const [saveError, setSaveError] = useState("");
   const confirmation = useConfirmedAction();
   const { accounts, defaultId } = useEntryAccounts();
+  // "" = untouched (the row's own account when editing, else the default account), "none" = no account.
+  const currentAccountId = income?.analysis?.accountId ?? "";
   const [accountChoice, setAccountChoice] = useState("");
-  const accountId = accountChoice === "none" ? "" : accountChoice || defaultId;
+  const accountId = accountChoice === "none" ? "" : accountChoice || (income ? currentAccountId : defaultId);
   const draft = JSON.stringify({ amount, incomeDate, incomeType, note, time, accountChoice });
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
@@ -95,10 +97,13 @@ export function IncomeForm({
     if (!incomeDate) {
       nextErrors.incomeDate = "กรุณาเลือกวันที่";
     }
+    if (!incomeType) {
+      nextErrors.incomeType = "กรุณาเลือกประเภทรายรับ";
+    }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
       requestAnimationFrame(() => {
-        const field = document.getElementById(nextErrors.amount ? "income-amount" : "income-date");
+        const field = document.getElementById(nextErrors.amount ? "income-amount" : nextErrors.incomeDate ? "income-date" : "income-type");
         field?.focus();
         field?.scrollIntoView({ block: "nearest" });
       });
@@ -111,7 +116,8 @@ export function IncomeForm({
         occurredAt: time ? new Date(`${incomeDate}T${time}+07:00`).toISOString() : null,
         incomeType,
         note: note.trim() || null,
-        ...(!income && accountId ? { accountId } : {}),
+        // Create tags the new row; edit sends the account only when it changed.
+        ...(income ? (accountId !== currentAccountId ? { accountId: accountId || null } : {}) : accountId ? { accountId } : {}),
     };
     submitLock.current = true;
     setSubmitting(true);
@@ -186,12 +192,12 @@ export function IncomeForm({
                 ประเภทรายรับ <span className="text-feedback-danger-foreground">*</span>
               </Label>
               <Select
-                value={incomeType}
-                onValueChange={(value) => setIncomeType(String(value))}
+                value={incomeType || null}
+                onValueChange={(value) => { setIncomeType(String(value)); setErrors(prev => ({ ...prev, incomeType: undefined })); }}
                 items={INCOME_TYPES.map((t) => ({ value: t, label: t }))}
               >
-                <SelectTrigger id="income-type" className="w-full">
-                  <SelectValue />
+                <SelectTrigger id="income-type" className="w-full" aria-invalid={!!errors.incomeType} aria-describedby={errors.incomeType ? "income-type-error" : undefined}>
+                  <SelectValue placeholder="เลือกประเภทรายรับ" />
                 </SelectTrigger>
                 <SelectContent>
                   {INCOME_TYPES.map((t) => (
@@ -201,10 +207,13 @@ export function IncomeForm({
                   ))}
                 </SelectContent>
               </Select>
+              {errors.incomeType ? (
+                <p id="income-type-error" className="text-xs text-feedback-danger-foreground">{errors.incomeType}</p>
+              ) : null}
             </div>
 
           </div>
-          {!income ? <AccountSelect id="income-account" className="space-y-1.5" accounts={accounts} value={accountId} onChange={id => setAccountChoice(id || "none")} /> : null}
+          <AccountSelect id="income-account" className="space-y-1.5" accounts={accounts} value={accountId} onChange={id => setAccountChoice(id || "none")} />
           <details open={!!income && (!!income.occurredAt || !!income.note)} className="rounded-container-sm border p-3">
             <summary className="cursor-pointer text-sm font-medium">รายละเอียดเพิ่มเติม</summary>
             <div className="mt-4 space-y-4">

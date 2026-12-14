@@ -12,6 +12,6 @@ export function AccountFilter({ accounts, value, onChange, className }: { accoun
     ...accounts.map(a => ({ value: a.id, label: a.archivedAt ? `${accountOptionLabel(a)} (ซ่อนไว้)` : accountOptionLabel(a) })),
   ];
   return <div className={className ?? "mb-4 sm:w-64"}>
-    <FieldSelect className="w-full" aria-label="กรองตามบัญชี" value={value === "all" ? "" : value} onValueChange={v => onChange(v || "all")} emptyLabel="ทุกบัญชี" options={options} />
+    <FieldSelect className="w-full" prefix="บัญชี" aria-label="กรองตามบัญชี" value={value === "all" ? "" : value} onValueChange={v => onChange(v || "all")} emptyLabel="ทุกบัญชี" options={options} />
   </div>;
 }

@@ -305,7 +305,8 @@ export function FinanceSettingsContent() {
 
   return (
     <>
-      <ol className="flex flex-wrap gap-3 text-sm text-text-secondary" aria-label="ขั้นตอนตั้งยอดเงิน"><li>1. กรอกเงินรวมทุกบัญชีและเงินสด</li><li>2. ระบุเวลาที่ตรวจยอด</li><li>3. ตรวจรายการที่ยังไม่ทราบเวลา</li></ol>
+      {/* The three manual-entry steps only apply while the balance is typed in; with accounts it comes from the accounts page. */}
+      {loaded.financialSettings?.balanceSource !== "accounts" ? <ol className="flex flex-wrap gap-3 text-sm text-text-secondary" aria-label="ขั้นตอนตั้งยอดเงิน"><li>1. กรอกเงินรวมทุกบัญชีและเงินสด</li><li>2. ระบุเวลาที่ตรวจยอด</li><li>3. ตรวจรายการที่ยังไม่ทราบเวลา</li></ol> : null}
       {loaded.financialSettings ? <BalanceSourceSection source={loaded.financialSettings.balanceSource ?? "manual"} manualBalance={loaded.financialSettings.balanceSource === "accounts" ? null : loaded.safeToSpend?.liveBalance ?? null} onChanged={() => setLoadAttempt(n => n + 1)} /> : null}
       {loaded.financialSettings && loaded.financialSettings.balanceSource !== "accounts" ? <SettingsSection title="อัปเดตยอดเงินจริง" description="รวมเงินในบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอด การบันทึกนี้จะเปลี่ยนจุดอ้างอิงของเงินคงเหลือ">
         <form onSubmit={handleBalanceSave} className="space-y-3">
@@ -314,7 +315,7 @@ export function FinanceSettingsContent() {
           <Label htmlFor="actual-balance">เงินรวมที่ตรวจสอบแล้ว</Label>
           <Input id="actual-balance" type="number" step="0.01" inputMode="decimal" value={actualBalance} onChange={e => setActualBalance(e.target.value)} placeholder="กรอกยอดที่ตรวจสอบแล้ว" disabled={savingBalance || saving} required />
           {balanceTimeFields}
-          <Button type="submit" disabled={savingBalance || saving || !actualBalance.trim()}>{savingBalance ? "กำลังบันทึก…" : "อัปเดตยอดเงินจริง"}</Button>
+          <Button type="submit" variant="outline" disabled={savingBalance || saving || !actualBalance.trim()}>{savingBalance ? "กำลังบันทึก…" : "อัปเดตยอดเงินจริง"}</Button>
           </fieldset>
         </form>
       </SettingsSection> : null}
@@ -567,6 +568,7 @@ export function FinanceSettingsContent() {
           </div>
         ) : (
           <EmptyState
+            size="sm"
             icon={<CardsIcon className="size-6 text-text-secondary" aria-hidden="true" />}
             title="กรอกตัวเลขในฟอร์มเพื่อดูผลการคำนวณ"
             description="ยอดใช้ได้อย่างปลอดภัยจะแสดงที่นี่และบนแดชบอร์ด"

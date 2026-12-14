@@ -10,7 +10,8 @@ import { ActionFeedback } from "@/components/shared/action-feedback";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionNavigation } from "@/components/layout/section-navigation";
-import { WALLET_LINKS } from "@/lib/navigation";
+import { WALLET_LINKS, WALLET_TITLE } from "@/lib/navigation";
+import { useAddIntent } from "@/hooks/use-add-intent";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
 import { createFinancialAccount, getFinancialAccounts, getAccountTransfers, recordAccountTransfer, removeAccountTransfer, removeFinancialAccount, restoreFinancialAccount, setAccountOpeningBalance, setDefaultAccount, updateFinancialAccount } from "@/lib/data/transaction-analysis";
@@ -81,7 +82,10 @@ export function AccountsContent() {
   const [editing, setEditing] = useState<FinancialAccount | "new" | null>(null);
   const [transferring, setTransferring] = useState(false);
   const [balancing, setBalancing] = useState<FinancialAccount | null>(null);
-  const [filter, setFilter] = useState<"all" | "incomplete" | "complete">("incomplete");
+  // Until the user picks one: the transfers that still need linking when there are any, otherwise the whole history.
+  const [pickedFilter, setFilter] = useState<"all" | "incomplete" | "complete" | null>(null);
+  const incompleteCount = transfers.filter(t => !t.expenseId || !t.incomeId).length;
+  const filter = pickedFilter ?? (incompleteCount > 0 ? "incomplete" : "all");
   const visibleTransfers = transfers.filter(t => filter === "all" || (filter === "complete" ? !!t.expenseId && !!t.incomeId : !t.expenseId || !t.incomeId));
   const load = useCallback(async () => {
     const [a, t] = await Promise.all([api.getFinancialAccounts(), api.getAccountTransfers()]);
@@ -132,9 +136,11 @@ export function AccountsContent() {
   const restore = (a: FinancialAccount) => void guarded(async () => { await api.restoreFinancialAccount(a.id); await saved(`แสดงบัญชี ${a.name} กลับแล้ว`); })
     .catch(cause => setError(cause instanceof Error ? cause.message : "แสดงบัญชีกลับไม่สำเร็จ"));
   const signedIn = ready && (user || demo);
+  // The mobile + button arrives as /accounts?add=1.
+  useAddIntent(() => setEditing("new"));
   return <>
     <ActionFeedback message={feedback} />
-    <PageHeader title="บัญชีและเงินโอน" tabs={<SectionNavigation links={WALLET_LINKS} label="ส่วนกระเป๋าบัตรและบัญชี" />} description="บัญชีทั้งหมดเป็นของคุณ เงินโอนระหว่างกันจึงไม่ใช่รายรับหรือรายจ่าย" action={signedIn ? <div className="flex flex-wrap gap-2">
+    <PageHeader title={WALLET_TITLE} tabs={<SectionNavigation links={WALLET_LINKS} label="ส่วนบัญชีและบัตร" />} description="บัญชีทั้งหมดเป็นของคุณ เงินโอนระหว่างกันจึงไม่ใช่รายรับหรือรายจ่าย" action={signedIn ? <div className="flex flex-wrap gap-2">
       <Button variant="outline" disabled={!loaded || busy || visibleAccounts.length < 2} onClick={() => setTransferring(true)}><ShuffleIcon className="size-4" aria-hidden="true" />บันทึกเงินโอน</Button>
       <Button disabled={!loaded || busy} onClick={() => setEditing("new")}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มบัญชี</Button>
     </div> : undefined} />
@@ -158,7 +164,7 @@ export function AccountsContent() {
       <SectionCard className="mt-6" title={`ประวัติเงินโอน (${transfers.length})`} action={<SegmentedControl label="กรองการเชื่อมเงินโอน" value={filter} onChange={setFilter} options={[["incomplete", "ยังเชื่อมไม่ครบ"], ["complete", "เชื่อมครบแล้ว"], ["all", "ทั้งหมด"]] as const} />}>
       {suggestionCount > 0 ? <p className="mb-3 rounded-container-sm border p-3 text-sm">พบ {suggestionCount} รายการที่น่าจะเป็นเงินโอนระหว่างบัญชีของคุณ <Link href="/accounts/transfers-review" className="text-text-link underline">ตรวจและยืนยัน</Link></p> : null}
       {loaded && !transfers.length && <EmptyState size="sm" icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="ยังไม่มีรายการโอน" description={visibleAccounts.length < 2 ? "ต้องมีอย่างน้อย 2 บัญชีถึงจะบันทึกเงินโอนได้" : "กด “บันทึกเงินโอน” ด้านบนเมื่อย้ายเงินระหว่างบัญชีของคุณ"} />}
-      {loaded && transfers.length > 0 && !visibleTransfers.length ? <p className="text-sm text-text-secondary">ไม่มีเงินโอนในสถานะนี้</p> : null}
+      {loaded && transfers.length > 0 && !visibleTransfers.length ? <EmptyState size="sm" variant="no-results" title="ไม่มีเงินโอนในสถานะนี้" /> : null}
       <ul className="-my-1 divide-y">{visibleTransfers.map(t => <li key={t.id} className="flex flex-wrap items-center justify-between gap-3 py-4"><div><p>{accountName(t.fromAccountId)} → {accountName(t.toAccountId)}</p><p className="text-sm text-text-secondary">{formatDate(t.date)} · {formatCurrency(t.amount)} · ขาออก {t.expenseId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"} · ขาเข้า {t.incomeId ? "เชื่อมแล้ว" : "ยังไม่เชื่อม"}</p><div className="mt-2 flex flex-wrap gap-3 text-sm">{!t.expenseId ? <Link href="/expenses" className="text-text-brand underline">เลือกขาเงินออกจากรายจ่าย</Link> : null}{!t.incomeId ? <Link href="/incomes" className="text-text-brand underline">เลือกขาเงินเข้าจากรายรับ</Link> : null}</div><p className="mt-1 text-xs text-text-secondary">ที่รายการ กดจัดหมวด/เชื่อม → เงินโอน → เลือกเงินโอนเดิม</p></div>
         <Button variant="outline" disabled={busy} onClick={() => requestRemoveTransfer(t)}>ยกเลิกการโอน</Button>
       </li>)}</ul>

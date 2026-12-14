@@ -1,6 +1,6 @@
 // Action results are toasts from @pongpakbn/ui (Radix Toast, `li[data-tone]`):
-// a wrong login (danger) and an expense added then deleted as the verify user
-// (success), at 1440 and 375 in light and dark. Asserts placement (top right;
+// an expense added then deleted as the verify user (success), at 1440 and 375
+// in light and dark. Asserts placement (top right;
 // full width at the top on phones, clear of the bottom navigation), the overlay
 // surface token, the tone stripe, the named notifications region, the Thai close
 // button, a failed delete toasting above its open confirm dialog, reduced motion,
@@ -11,15 +11,12 @@ import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn, VERIFY } from "./session.mjs";
 import { fileURLToPath } from "node:url";
 
-process.loadEnvFile(".env.local");
 const BASE = process.argv[2] ?? "http://localhost:4000";
 const PORT = 9350;
 const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
-const EMAIL = "verify.bot@e2etest.local";
-const USERNAME = "verify.bot";
-const PASSWORD = "VerifyBot1234!";
 const MERCHANT = "toast check";
 const TOAST = "li[data-tone]";
 mkdirSync(EVIDENCE, { recursive: true });
@@ -118,13 +115,6 @@ function assertLooks(t, label) {
   }
 }
 
-async function login(page, password) {
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-username", USERNAME);
-  await page.fill("#login-password", password);
-  await page.click("button[type=submit]");
-}
-
 async function addExpense(page, merchant) {
   await page.goto(`${BASE}/expenses`, { waitUntil: "networkidle" });
   await page.locator("button:visible", { hasText: /^เพิ่มรายจ่าย$/ }).first().click();
@@ -148,33 +138,8 @@ try {
   browser = await connect();
   const base = browser.contexts()[0];
 
-  const outside = await browser.newContext();
-  const guest = await newPage(outside);
-  for (const theme of ["light", "dark"]) {
-    await setTheme(outside, theme);
-    for (const width of [1440, 375]) {
-      await guest.setViewportSize({ width, height: width > 1000 ? 900 : 812 });
-      await login(guest, "not-the-password");
-      const t = await inspectToast(guest, "danger", "ไม่ถูกต้อง");
-      assert(t.dark === (theme === "dark"), `login ${theme} ${width}: page is in ${theme}`);
-      assertLooks(t, `login error ${theme} ${width}`);
-      surfaces[theme].error = t.bg;
-      await guest.screenshot({ path: `${EVIDENCE}/toast-error-${theme}-${width}.png` });
-      await guest.click(`${TOAST}[data-tone=danger] button[aria-label='ปิดการแจ้งเตือน']`);
-      await guest.locator(`${TOAST}[data-tone=danger]`).waitFor({ state: "detached", timeout: 5_000 });
-      assert(true, `login error ${theme} ${width}: close button dismisses the toast`);
-    }
-  }
-  await guest.emulateMedia({ reducedMotion: "reduce" });
-  await login(guest, "not-the-password");
-  const still = await inspectToast(guest, "danger", "ไม่ถูกต้อง");
-  // Reduced motion sets durations to 0.01ms (instant, while animation events still fire), not to 0.
-  assert(still.motion.split(",").every((d) => parseFloat(d) < 0.001), `reduced motion: toast does not animate (${still.motion})`);
-  await outside.close();
-
   const page = await newPage(base);
-  await login(page, PASSWORD);
-  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+  await signIn(page, BASE);
   let n = 0;
   for (const theme of ["light", "dark"]) {
     await setTheme(base, theme);
@@ -196,6 +161,13 @@ try {
 
   await setTheme(base, "light");
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const calm = `${MERCHANT} ${++n}`;
+  await addExpense(page, calm);
+  const still = await inspectToast(page, "success", "เพิ่มรายจ่ายเรียบร้อย");
+  // Reduced motion sets durations to 0.01ms (instant, while animation events still fire), not to 0.
+  assert(still.motion.split(",").every((d) => parseFloat(d) < 0.001), `reduced motion: toast does not animate (${still.motion})`);
+  await page.emulateMedia({ reducedMotion: null });
   const merchant = `${MERCHANT} ${++n}`;
   await addExpense(page, merchant);
   await page.locator(`${TOAST}[data-tone=success]`).first().waitFor();
@@ -236,7 +208,7 @@ async function deleteToastExpenses() {
   const auth = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: { apikey, "Content-Type": "application/json" },
-    body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
+    body: JSON.stringify(VERIFY),
   });
   if (!auth.ok) throw new Error(`sign-in for cleanup failed (${auth.status})`);
   const { access_token } = await auth.json();

@@ -7,8 +7,6 @@ import { DemoModeProvider } from "@/components/layout/demo-mode";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { Sidebar } from "@/components/layout/sidebar";
-import { SidebarAccountSwitcher } from "@/components/layout/sidebar-account-switcher";
-import { ThemeButton } from "@/components/layout/theme-button";
 import { APP_NAME } from "@/lib/navigation";
 
 // The collapse choice stays under the same key as before, so a device keeps it across this change.
@@ -19,7 +17,7 @@ const COLLAPSED_KEY = "vaultessed:sidebar-collapsed";
  * the sidebar on the subtle background (a drawer on phones) and the page as a rounded, viewport-high panel beside it
  * from lg up that scrolls itself. The frame owns the sidebar column, the phone drawer and the collapse state
  * (remembered on the device; until chosen it starts collapsed below xl). The panel's header shows only below lg, where
- * there is no sidebar: the app name on the left, the theme button on the right. From lg up the theme button sits in the
+ * there is no sidebar: the app name on the left, the attention bell on the right. From lg up it sits in the
  * sidebar footer and the page starts with its own PageHeader, with no empty bar above it. Logout is the icon beside the user in the sidebar footer (and on the
  * "เพิ่มเติม" page on phones). Bottom navigation on phones.
  */
@@ -43,11 +41,9 @@ export function ShellFrame({ children }: { children: React.ReactNode }) {
       <SidebarInset>
         {/* No menu button at any size: from lg the sidebar is on screen; below lg the bottom bar and its "เพิ่มเติม" page
             already reach every page, and a drawer with the same links was a third way to the same places. */}
-        <SidebarInsetHeader title={<span className="flex items-center gap-2 lg:hidden"><BrandMark size={32} />{APP_NAME}</span>} titleAs="p" className="[&>[data-slot=sidebar-trigger]]:hidden">
+        <SidebarInsetHeader title={<span className="flex items-center gap-2 lg:hidden"><BrandMark size={32} />{APP_NAME}</span>} titleAs="p" className="lg:hidden [&>[data-slot=sidebar-trigger]]:hidden">
           <div className="flex items-center gap-1.5">
-            <SidebarAccountSwitcher compact />
             <GlobalAttentionBell />
-            <div className="lg:hidden"><ThemeButton /></div>
           </div>
         </SidebarInsetHeader>
         {/* wds-allow: the skip link target, focused only by script, so it needs no ring */}

@@ -1,9 +1,8 @@
 "use client";
 
-import { SelectedAccountBar } from "@/components/wallet/selected-account-bar";
 import { BookmarkIcon, EditIcon, FlagIcon, MinusIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
 import { SavingsIllustration } from "@pongpakbn/illustrations";
-import { ActionMenu } from "@pongpakbn/ui";
+import { ActionMenu, UsageMeter } from "@pongpakbn/ui";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -11,6 +10,7 @@ import { GoalForm } from "@/components/goals/goal-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/components/providers/auth-provider";
 import { EmptyState } from "@/components/shared/empty-state";
+import { Card, CardContent } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -18,7 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Progress } from "@/components/ui/progress";
+import { useDemoMode } from "@/components/layout/demo-mode";
+import { useAddIntent } from "@/hooks/use-add-intent";
+import { ListErrorCard } from "@/components/shared/list-page";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { todayInBangkok } from "@/lib/dates";
 import {
@@ -48,6 +50,8 @@ type LoadState = "loading" | "ready" | "error" | "migration";
 export function GoalsContent() {
   const { user, ready, authConfigured } = useAuth();
   const demo = ready && !user && !authConfigured;
+  // Sample goals → the shell shows the demo banner, as on the other pages.
+  useDemoMode(demo);
   const api = demo ? demoApi : realApi;
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [state, setState] = useState<LoadState>("loading");
@@ -81,6 +85,8 @@ export function GoalsContent() {
   const totalTarget = active.reduce((s, g) => s + Math.round(g.targetAmount * 100), 0) / 100;
   const totalSaved = active.reduce((s, g) => s + Math.round(g.savedAmount * 100), 0) / 100;
   const canAdd = state === "ready";
+  // The mobile + button arrives as /goals?add=1.
+  useAddIntent(() => { if (canAdd) { setEditing(null); setFormOpen(true); } });
 
   return <>
     <PageHeader
@@ -88,20 +94,20 @@ export function GoalsContent() {
       description={state === "ready" && active.length ? `เก็บแล้ว ${formatCurrency(totalSaved)} จาก ${formatCurrency(totalTarget)} รวม ${active.length} เป้าหมาย` : "ตั้งยอดที่อยากเก็บ แล้วดูว่าต้องเก็บเดือนละเท่าไร"}
       action={<Button disabled={!canAdd} onClick={() => { setEditing(null); setFormOpen(true); }}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มเป้าหมาย</Button>}
     />
-      <SelectedAccountBar note="เป้าหมายออมเป็นยอดรวมทุกบัญชี" />
 
     {!ready || state === "loading" ? <div role="status" aria-busy="true" aria-label="กำลังโหลดเป้าหมาย" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {[0, 1, 2].map(i => <div key={i} className="space-y-3 rounded-container-md border bg-surface-card p-5"><Skeleton className="h-5 w-32" /><Skeleton className="h-8 w-40" /><Skeleton className="h-2.5 w-full" /><Skeleton className="h-4 w-24" /></div>)}
     </div>
       : !user && !demo ? <p className="text-sm">เข้าสู่ระบบเพื่อจัดการเป้าหมายออม</p>
       : state === "migration" ? <MigrationNotice />
-      : state === "error" ? <div role="alert" className="flex flex-wrap items-center gap-3 text-sm text-feedback-danger-foreground">โหลดเป้าหมายไม่สำเร็จ<Button variant="outline" size="sm" onClick={() => { setState("loading"); void load(); }}>ลองอีกครั้ง</Button></div>
+      : state === "error" ? <ListErrorCard title="โหลดเป้าหมายไม่สำเร็จ" description="ตรวจการเชื่อมต่อแล้วลองอีกครั้ง" onRetry={() => { setState("loading"); void load(); }} />
       : <>
         {/* Shown as soon as there is any goal, not only once one is archived: the archive is discoverable, and archiving the
             first goal doesn't make the switch appear and push the page down. */}
         {goals.length ? <SegmentedControl label="แสดงเป้าหมาย" className="mb-4" value={view} onChange={setView} options={[["active", "กำลังเก็บ", { count: goals.filter(g => !g.isArchived).length }], ["archived", "ปิดแล้ว", { count: goals.filter(g => g.isArchived).length }]] as const} /> : null}
         {!visible.length ? (
-          <div className="rounded-container-md border bg-surface-card p-5">
+          <Card>
+            <CardContent>
             <EmptyState
               icon={<FlagIcon className="size-6 text-text-secondary" aria-hidden="true" />}
               illustration={view === "active" ? <SavingsIllustration /> : undefined}
@@ -109,7 +115,8 @@ export function GoalsContent() {
               description={view === "archived" ? "เป้าหมายที่ปิดแล้ว (ครบหรือเลิกเก็บ) จะแสดงที่นี่ เปิดกลับมาเก็บต่อได้ทุกเมื่อ" : "เช่น เงินสำรองฉุกเฉิน 3 เดือน ค่าเทอม หรือทริปปีหน้า"}
               action={view === "active" ? <Button variant="outline" onClick={() => { setEditing(null); setFormOpen(true); }}>เพิ่มเป้าหมายแรก</Button> : undefined}
             />
-          </div>
+            </CardContent>
+          </Card>
         ) : (
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {visible.map(goal => {
@@ -125,7 +132,7 @@ export function GoalsContent() {
                       {p.done ? <StatusBadge tone="success">ครบแล้ว</StatusBadge> : p.overdue ? <StatusBadge tone="danger">เลยกำหนด</StatusBadge> : null}
                       <ActionMenu label={`ตัวเลือกของเป้าหมาย ${goal.name}`} items={[
                         { label: "แก้ไข", icon: <EditIcon />, onSelect: () => { setEditing(goal); setFormOpen(true); } },
-                        { label: goal.isArchived ? "เปิดกลับมาเก็บต่อ" : "ปิดเป้าหมาย", icon: <BookmarkIcon />, onSelect: () => void api.archive(goal.id, !goal.isArchived).then(load, error => notify.error(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ")) },
+                        { label: goal.isArchived ? "เปิดกลับมาเก็บต่อ" : "ปิดเป้าหมาย", icon: <BookmarkIcon />, onSelect: () => void api.archive(goal.id, !goal.isArchived).then(() => { notify.success(goal.isArchived ? `เปิด “${goal.name}” กลับมาเก็บต่อแล้ว` : `ปิดเป้าหมาย “${goal.name}” แล้ว`); return load(); }, error => notify.error(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ")) },
                         { label: "ลบเป้าหมาย", icon: <TrashIcon />, destructive: true, onSelect: () => confirmation.request({ title: `ลบเป้าหมาย “${goal.name}”?`, description: "ลบแล้วกู้คืนไม่ได้ ยอดที่บันทึกไว้ในเป้าหมายนี้จะหายไป (ไม่กระทบรายรับรายจ่าย)", confirmLabel: "ลบเป้าหมาย", destructive: true, successMessage: "ลบเป้าหมายแล้ว", action: async () => { await api.remove(goal.id); await load(); } }) },
                       ]} />
                     </div>
@@ -135,7 +142,7 @@ export function GoalsContent() {
                       <span className="text-heading-md tabular-nums">{formatCurrency(goal.savedAmount)}</span>
                       <span className="text-sm tabular-nums text-text-secondary">จาก {formatCurrency(goal.targetAmount)}</span>
                     </div>
-                    <Progress value={Math.min(100, Math.max(0, p.percent))} aria-label={`เก็บได้ ${Math.round(p.percent)} เปอร์เซ็นต์ของเป้าหมาย ${goal.name}`} />
+                    <UsageMeter label={`เก็บได้ ${Math.round(p.percent)}% ของ ${goal.name}`} labelHidden value={Math.min(100, Math.max(0, p.percent))} max={100} tone={p.done ? "success" : "brand"} />
                     <p className="text-xs tabular-nums text-text-secondary">
                       {Math.round(p.percent)}% · {p.done ? "ถึงเป้าหมายแล้ว" : `เหลือ ${formatCurrency(p.remaining)}`}
                       {!p.done && p.perMonth !== null ? ` · ต้องเก็บเดือนละ ${formatCurrency(p.perMonth)}${p.monthsLeft && p.monthsLeft > 1 ? ` (${p.monthsLeft} เดือน)` : ""}` : ""}

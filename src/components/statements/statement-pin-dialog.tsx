@@ -15,13 +15,14 @@ type Props = {
   open: boolean;
   fileName: string;
   reading: boolean;
+  /** What the reader is doing right now ("อ่านหน้า 2/5"), shown inside the dialog while reading. */
+  progress: string;
   /** Message shown when the last attempt was rejected. */
   error: string;
   /** Bumps each time an attempt is rejected, so the entry is cleared and refocused. */
   failureCount: number;
   onOpenChange: (open: boolean) => void;
   onSubmit: (password: string) => void;
-  onNoPassword: () => void;
 };
 
 export function StatementPinDialog({ open, ...rest }: Props) {
@@ -37,7 +38,7 @@ export function StatementPinDialog({ open, ...rest }: Props) {
   );
 }
 
-function PinForm({ mode, onModeChange, fileName, reading, error, onOpenChange, onSubmit, onNoPassword }: Omit<Props, "open" | "failureCount"> & { mode: Mode; onModeChange: (mode: Mode) => void }) {
+function PinForm({ mode, onModeChange, fileName, reading, progress, error, onOpenChange, onSubmit }: Omit<Props, "open" | "failureCount"> & { mode: Mode; onModeChange: (mode: Mode) => void }) {
   const [digits, setDigits] = useState<string[]>(emptyPin);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -70,7 +71,7 @@ function PinForm({ mode, onModeChange, fileName, reading, error, onOpenChange, o
         <DialogTitle>ใส่รหัสเปิดไฟล์ Statement</DialogTitle>
         <DialogDescription>
           <span className="block truncate">{fileName}</span>
-          <span className="block">รหัสเปิด PDF ของ SCB EASY มักเป็นวันเดือนปีเกิด 8 หลัก (DDMMYYYY)</span>
+          <span className="block">ไฟล์นี้ต้องใช้รหัสเปิด รหัสเปิด PDF ของ SCB EASY มักเป็นวันเดือนปีเกิด 8 หลัก (DDMMYYYY)</span>
         </DialogDescription>
       </DialogHeader>
       <SegmentedControl<Mode> label="ประเภทรหัส" disabled={reading} value={mode} onChange={onModeChange} options={[["pin", "รหัส PIN 8 หลัก"], ["password", "รหัสผ่านทั่วไป"]]} />
@@ -103,13 +104,11 @@ function PinForm({ mode, onModeChange, fileName, reading, error, onOpenChange, o
         </div>
       )}
       <Checkbox className="min-h-11" label="แสดงรหัส" checked={showPassword} onCheckedChange={value => setShowPassword(value === true)} disabled={reading} />
+      {reading ? <p role="status" className="rounded-container-sm bg-background-subtle p-3 text-sm text-text-secondary">{progress || "กำลังอ่านไฟล์…"}</p> : null}
       {error ? <p role="alert" className="rounded-container-sm bg-feedback-danger-background p-3 text-sm text-feedback-danger-foreground">{error}</p> : null}
-      <DialogFooter className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
-        <Button type="button" variant="ghost" disabled={reading} onClick={onNoPassword}>ไฟล์ไม่มีรหัส (อ่านเลย)</Button>
-        <div className="flex items-center gap-2">
-          <Button type="button" variant="ghost" disabled={reading} onClick={() => onOpenChange(false)}>ยกเลิก</Button>
-          <Button type="submit" disabled={reading || !canSubmit}>{reading ? "กำลังอ่าน…" : "ยืนยันและอ่านไฟล์"}</Button>
-        </div>
+      <DialogFooter>
+        <Button type="button" variant="ghost" disabled={reading} onClick={() => onOpenChange(false)}>ยกเลิก</Button>
+        <Button type="submit" disabled={reading || !canSubmit}>{reading ? "กำลังอ่าน…" : "ยืนยันและอ่านไฟล์"}</Button>
       </DialogFooter>
     </form>
   );

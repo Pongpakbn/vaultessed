@@ -10,7 +10,6 @@
 // confirms a mutation. Duplicate categories in one month are blocked
 // both in the UI and by the DB's UNIQUE constraint (error 23505).
 
-import { SelectedAccountBar } from "@/components/wallet/selected-account-bar";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { PlusIcon, TagsIcon } from "@pongpakbn/icons";
 import { EmptyBoxIllustration } from "@pongpakbn/illustrations";
@@ -21,6 +20,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { BudgetCard } from "@/components/budgets/budget-card";
 import { BudgetForm } from "@/components/budgets/budget-form";
 import { PageHeader } from "@/components/layout/page-header";
+import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
   ListErrorCard,
@@ -50,6 +50,7 @@ import {
 } from "@/lib/data/budgets";
 import { CATEGORIES } from "@/lib/constants";
 import { recentMonthOptions } from "@/lib/finance-calc";
+import { useAddIntent } from "@/hooks/use-add-intent";
 import { useAuth } from "@/components/providers/auth-provider";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
@@ -126,6 +127,8 @@ export function BudgetsContent() {
     setEditing(null);
     setFormOpen(true);
   }
+  // The mobile + button arrives as /budgets?add=1.
+  useAddIntent(() => { if (!allCategoriesTaken) openAddForm(); });
 
   function openEditForm(budget: Budget) {
     setEditing(budget);
@@ -198,36 +201,38 @@ export function BudgetsContent() {
         title="งบประมาณ"
         description="วงเงินต่อเดือนแยกตามหมวด ยอดใช้ไปคำนวณจากรายจ่ายที่ยืนยันแล้ว"
         action={
-          <div className="flex flex-wrap items-center gap-2">
-          <Select
-            disabled={copyLoading || copyRows !== null || formOpen}
-            value={monthStart}
-            onValueChange={(value) => switchMonth(String(value))}
-            items={months.map((m) => ({
-              value: m,
-              label: formatMonthLabel(m.slice(0, 7)),
-            }))}
-          >
-            <SelectTrigger className="w-40" aria-label="เลือกเดือน">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {months.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {formatMonthLabel(m.slice(0, 7))}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button variant="outline" onClick={previewCopy} disabled={copyLoading || status !== "ready" || allCategoriesTaken}>{copyLoading ? "กำลังโหลด…" : "คัดลอกจากเดือนก่อน"}</Button><Button onClick={openAddForm} disabled={allCategoriesTaken}>
+          <Button onClick={openAddForm} disabled={allCategoriesTaken}>
             <PlusIcon className="size-4" />
             เพิ่มงบประมาณ
-          </Button></div>
+          </Button>
         }
       />
-      <SelectedAccountBar note="งบประมาณตั้งตามหมวด เป็นยอดรวมทุกบัญชี" />
 
-
+      {/* The month sits in a filter row under the header, as on the expenses and incomes pages. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Select
+          prefix="เดือน"
+          disabled={copyLoading || copyRows !== null || formOpen}
+          value={monthStart}
+          onValueChange={(value) => switchMonth(String(value))}
+          items={months.map((m) => ({
+            value: m,
+            label: formatMonthLabel(m.slice(0, 7)),
+          }))}
+        >
+          <SelectTrigger className="w-full sm:w-48" aria-label="เลือกเดือน">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {months.map((m) => (
+              <SelectItem key={m} value={m}>
+                {formatMonthLabel(m.slice(0, 7))}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {budgets.length > 0 ? <Button variant="outline" onClick={previewCopy} disabled={copyLoading || status !== "ready" || allCategoriesTaken}>{copyLoading ? "กำลังโหลด…" : "คัดลอกจากเดือนก่อน"}</Button> : null}
+      </div>
 
       {status === "loading" ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -298,7 +303,7 @@ export function BudgetsContent() {
               illustration={<EmptyBoxIllustration />}
               title={`ยังไม่มีงบประมาณของเดือน ${monthLabel}`}
               description="กำหนดงบรายเดือนเพื่อคุมค่าใช้จ่ายแยกตามหมวดหมู่"
-              action={<Button onClick={openAddForm}>เพิ่มงบประมาณ</Button>}
+              action={<div className="flex flex-wrap justify-center gap-2"><Button variant="outline" onClick={previewCopy} disabled={copyLoading}>{copyLoading ? "กำลังโหลด…" : "คัดลอกจากเดือนก่อน"}</Button><Button variant="outline" onClick={openAddForm}>เพิ่มงบประมาณ</Button></div>}
             />
           </CardContent>
         </Card>
@@ -306,7 +311,7 @@ export function BudgetsContent() {
 
       {/* The full-category lock applies to ADDING only — editing an
           existing budget must always open. */}
-      <ConfirmDeleteDialog open={copyRows !== null} onOpenChange={open => { if (!open) setCopyRows(null); }} title="คัดลอกงบจากเดือนก่อน" description={`คัดลอก ${copyRows?.length ?? 0} หมวดจาก ${formatMonthLabel(previousMonth.slice(0, 7))} มา ${monthLabel}: ${copyRows?.map(b => `${b.category} ${formatCurrency(b.amount)}`).join(" · ") ?? ""} โดยไม่ทับงบที่ตั้งไว้แล้ว`} confirmLabel="คัดลอกงบ" busyLabel="กำลังคัดลอก…" onConfirm={confirmCopy} />
+      <ConfirmActionDialog open={copyRows !== null} onOpenChange={open => { if (!open) setCopyRows(null); }} title="คัดลอกงบจากเดือนก่อน" description={`คัดลอก ${copyRows?.length ?? 0} หมวดจาก ${formatMonthLabel(previousMonth.slice(0, 7))} มา ${monthLabel}: ${copyRows?.map(b => `${b.category} ${formatCurrency(b.amount)}`).join(" · ") ?? ""} โดยไม่ทับงบที่ตั้งไว้แล้ว`} confirmLabel="คัดลอกงบ" busyLabel="กำลังคัดลอก…" onConfirm={confirmCopy} />
       {formOpen && <BudgetForm
         key={`${editing?.id ?? "new"}:${monthStart}`}
         open={formOpen && (!allCategoriesTaken || editing !== null)}

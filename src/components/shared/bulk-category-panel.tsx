@@ -1,7 +1,9 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/shared/empty-state";
 import { FieldSelect } from "@/components/shared/field-select";
 import { CATEGORIES, INCOME_TYPES } from "@/lib/constants";
 import { bulkDemoCategorize } from "@/lib/demo-ledger";
@@ -69,8 +71,8 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
     </div>
     <p className="text-caption text-text-secondary">เลือกข้ามหน้าได้ ครั้งละไม่เกิน 500 รายการ · “ยังไม่จัด{noun}” คือยังไม่มี{noun}วิเคราะห์ · เว้นรายการเงินโอน เงินคืน และรายการยกเลิก</p>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-xs"><label htmlFor="bulk-category">{noun}ที่ต้องการ</label><FieldSelect id="bulk-category" className="w-full" value={category} disabled={confirmation.busy} onValueChange={setCategory} emptyLabel={`เลือก${noun}`} options={(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => ({ value, label: value }))} /></div>
-      <Button className="shrink-0" disabled={!category || !picked.length || confirmation.busy} onClick={save}>จัด{noun} {picked.length} รายการ</Button>
+      <div className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-xs"><Label htmlFor="bulk-category">{noun}ที่ต้องการ</Label><FieldSelect id="bulk-category" className="w-full" value={category} disabled={confirmation.busy} onValueChange={setCategory} emptyLabel={`เลือก${noun}`} options={(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => ({ value, label: value }))} /></div>
+      <Button variant="outline" className="shrink-0" disabled={!category || !picked.length || confirmation.busy} onClick={save}>จัด{noun} {picked.length} รายการ</Button>
     </div>
     <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-action-primary-default" checked={remember && canRemember} disabled={!canRemember || demo || confirmation.busy} onChange={event => setRemember(event.target.checked)} />จำ{noun}นี้สำหรับ Statement ถัดไปที่ชื่อร้านหรือรายละเอียดตรงกัน</label>
     {picked.length > 0 && !canRemember && <p className="text-caption text-text-secondary">บางรายการไม่มีชื่อร้านหรือรายละเอียด หรือยาวเกิน 2,000 ตัวอักษร จัด{noun}ครั้งนี้ได้ แต่ยังจำกฎให้ไม่ได้</p>}
@@ -79,7 +81,7 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
       <p className="mt-2 text-caption text-text-secondary">ใช้กับรายการใหม่จาก SCB ที่รายละเอียดตรงกันเท่านั้น การปิดกฎไม่เปลี่ยนรายการที่จัดไปแล้ว หากต้องการเปลี่ยนกฎ ให้เลือกชื่อเดิมและบันทึก{noun}ใหม่พร้อมจำกฎ</p>
       {loading && <p role="status">กำลังโหลดกฎ…</p>}
       {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => void loadRules()}>ลองใหม่</Button></div>}
-      {rules?.length === 0 && <p className="mt-2 text-sm text-text-secondary">ยังไม่มีกฎที่บันทึกไว้</p>}
+      {rules?.length === 0 && <EmptyState size="sm" title="ยังไม่มีกฎที่บันทึกไว้" />}
       <ul className="mt-2 divide-y">{rules?.map(rule => <li key={rule.id} className="flex items-center gap-3 py-2"><p className="min-w-0 flex-1 break-words text-sm">{rule.match_text} · {rule.category}</p><Button variant="outline" disabled={confirmation.busy} onClick={() => confirmation.request({ title: `ปิดกฎจำ${noun}นี้?`, description: `${rule.match_text} · ${rule.category}\nรายการที่จัดไว้แล้วจะยังคงเดิม`, confirmLabel: "ปิดกฎ", successMessage: "ปิดกฎแล้ว", action: async () => { await removeCategoryRule(rule.id); setRules(previous => previous?.filter(item => item.id !== rule.id) ?? null); } })}>ปิดกฎ</Button></li>)}</ul>
     </details>
     {demo && <p className="text-caption text-text-secondary">โหมดตัวอย่างจัด{noun}หลายรายการได้ทันที ส่วนการจำกฎสำหรับ Statement ถัดไปใช้ได้เมื่อเข้าสู่ระบบ</p>}

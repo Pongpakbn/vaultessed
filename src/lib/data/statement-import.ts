@@ -27,6 +27,8 @@ export async function importStatementRows(
   accountId: string | null = null,
   /** The bank whose parser read the file. */
   bank: BankCode = "SCB",
+  /** Called after each row is handled (saved or skipped), so a long import can show how far it is. */
+  onProgress?: (done: number, total: number) => void,
 ): Promise<void> {
   if (!/^[a-f0-9]{64}$/.test(fingerprint) || rows.length === 0 || rows.length > 2000) throw new Error("ข้อมูลนำเข้าไม่ถูกต้อง");
   if (new Set(rows.map(r => r.key)).size !== rows.length) throw new Error("มีรายการซ้ำในชุดนำเข้า");
@@ -44,7 +46,7 @@ export async function importStatementRows(
   }
   const ctx = await resolveAuthContext();
   if (!ctx.ok) throw new Error("กรุณาเข้าสู่ระบบก่อนบันทึก Statement");
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const id = await statementRowId(ctx.user.id, fingerprint, row.key, bank);
     // Check both tables so changing a classification cannot reimport an existing row.
     const existing = await Promise.all(["expenses", "incomes"].map(table => ctx.supabase.from(table).select("id").eq("id", id).eq("user_id", ctx.user.id).maybeSingle()));
@@ -53,6 +55,7 @@ export async function importStatementRows(
       onSaved(row.key, "duplicate");
       // An earlier import may have saved this row but failed to tag it. Fill the account in, never override one.
       if (accountId) await ctx.supabase.rpc("assign_account_if_missing", { p_direction: row.direction, p_id: id, p_account_id: accountId });
+      onProgress?.(index + 1, rows.length);
       continue;
     }
     const note = `${BANKS[bank].label} Statement · ${row.description}`.slice(0, MAX_NOTE_LENGTH);
@@ -80,5 +83,6 @@ export async function importStatementRows(
       }
       if (tagged.error) throw new Error("บันทึกรายการแล้ว แต่ระบุบัญชีไม่สำเร็จ รายการที่เหลือยังไม่ถูกบันทึก ระบุบัญชีเองได้ที่ปุ่มจัดหมวด/เชื่อมของรายการ แล้วลองบันทึกต่อ");
     }
+    onProgress?.(index + 1, rows.length);
   }
 }

@@ -1,4 +1,4 @@
-import { CardsIcon, DatabaseIcon, InfoIcon, LockIcon, UserIcon, type IconProps } from "@pongpakbn/icons";
+import { DatabaseIcon, InfoIcon, LockIcon, SunIcon, UserIcon, type IconProps } from "@pongpakbn/icons";
 import type { ComponentType } from "react";
 
 export type SettingsSection = {
@@ -31,9 +31,9 @@ export const SETTINGS = {
   },
   appearance: {
     href: "/settings/appearance",
-    label: "รูปแบบบัตร",
-    description: "เลือกตัวละคร สีบัตร และลวดลายของบัตรแต่ละใบ",
-    icon: CardsIcon,
+    label: "การแสดงผล",
+    description: "ธีมสว่าง มืด หรือตามอุปกรณ์",
+    icon: SunIcon,
   },
   about: {
     href: "/settings/about",

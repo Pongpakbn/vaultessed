@@ -1,3 +1,4 @@
+import { NavigationLockProvider } from "@/components/layout/navigation-lock";
 import { ShellFrame } from "@/components/layout/shell-frame";
 import { FinanceProvider } from "@/components/providers/finance-provider";
 import { AccountEntryDrafts } from "@/components/providers/entry-drafts-provider";
@@ -9,7 +10,7 @@ import { AccountEntryDrafts } from "@/components/providers/entry-drafts-provider
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <FinanceProvider><AccountEntryDrafts>
-        <ShellFrame>{children}</ShellFrame>
+        <NavigationLockProvider><ShellFrame>{children}</ShellFrame></NavigationLockProvider>
     </AccountEntryDrafts></FinanceProvider>
   );
 }

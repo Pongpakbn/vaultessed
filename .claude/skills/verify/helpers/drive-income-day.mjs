@@ -2,6 +2,7 @@ import { execSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn } from "./session.mjs";
 import { createClient } from "@supabase/supabase-js";
 
 process.loadEnvFile(".env.local");
@@ -22,11 +23,7 @@ try {
   const page = await browser.contexts()[0].newPage();
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) errors.push(m.text().slice(0, 160)); });
   await page.setViewportSize({ width: 1280, height: 1800 });
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-username", "verify.bot");
-  await page.fill("#login-password", "VerifyBot1234!");
-  await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+  await signIn(page, BASE);
   await page.goto(`${BASE}/settings/finance`, { waitUntil: "networkidle" });
   await page.waitForFunction(() => document.querySelector("#current-balance")?.value !== "", null, { timeout: 30_000 });
   await page.click("button[aria-pressed]:has-text('ทุกเดือน')");

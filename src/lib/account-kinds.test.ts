@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { defaultAccount, sortAccounts } from "./account-kinds";
+import { accountsMatchingStatement, defaultAccount, hasStatementAccount, sortAccounts } from "./account-kinds";
 import type { FinancialAccount } from "@/types/finance";
 
 const acc = (name: string, extra: Partial<FinancialAccount> = {}): FinancialAccount => ({ id: name, name, ...extra });
@@ -16,6 +16,34 @@ describe("sortAccounts", () => {
     const input = [acc("B"), acc("A")];
     expect(sortAccounts(input).map(a => a.name)).toEqual(["A", "B"]);
     expect(input.map(a => a.name)).toEqual(["B", "A"]);
+  });
+});
+
+describe("accountsMatchingStatement", () => {
+  const scb = acc("SCB ออมทรัพย์", { kind: "bank", institution: "SCB", numberLast4: "1234" });
+  it("needs the digits, the kind and, when named, the bank", () => {
+    const statement = { last4: "1234", bank: "SCB", kind: "deposit" as const };
+    expect(accountsMatchingStatement([scb], statement)).toEqual([scb]);
+    expect(accountsMatchingStatement([scb], { ...statement, last4: null })).toEqual([]);
+    expect(accountsMatchingStatement([scb], { ...statement, last4: "9999" })).toEqual([]);
+    expect(accountsMatchingStatement([acc("บัตร", { kind: "credit_card", institution: "SCB", numberLast4: "1234" })], statement)).toEqual([]);
+    expect(accountsMatchingStatement([acc("KBank", { kind: "bank", institution: "กสิกรไทย", numberLast4: "1234" })], statement)).toEqual([]);
+  });
+  it("accepts the Thai bank name, an unnamed bank and an account from before kinds existed", () => {
+    const statement = { last4: "1234", bank: "SCB", kind: "deposit" as const };
+    expect(accountsMatchingStatement([acc("ไทยพาณิชย์", { kind: "bank", institution: "ธนาคารไทยพาณิชย์", numberLast4: "1234" })], statement)).toHaveLength(1);
+    expect(accountsMatchingStatement([acc("A", { numberLast4: "1234" })], statement)).toHaveLength(1);
+    expect(accountsMatchingStatement([acc("A", { kind: "bank", numberLast4: "1234", archivedAt: "2026-12-01T00:00:00Z" })], statement)).toEqual([]);
+  });
+});
+
+describe("hasStatementAccount", () => {
+  it("needs a bank account that is not hidden", () => {
+    expect(hasStatementAccount([])).toBe(false);
+    expect(hasStatementAccount([acc("A", { kind: "cash" }), acc("B", { kind: "credit_card" })])).toBe(false);
+    expect(hasStatementAccount([acc("A", { kind: "bank", archivedAt: "2026-12-01T00:00:00Z" })])).toBe(false);
+    expect(hasStatementAccount([acc("A", { kind: "cash" }), acc("B", { kind: "bank" })])).toBe(true);
+    expect(hasStatementAccount([acc("A")])).toBe(true);
   });
 });
 

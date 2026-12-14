@@ -9,14 +9,13 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
-import { SelectedAccountBar } from "@/components/wallet/selected-account-bar";
-import { withDemoAccount } from "@/lib/demo-accounts";
+import { applyDemoEdit, withDemoAccount } from "@/lib/demo-accounts";
+import { saveTransactionAnalysis } from "@/lib/data/transaction-analysis";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, PlusIcon } from "@pongpakbn/icons";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
 import { ArrowDownLeftIcon } from "@/components/shared/app-icons";
 import { useEffect, useMemo, useState } from "react";
-import { todayInBangkok } from "@/lib/dates";
 import { useQueryFilter } from "@/hooks/use-query-filter";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { useRouter } from "next/navigation";
@@ -25,17 +24,13 @@ import { AccountFilter } from "@/components/shared/account-filter";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
-import { ActionFeedback } from "@/components/shared/action-feedback";
 import { TransactionDetailDialog } from "@/components/shared/transaction-detail-dialog";
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
 import { incomeCategory } from "@/lib/transaction-analysis";
 import { isStatementRecord } from "@/lib/statement-record";
 
 import { EmptyState } from "@/components/shared/empty-state";
-import {
-  buildMonthOptions,
-  IncomeFilters,
-} from "@/components/incomes/income-filters";
+import { IncomeFilters } from "@/components/incomes/income-filters";
 import { IncomeForm } from "@/components/incomes/income-form";
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { IncomeTable } from "@/components/incomes/income-table";
@@ -64,7 +59,7 @@ import {
 } from "@/lib/data/incomes";
 import { downloadCsv, incomesCsv } from "@/lib/csv-export";
 import { useAuth } from "@/components/providers/auth-provider";
-import { sortIncomesByDateDesc } from "@/lib/finance-calc";
+import { recentMonthOptions, sortIncomesByDateDesc } from "@/lib/finance-calc";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
@@ -89,13 +84,15 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   const [typeFilter, setTypeFilter] = useQueryFilter<string>("type", "all");
   const [search, setSearch] = useQueryFilter<string>("q", "");
   const { accounts: allAccounts } = useEntryAccounts(true);
-  const [accountFilter, setAccountFilter] = useAccountScope(allAccounts);
+  const [accountFilter, setAccountFilter] = useAccountScope();
   const pickableAccounts = allAccounts.filter(a => !a.archivedAt);
-  // Same default as the dashboard and reports: this month ("YYYY-MM"); "ทุกเดือน" is ?month=all.
-  const currentMonth = todayInBangkok().slice(0, 7);
-  const [monthFilter, setMonthFilter] = useQueryFilter<string>("month", currentMonth);
+  // The same month list and "YYYY-MM-01" format as /expenses. Default: this month; "ทุกเดือน" is ?month=all.
+  const monthOptions = useMemo(() => recentMonthOptions(new Date(), { back: 11, ahead: 0 }), []);
+  const currentMonth = monthOptions[0];
+  const [rawMonth, setMonthFilter] = useQueryFilter<string>("month", currentMonth);
+  // An older link may carry "YYYY-MM"; read it as that month's first day.
+  const monthFilter = /^\d{4}-\d{2}$/.test(rawMonth) ? `${rawMonth}-01` : rawMonth;
   const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
-  const [feedback, setFeedback] = useState("");
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
   const [formOpen, setFormOpen] = useState(initialAddOpen);
@@ -127,16 +124,10 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
           (typeFilter === "all" || incomeCategory(income) === typeFilter) &&
           matchesAccountFilter(income, accountFilter) &&
           (monthFilter === "all" ||
-            income.incomeDate.slice(0, 7) === monthFilter)
+            income.incomeDate.slice(0, 7) === monthFilter.slice(0, 7))
       )
     );
   }, [incomes, typeFilter, monthFilter, search, accountFilter]);
-
-  const monthOptions = useMemo(
-    // this month is always an option, so the default filter has a label even before the first income of the month
-    () => buildMonthOptions([`${currentMonth}-01`, ...incomes.map((income) => income.incomeDate)]),
-    [incomes, currentMonth]
-  );
 
   const filteredTotal = filtered.reduce((sum, income) => sum + income.amount, 0);
   const pagination = usePagination(filtered, `${typeFilter}|${monthFilter}|${search}|${accountFilter}|${savedId}|${savedRevision}`, filtered.findIndex(row => row.id === savedId));
@@ -147,7 +138,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   function toggleSelection(id: string) { selectIds(selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id].slice(0, 500)); }
 
   const filterChips: ActiveFilterChip[] = [
-    ...(monthFilter !== currentMonth ? [{ key: "month", label: `เดือน: ${monthFilter === "all" ? "ทุกเดือน" : formatMonthLabel(monthFilter)}`, onRemove: () => { setSelection({ key: "", ids: [] }); setMonthFilter(currentMonth); } }] : []),
+    ...(monthFilter !== currentMonth ? [{ key: "month", label: `เดือน: ${monthFilter === "all" ? "ทุกเดือน" : formatMonthLabel(monthFilter.slice(0, 7))}`, onRemove: () => { setSelection({ key: "", ids: [] }); setMonthFilter(currentMonth); } }] : []),
     ...(typeFilter !== "all" ? [{ key: "type", label: `ประเภท: ${typeFilter}`, onRemove: () => { setSelection({ key: "", ids: [] }); setTypeFilter("all"); } }] : []),
     ...(accountFilter !== "all" ? [{ key: "account", label: `บัญชี: ${accountFilter === ACCOUNT_FILTER_NONE ? "ยังไม่ระบุบัญชี" : allAccounts.find(a => a.id === accountFilter)?.name ?? "บัญชีนี้"}`, onRemove: () => { setSelection({ key: "", ids: [] }); setAccountFilter("all"); } }] : []),
     ...(search.trim() !== "" ? [{ key: "search", label: `ค้นหา: ${search.trim()}`, onRemove: () => { setSelection({ key: "", ids: [] }); setSearch(""); } }] : []),
@@ -177,8 +168,9 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   /** Clear the filters but land on the saved row's month, so the row is on screen even when it is not this month's. */
   function revealSaved(id: string, date: string) {
     resetFilters();
-    if (date.slice(0, 7) !== currentMonth) setMonthFilter(date.slice(0, 7));
-    setSavedId(id); setSavedRevision(n => n + 1); setFeedback("บันทึกรายรับแล้ว · แสดงรายการที่บันทึกล่าสุดในตาราง");
+    const savedMonth = `${date.slice(0, 7)}-01`;
+    if (savedMonth !== currentMonth) setMonthFilter(monthOptions.includes(savedMonth) ? savedMonth : "all");
+    setSavedId(id); setSavedRevision(n => n + 1);
   }
 
   async function handleSubmit(values: IncomeInput) {
@@ -186,7 +178,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
       const mockId = editing?.id ?? newId("inc");
       setIncomes((prev) =>
         editing
-          ? prev.map((i) => (i.id === editing.id ? { ...i, ...values } : i))
+          ? prev.map((i) => (i.id === editing.id ? applyDemoEdit(i, values) : i))
           : [
               {
                 ...withDemoAccount(values),
@@ -205,11 +197,17 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
 
     try {
       if (editing) {
-        const updated = await updateIncome(editing.id, values);
+        const { accountId: nextAccountId, ...changes } = values;
+        const updated = await updateIncome(editing.id, changes);
         if (updated) {
           setIncomes((prev) =>
             prev.map((i) => (i.id === updated.id ? { ...updated, analysis: i.analysis } : i))
           );
+        }
+        if (nextAccountId !== undefined) {
+          // The account lives in the analysis block, so it is saved there, keeping the row's category and cut-off treatment.
+          await saveTransactionAnalysis("income", editing.id, editing.analysis?.category ?? null, nextAccountId, editing.analysis?.balanceTreatment ?? null);
+          retryLoad();
         }
         revealSaved(editing.id, values.incomeDate);
         notify.success("บันทึกการแก้ไขเรียบร้อย");
@@ -230,7 +228,6 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
     if (mode === "mock") {
       setIncomes((prev) => prev.filter((i) => i.id !== deleting.id));
       setDeleting(null);
-      setFeedback("ลบรายการแล้ว · รายการและยอดรวมอัปเดตแล้ว");
       notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
@@ -239,7 +236,6 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
       await deleteIncome(deleting.id);
       setIncomes((prev) => prev.filter((i) => i.id !== deleting.id));
       setDeleting(null);
-      setFeedback("ลบรายการแล้ว · รายการและยอดรวมอัปเดตแล้ว");
       notify.success("ลบรายรับเรียบร้อย");
     } catch (error) {
       notify.error(incomesErrorMessage(error));
@@ -261,7 +257,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
               variant="outline"
               onClick={() =>
                 downloadCsv(
-                  `incomes-${monthFilter}.csv`,
+                  `incomes-${monthFilter.slice(0, 7)}.csv`,
                   incomesCsv(filtered)
                 )
               }
@@ -277,10 +273,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
           </div>
         }
       />
-      <SelectedAccountBar note="รายการด้านล่างกรองตามบัตรนี้" />
 
-
-      <ActionFeedback message={feedback} />
 
       <IncomeFilters
         search={search}
@@ -295,9 +288,10 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         chips={filterChips}
         accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setSelection({ key: "", ids: [] }); setAccountFilter(value); }} />}
       />
-      {status === "ready" && <div className="mb-4 grid items-start gap-3 md:grid-cols-2">
-        <BulkAccountPanel direction="income" rows={filtered} selected={selectedIds} onSelect={selectIds} accounts={sortAccounts(pickableAccounts)} demo={mode === "mock"} onSaved={message => { setFeedback(message); retryLoad(); }} />
-        <BulkCategoryPanel direction="income" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={mode === "mock"} onSaved={message => { setFeedback(message); retryLoad(); }} />
+      {/* Row checkboxes are hidden in sample mode, so the bulk panels would have nothing to act on. */}
+      {status === "ready" && mode === "real" && <div className="mb-4 grid items-start gap-3 md:grid-cols-2">
+        <BulkAccountPanel direction="income" rows={filtered} selected={selectedIds} onSelect={selectIds} accounts={sortAccounts(pickableAccounts)} demo={false} onSaved={retryLoad} />
+        <BulkCategoryPanel direction="income" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={false} onSaved={retryLoad} />
       </div>}
 
       {status === "loading" ? (
@@ -343,7 +337,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
                     ล้างตัวกรอง
                   </Button>
                 ) : (
-                  <Button onClick={openAddForm}>เพิ่มรายรับ</Button>
+                  <Button variant="outline" onClick={openAddForm}>เพิ่มรายรับ</Button>
                 )
               }
             />
@@ -368,7 +362,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         onDelete={() => setDeleting(detail)}
       />}
 
-      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="income" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setSavedRevision(n => n + 1); setFeedback(message); retryLoad(); }} />}
+      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="income" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setSavedRevision(n => n + 1); notify.success(message); retryLoad(); }} />}
 
       <ConfirmDeleteDialog
         open={deleting !== null}

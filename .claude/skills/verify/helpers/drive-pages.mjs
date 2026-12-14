@@ -7,6 +7,7 @@ import { execSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn } from "./session.mjs";
 
 const PORT = 9344;
 const BASE = process.argv[2] ?? "http://localhost:4000";
@@ -37,18 +38,14 @@ try {
     problems.push(`${page.url()} HTTP ${r.status()} ${r.request().method()} ${r.url().slice(0, 120)} (${role}) ${body}`);
   });
 
-  const login = await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  const csp = login.headers()["content-security-policy"] ?? "";
-  assert(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/.test(csp), "login response carries a nonce CSP");
+  const home = await signIn(page, BASE);
+  const csp = home.headers()["content-security-policy"] ?? "";
+  assert(/script-src 'self' 'nonce-[^']+' 'strict-dynamic'/.test(csp), "dashboard response carries a nonce CSP");
   // Scripts that Next's loader adds later are trusted via 'strict-dynamic';
   // what must carry the nonce is every script tag in the server's HTML.
-  const tags = (await login.text()).match(/<script\b[^>]*>/g) ?? [];
+  const tags = (await home.text()).match(/<script\b[^>]*>/g) ?? [];
   const unnonced = tags.filter((tag) => !/\snonce="/.test(tag));
   assert(tags.length > 0 && unnonced.length === 0, `all ${tags.length} script tags in the HTML carry the nonce${unnonced.length ? `: ${unnonced.join(" ")}` : ""}`);
-  await page.fill("#login-username", "verify.bot");
-  await page.fill("#login-password", "VerifyBot1234!");
-  await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
   await settled(page);
   // Charts live on the reports page (the dashboard has none since its redesign).
   await page.goto(`${BASE}/reports`, { waitUntil: "networkidle" });

@@ -2,9 +2,10 @@
 
 import { BellIcon, CardsIcon, ChevronRightIcon, ClockIcon, TagsIcon } from "@pongpakbn/icons";
 import { Popover, PopoverContent, PopoverTrigger } from "@pongpakbn/ui";
-import Link from "next/link";
+import { LockedLink as Link } from "@/components/layout/navigation-lock";
 import type { ReactNode } from "react";
 
+import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { useDashboardSource } from "@/hooks/use-dashboard-source";
 import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
@@ -43,7 +44,7 @@ export function AttentionBell({ items }: { items: AttentionItem[] }) {
             ))}
           </ul>
         ) : (
-          <p className="px-2 py-4 text-sm text-text-secondary">ไม่มีเรื่องที่ต้องจัดการตอนนี้</p>
+          <EmptyState size="sm" variant="cleared" title="ไม่มีเรื่องที่ต้องจัดการตอนนี้" />
         )}
       </PopoverContent>
     </Popover>

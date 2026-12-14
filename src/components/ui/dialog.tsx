@@ -12,6 +12,7 @@ import {
   ModalTrigger,
 } from "@pongpakbn/ui"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 
 // Adapter over @pongpakbn/ui's Modal: same names and props the app already
 // uses (Dialog, DialogContent with showCloseButton, DialogFooter...).
@@ -66,10 +67,13 @@ function DialogContent({
 function DialogFooter({
   showCloseButton = false,
   children,
+  className,
   ...props
 }: ComponentProps<typeof WdsDialogFooter> & { showCloseButton?: boolean; children?: ReactNode }) {
+  // Phones: confirm on top, cancel below (flex-col-reverse). From sm: one right-aligned row [cancel, confirm];
+  // put sm:mr-auto on a single auxiliary action to push it to the left.
   return (
-    <WdsDialogFooter {...props}>
+    <WdsDialogFooter className={cn("flex-col-reverse items-stretch sm:flex-row sm:items-center", className)} {...props}>
       {children}
       {showCloseButton && (
         <ModalClose asChild>

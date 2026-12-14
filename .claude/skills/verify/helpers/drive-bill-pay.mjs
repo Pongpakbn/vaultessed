@@ -2,6 +2,7 @@ import { execSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn } from "./session.mjs";
 import { createClient } from "@supabase/supabase-js";
 
 process.loadEnvFile(".env.local");
@@ -24,11 +25,7 @@ try {
   const page = await browser.contexts()[0].newPage();
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) errors.push(m.text().slice(0, 160)); });
   await page.setViewportSize({ width: 1440, height: 1000 });
-  await page.goto("http://localhost:4000/login", { waitUntil: "networkidle" });
-  await page.fill("#login-username", "verify.bot");
-  await page.fill("#login-password", "VerifyBot1234!");
-  await page.click("button[type=submit]");
-  await page.waitForURL("http://localhost:4000/", { timeout: 30_000 });
+  await signIn(page, "http://localhost:4000");
   await page.goto("http://localhost:4000/bills", { waitUntil: "networkidle" });
   const pay = page.locator(`table [aria-label^="บันทึกจ่ายบิล ${bill.name} "]`).first();
   await pay.waitFor({ timeout: 30_000 });

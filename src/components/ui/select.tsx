@@ -1,12 +1,13 @@
 "use client"
 
-import { Children, isValidElement, useSyncExternalStore, type ReactElement, type ReactNode } from "react"
+import { Children, isValidElement, useSyncExternalStore, type CSSProperties, type ReactElement, type ReactNode } from "react"
 import {
   Select as WdsSelect,
   SelectGroup as WdsSelectGroup,
   SelectItem as WdsSelectItem,
   SelectSeparator as WdsSelectSeparator,
 } from "@pongpakbn/ui"
+import { cn } from "@/lib/utils"
 
 // Adapter over @pongpakbn/ui's Select. Call sites keep the composition they
 // already write (Select > SelectTrigger + SelectContent > SelectItem...); the
@@ -104,10 +105,15 @@ type SelectProps = {
   name?: string
   /** Accepted for compatibility; the items are read from SelectContent. */
   items?: unknown
+  /** Muted label shown inline before the value, e.g. "หมวด: อาหาร". Matches ActiveFilterChips. */
+  prefix?: string
   children?: ReactNode
 }
 
-function Select({ value, defaultValue, onValueChange, disabled, required, name, children }: SelectProps) {
+/** Draws the prefix in front of the trigger's value text (a ::before on the value span, fed by a CSS variable). */
+const PREFIX_CLASS = "[&>span:first-child]:before:content-[var(--select-prefix)] [&>span:first-child]:before:text-text-secondary"
+
+function Select({ value, defaultValue, onValueChange, disabled, required, name, prefix, children }: SelectProps) {
   let trigger: ReactElement<TriggerProps> | undefined
   let content: ReactNode
   Children.forEach(children, (child) => {
@@ -130,7 +136,7 @@ function Select({ value, defaultValue, onValueChange, disabled, required, name, 
   // and use the chosen item's label as the placeholder, so the trigger already reads correctly.
   const mounted = useMounted()
   const selectedLabel = !mounted && value ? findItemLabel(content, value) : undefined
-  return (
+  const select = (
     <WdsSelect
       value={selectedLabel !== undefined ? "" : value ?? undefined}
       defaultValue={defaultValue}
@@ -139,7 +145,7 @@ function Select({ value, defaultValue, onValueChange, disabled, required, name, 
       required={required}
       name={name}
       id={triggerProps?.id}
-      className={triggerProps?.className}
+      className={prefix ? cn(PREFIX_CLASS, triggerProps?.className) : triggerProps?.className}
       aria-label={triggerProps?.["aria-label"]}
       invalid={invalid}
       placeholder={selectedLabel ?? placeholder}
@@ -147,6 +153,9 @@ function Select({ value, defaultValue, onValueChange, disabled, required, name, 
       {content}
     </WdsSelect>
   )
+  if (!prefix) return select
+  // display: contents keeps the wrapper out of layout; the variable still inherits to the trigger.
+  return <div className="contents" style={{ "--select-prefix": JSON.stringify(`${prefix}: `) } as CSSProperties}>{select}</div>
 }
 
 export {

@@ -2,17 +2,18 @@
 
 import { ChevronLeftIcon, ChevronRightIcon, LogOutIcon, UserIcon } from "@pongpakbn/icons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, IconButton, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame, useWdsI18n } from "@pongpakbn/ui";
-import Link from "next/link";
+
+import { GlobalAttentionBell } from "@/components/dashboard/attention-bell";
+import { LockedLink } from "@/components/layout/navigation-lock";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
 import { ProfileManager } from "@/components/layout/profile-manager";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { ProfileAvatar } from "@/components/layout/profile-avatar";
-import { ThemeButton } from "@/components/layout/theme-button";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
-import { APP_NAME, isActivePath, NAV_ITEMS, SECONDARY_NAV_ITEMS, SETTINGS_NAV_ITEM, type NavItem } from "@/lib/navigation";
+import { APP_NAME, isActivePath, NAV_ITEMS, PLAN_NAV_ITEMS, REPORTS_NAV_ITEM, SETTINGS_NAV_ITEM, type NavItem } from "@/lib/navigation";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
 
@@ -41,7 +42,7 @@ function Item({ item, pathname }: { item: NavItem; pathname: string }) {
 /**
  * The app's side menu, the design system's Sidebar laid out like riphsa's and the Workspace site's:
  * SidebarBrand with the app logo (the cat curled round a V coin on a white tile, BrandMark), grouped items, settings pinned to
- * the bottom, a profile footer with the theme button and logout. The same on every page. ShellFrame passes it to SidebarFrame, which places it
+ * the bottom, a profile footer with the attention bell and logout. The same on every page. ShellFrame passes it to SidebarFrame, which places it
  * (a sticky column on desktop, the phone drawer) and owns collapse: the Sidebar follows the frame, and the footer
  * reads `collapsed` from useSidebarFrame() (false in the drawer). Collapse/expand is CollapseButton beside the brand
  * (under it in the rail); on phones the panel header's menu button opens the drawer.
@@ -80,7 +81,7 @@ export function Sidebar() {
 
   const menu = (
       <WdsSidebar
-        linkAs={Link}
+        linkAs={LockedLink}
         header={
           <div className={cn("flex w-full items-center gap-2", collapsed ? "flex-col" : "justify-between")}>
             <SidebarBrand logo={<BrandMark size={32} />} name={APP_NAME} />
@@ -110,9 +111,9 @@ export function Sidebar() {
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Link href="/settings" aria-label={profileLabel} className={profileClass}>{profileInner}</Link>
+            <LockedLink href="/settings" aria-label={profileLabel} className={profileClass}>{profileInner}</LockedLink>
           )}
-          <ThemeButton />
+          <GlobalAttentionBell />
           {user && <ProfileManager open={pickerOpen} onOpenChange={setPickerOpen} user={user} />}
           </div>
         }
@@ -120,8 +121,11 @@ export function Sidebar() {
         <SidebarGroup>
           {NAV_ITEMS.map(item => <Item key={item.href} item={item} pathname={pathname} />)}
         </SidebarGroup>
-        <SidebarGroup label="วางแผนและข้อมูล">
-          {SECONDARY_NAV_ITEMS.map(item => <Item key={item.href} item={item} pathname={pathname} />)}
+        <SidebarGroup label="วางแผน">
+          {PLAN_NAV_ITEMS.map(item => <Item key={item.href} item={item} pathname={pathname} />)}
+        </SidebarGroup>
+        <SidebarGroup>
+          <Item item={REPORTS_NAV_ITEM} pathname={pathname} />
         </SidebarGroup>
         <SidebarGroup className="mt-auto">
           <Item item={SETTINGS_NAV_ITEM} pathname={pathname} />

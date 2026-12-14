@@ -21,6 +21,8 @@ type FieldSelectProps = {
   disabled?: boolean
   required?: boolean
   className?: string
+  /** Muted inline label before the value, e.g. "บัญชี". */
+  prefix?: string
   "aria-label"?: string
 }
 
@@ -39,6 +41,7 @@ export function FieldSelect({
   disabled,
   required,
   className,
+  prefix,
   "aria-label": ariaLabel,
 }: FieldSelectProps) {
   const current = value === "" ? (emptyLabel !== undefined ? EMPTY : undefined) : value
@@ -63,6 +66,7 @@ export function FieldSelect({
       onValueChange={(next) => onValueChange(next === EMPTY ? "" : next)}
       disabled={disabled || lockedByFieldset}
       required={required}
+      prefix={prefix}
     >
       <SelectTrigger id={id} className={className} aria-label={ariaLabel}>
         <SelectValue placeholder={placeholder} />

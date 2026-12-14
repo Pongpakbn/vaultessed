@@ -24,6 +24,29 @@ export function accountDetailLine(account: FinancialAccount): string {
 export const accountsMatchingNumber = (accounts: FinancialAccount[], last4: string | null) =>
   last4 ? accounts.filter(a => !a.archivedAt && a.numberLast4 === last4) : [];
 
+/** Other ways an account's institution may be written for the bank a parser reports (compared in lower case). */
+const BANK_NAMES: Record<string, readonly string[]> = { SCB: ["scb", "ไทยพาณิชย์", "siam commercial"] };
+const institutionIs = (institution: string, bank: string) => {
+  const text = institution.trim().toLowerCase();
+  return [bank.toLowerCase(), ...(BANK_NAMES[bank] ?? [])].some(name => text.includes(name));
+};
+
+/**
+ * Accounts a statement belongs to: the last 4 digits match, the account is the kind of account the statement is
+ * (a deposit statement is a bank account; accounts saved before kinds existed count as bank), and, when the account
+ * names its institution, it is the bank that wrote the statement. Needs the digits; without them nothing matches.
+ */
+export function accountsMatchingStatement(accounts: FinancialAccount[], statement: { last4: string | null; bank?: string; kind?: "deposit" | "credit_card" }): FinancialAccount[] {
+  const wanted = statement.kind === "credit_card" ? "credit_card" : "bank";
+  return accountsMatchingNumber(accounts, statement.last4).filter(a =>
+    (a.kind ?? "bank") === wanted && (!statement.bank || !a.institution?.trim() || institutionIs(a.institution, statement.bank)));
+}
+
+/** Whether a statement has an account to belong to. The importer reads bank (deposit) statements only; accounts
+ *  saved before kinds existed count, because nothing says they are not bank accounts. */
+export const hasStatementAccount = (accounts: FinancialAccount[]) =>
+  accounts.some(a => !a.archivedAt && (a.kind ?? "bank") === "bank");
+
 const KIND_ORDER: Record<AccountKind, number> = { bank: 0, credit_card: 1, ewallet: 2, cash: 3, other: 4 };
 
 /** Order used wherever accounts are listed or picked: default first, then by kind, then by name. */

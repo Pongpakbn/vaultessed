@@ -47,7 +47,7 @@ export function useConfirmedAction() {
         <AlertDialogDescription className="whitespace-pre-line">{pending?.description}</AlertDialogDescription>
       </AlertDialogHeader>
         {error && <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p>}
-        <AlertDialogFooter><AlertDialogCancel disabled={busy}>กลับไปแก้ไข</AlertDialogCancel><AlertDialogAction variant={pending?.destructive ? "destructive" : "default"} disabled={busy} onClick={() => void confirm()}>{busy ? "กำลังดำเนินการ…" : pending?.confirmLabel ?? "ยืนยันบันทึก"}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel variant="ghost" disabled={busy}>ยกเลิก</AlertDialogCancel><AlertDialogAction variant={pending?.destructive ? "destructive" : "default"} disabled={busy} onClick={() => void confirm()}>{busy ? "กำลังดำเนินการ…" : pending?.confirmLabel ?? "ยืนยันบันทึก"}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>,
   };

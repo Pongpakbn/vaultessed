@@ -79,9 +79,10 @@ export function ExpenseForm({
   const [note, setNote] = useState(expense?.note ?? "");
   const [time, setTime] = useState(() => expense?.occurredAt ? new Date(Date.parse(expense.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : "");
   const { accounts, defaultId } = useEntryAccounts();
-  // "" = untouched (default account), "none" = no account. Only used when creating; editing keeps the account.
+  // "" = untouched (the row's own account when editing, else the default account), "none" = no account.
+  const currentAccountId = expense?.analysis?.accountId ?? "";
   const [accountChoice, setAccountChoice] = useState("");
-  const accountId = accountChoice === "none" ? "" : accountChoice || defaultId;
+  const accountId = accountChoice === "none" ? "" : accountChoice || (expense ? currentAccountId : defaultId);
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
@@ -139,7 +140,8 @@ export function ExpenseForm({
         source: expense?.source ?? "web",
         status,
         note: note.trim() || null,
-        ...(!expense && accountId ? { accountId } : {}),
+        // Create tags the new row; edit sends the account only when it changed.
+        ...(expense ? (accountId !== currentAccountId ? { accountId: accountId || null } : {}) : accountId ? { accountId } : {}),
     };
     submitLock.current = true;
     setSubmitting(true);
@@ -250,8 +252,8 @@ export function ExpenseForm({
             </div>
 
           </div>
-          {!expense ? <AccountSelect id="expense-account" className="space-y-1.5" accounts={accounts} value={accountId}
-            onChange={id => { setAccountChoice(id || "none"); const implied = paymentMethodForKind(accounts.find(a => a.id === id)?.kind); if (implied && paymentMethod === "none") setPaymentMethod(implied); }} /> : null}
+          <AccountSelect id="expense-account" className="space-y-1.5" accounts={accounts} value={accountId}
+            onChange={id => { setAccountChoice(id || "none"); const implied = paymentMethodForKind(accounts.find(a => a.id === id)?.kind); if (implied && paymentMethod === "none") setPaymentMethod(implied); }} />
           <details open={!!expense && (!!expense.occurredAt || !!expense.paymentMethod || !!expense.note || expense.status !== "confirmed")} className="rounded-container-sm border p-3">
             <summary className="cursor-pointer text-sm font-medium">รายละเอียดเพิ่มเติม</summary>
             <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">

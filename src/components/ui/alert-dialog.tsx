@@ -6,7 +6,7 @@ import {
   ModalClose,
   ModalContent,
   ModalDescription,
-  ModalFooter as AlertDialogFooter,
+  ModalFooter,
   ModalHeader as AlertDialogHeader,
   ModalTitle as AlertDialogTitle,
   ModalTrigger,
@@ -32,6 +32,11 @@ function AlertDialogContent({
 /** The question being confirmed, at body size so what will happen is easy to read. */
 function AlertDialogDescription({ className, ...props }: ComponentProps<typeof ModalDescription>) {
   return <ModalDescription className={cn("text-body-md", className)} {...props} />
+}
+
+/** Phones: confirm on top, cancel below. From sm: right-aligned [cancel, confirm]; sm:mr-auto pushes one auxiliary action left. */
+function AlertDialogFooter({ className, ...props }: ComponentProps<typeof ModalFooter>) {
+  return <ModalFooter className={cn("flex-col-reverse items-stretch sm:flex-row sm:items-center", className)} {...props} />
 }
 
 function AlertDialogMedia({ className, ...props }: ComponentProps<"div">) {

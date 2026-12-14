@@ -52,6 +52,9 @@ production, so a person merges after checking the Vercel preview.
   Change emphasis with the variant, not with `bg-*` overrides.
 - **Every data view designs all of its states**: loading, empty, error, and partial (some data loaded,
   some failed). An empty state names what is missing and links to the task that fills it.
+- **An empty state is `EmptyState` on exactly one surface.** On a bare page, wrap it in a `Card`. A card
+  section, chart or dialog is already that surface, so add no card or box inside it, and use `size="sm"`
+  there. A field hint or a single value ("not set") is plain text, not an empty state.
 
 Changes to the look of a shared component belong in the design system repo, not here.
 
@@ -62,5 +65,5 @@ Changes to the look of a shared component belong in the design system repo, not 
 | The result of an action (saved, deleted, a server error) | Toast, through `notify` (`src/lib/notify.ts`) | Top right (full width at the top on phones). Never the only place a failure is explained when the user must act on it. |
 | A field error, a page that failed to load, a warning that must stay visible | Inline `Alert` or the field's error text | Stays until the cause is fixed; a toast would disappear. |
 | Before something that cannot be undone (delete, cancel a transfer, clear a balance) | Confirmation dialog (`useConfirmedAction`, `AlertDialog`) | Says what will happen in the description; the confirm button is `destructive` when data goes away. |
-| Adding or editing a thing (account, transfer, plan, goal) | Dialog with a form | One primary button (save) and an outline cancel. Not an inline form in the page. |
+| Adding or editing a thing (account, transfer, plan, goal) | Dialog with a form | One primary button (save, `default`) and a `ghost` cancel. In `DialogFooter` / `AlertDialogFooter` the pair is right-aligned `[ยกเลิก, ยืนยัน]` and stacks confirm-over-cancel on phones; a single auxiliary action (delete, a link) takes `sm:mr-auto`. Use `ConfirmActionDialog` for non-destructive confirms and `ConfirmDeleteDialog` (`destructive`) when data goes away. Not an inline form in the page. |
 | A short status after a write on the page itself | `ActionFeedback` | Only where the page already uses it; new work uses a toast. |

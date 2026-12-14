@@ -1,9 +1,9 @@
 "use client";
 import type { IconProps } from "@pongpakbn/icons";
 import { SegmentedNav } from "@pongpakbn/ui";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
+import { LockedLink } from "@/components/layout/navigation-lock";
 import { SlidingPill } from "@/components/shared/sliding-pill";
 import { RECORD_LINKS, isActivePath } from "@/lib/navigation";
 
@@ -22,7 +22,7 @@ export function SectionNavigation({ links = RECORD_LINKS, label = "หมวด�
     <SegmentedNav
       aria-label={label}
       variant="subtle"
-      linkAs={Link}
+      linkAs={LockedLink}
       items={links.map(item => ({
         href: item.href,
         label: item.label,

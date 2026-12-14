@@ -8,12 +8,10 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
+import { signIn, VERIFY } from "./session.mjs";
 
 const OUT = process.env.VERIFY_EVIDENCE_DIR ?? join(dirname(fileURLToPath(import.meta.url)), "..", "evidence");
 const BASE = process.argv[2] ?? "http://localhost:4000";
-const EMAIL = "verify.bot@e2etest.local";
-const USERNAME = "verify.bot";
-const PASSWORD = "VerifyBot1234!";
 const PREFIX = "d2 pending";
 const PORT = 9404;
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `d2pending-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
@@ -44,11 +42,7 @@ try {
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) problems.push(`${page.url()} ${m.text().slice(0, 200)}`); });
   page.on("pageerror", (e) => problems.push(`${page.url()} pageerror ${e.message.slice(0, 200)}`));
 
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-username", USERNAME);
-  await page.fill("#login-password", PASSWORD);
-  await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 60_000 });
+  await signIn(page, BASE);
   await settled(page);
   assert(!(await page.getByText(/รายการรอตรวจสอบ$/).count()), "no pending notice on the dashboard while the queue is empty");
 
@@ -110,10 +104,9 @@ try {
 process.exit(failed ? 1 : 0);
 
 async function session() {
-  process.loadEnvFile(new URL("../../../../.env.local", import.meta.url));
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const auth = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey, "Content-Type": "application/json" }, body: JSON.stringify({ email: EMAIL, password: PASSWORD }) });
+  const auth = await fetch(`${url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey, "Content-Type": "application/json" }, body: JSON.stringify(VERIFY) });
   if (!auth.ok) throw new Error(`sign-in failed (${auth.status})`);
   const { access_token } = await auth.json();
   return { url, headers: { apikey, Authorization: `Bearer ${access_token}` } };

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { ActiveFilterChips, type ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -16,13 +17,6 @@ import {
 } from "@/components/ui/select";
 import { INCOME_TYPES } from "@/lib/constants";
 import { formatMonthLabel } from "@/lib/format";
-
-export type MonthOption = {
-  /** "YYYY-MM" */
-  value: string;
-  /** Thai display label, e.g. "ก.ย. 2569" */
-  label: string;
-};
 
 /** Search + filter by income type and month. Same layout as ExpenseFilters: search left, filters right. */
 export function IncomeFilters({
@@ -46,10 +40,11 @@ export function IncomeFilters({
   onSearchChange: (value: string) => void;
   incomeType: string;
   onTypeChange: (value: string) => void;
-  /** "all" or "YYYY-MM" */
+  /** "all" or "YYYY-MM-01" */
   month: string;
   onMonthChange: (value: string) => void;
-  monthOptions: MonthOption[];
+  /** "YYYY-MM-01" values, newest first (recentMonthOptions, the same list as the expense filters). */
+  monthOptions: string[];
   hasActiveFilters: boolean;
   onReset: () => void;
 }) {
@@ -86,47 +81,53 @@ export function IncomeFilters({
 
       <div id="income-filter-fields" className={cn("flex-wrap items-center gap-2 sm:flex sm:flex-wrap", open ? "flex" : "hidden")}>
         {/* Month first, as on the expenses page (month · category · status). */}
-        <Select
-          value={month}
-          onValueChange={(value) => onMonthChange(String(value))}
-          items={[
-            { value: "all", label: "ทุกเดือน" },
-            ...monthOptions.map((m) => ({ value: m.value, label: m.label })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-36" aria-label="กรองตามเดือน">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกเดือน</SelectItem>
-            {monthOptions.map((m) => (
-              <SelectItem key={m.value} value={m.value}>
-                {m.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="w-full space-y-1 sm:w-auto"><Label htmlFor="income-filter-month" className="text-xs text-text-secondary sm:sr-only">เดือน</Label>
+          <Select
+            prefix="เดือน"
+            value={month}
+            onValueChange={(value) => onMonthChange(String(value))}
+            items={[
+              { value: "all", label: "ทุกเดือน" },
+              ...monthOptions.map((m) => ({ value: m, label: formatMonthLabel(m.slice(0, 7)) })),
+            ]}
+          >
+            <SelectTrigger id="income-filter-month" className="w-full sm:w-48 max-sm:[&>span:first-child]:before:hidden" aria-label="กรองตามเดือน">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">ทุกเดือน</SelectItem>
+              {monthOptions.map((m) => (
+                <SelectItem key={m} value={m}>
+                  {formatMonthLabel(m.slice(0, 7))}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
-        <Select
-          value={incomeType}
-          onValueChange={(value) => onTypeChange(String(value))}
-          items={[
-            { value: "all", label: "ทุกประเภท" },
-            ...INCOME_TYPES.map((t) => ({ value: t, label: t })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-40" aria-label="กรองตามประเภทรายรับ">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกประเภท</SelectItem>
-            {INCOME_TYPES.map((t) => (
-              <SelectItem key={t} value={t}>
-                {t}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="w-full space-y-1 sm:w-auto"><Label htmlFor="income-filter-type" className="text-xs text-text-secondary sm:sr-only">ประเภท</Label>
+          <Select
+            prefix="ประเภท"
+            value={incomeType}
+            onValueChange={(value) => onTypeChange(String(value))}
+            items={[
+              { value: "all", label: "ทุกประเภท" },
+              ...INCOME_TYPES.map((t) => ({ value: t, label: t })),
+            ]}
+          >
+            <SelectTrigger id="income-filter-type" className="w-full sm:w-52 max-sm:[&>span:first-child]:before:hidden" aria-label="กรองตามประเภทรายรับ">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">ทุกประเภท</SelectItem>
+              {INCOME_TYPES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {t}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
 
         {accountFilter}
 
@@ -143,12 +144,4 @@ export function IncomeFilters({
       </div>
     </div>
   );
-}
-
-/** Builds "YYYY-MM" options (newest first, Thai labels) from a list. */
-export function buildMonthOptions(dates: string[]): MonthOption[] {
-  const months = new Set(dates.map((iso) => iso.slice(0, 7)));
-  return [...months]
-    .sort((a, b) => b.localeCompare(a))
-    .map((value) => ({ value, label: formatMonthLabel(value) }));
 }
