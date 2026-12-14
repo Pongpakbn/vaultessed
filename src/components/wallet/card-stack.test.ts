@@ -4,7 +4,7 @@ import { cardWheelDelta, stackPosition } from "./card-stack";
 describe("wallet carousel", () => {
   it("keeps the current card centred, full size and above its neighbours", () => {
     const current = stackPosition(0);
-    expect(current.transform).toBe("translateX(0%) scale(1) rotate(0deg)");
+    expect(current.transform).toBe("translate3d(0%, 0, 0) scale(1) rotate(0deg)");
     expect(current.opacity).toBe(1);
     for (const offset of [-1, 1]) expect(stackPosition(offset).zIndex).toBeLessThan(current.zIndex);
   });
@@ -13,8 +13,8 @@ describe("wallet carousel", () => {
     expect(left.opacity).toBe(right.opacity);
     expect(left.opacity).toBeGreaterThan(0);
     expect(left.zIndex).toBe(right.zIndex);
-    expect(left.transform).toContain("translateX(-94%)");
-    expect(right.transform).toContain("translateX(94%)");
+    expect(left.transform).toContain("translate3d(-94%, 0, 0)");
+    expect(right.transform).toContain("translate3d(94%, 0, 0)");
     expect(left.transform).not.toContain("translateY");
     expect(right.transform).not.toContain("translateY");
   });

@@ -4,6 +4,17 @@
   perspective: 900px;
 }
 
+.stage[data-inactive] {
+  perspective: none;
+}
+
+.stage[data-inactive] .tilt,
+.stage[data-inactive] .flip {
+  transform: none;
+  transform-style: flat;
+  transition: none;
+}
+
 .stage[data-flippable] {
   cursor: pointer;
 }

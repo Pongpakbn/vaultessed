@@ -1,6 +1,8 @@
 .face {
   container-type: inline-size;
   isolation: isolate;
+  backface-visibility: hidden;
+  transform: translateZ(0);
   background-color: var(--wds-color-surface-card);
 }
 

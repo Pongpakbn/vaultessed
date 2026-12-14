@@ -1,4 +1,6 @@
 .stage {
+  isolation: isolate;
+  contain: paint;
   overflow: hidden;
   position: relative;
   padding-block: 1.5rem;
@@ -16,9 +18,12 @@
 }
 
 .slide {
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
   transition:
     transform var(--wds-motion-duration-deliberate) cubic-bezier(0.22, 1, 0.36, 1),
-    opacity var(--wds-motion-duration-slow) ease;
+    opacity var(--wds-motion-duration-deliberate) cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {

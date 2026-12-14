@@ -1,8 +1,5 @@
-import Link from "next/link";
-
 import { ListIcon } from "@pongpakbn/icons";
 import { EmptyState } from "@/components/shared/empty-state";
-import type { CardDueRow } from "@/lib/card-statement";
 import { cardSetupHint } from "@/lib/card-statement";
 import { formatCategory, formatCurrency, formatDate, formatDayMonth } from "@/lib/format";
 import { CARD_TYPE_LABEL, maskedNumber, type AccountDetail, type WalletCardSummary } from "@/lib/wallet";
@@ -70,34 +67,4 @@ export function CardSections({ summary, detail, bills }: { summary: WalletCardSu
     </Section> : null,
   ].filter(Boolean);
   return <div className={`grid gap-6 ${cards.length > 1 ? "lg:grid-cols-2" : ""}`}>{cards.map((card, i) => <div key={i} className={CARD}>{card}</div>)}</div>;
-}
-
-/** The right-hand summary while "all accounts" is chosen: what is where. */
-export function AllAccountsInfoPanel({ accounts }: { accounts: FinancialAccount[] }) {
-  const count = (variant: string) => accounts.filter(a => (variant === "credit" ? a.kind === "credit_card" : variant === "bank" ? a.kind === "bank" : a.kind !== "credit_card" && a.kind !== "bank")).length;
-  return <div className={PANEL}>
-    <div className="space-y-5">
-      <div><h2 className="text-heading-sm font-semibold">ทุกบัญชี</h2><p className="text-sm text-text-secondary">หน้าอื่นแสดงข้อมูลรวมทุกบัญชี</p></div>
-      <Section title="ที่มี">
-        <dl className="divide-y">
-          <Row label="บัญชีธนาคาร" value={`${count("bank")} บัญชี`} />
-          <Row label="บัตรเครดิต" value={`${count("credit")} ใบ`} />
-          <Row label="เงินสด e-wallet อื่น ๆ" value={`${count("other")} บัญชี`} />
-        </dl>
-      </Section>
-    </div>
-  </div>;
-}
-
-/** Below the card stack while "all accounts" is chosen: what is coming due, and rows with no account. */
-export function AllAccountsSections({ dueRows, unassigned, monthStart }: { dueRows: CardDueRow[]; unassigned: number; monthStart: string }) {
-  return <div className={`grid gap-6 ${unassigned > 0 ? "lg:grid-cols-2" : ""}`}>
-    <div className={CARD}><Section title="บัตรเครดิตที่ใกล้ครบกำหนด">
-      {dueRows.length ? <ul className="divide-y text-sm">{dueRows.map(row => <li key={row.id} className="flex justify-between gap-3 py-2"><span className="min-w-0 truncate">{row.name}<span className="ml-2 text-xs text-text-secondary">{formatDate(row.dueDate)}</span></span><span className="tabular-nums">{formatCurrency(row.amount)}</span></li>)}</ul>
-        : <EmptyState size="sm" variant="cleared" title="ไม่มียอดบัตรเครดิตที่ต้องจ่ายตอนนี้" />}
-    </Section></div>
-    {unassigned > 0 ? <div className={CARD}><Section title="รายการที่ยังไม่ระบุบัญชี">
-      <p className="text-sm text-text-secondary">เดือนนี้มี <Link className="text-text-brand underline" href={`/expenses?account=none&month=${monthStart}`}>{unassigned} รายการ</Link> ที่ยังไม่ระบุบัญชี</p>
-    </Section></div> : null}
-  </div>;
 }

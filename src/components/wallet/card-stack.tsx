@@ -19,7 +19,7 @@ const SLOT_CLASS: Record<CardAccentSlot, string> = { 1: "wallet-card-slot-1", 2:
 export function stackPosition(depth: number): { transform: string; opacity: number; zIndex: number } {
   const distance = Math.abs(depth);
   return {
-    transform: `translateX(${depth * 94}%) scale(${depth === 0 ? 1 : 0.9}) rotate(${Math.sign(depth) * 4}deg)`,
+    transform: `translate3d(${depth * 94}%, 0, 0) scale(${depth === 0 ? 1 : 0.9}) rotate(${Math.sign(depth) * 4}deg)`,
     opacity: distance > 1 ? 0 : depth === 0 ? 1 : 0.72,
     zIndex: Math.max(0, 20 - distance),
   };
@@ -116,8 +116,10 @@ export function CardStack({ items, selectedId, onSelect }: { items: StackItem[];
           const face = item.face({ className: "aspect-auto h-full", style: {} });
           return <div key={item.id} aria-hidden={hidden || undefined} data-card-position={front ? "center" : depth < 0 ? "left" : "right"} style={{ transform, opacity, zIndex, pointerEvents: hidden ? "none" : undefined }}
             className={cn("absolute inset-0", styles.slide)}>
-            {front ? <div aria-current="true" className="h-full"><TiltCard front={face} back={item.back?.({ className: "aspect-auto h-full" })} /></div>
-              : <button type="button" tabIndex={hidden ? -1 : 0} aria-label={`เลือก ${item.label}`} onClick={() => onSelect(item.id)} className="block h-full w-full rounded-container-md text-left wds-focus-ring">{face}</button>}
+            <div aria-current={front ? "true" : undefined} className="relative h-full">
+              <TiltCard active={front} front={face} back={item.back?.({ className: "aspect-auto h-full" })} />
+              {front ? null : <button type="button" tabIndex={hidden ? -1 : 0} aria-label={`เลือก ${item.label}`} onClick={() => onSelect(item.id)} className="absolute inset-0 rounded-container-md wds-focus-ring" />}
+            </div>
           </div>;
         })}
       </div>
