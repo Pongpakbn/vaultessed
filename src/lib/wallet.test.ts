@@ -42,11 +42,12 @@ describe("account detail", () => {
     const detail = accountDetail("scb", rows, [], "2026-10-01", 2);
     expect(detail.recent.map(r => r.amount)).toEqual([300, 100]);
     expect(detail.topCategories).toEqual([{ category: "อาหาร", total: 400 }]);
+    expect(detail.monthSpend).toBe(400);
     expect(detail.monthCount).toBe(2);
     expect(detail.lastActivity).toBe("2026-10-20");
   });
   it("is empty for an account with no entries", () => {
-    expect(accountDetail("none", [], [], "2026-10-01")).toEqual({ recent: [], topCategories: [], monthCount: 0, lastActivity: null });
+    expect(accountDetail("none", [], [], "2026-10-01")).toEqual({ recent: [], topCategories: [], monthSpend: 0, monthCount: 0, lastActivity: null });
   });
 });
 

@@ -81,3 +81,26 @@ export function cardDueRows(accounts: FinancialAccount[], bills: { cardAccountId
     })
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
 }
+
+const dayNumber = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / 86_400_000;
+
+export type StatementPayState = {
+  /** Share of the closing amount already paid, 0 to 100. */
+  percent: number;
+  /** Whole days from today to the due date (negative once overdue). */
+  daysLeft: number;
+  tone: "success" | "warning" | "danger" | "brand";
+  /** The state in words, so the bar's tone is never the only signal. */
+  label: string;
+};
+
+/** How far along paying a ready statement is; null when nothing was owed at closing (no bar to draw). */
+export function statementPayState(statement: Extract<CardStatementDue, { status: "ready" }>, todayISO: string): StatementPayState | null {
+  if (statement.statementAmount <= 0) return null;
+  const percent = Math.min(100, Math.round((statement.paid / statement.statementAmount) * 100));
+  const daysLeft = dayNumber(statement.dueDate) - dayNumber(todayISO);
+  const paidInFull = statement.outstanding <= 0;
+  const tone = paidInFull ? "success" : daysLeft < 0 ? "danger" : daysLeft <= 3 ? "warning" : "brand";
+  const label = paidInFull ? "ชำระครบแล้ว" : daysLeft < 0 ? `เลยกำหนด ${-daysLeft} วัน` : daysLeft === 0 ? "ครบกำหนดวันนี้" : `ครบกำหนดอีก ${daysLeft} วัน`;
+  return { percent, daysLeft, tone, label };
+}

@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { ListIcon } from "@pongpakbn/icons";
+import { Progress } from "@pongpakbn/ui";
 import { EmptyState } from "@/components/shared/empty-state";
-import { cardSetupHint } from "@/lib/card-statement";
+import { cardSetupHint, statementPayState } from "@/lib/card-statement";
+import { toBangkokISODate } from "@/lib/finance-calc";
 import { formatCategory, formatCurrency, formatDate, formatDayMonth } from "@/lib/format";
 import { CARD_TYPE_LABEL, maskedNumber, type AccountDetail, type WalletCardSummary } from "@/lib/wallet";
 import type { FinancialAccount, RecurringBill } from "@/types/finance";
@@ -11,6 +13,18 @@ const Section = ({ title, children }: { title: string; children: React.ReactNode
 
 const Row = ({ label, value }: { label: string; value: React.ReactNode }) =>
   <div className="flex justify-between gap-3 py-2 text-sm"><dt className="text-text-secondary">{label}</dt><dd className="min-w-0 text-right tabular-nums">{value}</dd></div>;
+
+type ReadyStatement = Extract<NonNullable<WalletCardSummary["statement"]>, { status: "ready" }>;
+
+/** How much of this cycle's statement is paid; the words carry the state, so the bar's tone is never the only signal. */
+function StatementProgress({ statement }: { statement: ReadyStatement }) {
+  const state = statementPayState(statement, toBangkokISODate(new Date()));
+  if (!state) return <p className="text-sm text-text-secondary">ไม่มียอดค้างในรอบนี้</p>;
+  return <div className="space-y-1.5">
+    <Progress value={state.percent} label={`จ่ายแล้ว ${state.percent}% ของยอดตอนปิดรอบ`} labelHidden size="sm" tone={state.tone} />
+    <p className="flex flex-wrap justify-between gap-x-3 text-caption text-text-secondary"><span>จ่ายแล้ว {state.percent}%</span><span>{state.label}</span></p>
+  </div>;
+}
 
 const LINK = "text-sm text-text-link underline";
 
@@ -52,15 +66,21 @@ export function CardSections({ accountId, summary, detail, bills, parts = ["stat
   const statement = summary.statement;
   const cards = [
     statement && parts.includes("statement") ? <Section key="statement" title="รอบบิลนี้">
-      {statement.status === "ready" ? <dl className="divide-y">
+      {statement.status === "ready" ? <><StatementProgress statement={statement} /><dl className="divide-y">
         <Row label="ปิดรอบเมื่อ" value={formatDate(statement.statementDate)} />
         <Row label="ยอดตอนปิดรอบ" value={formatCurrency(statement.statementAmount)} />
         <Row label="จ่ายแล้ว" value={formatCurrency(statement.paid)} />
         <Row label={`ต้องจ่ายภายใน ${formatDate(statement.dueDate)}`} value={<span className="font-medium">{formatCurrency(statement.outstanding)}</span>} />
-      </dl> : <p className="text-sm text-text-secondary">{cardSetupHint(statement.missing)}</p>}
+      </dl></> : <p className="text-sm text-text-secondary">{cardSetupHint(statement.missing)}</p>}
     </Section> : null,
     detail.topCategories.length && parts.includes("categories") ? <Section key="categories" title="ใช้ไปกับอะไรเดือนนี้">
-      <ul className="divide-y text-sm">{detail.topCategories.map(row => <li key={row.category} className="flex justify-between gap-3 py-2"><span className="truncate">{formatCategory(row.category)}</span><span className="tabular-nums">{formatCurrency(row.total)}</span></li>)}</ul>
+      <ul className="space-y-3 text-sm">{detail.topCategories.map(row => {
+        const share = detail.monthSpend > 0 ? Math.min(100, Math.max(0, Math.round((row.total / detail.monthSpend) * 100))) : 0;
+        return <li key={row.category} className="space-y-1.5">
+          <div className="flex justify-between gap-3"><span className="truncate">{formatCategory(row.category)}</span><span className="shrink-0 tabular-nums">{formatCurrency(row.total)}<span className="ml-2 text-caption text-text-secondary">{share}%</span></span></div>
+          <Progress value={share} label={`${formatCategory(row.category)} ${share}% ของรายจ่ายเดือนนี้`} labelHidden size="sm" />
+        </li>;
+      })}</ul>
     </Section> : null,
     !parts.includes("recent") ? null : <Section key="recent" title="รายการล่าสุด">
       {detail.recent.length ? <ul className="divide-y text-sm">{detail.recent.map(row => <li key={row.id} className="flex justify-between gap-3 py-2">

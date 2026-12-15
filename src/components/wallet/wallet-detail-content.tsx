@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarClockIcon, CardsIcon, ShuffleIcon } from "@pongpakbn/icons";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { useDemoMode } from "@/components/layout/demo-mode";
-import { PageSkeleton } from "@/components/skeletons/page-skeleton";
+import { PageSkeleton, WidgetSkeleton } from "@/components/skeletons/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
@@ -24,7 +25,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error";
 import { useDashboardSource } from "@/hooks/use-dashboard-source";
 import { sortAccounts } from "@/lib/account-kinds";
-import { toBangkokISODate } from "@/lib/finance-calc";
+import { countableExpensesInMonth, dailyExpenseSeries, toBangkokISODate } from "@/lib/finance-calc";
 import { formatCurrency } from "@/lib/format";
 import { accountMonthView } from "@/lib/home-account-view";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -36,6 +37,11 @@ type Tab = "overview" | "transactions" | "bills";
 const TAB_OPTIONS = [["overview", "ภาพรวม"], ["transactions", "รายการ"], ["bills", "บิลและผ่อน"]] as const;
 
 /** One card on its own page: the card itself, its facts, this month's figures and where to go next. */
+// Loaded on demand (recharts is heavy) and only drawn once the month has enough entries to make a trend.
+const DailyExpenseTrendChart = dynamic(() => import("@/components/charts/DailyExpenseTrendChart").then(m => m.DailyExpenseTrendChart), { ssr: false, loading: () => <WidgetSkeleton /> });
+/** Confirmed expenses a month needs before a daily trend says anything; fewer would be a few dots on a flat line. */
+const TREND_MIN_ENTRIES = 5;
+
 export function WalletDetailContent({ accountId }: { accountId: string }) {
   const source = useDashboardSource();
   const { data, mode, status, retryLoad, switchToReal } = source;
@@ -69,6 +75,9 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   const summary = walletCardSummary(account, expenses, incomes, transfers, today);
   const view = accountMonthView(expenses, incomes, transfers, account.id, data.monthStart);
   const detail = accountDetail(account.id, expenses, incomes, data.monthStart);
+  const monthExpenses = expenses.filter(row => row.analysis?.accountId === account.id);
+  const trendNow = new Date();
+  const showTrend = countableExpensesInMonth(monthExpenses, trendNow).length >= TREND_MIN_ENTRIES;
   const accountName = (id: string) => (data.accounts ?? []).find(other => other.id === id)?.name ?? "บัญชีอื่น";
   const accountBills = billsForAccount(data.bills ?? [], account.id);
   const billCount = accountBills.length + (installments ? plansForAccount(installments.plans, account.id).length : 0);
@@ -106,7 +115,7 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
         <TabsList aria-label="ส่วนของบัตรนี้">
           {TAB_OPTIONS.map(([value, label]) => <TabsTrigger key={value} value={value}>{value === "bills" && billCount ? `${label} (${billCount})` : label}</TabsTrigger>)}
         </TabsList>
-        <TabsContent value="overview" className="mt-6"><CardSections accountId={account.id} summary={summary} detail={detail} bills={[]} parts={["statement", "categories", "recent"]} onShowAllTransactions={() => setTab("transactions")} /></TabsContent>
+        <TabsContent value="overview" className="mt-6"><CardSections accountId={account.id} summary={summary} detail={detail} bills={[]} parts={["statement", "categories", "recent"]} onShowAllTransactions={() => setTab("transactions")} />{showTrend ? <div className="mt-6"><DailyExpenseTrendChart data={dailyExpenseSeries(monthExpenses, trendNow)} /></div> : null}</TabsContent>
         <TabsContent value="transactions" className="mt-6"><CardTransactionsTab accountId={account.id} expenses={expenses} incomes={incomes} transfers={transfers} accountName={accountName} demo={mode === "mock"} onChanged={retryLoad} /></TabsContent>
         <TabsContent value="bills" className="mt-6"><CardBillsTab accountId={account.id} bills={accountBills} plans={mode === "mock" ? { plans: [], payments: [] } : installments && { ...installments, plans: plansForAccount(installments.plans, account.id) }} /></TabsContent>
       </Tabs>
