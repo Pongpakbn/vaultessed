@@ -230,3 +230,17 @@ summary.summary-full:not(.list-none) {
 [data-slot="sidebar"] {
   --wds-nav-sidebar-group-gap: 0.75rem;
 }
+
+/* Status badges: a pale tint with no border and a vivid label (the reference look). The label is one step stronger than
+   the Badge's default where the tone has one; contrast stays above 4.5:1 (emerald 700 on emerald 50, violet 600 on
+   violet 50). Dark mode only loses the border and keeps the Badge's own colours, already tuned for it. */
+[data-status-badge] {
+  border-color: transparent;
+}
+:root[data-theme="light"] [data-status-badge][data-tone="success"] {
+  color: var(--wds-color-feedback-success-solid);
+}
+:root[data-theme="light"] [data-status-badge][data-tone="info"] {
+  color: var(--wds-color-feedback-info-solid);
+}
+

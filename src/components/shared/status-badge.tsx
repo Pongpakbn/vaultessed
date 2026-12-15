@@ -5,17 +5,11 @@ import { Badge } from "@pongpakbn/ui";
 import type { StatusTone } from "@/lib/status-tone";
 import { cn } from "@/lib/utils";
 
-const TONE_CLASS: Record<StatusTone, { mark: string }> = {
-  success: { mark: "bg-feedback-success-solid" },
-  warning: { mark: "bg-feedback-warning-solid" },
-  danger: { mark: "bg-feedback-danger-solid" },
-  info: { mark: "bg-feedback-info-solid" },
-  neutral: { mark: "bg-text-muted" },
-};
-
 /**
- * The one status badge: the design system's tinted Badge (tone background, matching 1px border and text, the
- * square-rounded badge radius), with a leading dot (or icon) so the label never relies on color alone.
+ * The one status badge: the design system's tinted Badge with no border and no dot (the label carries the meaning;
+ * tone is never colour alone because the text is always there). An optional icon leads the label. The borderless,
+ * vivid-text look is the `[data-status-badge]` rule in globals.css: the app lint forbids restyling a Badge with
+ * className, and the design system has no borderless variant yet.
  */
 export function StatusBadge({
   tone,
@@ -29,15 +23,8 @@ export function StatusBadge({
   className?: string;
 }) {
   return (
-    <Badge tone={tone} emphasis="subtle" className={cn("gap-1.5", className)}>
-      {Icon ? (
-        <Icon className="size-3.5 shrink-0" aria-hidden="true" />
-      ) : (
-        <span
-          aria-hidden="true"
-          className={cn("size-1.5 shrink-0 rounded-full", TONE_CLASS[tone].mark)}
-        />
-      )}
+    <Badge tone={tone} emphasis="subtle" data-status-badge="" className={cn("gap-1.5", className)}>
+      {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
       {children}
     </Badge>
   );
