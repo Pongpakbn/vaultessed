@@ -51,7 +51,7 @@ export function IncomeFilters({
   const [open, setOpen] = useState(false);
   return (
     <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
-      <div className="flex gap-2 sm:min-w-48 sm:flex-1">
+      <div className="flex gap-2 sm:w-72 sm:flex-none">
       {/* min-w-0: without it the input's intrinsic width pushed the filter button off a 390px screen */}
       <div className="relative min-w-0 flex-1">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" />

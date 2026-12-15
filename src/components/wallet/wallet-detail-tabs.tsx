@@ -57,7 +57,7 @@ export function CardTransactionsTab({ accountId, expenses, incomes, transfers, a
     {filtering ? <> · <button type="button" onClick={() => { setSearch(""); setFilters(NO_FILTERS); }} className={LINK}>ล้างตัวกรอง</button></> : null}
   </>}>
     <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
-      <div className="relative min-w-0 flex-1 sm:min-w-48">
+      <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
         <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="ค้นหารายการ ประเภท หรือยอดเงิน…" aria-label="ค้นหารายการของบัตรนี้" className="px-8" />
         {search ? <button type="button" onClick={() => setSearch("")} aria-label="ล้างคำค้นหา" className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center text-text-secondary"><XIcon className="size-4" aria-hidden="true" /></button> : null}

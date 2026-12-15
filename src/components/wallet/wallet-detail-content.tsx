@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { CalendarClockIcon, CardsIcon, ShuffleIcon } from "@pongpakbn/icons";
 
@@ -9,7 +8,6 @@ import { PageHeader } from "@/components/layout/page-header";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { PageSkeleton } from "@/components/skeletons/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
-import { FieldSelect } from "@/components/shared/field-select";
 import { Card, CardContent } from "@/components/ui/card";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
@@ -30,11 +28,9 @@ import { toBangkokISODate } from "@/lib/finance-calc";
 import { formatCurrency } from "@/lib/format";
 import { accountMonthView } from "@/lib/home-account-view";
 import { useAuth } from "@/components/providers/auth-provider";
-import { WALLET_TITLE } from "@/lib/navigation";
 import { accountDetail, billsForAccount, cardVariant, plansForAccount, walletCardSummary } from "@/lib/wallet";
 import { cardDesign, presetDesign, useWalletCardDesigns } from "@/lib/wallet-card-design";
 
-const BACK = { href: "/wallet", label: WALLET_TITLE };
 
 type Tab = "overview" | "transactions" | "bills";
 const TAB_OPTIONS = [["overview", "ภาพรวม"], ["transactions", "รายการ"], ["bills", "บิลและผ่อน"]] as const;
@@ -45,7 +41,6 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   const { data, mode, status, retryLoad, switchToReal } = source;
   const { authConfigured } = useAuth();
   useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
-  const router = useRouter();
   const today = useMemo(() => toBangkokISODate(new Date()), []);
   const accounts = useMemo(() => sortAccounts((data?.accounts ?? []).filter(a => !a.archivedAt)), [data?.accounts]);
   const account = accounts.find(a => a.id === accountId) ?? null;
@@ -63,10 +58,10 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   }, [mode]);
 
   if (status === "loading" && !data) return <PageSkeleton layout="dashboard" title="รายละเอียดบัตร" />;
-  if (status === "error") return <><PageHeader title="รายละเอียดบัตร" back={BACK} /><DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /></>;
+  if (status === "error") return <><PageHeader title="รายละเอียดบัตร" /><DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /></>;
   if (!data) return null;
   if (!account) return <>
-    <PageHeader title="รายละเอียดบัตร" back={BACK} />
+    <PageHeader title="รายละเอียดบัตร" />
     <Card><CardContent><EmptyState title="ไม่พบบัญชีหรือบัตรนี้" description="บัญชีอาจถูกลบหรือซ่อนไว้ กลับไปเลือกจากรายการบัตรได้" action={<Link href="/wallet" className={buttonVariants({})}>กลับไปบัญชีและบัตร</Link>} /></CardContent></Card>
   </>;
 
@@ -84,11 +79,8 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   const hasBack = ["credit", "debit"].includes(cardVariant(account.kind));
   const back = hasBack ? <WalletCardBack account={account} summary={summary} month={view} design={design} className="aspect-auto h-full" /> : undefined;
 
-  // replace, not push: switching cards must not stack a history entry per card, or Back would step through them all.
-  const switcher = <FieldSelect aria-label="สลับไปดูบัตรใบอื่น" className="w-full sm:w-64" value={account.id} onValueChange={id => router.replace(`/wallet/${encodeURIComponent(id)}${tab === "overview" ? "" : `?tab=${tab}`}`, { scroll: false })} options={accounts.map(a => ({ value: a.id, label: a.name }))} />;
-
   return <>
-    <PageHeader title={account.name} back={BACK} description="รายละเอียดและความเคลื่อนไหวของบัตรใบนี้" action={switcher} />
+    <PageHeader title={account.name} description="รายละเอียดและความเคลื่อนไหวของบัตรใบนี้" />
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
         <div className="rounded-container-md border bg-surface-card p-4 sm:p-5 lg:col-span-8">
