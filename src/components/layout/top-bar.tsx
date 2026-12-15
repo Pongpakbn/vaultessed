@@ -1,6 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
+import { MenuIcon } from "@pongpakbn/icons";
 import { Breadcrumb as WdsBreadcrumb, SidebarTrigger, ThemeToggle as WdsThemeToggle } from "@pongpakbn/ui";
 
 import { GlobalAttentionBell } from "@/components/dashboard/attention-bell";
@@ -25,11 +26,14 @@ export function ThemeToggle() {
   return <WdsThemeToggle onChange={setPreference} />;
 }
 
-/** Collapse or expand the sidebar. From lg up only: below it there is no sidebar to collapse (the bottom bar replaces it). */
+/**
+ * Collapse or expand the sidebar. From lg up only: below it there is no sidebar to collapse (the bottom bar replaces it).
+ * The menu icon, not the design system's panel icon: that one looks like a page icon beside the breadcrumb.
+ */
 export function SidebarToggle() {
   return (
     <span className="hidden lg:inline-flex">
-      <SidebarTrigger />
+      <SidebarTrigger icon={<MenuIcon />} />
     </span>
   );
 }
