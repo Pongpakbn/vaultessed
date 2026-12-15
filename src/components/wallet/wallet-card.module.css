@@ -133,7 +133,10 @@
   content: "";
   position: absolute;
   inset: 0;
-  background-image: linear-gradient(to top, var(--wds-color-surface-card), transparent 50%);
+  /* The corner layer darkens where the balance sits, so it stays readable over the lightest part of any character. */
+  background-image:
+    radial-gradient(ellipse at 100% 100%, var(--wds-color-surface-card) 0%, transparent 60%),
+    linear-gradient(to top, var(--wds-color-surface-card), transparent 50%);
 }
 
 /* A narrow back gives the figures the room: a shorter stripe, then no name line (the front carries it). */

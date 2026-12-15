@@ -397,9 +397,7 @@ export function ExpensesContent({
         row={detail}
         open={!formOpen && !analyzing && !deleting}
         onClose={() => setDetailId(null)}
-        onEdit={() => openEditForm(detail)}
-        onAnalyze={() => setAnalyzing(detail)}
-        onDelete={() => setDeleting(detail)}
+        actions={{ onEdit: () => openEditForm(detail), onAnalyze: () => setAnalyzing(detail), onDelete: () => setDeleting(detail) }}
       />}
 
       {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setSavedRevision(n => n + 1); notify.success(message); retryLoad(); }} />}

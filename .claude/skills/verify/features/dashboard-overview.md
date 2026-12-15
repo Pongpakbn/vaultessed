@@ -14,7 +14,7 @@
 
 ## Driving it with the harness
 
-`drive.mjs` ขั้น 2-3 ครอบคลุม: รอข้อความ "คงเหลือจากรายการที่บันทึก"
+`drive.mjs` ขั้น 2-3 ครอบคลุม: รอข้อความ "สุทธิ"
 นับ `svg.recharts-surface` ≥ 2 แล้วถ่ายภาพ `evidence/dashboard-*.png`
 
 เปลี่ยนเดือน: คลิก trigger ของ Select เดือน (ใน PageHeader action)

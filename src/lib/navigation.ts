@@ -15,7 +15,7 @@ export type NavItem = {
 
 /**
  * Desktop sidebar: five pillars, the same on desktop and mobile. This is the first, ungrouped block
- * (ภาพรวม · รายการ · บัญชีและบัตร); the "วางแผน" group, รายงาน and ตั้งค่า follow.
+ * (ภาพรวม · รายการ · บัญชีและบัตร); the planning block (no label, like the others), รายงาน and ตั้งค่า follow.
  */
 export const NAV_ITEMS: NavItem[] = [
   { href: "/", label: "ภาพรวม", icon: HomeIcon },
@@ -23,7 +23,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/wallet", label: "บัญชีและบัตร", icon: CardsIcon },
 ];
 
-/** Desktop sidebar, the "วางแผน" group: bills, budgets and goals. */
+/** Desktop sidebar, the planning block: bills, budgets and goals. */
 export const PLAN_NAV_ITEMS: NavItem[] = [
   { href: "/bills", label: "บิล", icon: CalendarClockIcon },
   { href: "/budgets", label: "งบประมาณ", icon: TagsIcon, description: "ตั้งงบรายหมวด ดูว่าเหลือเท่าไร" },
@@ -101,5 +101,7 @@ const ADD_ACTIONS: Record<string, AddAction> = {
 export const QUICK_ENTRY_ACTION: AddAction = { href: "/#quick-entry", label: "เพิ่มรายการ" };
 
 export function addAction(pathname: string): AddAction {
-  return ADD_ACTIONS[pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname] ?? QUICK_ENTRY_ACTION;
+  const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
+  // A single card's page (/wallet/[id]) adds an account like the list does.
+  return ADD_ACTIONS[path.startsWith("/wallet/") ? "/wallet" : path] ?? QUICK_ENTRY_ACTION;
 }

@@ -10,7 +10,7 @@ const { expenses: mockExpenses, incomes: mockIncomes } = demoSeed();
 import type { Expense, Income } from "@/types/finance";
 
 const actions = { onEdit: () => {}, onAnalyze: () => {}, onDelete: () => {} };
-const render = (row: Expense | Income) => renderToStaticMarkup(createElement(TransactionDetails, { row, ...actions }));
+const render = (row: Expense | Income) => renderToStaticMarkup(createElement(TransactionDetails, { row, actions }));
 
 describe("transaction details and ledger actions", () => {
   it("shows the full note, payment method, source and status without inventing an occurrence time", () => {

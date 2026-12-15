@@ -96,7 +96,7 @@ try {
   // 3. Charts live on the reports page (lazy chunks — poll until at least 2 appear).
   await page.click("a[href='/reports']:visible");
   await page.waitForURL("**/reports", { timeout: 30_000 });
-  await page.waitForSelector("text=คงเหลือจากรายการที่บันทึก", { timeout: 30_000 });
+  await page.waitForSelector("text=สุทธิ", { timeout: 30_000 });
   ok("reports: summary card rendered");
   let charts = 0;
   for (let i = 0; i < 30; i++) {

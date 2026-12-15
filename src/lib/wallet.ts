@@ -3,7 +3,7 @@ import { categoryTotals } from "@/lib/finance-calc";
 import { expenseCategory, incomeCategory, isInternalTransfer } from "@/lib/transaction-analysis";
 import { cardStatementDue, type CardStatementDue } from "@/lib/card-statement";
 import type { AccountKind, AccountTransfer, Expense, FinancialAccount, Income, RecurringBill } from "@/types/finance";
-import type { InstallmentPlan } from "@/lib/installments";
+import type { InstallmentPayment, InstallmentPlan } from "@/lib/installments";
 
 /** How a wallet card looks and what it is called. A bank account reads as a debit card. */
 export type CardVariant = "credit" | "debit" | "cash" | "ewallet" | "other";
@@ -46,6 +46,15 @@ export const billsForAccount = <T extends Pick<RecurringBill, "accountId" | "car
 export const plansForAccount = <T extends Pick<InstallmentPlan, "accountId">>(plans: T[], accountId: string): T[] =>
   plans.filter(plan => plan.accountId === accountId);
 
+export type PlanProgress = { paid: number; total: number; /** The next unpaid term, or null once every term is paid. */ next: { dueDate: string; amount: number } | null };
+
+/** How far along an installment plan is: terms paid out of all, and the next one due. */
+export function planProgress(plan: Pick<InstallmentPlan, "id" | "terms">, payments: Pick<InstallmentPayment, "planId" | "dueDate">[]): PlanProgress {
+  const paidDates = new Set(payments.filter(payment => payment.planId === plan.id).map(payment => payment.dueDate));
+  const unpaid = plan.terms.filter(term => !paidDates.has(term.dueDate)).sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  return { paid: plan.terms.length - unpaid.length, total: plan.terms.length, next: unpaid[0] ?? null };
+}
+
 export type WalletEntry = { id: string; date: string; label: string; amount: number; direction: "in" | "out" };
 export type AccountDetail = {
   /** Newest entries tagged with the account, at most `limit`. */
@@ -58,21 +67,47 @@ export type AccountDetail = {
   lastActivity: string | null;
 };
 
+type AccountEntry = WalletEntry & { createdAt: string; transfer: boolean };
+
+/** Every expense and income tagged with the account, newest first. */
+function accountEntries(accountId: string, expenses: Expense[], incomes: Income[]): AccountEntry[] {
+  const mineOut = expenses.filter(row => row.analysis?.accountId === accountId && row.status !== "cancelled");
+  const mineIn = incomes.filter(row => row.analysis?.accountId === accountId);
+  return [
+    ...mineOut.map(row => ({ id: row.id, date: row.expenseDate, label: row.merchantName?.trim() || expenseCategory(row), amount: row.amount, direction: "out" as const, createdAt: row.createdAt, transfer: isInternalTransfer(row) })),
+    ...mineIn.map(row => ({ id: row.id, date: row.incomeDate, label: row.source?.trim() || incomeCategory(row), amount: row.amount, direction: "in" as const, createdAt: row.createdAt, transfer: isInternalTransfer(row) })),
+  ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+}
+
 /** What the detail panel shows for one account, from entries tagged with it. */
 export function accountDetail(accountId: string, expenses: Expense[], incomes: Income[], monthStart: string, limit = 5): AccountDetail {
   const month = monthStart.slice(0, 7);
   const mineOut = expenses.filter(row => row.analysis?.accountId === accountId && row.status !== "cancelled");
   const mineIn = incomes.filter(row => row.analysis?.accountId === accountId);
-  const entries: (WalletEntry & { createdAt: string })[] = [
-    ...mineOut.map(row => ({ id: row.id, date: row.expenseDate, label: row.merchantName?.trim() || expenseCategory(row), amount: row.amount, direction: "out" as const, createdAt: row.createdAt })),
-    ...mineIn.map(row => ({ id: row.id, date: row.incomeDate, label: row.source?.trim() || incomeCategory(row), amount: row.amount, direction: "in" as const, createdAt: row.createdAt })),
-  ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
+  const entries = accountEntries(accountId, expenses, incomes);
   return {
     recent: entries.slice(0, limit).map(entry => ({ id: entry.id, date: entry.date, label: entry.label, amount: entry.amount, direction: entry.direction })),
     topCategories: categoryTotals(mineOut.filter(row => row.expenseDate.startsWith(month))).slice(0, 3),
     monthCount: [...mineOut, ...mineIn].filter(row => !isInternalTransfer(row) && ("expenseDate" in row ? row.expenseDate : row.incomeDate).startsWith(month)).length,
     lastActivity: entries[0]?.date ?? null,
   };
+}
+
+export type AccountFeedEntry = WalletEntry & { /** Money moved between the user's own accounts. */ transfer: boolean };
+
+/**
+ * The account's money in and out, newest first, for its "รายการ" tab: tagged expenses and incomes, plus transfers
+ * whose leg on this account has no expense or income row yet (a linked leg is already one of those rows, so listing
+ * the transfer too would show the same money twice).
+ */
+export function accountFeed(accountId: string, expenses: Expense[], incomes: Income[], transfers: AccountTransfer[], accountName: (id: string) => string): AccountFeedEntry[] {
+  const entries: (AccountFeedEntry & { createdAt: string })[] = accountEntries(accountId, expenses, incomes);
+  for (const transfer of transfers) {
+    if (transfer.fromAccountId === accountId && !transfer.expenseId) entries.push({ id: `transfer-out-${transfer.id}`, date: transfer.date, label: `โอนไป ${accountName(transfer.toAccountId)}`, amount: transfer.amount, direction: "out", createdAt: "", transfer: true });
+    if (transfer.toAccountId === accountId && !transfer.incomeId) entries.push({ id: `transfer-in-${transfer.id}`, date: transfer.date, label: `โอนจาก ${accountName(transfer.fromAccountId)}`, amount: transfer.amount, direction: "in", createdAt: "", transfer: true });
+  }
+  return entries.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
+    .map(({ id, date, label, amount, direction, transfer }) => ({ id, date, label, amount, direction, transfer }));
 }
 
 /** One of six accent tones a card can wear (maps to the chart categorical colours). */

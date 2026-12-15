@@ -4,7 +4,7 @@
 // date and type are required. The recording channel (source) is set
 // by the data layer, not by this form.
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { DatePicker } from "@/components/shared/date-picker";
@@ -43,11 +43,17 @@ type FormErrors = {
 export function IncomeForm({
   open,
   onOpenChange,
+  panel = false,
+  onDirtyChange,
   income,
   onSubmit,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Draw just the form (no dialog, no title), for placing it inside another surface such as a drawer tab. */
+  panel?: boolean;
+  /** Whether the fields differ from when the form opened; lets a host ask before discarding them. */
+  onDirtyChange?: (dirty: boolean) => void;
   /** When set, the form edits this income; otherwise it creates a new one. */
   income: Income | null;
   /** May be async (database write) — the dialog closes only on success. */
@@ -73,6 +79,8 @@ export function IncomeForm({
   const accountId = accountChoice === "none" ? "" : accountChoice || (income ? currentAccountId : defaultId);
   const draft = JSON.stringify({ amount, incomeDate, incomeType, note, time, accountChoice });
   const [initialDraft] = useState(draft);
+  const dirty = draft !== initialDraft;
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   function changeOpen(next: boolean) {
     if (submitLock.current || confirmation.busy) return;
     if (!next && draft !== initialDraft) {
@@ -132,19 +140,7 @@ export function IncomeForm({
     }
   }
 
-  return (
-    <>
-    <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg" showCloseButton={!submitting}>
-        <DialogHeader>
-          <DialogTitle>{income ? "แก้ไขรายรับ" : "เพิ่มรายรับ"}</DialogTitle>
-          <DialogDescription>
-            {income
-              ? "แก้ไขข้อมูลรายรับแล้วกดบันทึก"
-              : "กรอกข้อมูลรายรับรายการใหม่"}
-          </DialogDescription>
-        </DialogHeader>
-
+  const formElement = (
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
           <fieldset disabled={submitting} className="space-y-4">
@@ -249,6 +245,23 @@ export function IncomeForm({
           </DialogFooter>
           </fieldset>
         </form>
+  );
+  if (panel) return <>{formElement}{confirmation.confirmation}</>;
+
+  return (
+    <>
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent className="sm:max-w-lg" showCloseButton={!submitting}>
+        <DialogHeader>
+          <DialogTitle>{income ? "แก้ไขรายรับ" : "เพิ่มรายรับ"}</DialogTitle>
+          <DialogDescription>
+            {income
+              ? "แก้ไขข้อมูลรายรับแล้วกดบันทึก"
+              : "กรอกข้อมูลรายรับรายการใหม่"}
+          </DialogDescription>
+        </DialogHeader>
+
+        {formElement}
       </DialogContent>
     </Dialog>
     {confirmation.confirmation}

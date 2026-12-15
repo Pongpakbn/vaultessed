@@ -21,7 +21,7 @@ export function CardAppearanceDialog({ open, onOpenChange, cardName, preview, de
   onDesign: (patch: Partial<WalletCardDesign>) => void;
 }) {
   return <Dialog open={open} onOpenChange={onOpenChange}>
-    <DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg">
+    <DialogContent className="sm:max-w-lg">
       <DialogHeader>
         <DialogTitle>ปรับแต่งบัตร {cardName}</DialogTitle>
         <DialogDescription>เปลี่ยนเฉพาะใบนี้ บันทึกอัตโนมัติบนเบราว์เซอร์นี้</DialogDescription>

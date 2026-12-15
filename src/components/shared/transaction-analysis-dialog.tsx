@@ -21,7 +21,7 @@ import { accountOptionLabel, sortAccounts } from "@/lib/account-kinds";
 import { isInternalTransfer } from "@/lib/transaction-analysis";
 import type { AccountTransfer, Expense, FinancialAccount, Income, TransactionAnalysis } from "@/types/finance";
 
-export function TransactionAnalysisDialog({ row, direction, demo = false, onClose, onSaved }: { row: Expense | Income; direction: "expense" | "income"; demo?: boolean; onClose: () => void; onSaved: (message: string) => void }) {
+export function TransactionAnalysisDialog({ row, direction, demo = false, onClose, onSaved, panel = false, onDirtyChange }: { row: Expense | Income; direction: "expense" | "income"; demo?: boolean; onClose: () => void; onSaved: (message: string) => void; /** Draw just the content (no dialog or title), for placing it inside another surface such as a drawer tab. */ panel?: boolean; /** Whether anything was changed or filled in; lets a host ask before discarding it. */ onDirtyChange?: (dirty: boolean) => void }) {
   const [accounts, setAccounts] = useState<FinancialAccount[]>(() => demo ? getDemoAccounts() : []);
   const [transfers, setTransfers] = useState<AccountTransfer[]>(() => demo ? getDemoTransfers() : []);
   const [expenses, setExpenses] = useState<Expense[]>(() => demo && direction === "income" ? getDemoLedger().expenses : []);
@@ -41,6 +41,8 @@ export function TransactionAnalysisDialog({ row, direction, demo = false, onClos
   const [refundAmount, setRefundAmount] = useState("");
   const [refundDate, setRefundDate] = useState(toBangkokISODate(new Date()));
   const [task, setTask] = useState<"category" | "transfer" | "refund">("category");
+  const dirty = category !== (row.analysis?.category ?? "") || account !== (row.analysis?.accountId ?? "") || touched || from !== "" || to !== "" || transfer !== "" || expense !== "" || refundAmount !== "";
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   const date = "expenseDate" in row ? row.expenseDate : row.incomeDate;
   const normal = !row.analysis || row.analysis.kind === "normal";
   useEffect(() => {
@@ -64,9 +66,7 @@ export function TransactionAnalysisDialog({ row, direction, demo = false, onClos
   }
   // Hidden (archived) accounts stay selectable only where this row already uses them.
   const accountOptions = sortAccounts(accounts).filter(a => !a.archivedAt || a.id === row.analysis?.accountId).map(a => ({ value: a.id, label: accountOptionLabel(a) }));
-  // wds-allow: this dialog leaves more room above and below than the max-h-dialog default
-  return <><Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}><DialogContent initialFocus={() => heading.current ?? true} className="max-h-[85dvh] overflow-y-auto sm:max-w-xl" showCloseButton={!busy}>
-    <DialogHeader><DialogTitle ref={heading} tabIndex={-1}>จัดการรายการ</DialogTitle><DialogDescription>{formatDate(date)} · {formatCurrency(row.amount)} · เปลี่ยนหมวดหมู่ ระบุเงินโอน หรือเงินคืน</DialogDescription></DialogHeader>
+  const content = <>
     {demo && <p className="text-sm text-text-secondary">โหมดตัวอย่าง: เปลี่ยนหมวด ระบุบัญชี และเชื่อมเงินโอน/เงินคืนได้ทันที (บันทึกชั่วคราวในเครื่องและรีเซ็ตเมื่อรีโหลดหน้า)</p>}
     {loading && <p role="status">กำลังโหลดบัญชีและรายการ…</p>}
     {error && <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p>}
@@ -101,7 +101,7 @@ export function TransactionAnalysisDialog({ row, direction, demo = false, onClos
             if (demo) recordDemoRefund(expenseId, input); else await recordRefund(expenseId, input);
           }); }}>
           <p className="text-xs text-text-secondary">เงินคืนลดรายจ่ายสุทธิในเดือนที่ได้รับคืน หากมีเงินรับอยู่แล้ว ให้เปิดจัดหมวดที่รายการรายรับนั้นเพื่อเชื่อมโดยไม่เพิ่มรายการซ้ำ</p>
-          {direction === "income" ? <div className="block"><Label htmlFor="tx-expense">รายจ่ายต้นฉบับ</Label><FieldSelect id="tx-expense" required className="mt-1 w-full" value={expense} onValueChange={setExpense} placeholder="เลือกรายจ่าย" options={expenses.filter(e => e.status === "confirmed" && !isInternalTransfer(e) && e.expenseDate <= date && e.amount >= row.amount).map(e => ({ value: e.id, label: `${e.expenseDate} · ${e.merchantName || e.category} · ${formatCurrency(e.amount)}` }))} /></div> : <div className="grid gap-3 sm:grid-cols-2"><div className="block space-y-1.5"><Label htmlFor="tx-refund-amount">ยอดที่ได้รับคืน</Label><Input id="tx-refund-amount" required type="number" min="0.01" max={row.amount} step="0.01" value={refundAmount} onChange={e => setRefundAmount(e.target.value)} /></div><div className="block space-y-1.5"><Label htmlFor="tx-refund-date">วันที่ได้รับคืน</Label><DatePicker id="tx-refund-date" value={refundDate} onChange={setRefundDate} /></div></div>}
+          {direction === "income" ? <div className="block"><Label htmlFor="tx-expense">รายจ่ายต้นฉบับ</Label><FieldSelect id="tx-expense" required className="mt-1 w-full" value={expense} onValueChange={setExpense} placeholder="เลือกรายจ่าย" options={expenses.filter(e => e.status === "confirmed" && !isInternalTransfer(e) && e.expenseDate <= date && e.amount >= row.amount).map(e => ({ value: e.id, label: `${e.expenseDate} · ${e.merchantName || e.category} · ${formatCurrency(e.amount)}` }))} /></div> : <div className="grid gap-3 sm:grid-cols-2"><div className="block space-y-1.5"><Label htmlFor="tx-refund-amount">ยอดที่ได้รับคืน</Label><Input id="tx-refund-amount" required type="number" inputMode="decimal" min="0.01" max={row.amount} step="0.01" value={refundAmount} onChange={e => setRefundAmount(e.target.value)} /></div><div className="block space-y-1.5"><Label htmlFor="tx-refund-date">วันที่ได้รับคืน</Label><DatePicker id="tx-refund-date" value={refundDate} onChange={setRefundDate} /></div></div>}
           <DialogFooter className="border-t pt-3"><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit">{direction === "income" ? "เชื่อมเงินคืน" : "บันทึกเงินคืนที่ได้รับจริง"}</Button></DialogFooter>
         </form></section>}
       </>}
@@ -110,5 +110,11 @@ export function TransactionAnalysisDialog({ row, direction, demo = false, onClos
             else if (row.analysis?.kind === "refund") await clearRefundLink(row.id); else await removeAccountTransfer(row.analysis!.transferId!);
           }); }}><p className="text-sm">{row.analysis?.kind === "transfer" ? "รายการนี้เป็นเงินโอน การยกเลิกจะทำให้ทั้งขาเข้าและขาออกกลับมานับเป็นรายรับ–รายจ่ายตามเดิม" : "รายการนี้เป็นเงินคืน การยกเลิกจะทำให้เงินรับกลับมานับเป็นรายรับตามเดิม"}</p><DialogFooter className="border-t pt-3"><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit">ยกเลิกการเชื่อมรายการ</Button></DialogFooter></form>}
     </fieldset>
+</>;
+  if (panel) return <>{content}{confirmation.confirmation}</>;
+  // wds-allow: this dialog leaves more room above and below than the max-h-dialog default
+  return <><Dialog open onOpenChange={open => { if (!open && !busy) onClose(); }}><DialogContent initialFocus={() => heading.current ?? true} className="max-h-[85dvh] overflow-y-auto sm:max-w-xl" showCloseButton={!busy}>
+    <DialogHeader><DialogTitle ref={heading} tabIndex={-1}>จัดการรายการ</DialogTitle><DialogDescription>{formatDate(date)} · {formatCurrency(row.amount)} · เปลี่ยนหมวดหมู่ ระบุเงินโอน หรือเงินคืน</DialogDescription></DialogHeader>
+    {content}
   </DialogContent></Dialog>{confirmation.confirmation}</>;
 }

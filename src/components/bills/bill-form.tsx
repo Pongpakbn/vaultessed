@@ -159,7 +159,7 @@ export function BillForm({
   return (
     <>
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{bill ? "แก้ไขบิลประจำ" : "เพิ่มบิลประจำ"}</DialogTitle>
           <DialogDescription>

@@ -79,14 +79,6 @@ const CashFlowChart = dynamic(
     import("@/components/charts/CashFlowChart").then((m) => m.CashFlowChart),
   { ssr: false, loading: () => <WidgetSkeleton className="lg:col-span-6" /> }
 );
-const BudgetUsageChart = dynamic(
-  () =>
-    import("@/components/charts/BudgetUsageChart").then(
-      (m) => m.BudgetUsageChart
-    ),
-  { ssr: false, loading: () => <WidgetSkeleton className="lg:col-span-12" /> }
-);
-
 /** Placeholder card shown while a widget's data loads. */
 /** Slim note shown instead of a chart whose data is not there yet —
  *  an honest hint beats an empty plot area. */
@@ -130,7 +122,7 @@ export default function DashboardPage() {
   const now = useMemo(() => new Date(), []);
   const months = useMemo(() => recentMonthOptions(), []);
 
-  // Account scope (the account filter beside the month, ?account=): the month figures and charts below follow it; budgets stay across all accounts.
+  // Account scope (the account filter beside the month, ?account=): the month figures and charts below follow it; budgets are not on this page (see the dashboard and /budgets).
   const { accounts: allAccounts } = useEntryAccounts(true);
   const [accountFilter, setAccountFilter] = useAccountScope();
   const filterAccount = allAccounts.find(a => a.id === accountFilter) ?? null;
@@ -334,33 +326,6 @@ export default function DashboardPage() {
                 periodLabel={monthLabel}
                 anchored={liveBalance !== null || (filtering && accountOpening !== null)}
                 className="lg:col-span-6"
-              />
-            )}
-
-            {/* Row 6 — budget summary for the selected month */}
-            {loading ? (
-              <WidgetSkeleton className="lg:col-span-12" />
-            ) : (data?.budgetSummary ?? []).length === 0 ? (
-              <SparseChartNote
-                className="lg:col-span-12"
-                title="ยังไม่ได้ตั้งงบประมาณสำหรับเดือนนี้"
-                description="ตั้งงบรายหมวดเพื่อดูว่าใช้ไปเท่าไรแล้ว"
-                action={<Link href="/budgets" className={buttonVariants({ variant: "outline", size: "sm" })}>ตั้งงบประมาณ</Link>}
-              />
-            ) : filtering ? (
-              <SparseChartNote
-                className="lg:col-span-12"
-                title="งบประมาณแสดงเฉพาะเมื่อดูทุกบัญชี"
-                description="งบประมาณตั้งตามหมวดเป็นยอดรวมทุกบัญชี เลือก “ทุกบัญชี” เพื่อดูการใช้งบ"
-              />
-            ) : (
-              <BudgetUsageChart
-                data={(data?.budgetSummary ?? []).map((summary) => ({
-                  category: summary.category,
-                  budget: summary.budgetAmount,
-                  used: summary.spentAmount,
-                }))}
-                className="lg:col-span-12"
               />
             )}
           </div>

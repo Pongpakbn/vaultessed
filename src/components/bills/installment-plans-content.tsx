@@ -134,14 +134,14 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
     } catch (error) { setError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ"); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <><Dialog open onOpenChange={open => { if (!open) close(); }}><DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg lg:max-w-4xl" showCloseButton={!busy}>
+  return <><Dialog open onOpenChange={open => { if (!open) close(); }}><DialogContent className="sm:max-w-lg lg:max-w-4xl" showCloseButton={!busy}>
     <DialogHeader><DialogTitle>{plan ? "แก้แผนผ่อน" : "เพิ่มแผนผ่อน"}</DialogTitle><DialogDescription>ใส่ยอดเต็มและจำนวนเดือนเพื่อช่วยกรอกงวด หรือกรอกยอดตามใบแจ้งหนี้ Shopee ได้โดยตรง</DialogDescription></DialogHeader>
     <form onSubmit={submit} className="space-y-4"><fieldset disabled={busy} className="space-y-4">
       <div className="grid gap-6 lg:grid-cols-2">
       <section aria-label="ข้อมูลแผน" className="min-w-0 space-y-4">
       <div className="space-y-1.5"><Label htmlFor="installment-name">ชื่อแผน</Label><Input id="installment-name" value={name} maxLength={100} onChange={event => setName(event.target.value)} required /></div>
       {accounts.length ? <div className="space-y-1.5"><Label htmlFor="installment-account">ผ่อนกับบัญชี/บัตร</Label><FieldSelect id="installment-account" className="w-full" value={accountId} onValueChange={setAccountId} emptyLabel="ไม่ระบุ" options={accounts.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} /><p className="text-xs text-text-secondary">ไม่บังคับ ใช้เรียงรายการชำระตอนเชื่อมงวดให้รายการของบัญชีนี้ขึ้นก่อน</p></div> : null}
-      <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="installment-first-date">วันครบกำหนดงวดแรก</Label><DatePicker id="installment-first-date" value={firstDate} onChange={setFirstDate} /></div><div className="space-y-1.5"><Label htmlFor="installment-count">จำนวนงวดที่ติดตาม</Label><Input id="installment-count" type="number" min="1" max="120" value={count} onChange={event => setCount(event.target.value)} required /></div></div>
+      <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1.5"><Label htmlFor="installment-first-date">วันครบกำหนดงวดแรก</Label><DatePicker id="installment-first-date" value={firstDate} onChange={setFirstDate} /></div><div className="space-y-1.5"><Label htmlFor="installment-count">จำนวนงวดที่ติดตาม</Label><Input id="installment-count" type="number" inputMode="numeric" min="1" max="120" value={count} onChange={event => setCount(event.target.value)} required /></div></div>
       <p className="text-xs text-text-secondary">เริ่มจากงวดที่ต้องติดตาม ไม่ต้องเพิ่มงวดที่ชำระไปก่อนใช้แอป วันครบกำหนดในเดือนสั้นจะปรับเป็นวันสุดท้ายของเดือน</p>
       {dates.length ? <p className="text-sm">สิ้นสุด {formatDate(dates.at(-1)!)} · {dates.length} งวด</p> : null}
       <div className="space-y-3 rounded-container-sm border p-3">
@@ -201,7 +201,7 @@ function InstallmentPaymentDialog({ plan, term, usedIds, demo, onClose, onSave }
     try { await onSave(selectedExpense, differenceCents !== 0); onClose(); } catch (error) { setError(error instanceof Error ? error.message : "เชื่อมไม่สำเร็จ"); }
     finally { lock.current = false; setBusy(false); }
   }
-  return <Dialog open onOpenChange={open => { if (!open && !lock.current) onClose(); }}><DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg" showCloseButton={!busy}>
+  return <Dialog open onOpenChange={open => { if (!open && !lock.current) onClose(); }}><DialogContent className="sm:max-w-lg" showCloseButton={!busy}>
     <DialogHeader><DialogTitle>เชื่อมยอดชำระ {plan.name}</DialogTitle><DialogDescription>งวด {formatDate(term.dueDate)} · {formatCurrency(term.amount)} · ใช้รายจ่ายเดิมโดยไม่สร้างรายการใหม่</DialogDescription></DialogHeader>
     <form onSubmit={submit} className="space-y-4"><fieldset disabled={busy || loading} className="space-y-4"><div className="space-y-1.5"><Label htmlFor="installment-payment-search">ค้นหารายการชำระ</Label><Input id="installment-payment-search" value={search} onChange={event => setSearch(event.target.value)} /></div>
       <p className="text-xs text-text-secondary">เลือกรายการชำระเต็มงวดของแผนนี้ แสดงรายจ่ายยืนยันภายใน 31 วันก่อน–หลังงวด ยอดตรงแสดงก่อน ยอดต่างต้องยืนยันใช้ยอดจริง ยังไม่รองรับการทยอยจ่ายหลายรายการต่องวด</p>

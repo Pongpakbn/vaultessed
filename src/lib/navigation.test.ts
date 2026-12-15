@@ -38,7 +38,7 @@ describe("mobile add button", () => {
   it.each([
     ["/expenses", "/expenses?add=1"], ["/incomes", "/incomes?add=1"], ["/bills", "/bills?add=1"], ["/budgets", "/budgets?add=1"],
     ["/goals", "/goals?add=1"], ["/accounts", "/accounts?add=1"], ["/wallet", "/accounts?add=1"],
-    ["/", "/#quick-entry"], ["/reports", "/#quick-entry"], ["/statements", "/#quick-entry"], ["/accounts/transfers-review", "/#quick-entry"],
+    ["/wallet", "/accounts?add=1"], ["/wallet/acc-1", "/accounts?add=1"], ["/", "/#quick-entry"], ["/reports", "/#quick-entry"], ["/statements", "/#quick-entry"], ["/accounts/transfers-review", "/#quick-entry"],
   ])("%s adds via %s", (pathname, href) => {
     expect(addAction(pathname).href).toBe(href);
   });

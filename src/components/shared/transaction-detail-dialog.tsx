@@ -7,9 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Button } from "@/components/ui/button";
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
-import { SourceIcon, SourceTag } from "@/components/shared/source-tag";
+import { SourceTag } from "@/components/shared/source-tag";
 import { StatementOriginDetails } from "@/components/shared/statement-origin-details";
-import { formatCategory, formatDate, formatSourceLabel } from "@/lib/format";
+import { formatCategory, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { isStatementRecord } from "@/lib/statement-record";
 import { expenseCategory, incomeCategory } from "@/lib/transaction-analysis";
@@ -18,11 +18,12 @@ import type { Expense, Income } from "@/types/finance";
 type Transaction = Expense | Income;
 
 /** No financial writes here: actions use the existing forms and confirmations. */
-export function TransactionDetails({ row, onEdit, onAnalyze, onDelete }: {
+/** Delete is always offered; edit and category/transfer/refund only when the host has no tabs of its own for them. */
+export type TransactionActions = { onEdit?: () => void; onAnalyze?: () => void; onDelete: () => void };
+
+export function TransactionDetails({ row, actions }: {
   row: Transaction;
-  onEdit: () => void;
-  onAnalyze: () => void;
-  onDelete: () => void;
+  actions: TransactionActions;
 }) {
   const expense = "expenseDate" in row;
   const statement = isStatementRecord(row);
@@ -33,7 +34,6 @@ export function TransactionDetails({ row, onEdit, onAnalyze, onDelete }: {
   const category = expense ? expenseCategory(row) : incomeCategory(row);
   const originalCategory = expense ? row.category : row.incomeType;
   const date = formatDate(expense ? row.expenseDate : row.incomeDate);
-  const sourceLabel = statement ? "SCB Statement" : formatSourceLabel(row.source);
   const transactionFields = [
     ["วันที่เกิดรายการ", date],
     ["เวลา (ประเทศไทย)", time],
@@ -62,7 +62,6 @@ export function TransactionDetails({ row, onEdit, onAnalyze, onDelete }: {
       <section aria-labelledby="tx-group-source" className="min-w-0 space-y-3">
         <h3 id="tx-group-source" className="text-label-md text-text-secondary">แหล่งที่มาและการชำระ</h3>
         <dl className="space-y-3">
-          <div className="min-w-0"><dt className="text-caption text-text-secondary">แหล่งที่มา</dt><dd className="mt-1"><SourceTag icon={<SourceIcon source={statement ? "import_scb" : row.source} />} label={sourceLabel} /></dd></div>
           {expense && <div className="min-w-0"><dt className="text-caption text-text-secondary">วิธีชำระเงิน</dt><dd className="mt-1 break-words text-sm">{row.paymentMethod ? <SourceTag variant="muted" label={row.paymentMethod} /> : "ไม่ได้ระบุ"}</dd></div>}
           <div className="min-w-0"><dt className="text-caption text-text-secondary">หมายเหตุ</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm">{row.note || "ไม่มีหมายเหตุ"}</dd></div>
         </dl>
@@ -72,31 +71,29 @@ export function TransactionDetails({ row, onEdit, onAnalyze, onDelete }: {
     <div className="space-y-3 border-t pt-4">
       <p className="text-caption text-text-secondary">การเปลี่ยนหมวดและการเชื่อมเงินโอนหรือเงินคืนมีผลต่อการคำนวณในรายงาน</p>
       <DialogFooter>
-        <Button variant="ghost" className="text-feedback-danger-foreground sm:mr-auto" onClick={onDelete}><TrashIcon className="size-4" aria-hidden="true" />ลบรายการ…</Button>
-        <Button variant="outline" onClick={onAnalyze}><SettingsIcon className="size-4" aria-hidden="true" />หมวดหมู่ / เงินโอน / เงินคืน</Button>
-        {!statement && <Button onClick={onEdit}><EditIcon className="size-4" aria-hidden="true" />แก้ไขรายการ</Button>}
+        <Button variant="ghost" className="text-feedback-danger-foreground sm:mr-auto" onClick={actions.onDelete}><TrashIcon className="size-4" aria-hidden="true" />ลบรายการ…</Button>
+        {actions.onAnalyze && <Button variant="outline" onClick={actions.onAnalyze}><SettingsIcon className="size-4" aria-hidden="true" />หมวดหมู่ / เงินโอน / เงินคืน</Button>}
+        {!statement && actions.onEdit && <Button onClick={actions.onEdit}><EditIcon className="size-4" aria-hidden="true" />แก้ไขรายการ</Button>}
       </DialogFooter>
     </div>
   </div>;
 }
 
-export function TransactionDetailDialog({ row, open, onClose, onEdit, onAnalyze, onDelete }: {
+export function TransactionDetailDialog({ row, open, onClose, actions }: {
   row: Transaction;
   open: boolean;
   onClose: () => void;
-  onEdit: () => void;
-  onAnalyze: () => void;
-  onDelete: () => void;
+  actions: TransactionActions;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLElement | null>(null);
   return <Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
-    <DialogContent className="max-h-dialog overflow-y-auto sm:max-w-2xl" initialFocus={() => {
+    <DialogContent className="sm:max-w-2xl" initialFocus={() => {
       if (!opener.current && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
       return heading.current ?? true;
     }} finalFocus={() => open ? opener.current : false}>
       <DialogHeader className="pr-8"><DialogTitle ref={heading} tabIndex={-1}>รายละเอียด{ "expenseDate" in row ? "รายจ่าย" : "รายรับ"}</DialogTitle><DialogDescription>ตรวจข้อมูลเต็มก่อนแก้ไข จัดหมวด หรือลบรายการ</DialogDescription></DialogHeader>
-      <TransactionDetails row={row} onEdit={onEdit} onAnalyze={onAnalyze} onDelete={onDelete} />
+      <TransactionDetails row={row} actions={actions} />
     </DialogContent>
   </Dialog>;
 }
