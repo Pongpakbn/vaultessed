@@ -230,12 +230,3 @@ summary.summary-full:not(.list-none) {
 [data-slot="sidebar"] {
   --wds-nav-sidebar-group-gap: 0.75rem;
 }
-
-/* Neutral accents (the product's look): focus on fields and the focus ring are gray rather than the brand blue, and the
-   active tab marker is the text colour (black). Semantic aliases, so dark mode flips with the theme. The focus colour
-   stays at least 3:1 against the page (WCAG 1.4.11): text-secondary is 7:1 on white. */
-:root {
-  --wds-color-control-border-focus: var(--wds-color-text-secondary);
-  --wds-color-focus-ring: var(--wds-color-text-secondary);
-  --wds-color-nav-indicator: var(--wds-color-text-primary);
-}
