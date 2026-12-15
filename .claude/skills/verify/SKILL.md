@@ -58,7 +58,7 @@ What it asserts (the user path, not internals):
 1. `/login` accepts the verify account and lands on `/`.
 2. The dashboard's month cards ("รายรับเดือนนี้" …) hold real amounts
    (seed data), not skeletons.
-3. `/reports` (sidebar link "รายงาน") shows "คงเหลือจากรายการที่บันทึก" and at
+3. `/reports` (sidebar link "รายงาน") shows the "สุทธิ" card and at
    least two recharts SVGs (`svg.recharts-surface`).
 4. Creating an expense via the real form (sidebar link "รายการ", button
    "เพิ่มรายจ่าย", fields `#expense-amount`, `#expense-merchant`, category

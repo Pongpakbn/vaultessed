@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountDetail, billsForAccount, cardAccentSlot, cardVariant, maskedNumber, plansForAccount, walletCardSummary } from "./wallet";
+import { accountDetail, accountFeed, billsForAccount, cardAccentSlot, cardVariant, maskedNumber, plansForAccount, planProgress, walletCardSummary } from "./wallet";
 import type { AccountTransfer, Expense, FinancialAccount, TransactionAnalysis } from "@/types/finance";
 
 const analysis = (accountId: string): TransactionAnalysis => ({ category: null, kind: "normal", accountId, accountName: null, transferId: null, refundExpenseId: null, refundCategory: null, balanceTreatment: "auto", balanceAnchor: null });
@@ -50,6 +50,22 @@ describe("account detail", () => {
   });
 });
 
+describe("account feed", () => {
+  const name = (id: string) => id.toUpperCase();
+  it("lists tagged entries and unlinked transfers newest first", () => {
+    const feed = accountFeed("card", [spend(100, "2026-10-20", "card"), spend(50, "2026-10-21", "scb")], [], transfers, name);
+    expect(feed.map(entry => [entry.date, entry.direction, entry.transfer])).toEqual([["2026-10-22", "in", true], ["2026-10-20", "out", false]]);
+    expect(feed[0]).toMatchObject({ label: "โอนจาก SCB", amount: 3000 });
+  });
+  it("does not list a transfer twice once its leg is a linked expense or income", () => {
+    const linked: AccountTransfer[] = [{ ...transfers[0], incomeId: "income-1" }];
+    expect(accountFeed("card", [], [], linked, name)).toEqual([]);
+  });
+  it("has nothing for an account with no activity", () => {
+    expect(accountFeed("none", [spend(100, "2026-10-20", "card")], [], transfers, name)).toEqual([]);
+  });
+});
+
 describe("cardAccentSlot", () => {
   it("gives consecutive distinct slots by index and wraps after six", () => {
     expect([0, 1, 2, 3, 4, 5, 6, 7].map(i => cardAccentSlot("x", i))).toEqual([1, 2, 3, 4, 5, 6, 1, 2]);
@@ -61,5 +77,15 @@ describe("cardAccentSlot", () => {
       expect(slot).toBeGreaterThanOrEqual(1);
       expect(slot).toBeLessThanOrEqual(6);
     }
+  });
+});
+
+describe("plan progress", () => {
+  const plan = { id: "p", terms: [{ dueDate: "2026-10-05", amount: 800 }, { dueDate: "2026-11-05", amount: 500 }] };
+  it("counts paid terms and finds the next unpaid one", () => {
+    expect(planProgress(plan, [{ planId: "p", dueDate: "2026-10-05" }, { planId: "other", dueDate: "2026-11-05" }])).toEqual({ paid: 1, total: 2, next: { dueDate: "2026-11-05", amount: 500 } });
+  });
+  it("has no next term once everything is paid", () => {
+    expect(planProgress(plan, plan.terms.map(term => ({ planId: "p", dueDate: term.dueDate }))).next).toBeNull();
   });
 });

@@ -33,14 +33,24 @@ function DialogContent({
   finalFocus,
   onOpenAutoFocus,
   onCloseAutoFocus,
+  className,
+  children,
   ...props
 }: ComponentProps<typeof ModalContent> & {
   showCloseButton?: boolean
   initialFocus?: FocusTarget
   finalFocus?: FocusTarget
 }) {
+  // Two layers on purpose: the outer one clips to the rounded corners, the inner one scrolls. With one layer the
+  // scrollbar ran into the rounded corner, and the close button (rendered by ModalContent beside the children, so it
+  // stays outside the scroll area) must not scroll away with the body. The inner layer repeats the content's own
+  // flex gap, since wrapping the children would otherwise collapse the space between header, body and footer. The
+  // -m-1.5 / p-1.5 pair gives focus rings room: the scroll box clips at its edge, so without it an input's ring was
+  // cut off and ran into the scrollbar.
   return (
     <ModalContent
+      // overflow-hidden is last so a caller's own overflow-y-auto cannot replace it and make the outer layer scroll.
+      className={cn("max-h-dialog", className, "flex flex-col overflow-hidden")}
       hideCloseButton={!showCloseButton}
       onOpenAutoFocus={(event) => {
         onOpenAutoFocus?.(event)
@@ -60,7 +70,9 @@ function DialogContent({
         }
       }}
       {...props}
-    />
+    >
+      <div className="-m-1.5 flex min-h-0 flex-1 flex-col gap-(--wds-dialog-gap) overflow-y-auto overscroll-contain p-1.5">{children}</div>
+    </ModalContent>
   )
 }
 

@@ -41,6 +41,8 @@ export function SegmentedControl<T extends string>({
         onValueChange={onChange}
         // subtle: the selected segment is a raised pill with a border-strong edge (3:1), which slides between options.
         variant="subtle"
+        // sm (32px segments, 40px track): the md track was 48px, taller than the buttons and inputs it sits beside.
+        size="sm"
         disabled={disabled}
         fullWidth={fullWidth}
         scrollable={scrollable}

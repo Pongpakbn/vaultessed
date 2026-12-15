@@ -190,17 +190,21 @@ function AccountRow({ account, balance, activity, onEdit, onMakeDefault, onRemov
   const detail = accountDetailLine(account);
   const hasOpening = account.openingBalance != null;
   return <li className="flex items-center gap-3 p-3">
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-sm font-semibold" aria-hidden="true">{account.name.trim().charAt(0)}</span>
-    <span className="min-w-0 flex-1">
-      <span className="block font-medium">{account.name}{account.isDefault ? <span className="ml-2 rounded-container-sm bg-background-subtle px-1.5 py-0.5 text-xs font-normal text-text-secondary">บัญชีหลัก</span> : null}</span>
-      {detail ? <span className="block text-xs text-text-secondary">{detail}</span> : null}
-      {activity ? <span className="block text-xs tabular-nums text-text-secondary">เดือนนี้ เข้า {formatCurrency(activity.moneyIn + activity.transferIn)} · ออก {formatCurrency(activity.moneyOut + activity.transferOut)}</span> : null}
-      {hasOpening ? <span className="block text-xs text-text-secondary">ตั้งต้น {formatCurrency(account.openingBalance!)} ณ สิ้นวัน {formatDate(account.openingBalanceDate!)}</span> : null}
-    </span>
-    <span className="shrink-0 text-right">
-      {balance !== null ? <><span className="block font-semibold tabular-nums">{balance < 0 ? "−" : ""}{formatCurrency(Math.abs(balance))}</span><span className="block text-xs text-text-secondary">ยอดคงเหลือ</span></>
-        : activity ? <><SignedAmount amount={Math.abs(activity.net)} sign={activity.net < 0 ? "-" : activity.net > 0 ? "+" : "none"} /><span className="block text-xs text-text-secondary">{activity.entries} รายการเดือนนี้</span></> : null}
-    </span>
+    {/* The link wraps only the account's info; ActionMenu is its sibling, since a button inside an <a> is invalid and
+        would trigger the navigation too. */}
+    <Link href={`/wallet/${encodeURIComponent(account.id)}`} aria-label={`ดูบัตรและรายละเอียดของ ${account.name}`} className="-m-1 flex min-w-0 flex-1 items-center gap-3 rounded-container-sm p-1 transition-colors hover:bg-interactive-hover">
+      <span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-sm font-semibold" aria-hidden="true">{account.name.trim().charAt(0)}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-medium">{account.name}{account.isDefault ? <span className="ml-2 rounded-container-sm bg-background-subtle px-1.5 py-0.5 text-xs font-normal text-text-secondary">บัญชีหลัก</span> : null}</span>
+        {detail ? <span className="block text-xs text-text-secondary">{detail}</span> : null}
+        {activity ? <span className="block text-xs tabular-nums text-text-secondary">เดือนนี้ เข้า {formatCurrency(activity.moneyIn + activity.transferIn)} · ออก {formatCurrency(activity.moneyOut + activity.transferOut)}</span> : null}
+        {hasOpening ? <span className="block text-xs text-text-secondary">ตั้งต้น {formatCurrency(account.openingBalance!)} ณ สิ้นวัน {formatDate(account.openingBalanceDate!)}</span> : null}
+      </span>
+      <span className="shrink-0 text-right">
+        {balance !== null ? <><span className="block font-semibold tabular-nums">{balance < 0 ? "−" : ""}{formatCurrency(Math.abs(balance))}</span><span className="block text-xs text-text-secondary">ยอดคงเหลือ</span></>
+          : activity ? <><SignedAmount amount={Math.abs(activity.net)} sign={activity.net < 0 ? "-" : activity.net > 0 ? "+" : "none"} /><span className="block text-xs text-text-secondary">{activity.entries} รายการเดือนนี้</span></> : null}
+      </span>
+    </Link>
     <ActionMenu label={`ตัวเลือกของบัญชี ${account.name}`} items={[
       { label: "แก้ไขบัญชี", onSelect: onEdit },
       ...(account.isDefault === false ? [{ label: "ตั้งเป็นบัญชีหลัก", onSelect: onMakeDefault }] : []),

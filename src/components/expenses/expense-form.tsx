@@ -4,7 +4,7 @@
 // amount must be > 0 and the date is required; everything else is optional
 // or has a sensible default.
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { DatePicker } from "@/components/shared/date-picker";
@@ -53,11 +53,17 @@ type FormErrors = {
 export function ExpenseForm({
   open,
   onOpenChange,
+  panel = false,
+  onDirtyChange,
   expense,
   onSubmit,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Draw just the form (no dialog, no title), for placing it inside another surface such as a drawer tab. */
+  panel?: boolean;
+  /** Whether the fields differ from when the form opened; lets a host ask before discarding them. */
+  onDirtyChange?: (dirty: boolean) => void;
   /** When set, the form edits this expense; otherwise it creates a new one. */
   expense: Expense | null;
   /** May be async (database write) — the dialog closes only on success. */
@@ -90,6 +96,8 @@ export function ExpenseForm({
   const confirmation = useConfirmedAction();
   const draft = JSON.stringify({ amount, expenseDate, merchantName, category, paymentMethod, status, note, time, accountChoice });
   const [initialDraft] = useState(draft);
+  const dirty = draft !== initialDraft;
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   function changeOpen(next: boolean) {
     if (submitLock.current || confirmation.busy) return;
     if (!next && draft !== initialDraft) {
@@ -156,19 +164,7 @@ export function ExpenseForm({
     }
   }
 
-  return (
-    <>
-    <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg" showCloseButton={!submitting}>
-        <DialogHeader>
-          <DialogTitle>{expense ? "แก้ไขรายจ่าย" : "เพิ่มรายจ่าย"}</DialogTitle>
-          <DialogDescription>
-            {expense
-              ? "แก้ไขข้อมูลรายจ่ายแล้วกดบันทึก"
-              : "กรอกข้อมูลรายจ่ายรายการใหม่"}
-          </DialogDescription>
-        </DialogHeader>
-
+  const formElement = (
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
           {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
           <fieldset disabled={submitting} className="space-y-4">
@@ -338,6 +334,23 @@ export function ExpenseForm({
           </DialogFooter>
           </fieldset>
         </form>
+  );
+  if (panel) return <>{formElement}{confirmation.confirmation}</>;
+
+  return (
+    <>
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent className="sm:max-w-lg" showCloseButton={!submitting}>
+        <DialogHeader>
+          <DialogTitle>{expense ? "แก้ไขรายจ่าย" : "เพิ่มรายจ่าย"}</DialogTitle>
+          <DialogDescription>
+            {expense
+              ? "แก้ไขข้อมูลรายจ่ายแล้วกดบันทึก"
+              : "กรอกข้อมูลรายจ่ายรายการใหม่"}
+          </DialogDescription>
+        </DialogHeader>
+
+        {formElement}
       </DialogContent>
     </Dialog>
     {confirmation.confirmation}

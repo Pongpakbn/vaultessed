@@ -6,13 +6,14 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { SignedAmount, SectionCard, SectionCardLink } from "@pongpakbn/ui";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { useFinance } from "@/components/providers/finance-provider";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { cardDueRows } from "@/lib/card-statement";
 import Link from "next/link";
 import { QuickEntry } from "@/components/dashboard/quick-entry";
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
 import { SafeToSpendCard } from "@/components/dashboard/safe-to-spend-card";
 import { UpcomingBills } from "@/components/dashboard/upcoming-bills";
+import { SegmentedControl } from "@/components/shared/segmented-control";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/skeletons/page-skeleton";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import { useAccountTotal } from "@/hooks/use-account-total";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
+import { isStatementRecord } from "@/lib/statement-record";
 import { notify } from "@/lib/notify";
 import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error";
 import { BudgetOverview } from "@/components/dashboard/budget-overview";
@@ -39,13 +41,18 @@ export default function TodayPage() {
   const now = useMemo(() => new Date(), []);
   const today = toBangkokISODate(now);
   const cardRows = data ? cardDueRows(data.accounts ?? [], data.bills ?? [], data.expenses, data.incomes, data.transfers ?? [], today) : [];
-  const entries = (data?.expenses ?? []).filter(row => row.expenseDate === today && row.status !== "cancelled")
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // Always opens on "today" and never flips by itself: a card that changes its own meaning is how a month total gets read as today's.
+  const [period, setPeriod] = useState<"today" | "month">("today");
+  const periodLabel = period === "today" ? "วันนี้" : "เดือนนี้";
+  const monthPrefix = (data?.monthStart ?? today).slice(0, 7);
+  const entries = (data?.expenses ?? []).filter(row => (period === "today" ? row.expenseDate === today : row.expenseDate.startsWith(monthPrefix)) && row.status !== "cancelled")
+    .sort((a, b) => b.expenseDate.localeCompare(a.expenseDate) || b.createdAt.localeCompare(a.createdAt));
   const total = entries.filter(row => row.status === "confirmed" && !isInternalTransfer(row))
     .reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
   // Pending rows are listed too, so the header names them instead of letting them look counted in the confirmed total.
-  const pendingToday = entries.filter(row => row.status === "pending").length;
-  const todaySummary = `ยืนยันแล้ว ${formatCurrency(total)}${pendingToday ? ` · รอตรวจสอบ ${pendingToday} รายการ (ยังไม่นับ)` : ""}`;
+  const pendingCount = entries.filter(row => row.status === "pending").length;
+  const periodSummary = `${periodLabel} ยืนยันแล้ว ${formatCurrency(total)}${pendingCount ? ` · รอตรวจสอบ ${pendingCount} รายการ (ยังไม่นับ)` : ""}`;
+  const statementLatest = latestStatementDate([...(data?.expenses ?? []), ...(data?.incomes ?? [])].filter(isStatementRecord).map(row => row.statementOrigin?.date ?? ("expenseDate" in row ? row.expenseDate : row.incomeDate)));
   const loading = status === "loading";
   // Bills plus installment terms due by today + 14 days, and anything already overdue (was the Plans page summary).
   const obligations = useMemo(() => data ? planPaymentsFromTerms(data.bills ?? [], data.installmentDues ?? [], now) : null, [data, now]);
@@ -78,9 +85,10 @@ export default function TodayPage() {
     {/* Row 3 — today (left) and what is coming (right) */}
     <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
       <div className="min-w-0 space-y-6">
-        <SectionCard title="รายจ่ายวันนี้" description={status === "ready" ? todaySummary : undefined} action={<SectionCardLink as={Link} href="/expenses" />}>
-          <div>{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <><ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || "ไม่ระบุ"}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="-" /></span></li>)}</ul>{entries.length > 5 ? <p className="pt-2 text-xs text-text-secondary">และอีก {entries.length - 5} รายการ</p> : null}</> : <EmptyState size="sm" icon={<ListIcon className="size-6" aria-hidden="true" />} title="เริ่มจากรายการแรกของวันนี้" description="กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากปุ่มเพิ่มรายการ" />}</div>
+        <SectionCard title={`รายจ่าย${periodLabel}`} description={status === "ready" ? periodSummary : undefined} action={<div className="flex items-center gap-3"><SegmentedControl label="ช่วงเวลาของรายการ" value={period} onChange={setPeriod} options={[["today", "วันนี้"], ["month", "เดือนนี้"]] as const} /><SectionCardLink as={Link} href="/expenses" /></div>}>
+          <div>{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <><ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || "ไม่ระบุ"}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="-" /></span></li>)}</ul>{entries.length > 5 ? <p className="pt-2 text-xs text-text-secondary">และอีก {entries.length - 5} รายการ</p> : null}</> : <EmptyState size="sm" icon={<ListIcon className="size-6" aria-hidden="true" />} title={period === "today" ? "เริ่มจากรายการแรกของวันนี้" : "เดือนนี้ยังไม่มีรายจ่าย"} description="กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากปุ่มเพิ่มรายการ" />}</div>
         </SectionCard>
+        {statementLatest ? <p className="text-xs text-text-secondary">ข้อมูล Statement ล่าสุดถึง {formatDate(statementLatest)}</p> : null}
       </div>
       {/* On a phone the single column puts what is coming due above today's spending; from lg it is the right-hand column. */}
       <div className="min-w-0 space-y-6 max-lg:order-first">
@@ -94,7 +102,14 @@ export default function TodayPage() {
   </div>;
 }
 
-/** Income/expense of the month: the app's one StatCard (same card as Reports and Bills). */
+/** Latest day among the dates of statement-imported rows, or null when nothing was imported. ISO dates sort as text. */
+function latestStatementDate(dates: string[]): string | null {
+  return dates.reduce<string | null>((latest, date) => (!latest || date > latest ? date : latest), null);
+}
+
+/** Income/expense of the month: the app's one StatCard, linking to the month's full picture on /reports. */
 function MonthStat({ label, icon, value, loading }: { label: string; icon: React.ReactNode; value: number; loading: boolean }) {
-  return <StatCard label={label} icon={icon} value={formatCurrency(value)} loading={loading} />;
+  return <Link href="/reports" className="block rounded-container-md transition-colors hover:[&_[data-stat-card]]:bg-interactive-hover">
+    <StatCard className="h-full" label={label} icon={icon} value={formatCurrency(value)} hint="ดูรายงานเดือนนี้" loading={loading} />
+  </Link>;
 }

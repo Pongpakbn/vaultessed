@@ -75,9 +75,9 @@ function StatCard({
 }
 
 /**
- * Month overview: the hero "คงเหลือจากรายการที่บันทึก" (income −
- * confirmed expense of the selected month, deliberately not called a
- * bank balance), then the month's income and expense with their percent change
+ * Month overview: the hero "สุทธิ" (income − confirmed expense of the
+ * selected month; called net, never a balance, so it is not mistaken for the
+ * money in the accounts or the dashboard's "เงินที่ยังใช้ได้"), then the month's income and expense with their percent change
  * against the month before.
  */
 export function SummaryCards({
@@ -108,7 +108,7 @@ export function SummaryCards({
       <StatCard
         hero
         className="sm:col-span-2 xl:col-span-1"
-        label="คงเหลือจากรายการที่บันทึก"
+        label={periodLabel ? `สุทธิ · ${periodLabel}` : "สุทธิเดือนนี้"}
         amount={monthBalance}
         subtitle="รายรับ − รายจ่าย · ไม่ใช่ยอดในบัญชีจริง"
         icon={<CardsIcon />}

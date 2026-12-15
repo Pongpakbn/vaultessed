@@ -17,7 +17,7 @@ import { transferSuggestionCount } from "@/lib/transfer-matching";
 export type AttentionItem = { id: string; href: string; title: string; detail: string; icon: ReactNode };
 
 /** The home page's "needs your attention" list as a bell: a count badge on the button, the rows in a popover. */
-export function AttentionBell({ items }: { items: AttentionItem[] }) {
+export function AttentionBell({ items, side }: { items: AttentionItem[]; side?: "top" | "right" | "bottom" | "left" }) {
   const count = items.length;
   return (
     <Popover>
@@ -29,12 +29,12 @@ export function AttentionBell({ items }: { items: AttentionItem[] }) {
           ) : null}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 max-w-full p-2">
+      <PopoverContent side={side} align="end" className="w-80 p-2">
         <h2 className="px-2 py-1.5 text-heading-sm">ต้องจัดการ</h2>
         {count > 0 ? (
           <ul className="divide-y">
             {items.map(item => (
-              <li key={item.id}>
+              <li key={item.id} className="py-1 first:pt-0 last:pb-0">
                 <Link href={item.href} className="flex min-h-14 items-center gap-3 rounded-container-sm px-2 py-3 transition-colors hover:bg-interactive-hover">
                   <span className="flex size-8 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-text-primary">{item.icon}</span>
                   <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{item.title}</span><span className="block text-xs text-text-secondary">{item.detail}</span></span>
@@ -54,7 +54,7 @@ export function AttentionBell({ items }: { items: AttentionItem[] }) {
 const UNCATEGORIZED = "อื่น ๆ";
 
 /** The bell for the global navbar: computes the attention items itself, so it works on every page. */
-export function GlobalAttentionBell() {
+export function GlobalAttentionBell({ side }: { side?: "top" | "right" | "bottom" | "left" }) {
   const { data, status } = useDashboardSource();
   const suggestionState = useTransferSuggestions();
   const transferGuess = suggestionState.status === "ready" ? transferSuggestionCount(suggestionState.suggestions) : 0;
@@ -68,7 +68,7 @@ export function GlobalAttentionBell() {
     if (pendingCount > 0) attentionItems.push({ id: "pending", href: "/expenses?status=pending", title: `มี ${pendingCount} รายการรอตรวจสอบ`, detail: "ตรวจหมวดและยอด แล้วยืนยันทีละรายการ", icon: <ClockIcon className="size-4" aria-hidden="true" /> });
     if (transferGuess > 0) attentionItems.push({ id: "transfers", href: "/accounts/transfers-review", title: `มี ${transferGuess} รายการน่าจะเป็นเงินโอนระหว่างบัญชี`, detail: "ตรวจและจับคู่ เพื่อไม่ให้นับเป็นรายรับหรือรายจ่าย", icon: <CardsIcon className="size-4" aria-hidden="true" /> });
     if (unassigned > 0 && data) attentionItems.push({ id: "unassigned", href: `/expenses?account=none&month=${data.monthStart}`, title: `เดือนนี้มี ${unassigned} รายการยังไม่ระบุบัญชี`, detail: "ระบุบัญชีทีละหลายรายการได้ในหน้ารายการ", icon: <CardsIcon className="size-4" aria-hidden="true" /> });
-    if (uncategorizedCount > 0 && data) attentionItems.push({ id: "uncategorized", href: `/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data.monthStart}`, title: `เดือนนี้มี ${uncategorizedCount} รายการอยู่ในหมวด "${UNCATEGORIZED}"`, detail: "รายการจาก Statement ลงหมวดนี้ จัดหมวดทีละหลายรายการได้ในหน้ารายการ", icon: <TagsIcon className="size-4" aria-hidden="true" /> });
+    if (uncategorizedCount > 0 && data) attentionItems.push({ id: "uncategorized", href: `/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data.monthStart}`, title: `เดือนนี้มี ${uncategorizedCount} รายการอยู่ในหมวด "${UNCATEGORIZED.replace(/ /g, "\u00A0")}"`, detail: "รายการจาก Statement ลงหมวดนี้ จัดหมวดทีละหลายรายการได้ในหน้ารายการ", icon: <TagsIcon className="size-4" aria-hidden="true" /> });
   }
-  return <AttentionBell items={attentionItems} />;
+  return <AttentionBell items={attentionItems} side={side} />;
 }
