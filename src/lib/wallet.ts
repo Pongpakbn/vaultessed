@@ -59,8 +59,10 @@ export type WalletEntry = { id: string; date: string; label: string; amount: num
 export type AccountDetail = {
   /** Newest entries tagged with the account, at most `limit`. */
   recent: WalletEntry[];
-  /** This month's spending per category, highest first, at most three. */
+  /** This month's spending per category, highest first, at most five. */
   topCategories: { category: string; total: number }[];
+  /** This month's spending across all categories (the base for each category's share). */
+  monthSpend: number;
   /** Entries tagged with the account this month (transfers between accounts are not counted). */
   monthCount: number;
   /** Date of the newest tagged entry, or null when there is none. */
@@ -87,7 +89,8 @@ export function accountDetail(accountId: string, expenses: Expense[], incomes: I
   const entries = accountEntries(accountId, expenses, incomes);
   return {
     recent: entries.slice(0, limit).map(entry => ({ id: entry.id, date: entry.date, label: entry.label, amount: entry.amount, direction: entry.direction })),
-    topCategories: categoryTotals(mineOut.filter(row => row.expenseDate.startsWith(month))).slice(0, 3),
+    topCategories: categoryTotals(mineOut.filter(row => row.expenseDate.startsWith(month))).slice(0, 5),
+    monthSpend: categoryTotals(mineOut.filter(row => row.expenseDate.startsWith(month))).reduce((sum, row) => sum + Math.max(0, Math.round(row.total * 100)), 0) / 100,
     monthCount: [...mineOut, ...mineIn].filter(row => !isInternalTransfer(row) && ("expenseDate" in row ? row.expenseDate : row.incomeDate).startsWith(month)).length,
     lastActivity: entries[0]?.date ?? null,
   };

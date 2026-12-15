@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardDueRows, cardStatementDue, cardSetupHint } from "./card-statement";
+import { cardDueRows, cardStatementDue, cardSetupHint, statementPayState } from "./card-statement";
 import type { AccountTransfer, Expense, FinancialAccount, Income, TransactionAnalysis } from "@/types/finance";
 
 const analysis = (accountId: string): TransactionAnalysis => ({ category: null, kind: "normal", accountId, accountName: null, transferId: null, refundExpenseId: null, refundCategory: null, balanceTreatment: "auto", balanceAnchor: null });
@@ -57,5 +57,26 @@ describe("cardDueRows", () => {
   });
   it("still lists the card when its bill is paused", () => {
     expect(cardDueRows([card()], [{ cardAccountId: "card", isActive: false }], spent, noIncomes, [], "2026-10-25")).toHaveLength(1);
+  });
+});
+
+describe("statementPayState", () => {
+  const ready = (statementAmount: number, paid: number, dueDate = "2026-11-05") => ({ status: "ready" as const, statementDate: "2026-10-20", dueDate, statementAmount, paid, outstanding: Math.max(0, statementAmount - paid) });
+  it("is a brand bar with days left while the due date is far", () => {
+    expect(statementPayState(ready(8000, 3000), "2026-10-25")).toEqual({ percent: 38, daysLeft: 11, tone: "brand", label: "ครบกำหนดอีก 11 วัน" });
+  });
+  it("warns within three days and on the due day itself", () => {
+    expect(statementPayState(ready(8000, 0), "2026-11-02")).toMatchObject({ tone: "warning", daysLeft: 3 });
+    expect(statementPayState(ready(8000, 0), "2026-11-05")).toMatchObject({ tone: "warning", label: "ครบกำหนดวันนี้" });
+  });
+  it("is danger once overdue, in words", () => {
+    expect(statementPayState(ready(8000, 1000), "2026-11-08")).toMatchObject({ tone: "danger", daysLeft: -3, label: "เลยกำหนด 3 วัน" });
+  });
+  it("is success and full when paid in full, even past the due date", () => {
+    expect(statementPayState(ready(8000, 8000), "2026-11-09")).toMatchObject({ percent: 100, tone: "success", label: "ชำระครบแล้ว" });
+  });
+  it("caps overpayment at 100 percent and draws no bar when nothing was owed", () => {
+    expect(statementPayState(ready(1000, 5000), "2026-10-25")?.percent).toBe(100);
+    expect(statementPayState(ready(0, 0), "2026-10-25")).toBeNull();
   });
 });
