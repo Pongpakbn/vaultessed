@@ -42,9 +42,11 @@ export function ShellFrame({ children }: { children: React.ReactNode }) {
             already reach every page. The bar shows at every size: the app name below lg (no sidebar brand there), the
             breadcrumb from lg up; theme and bell on the right either way. */}
         <SidebarInsetHeader
-          title={<><span className="flex items-center gap-2 lg:hidden"><BrandMark size={32} />{APP_NAME}</span><span className="hidden min-w-0 items-center gap-2 lg:flex"><SidebarToggle /><Breadcrumb /></span></>}
+          trigger={false}
+          leading={<span className="hidden min-w-0 items-center gap-2 lg:flex"><SidebarToggle /><Breadcrumb /></span>}
+          title={<span className="flex items-center gap-2 lg:hidden"><BrandMark size={32} />{APP_NAME}</span>}
           titleAs="div"
-          className="[&>[data-slot=sidebar-trigger]]:hidden"
+          divider={false}
         >
           <TopBarActions />
         </SidebarInsetHeader>
