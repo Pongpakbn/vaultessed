@@ -222,7 +222,7 @@ summary.summary-full:not(.list-none) {
    control, and hover/focus darken the edge. The dark theme's edge is already the system's. */
 :root[data-theme="light"][data-control-border="soft"] [data-slot="control"],
 :root[data-theme="light"][data-control-border="soft"] [data-slot="button"][data-variant="secondary"] {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
+  box-shadow: var(--wds-elevation-raised);
 }
 
 /* Sidebar: with no group labels the gap between menu blocks is the only divider, and the system's 16px read as too
