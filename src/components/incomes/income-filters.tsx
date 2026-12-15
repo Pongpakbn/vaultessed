@@ -79,7 +79,7 @@ export function IncomeFilters({
       </div>
       <div className="min-w-0 empty:hidden sm:order-last sm:basis-full"><ActiveFilterChips chips={chips} onClearAll={onReset} /></div>
 
-      <div id="income-filter-fields" className={cn("flex-wrap items-center gap-2 sm:flex sm:flex-wrap", open ? "flex" : "hidden")}>
+      <div id="income-filter-fields" className={cn("flex-wrap items-center gap-2 sm:ml-auto sm:flex sm:flex-wrap sm:justify-end", open ? "flex" : "hidden")}>
         {/* Month first, as on the expenses page (month · category · status). */}
         <div className="w-full space-y-1 sm:w-auto"><Label htmlFor="income-filter-month" className="text-xs text-text-secondary sm:sr-only">เดือน</Label>
           <Select

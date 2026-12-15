@@ -88,7 +88,7 @@ export function ExpenseFilters({
       </div>
       <div className="min-w-0 empty:hidden sm:order-last sm:basis-full"><ActiveFilterChips chips={chips} onClearAll={onReset} /></div>
 
-      <div id="expense-filter-fields" className={cn("flex-wrap items-center gap-2 sm:flex sm:flex-wrap", open ? "flex" : "hidden")}>
+      <div id="expense-filter-fields" className={cn("flex-wrap items-center gap-2 sm:ml-auto sm:flex sm:flex-wrap sm:justify-end", open ? "flex" : "hidden")}>
         <div className="w-full space-y-1 sm:w-auto"><Label htmlFor="expense-filter-month" className="text-xs text-text-secondary sm:sr-only">เดือน</Label>
           <Select
             prefix="เดือน"
