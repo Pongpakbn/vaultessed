@@ -52,22 +52,22 @@ export function CardTransactionsTab({ accountId, expenses, incomes, transfers, a
   const open = (entry: AccountFeedEntry) => { if (sourceRow(entry)) setDetailId(entry.id); };
   const viewLabel = (row: AccountFeedEntry) => `ดูรายละเอียด ${row.label} วันที่ ${formatDate(row.date)} ยอด ${row.amount}`;
 
-  return <DataTableCard summary={<>
+  return <DataTableCard title="รายการ" icon={<ListIcon />} summary={<>
     {rows.length} รายการ{filtering ? ` จากทั้งหมด ${feed.length}` : ""}
     {filtering ? <> · <button type="button" onClick={() => { setSearch(""); setFilters(NO_FILTERS); }} className={LINK}>ล้างตัวกรอง</button></> : null}
   </>}>
     <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
-      <div className="relative min-w-0 flex-1 sm:min-w-48">
+      <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
         <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="ค้นหารายการ ประเภท หรือยอดเงิน…" aria-label="ค้นหารายการของบัตรนี้" className="px-8" />
         {search ? <button type="button" onClick={() => setSearch("")} aria-label="ล้างคำค้นหา" className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center text-text-secondary"><XIcon className="size-4" aria-hidden="true" /></button> : null}
       </div>
-      <FieldSelect aria-label="กรองตามประเภท" className="w-full sm:w-40" value={filters.type} emptyLabel="ทุกประเภท" options={FEED_TYPE_OPTIONS.map(value => ({ value, label: value }))} onValueChange={value => setFilters(current => ({ ...current, type: value as FeedTypeFilter }))} />
-      <FieldSelect aria-label="กรองตามเดือน" className="w-full sm:w-44" value={filters.month} emptyLabel="ทุกเดือน" options={monthOptions(feed)} onValueChange={value => setFilters(current => ({ ...current, month: value }))} />
       <div className="flex flex-wrap gap-2">
         <Link href={`/expenses?account=${id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>ดูรายจ่ายทั้งหมด</Link>
         <Link href={`/incomes?account=${id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>ดูรายรับทั้งหมด</Link>
       </div>
+      <FieldSelect aria-label="กรองตามประเภท" className="w-full sm:ml-auto sm:w-40" value={filters.type} emptyLabel="ทุกประเภท" options={FEED_TYPE_OPTIONS.map(value => ({ value, label: value }))} onValueChange={value => setFilters(current => ({ ...current, type: value as FeedTypeFilter }))} />
+      <FieldSelect aria-label="กรองตามเดือน" className="w-full sm:w-44" value={filters.month} emptyLabel="ทุกเดือน" options={monthOptions(feed)} onValueChange={value => setFilters(current => ({ ...current, month: value }))} />
     </div>
     {rows.length ? <>
       <div className="hidden md:block">
