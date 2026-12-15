@@ -90,13 +90,6 @@
   max-height: 90svh;
 }
 
-/* Small buttons are 32px tall; on touch screens give fingers a 40px target. */
-@media (pointer: coarse) {
-  [data-slot="button"] {
-    min-height: 2.5rem;
-  }
-}
-
 /* "Hero" cards use the inverse surface: black in light mode, but white in dark mode, which
    makes a large white block on a dark page (and a white flash while it loads). In dark mode
    keep them on the normal dark card surface instead. */
@@ -209,24 +202,6 @@ summary.summary-full:not(.list-none) {
   opacity: 0.1;
 }
 
-/* The phone header sits right above the page title, so its divider only adds a second line. SidebarInsetHeader has no
-   borderless variant yet, hence this override (and not a className, which the design-system lint forbids). */
-[data-slot="sidebar-inset-header"] {
-  border-bottom-width: 0;
-}
-
-/* The design-system Calendar draws only as many week rows as the month needs (4 to 6), so the popover grew and shrank by
-   a row (40px) when the month changed. It has no fixed-weeks option yet, so give the day rows the height of six weeks;
-   a row group's height acts as a minimum. Rows are one control tall, and one touch target tall on touch screens. */
-[data-slot="calendar"] tbody {
-  height: calc(6 * var(--wds-size-control-md));
-}
-@media (pointer: coarse) {
-  [data-slot="calendar"] tbody {
-    height: calc(6 * var(--wds-size-touch-target));
-  }
-}
-
 /* The active sidebar item: the design system only brightens its label, which barely separates it from the others on the
    subtle sidebar background. SidebarItem takes no className and the app lint forbids restyling it from outside, so this
    is a global rule. Drawn as an inset 1px ring in the border colour (not a blurred shadow, which disappears in dark
@@ -236,53 +211,22 @@ summary.summary-full:not(.list-none) {
   box-shadow: inset 0 0 0 1px var(--wds-color-border-subtle);
 }
 
-/* The select list in dark mode: its surface (#18181b) is nearly the page colour and its border the same grey as its
-   surface, so the list melted into the page and its options ran together. A strong border outlines it, and a gap
-   keeps the selected and hovered options apart. The design-system Select takes no className for its list. */
-[data-theme="dark"] [data-slot="select-content"] {
-  border-color: var(--wds-color-border-strong);
-}
+/* A gap keeps the selected and hovered options of a Select list apart (the list takes no className). */
 [data-slot="select-content"] [role="option"] + [role="option"] {
   margin-top: 0.125rem;
 }
 
-/* Underline tabs have no horizontal padding, so the focus ring sat hard against the label. Keyboard focus only gets a
-   little breathing room; a mouse click, which focuses the tab too, shows no ring at all. */
-[data-slot="tabs-trigger"]:focus-visible {
-  outline-offset: 0.375rem;
+/* Soft control edge (data-control-border="soft" on <html>): the design system's opt-in soft border, with a hairline
+   shadow, so fields, selects and outline buttons read as quiet raised surfaces. Trade-off: about 1.5:1 on white,
+   under WCAG 1.4.11's 3:1 for a control's boundary; the focus ring, the text and the white fill still mark each
+   control, and hover/focus darken the edge. The dark theme's edge is already the system's. */
+:root[data-theme="light"][data-control-border="soft"] [data-slot="control"],
+:root[data-theme="light"][data-control-border="soft"] [data-slot="button"][data-variant="secondary"] {
+  box-shadow: var(--wds-elevation-raised);
 }
 
-[data-slot="tabs-trigger"]:focus:not(:focus-visible) {
-  outline: none;
-}
-
-/* Denser controls for mouse use: the design system's defaults (md 40px, sm 32px) read oversized beside the data
-   tables, so md becomes 36px and sm stays 32px. Touch keeps the defaults, since small tap targets are hard to hit
-   (the system's own compact density would also drop sm to 28px, below the usual floor, hence not used). */
-@media (pointer: fine) {
-  :root {
-    --wds-size-control-md: 2.25rem;
-    --wds-size-control-sm: 2rem;
-  }
-}
-
-/* Controls in the light theme: a soft edge with a hairline shadow instead of the system's 3:1 grey border, so
-   fields, selects and outline buttons read as quiet raised surfaces and the page's content stays the loudest thing.
-   Trade-off: this edge is about 1.5:1 on white, under WCAG 1.4.11's 3:1 for a control's boundary; the focus ring,
-   the text and the white fill still mark each control, and hover/focus darken the edge. Dark theme keeps the system's. */
-:root[data-theme="light"] {
-  --wds-color-control-border: #d9d9de;
-  --wds-color-control-border-hover: #a1a1aa;
-  --wds-button-secondary-border: #d9d9de;
-}
-:root[data-theme="light"] [data-slot="control"],
-:root[data-theme="light"] [data-slot="button"][data-variant="secondary"] {
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
-}
-
-/* Sidebar: the gap between menu blocks is the system's stack-md (16px). With no group labels it is the only divider,
-   and 16px read as too loose against the 4px between items, so the nav uses 12px. Set on the nav itself, as the token
-   its gap reads, so the sidebar's header and footer spacing is untouched. */
-[data-slot="sidebar"] nav {
-  --wds-space-stack-md: 0.75rem;
+/* Sidebar: with no group labels the gap between menu blocks is the only divider, and the system's 16px read as too
+   loose against the 4px between items, so the sidebar uses 12px (the design system's group-gap token). */
+[data-slot="sidebar"] {
+  --wds-nav-sidebar-group-gap: 0.75rem;
 }
