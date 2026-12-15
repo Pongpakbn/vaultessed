@@ -253,6 +253,8 @@ export function BillsContent() {
         />
       ) : bills.length > 0 ? (
         <DataTableCard
+          title="บิล"
+          icon={<CalendarClockIcon />}
           summary={
             <>
               เปิดติดตาม {activeBills.length} จาก {bills.length} บิล · เฉลี่ยต่อเดือน{" "}

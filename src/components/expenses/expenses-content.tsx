@@ -13,6 +13,7 @@ import { applyDemoEdit, withDemoAccount } from "@/lib/demo-accounts";
 import { saveTransactionAnalysis } from "@/lib/data/transaction-analysis";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, ListIcon, PlusIcon } from "@pongpakbn/icons";
+import { ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -344,6 +345,8 @@ export function ExpensesContent({
         />
       ) : filtered.length > 0 ? (
         <DataTableCard
+          title="รายจ่าย"
+          icon={<ArrowUpRightIcon />}
           summary={
             <>
               พบ {filtered.length} รายการ · เงินออกรวมตามรายการ (

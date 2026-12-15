@@ -305,6 +305,8 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         />
       ) : filtered.length > 0 ? (
         <DataTableCard
+          title="รายรับ"
+          icon={<ArrowDownLeftIcon />}
           summary={
             <>
               พบ {filtered.length} รายการ · เงินเข้ารวมตามรายการ{" "}

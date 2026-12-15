@@ -52,7 +52,7 @@ export function CardTransactionsTab({ accountId, expenses, incomes, transfers, a
   const open = (entry: AccountFeedEntry) => { if (sourceRow(entry)) setDetailId(entry.id); };
   const viewLabel = (row: AccountFeedEntry) => `ดูรายละเอียด ${row.label} วันที่ ${formatDate(row.date)} ยอด ${row.amount}`;
 
-  return <DataTableCard summary={<>
+  return <DataTableCard title="รายการ" icon={<ListIcon />} summary={<>
     {rows.length} รายการ{filtering ? ` จากทั้งหมด ${feed.length}` : ""}
     {filtering ? <> · <button type="button" onClick={() => { setSearch(""); setFilters(NO_FILTERS); }} className={LINK}>ล้างตัวกรอง</button></> : null}
   </>}>
