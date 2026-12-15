@@ -7,9 +7,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * The one status badge: the design system's tinted Badge with no border and no dot (the label carries the meaning;
- * tone is never colour alone because the text is always there). An optional icon leads the label. The borderless,
- * vivid-text look is the `[data-status-badge]` rule in globals.css: the app lint forbids restyling a Badge with
- * className, and the design system has no borderless variant yet.
+ * tone is never colour alone because the text is always there). An optional icon leads the label.
  */
 export function StatusBadge({
   tone,
@@ -23,7 +21,7 @@ export function StatusBadge({
   className?: string;
 }) {
   return (
-    <Badge tone={tone} emphasis="subtle" data-status-badge="" className={cn("gap-1.5", className)}>
+    <Badge tone={tone} emphasis="tint" className={cn("gap-1.5", className)}>
       {Icon && <Icon className="size-3.5 shrink-0" aria-hidden="true" />}
       {children}
     </Badge>
