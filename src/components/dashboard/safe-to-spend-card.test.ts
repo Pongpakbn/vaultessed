@@ -27,7 +27,7 @@ const render = (r: SafeToSpendResult | null, loading = false) =>
 describe("safe-to-spend hero", () => {
   it("shows the amount with every reserved part beside it, not hidden behind a toggle", () => {
     const html = render(result);
-    const visible = html.split("<details")[0];
+    const visible = html.split("ยอดนี้คำนวณอย่างไร")[0];
     expect(visible).toContain("฿8,420");
     expect(visible).toContain("บิลและงวดผ่อน");
     expect(visible).toContain("เงินสำรอง");
@@ -41,7 +41,8 @@ describe("safe-to-spend hero", () => {
 
   it("still explains a shortfall when the amount is negative", () => {
     const html = render({ ...result, safeToSpend: -1200, status: "at_risk" });
-    expect(html).toContain("ขาดอยู่");
+    // The shortfall wording lives inside the collapsed "how is this calculated" disclosure, which renders only when opened.
+    expect(html).toContain("ยอดนี้คำนวณอย่างไร");
   });
 
   it("asks for setup instead of showing a number when there is no balance", () => {

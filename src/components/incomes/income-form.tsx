@@ -6,6 +6,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { Alert, AmountInput, Disclosure, Field } from "@pongpakbn/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Button } from "@/components/ui/button";
@@ -14,12 +15,11 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/shared/time-field";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -140,111 +140,83 @@ export function IncomeForm({
     }
   }
 
-  const formElement = (
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
-          <fieldset disabled={submitting} className="space-y-4">
-          <p role="alert" aria-atomic="true" className="sr-only">{Object.values(errors).join(" · ")}</p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="income-amount">
-                จำนวนเงิน (บาท) <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <Input
-                id="income-amount"
-                type="number"
-                step="0.01"
-                min="0.01"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                aria-invalid={!!errors.amount}
-                aria-describedby={errors.amount ? "income-amount-error" : undefined}
-              />
-              {errors.amount ? (
-                <p id="income-amount-error" className="text-xs text-feedback-danger-foreground">{errors.amount}</p>
-              ) : null}
-            </div>
+  const fields = (
+    <>
+      {saveError ? <Alert tone="danger" title={saveError} /> : null}
+      <p role="alert" aria-atomic="true" className="sr-only">{Object.values(errors).join(" · ")}</p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="จำนวนเงิน (บาท)" id="income-amount" required error={errors.amount}>
+          <AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} placeholder="0.00" />
+        </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="income-date">
-                วันที่ <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <DatePicker
-                id="income-date"
-                value={incomeDate}
-                onChange={setIncomeDate}
-                aria-invalid={!!errors.incomeDate}
-                aria-describedby={errors.incomeDate ? "income-date-error" : undefined}
-              />
-              {errors.incomeDate ? (
-                <p id="income-date-error" className="text-xs text-feedback-danger-foreground">{errors.incomeDate}</p>
-              ) : null}
-            </div>
+        <Field label="วันที่" id="income-date" required error={errors.incomeDate}>
+          <DatePicker id="income-date" value={incomeDate} onChange={setIncomeDate} />
+        </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="income-type">
-                ประเภทรายรับ <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <Select
-                value={incomeType || null}
-                onValueChange={(value) => { setIncomeType(String(value)); setErrors(prev => ({ ...prev, incomeType: undefined })); }}
-                items={INCOME_TYPES.map((t) => ({ value: t, label: t }))}
-              >
-                <SelectTrigger id="income-type" className="w-full" aria-invalid={!!errors.incomeType} aria-describedby={errors.incomeType ? "income-type-error" : undefined}>
-                  <SelectValue placeholder="เลือกประเภทรายรับ" />
-                </SelectTrigger>
-                <SelectContent>
-                  {INCOME_TYPES.map((t) => (
-                    <SelectItem key={t} value={t}>
-                      {t}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.incomeType ? (
-                <p id="income-type-error" className="text-xs text-feedback-danger-foreground">{errors.incomeType}</p>
-              ) : null}
-            </div>
+        <Field label="ประเภทรายรับ" id="income-type" required error={errors.incomeType}>
+          <Select
+            value={incomeType || null}
+            onValueChange={(value) => { setIncomeType(String(value)); setErrors(prev => ({ ...prev, incomeType: undefined })); }}
+            items={INCOME_TYPES.map((t) => ({ value: t, label: t }))}
+          >
+            <SelectTrigger id="income-type" className="w-full" aria-invalid={!!errors.incomeType}>
+              <SelectValue placeholder="เลือกประเภทรายรับ" />
+            </SelectTrigger>
+            <SelectContent>
+              {INCOME_TYPES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {t}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
 
-          </div>
-          <AccountSelect id="income-account" className="space-y-1.5" accounts={accounts} value={accountId} onChange={id => setAccountChoice(id || "none")} />
-          <details open={!!income && (!!income.occurredAt || !!income.note)} className="rounded-container-sm border p-3">
-            <summary className="cursor-pointer text-sm font-medium">รายละเอียดเพิ่มเติม</summary>
-            <div className="mt-4 space-y-4">
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="income-note">หมายเหตุ</Label>
-              <Textarea
-                id="income-note"
-                rows={2}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                placeholder="เช่น ชื่อบริษัทหรือลูกค้า รายละเอียดเพิ่มเติม (ไม่บังคับ)"
-              />
-            </div>
-          <div className="space-y-1.5"><Label htmlFor="income-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><TimeField id="income-time" value={time} onChange={setTime} /><p className="text-xs text-text-secondary">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ไม่ใช้เวลาที่เพิ่มข้อมูลแทนเวลาทำธุรกรรม</p></div>
-            </div>
-          </details>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => changeOpen(false)}
-              disabled={submitting}
-            >
-              ยกเลิก
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting
-                ? "กำลังบันทึก…"
-                : income
-                  ? "บันทึกการแก้ไข"
-                  : "เพิ่มรายรับ"}
-            </Button>
-          </DialogFooter>
-          </fieldset>
-        </form>
+        <AccountSelect id="income-account" controlClassName="w-full" accounts={accounts} value={accountId} onChange={id => setAccountChoice(id || "none")} />
+      </div>
+      <Disclosure summary="รายละเอียดเพิ่มเติม" defaultOpen={!!income && (!!income.occurredAt || !!income.note)}>
+        <div className="mt-4 space-y-4">
+          <Field label="หมายเหตุ" id="income-note">
+            <Textarea
+              rows={2}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              placeholder="เช่น ชื่อบริษัทหรือลูกค้า รายละเอียดเพิ่มเติม (ไม่บังคับ)"
+            />
+          </Field>
+          <Field
+            label="เวลาทำรายการจริง (ถ้าทราบ)"
+            id="income-time"
+            hint="แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ไม่ใช้เวลาที่เพิ่มข้อมูลแทนเวลาทำธุรกรรม"
+          >
+            <TimeField id="income-time" value={time} onChange={setTime} />
+          </Field>
+        </div>
+      </Disclosure>
+    </>
+  );
+  const footer = (
+    <DialogFooter>
+      <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={submitting}>
+        ยกเลิก
+      </Button>
+      <Button type="submit" disabled={submitting}>
+        {submitting ? "กำลังบันทึก…" : income ? "บันทึกการแก้ไข" : "เพิ่มรายรับ"}
+      </Button>
+    </DialogFooter>
+  );
+  // The drawer tab (panel) is plain: no dialog around it, so no pinned footer, just the fields then the buttons.
+  const formElement = panel ? (
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <fieldset disabled={submitting} className="space-y-4">
+        {fields}
+        {footer}
+      </fieldset>
+    </form>
+  ) : (
+    <DialogForm onSubmit={handleSubmit} noValidate disabled={submitting} footer={footer}>
+      {fields}
+    </DialogForm>
   );
   if (panel) return <>{formElement}{confirmation.confirmation}</>;
 

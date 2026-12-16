@@ -5,6 +5,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 
+import { Alert, AmountInput, Field } from "@pongpakbn/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,11 +13,10 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -110,6 +110,17 @@ export function BudgetForm({
     }
   }
 
+  const footer = (
+    <DialogFooter>
+      <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={submitting}>
+        ยกเลิก
+      </Button>
+      <Button type="submit" disabled={submitting}>
+        {submitting ? "กำลังบันทึก…" : budget ? "บันทึกการแก้ไข" : "เพิ่มงบประมาณ"}
+      </Button>
+    </DialogFooter>
+  );
+
   return (
     <>
     <Dialog open={open} onOpenChange={changeOpen}>
@@ -121,19 +132,15 @@ export function BudgetForm({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
-          <fieldset disabled={submitting} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="budget-category">
-              หมวดหมู่ <span className="text-feedback-danger-foreground">*</span>
-            </Label>
+        <DialogForm onSubmit={handleSubmit} noValidate disabled={submitting} footer={footer}>
+          {saveError ? <Alert tone="danger" title={saveError} /> : null}
+          <Field label="หมวดหมู่" id="budget-category" required error={errors.category}>
             <Select
               value={category}
               onValueChange={(value) => setCategory(String(value))}
               items={availableCategories.map((c) => ({ value: c, label: c }))}
             >
-              <SelectTrigger id="budget-category" className="w-full">
+              <SelectTrigger id="budget-category" className="w-full" aria-invalid={!!errors.category}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -144,51 +151,12 @@ export function BudgetForm({
                 ))}
               </SelectContent>
             </Select>
-            {errors.category ? (
-              <p className="text-xs text-feedback-danger-foreground">{errors.category}</p>
-            ) : null}
-          </div>
+          </Field>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="budget-amount">
-              งบประมาณต่อเดือน (บาท) <span className="text-feedback-danger-foreground">*</span>
-            </Label>
-            <Input
-              id="budget-amount"
-              type="number"
-              step="0.01"
-              min="0.01"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              aria-invalid={!!errors.amount}
-              aria-describedby={errors.amount ? "budget-amount-error" : undefined}
-            />
-            {errors.amount ? (
-              <p id="budget-amount-error" className="text-xs text-feedback-danger-foreground">{errors.amount}</p>
-            ) : null}
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => changeOpen(false)}
-              disabled={submitting}
-            >
-              ยกเลิก
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting
-                ? "กำลังบันทึก…"
-                : budget
-                  ? "บันทึกการแก้ไข"
-                  : "เพิ่มงบประมาณ"}
-            </Button>
-          </DialogFooter>
-          </fieldset>
-        </form>
+          <Field label="งบประมาณต่อเดือน (บาท)" id="budget-amount" required error={errors.amount}>
+            <AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} placeholder="0.00" />
+          </Field>
+        </DialogForm>
       </DialogContent>
     </Dialog>
     {confirmation.confirmation}

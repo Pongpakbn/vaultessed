@@ -1,8 +1,9 @@
 "use client"
 
-import type { ComponentProps, ReactNode } from "react"
+import { Children, isValidElement, type ComponentProps, type ReactNode } from "react"
 import {
   Modal,
+  ModalBody,
   ModalClose,
   ModalContent,
   ModalDescription as DialogDescription,
@@ -41,12 +42,17 @@ function DialogContent({
   initialFocus?: FocusTarget
   finalFocus?: FocusTarget
 }) {
-  // Two layers on purpose: the outer one clips to the rounded corners, the inner one scrolls. With one layer the
-  // scrollbar ran into the rounded corner, and the close button (rendered by ModalContent beside the children, so it
-  // stays outside the scroll area) must not scroll away with the body. The inner layer repeats the content's own
-  // flex gap, since wrapping the children would otherwise collapse the space between header, body and footer. The
-  // -m-1.5 / p-1.5 pair gives focus rings room: the scroll box clips at its edge, so without it an input's ring was
-  // cut off and ran into the scrollbar.
+  // The header is taken out of the scrolling body and drawn above it, so the title stays beside the close button
+  // (rendered by ModalContent as its own corner element) and only the rest scrolls. It is found by type, so a header
+  // wrapped inside another component scrolls with the body instead. The scroll layer sits inside an outer
+  // overflow-hidden one that clips to the rounded corners (see .dialog-scroll in globals.css for the scrollbar and
+  // focus-ring room). It repeats the content's own flex gap, since wrapping the children would otherwise collapse
+  // the space between body parts.
+  const parts = Children.toArray(children)
+  const header = parts.filter((child) => isValidElement(child) && child.type === DialogHeader)
+  const body = parts.filter((child) => !header.includes(child))
+  // A DialogForm brings its own scroll area (so its footer can stay outside it); wrapping it again would nest two.
+  const bodyOwnsScroll = body.some((child) => isValidElement(child) && child.type === DialogForm)
   return (
     <ModalContent
       // overflow-hidden is last so a caller's own overflow-y-auto cannot replace it and make the outer layer scroll.
@@ -71,8 +77,40 @@ function DialogContent({
       }}
       {...props}
     >
-      <div className="-m-1.5 flex min-h-0 flex-1 flex-col gap-(--wds-dialog-gap) overflow-y-auto overscroll-contain p-1.5">{children}</div>
+      {header}
+      {bodyOwnsScroll ? body : <DialogScrollArea>{body}</DialogScrollArea>}
     </ModalContent>
+  )
+}
+
+// The one scrolling layer of a dialog: the design system's ModalBody (scrolls, leaves room for focus rings), plus a
+// column layout with the dialog's gap, which ModalBody does not set. See .dialog-scroll in globals.css for the scrollbar.
+function DialogScrollArea({ children }: { children: ReactNode }) {
+  return <ModalBody className="dialog-scroll flex flex-col gap-(--wds-dialog-gap) overscroll-contain">{children}</ModalBody>
+}
+
+/**
+ * A form dialog body: the fields scroll, the footer stays put below them. Put it directly inside DialogContent,
+ * after the DialogHeader. The footer is passed as a prop (not a child) because it must sit outside the scroll area
+ * yet inside the <form>, so the submit button still submits. `disabled` disables every field and button at once
+ * (the fieldset wraps both), which is how forms lock themselves while saving.
+ */
+function DialogForm({
+  footer,
+  disabled,
+  children,
+  className,
+  ...props
+}: Omit<ComponentProps<"form">, "children"> & { footer: ReactNode; disabled?: boolean; children: ReactNode }) {
+  return (
+    <form className={cn("flex min-h-0 flex-1 flex-col gap-(--wds-dialog-gap)", className)} {...props}>
+      {/* display: contents, because a fieldset does not pass its own height down to a flex child inside it (the
+          scroll area grew to its full content and pushed the footer out of the dialog). */}
+      <fieldset disabled={disabled} className="contents">
+        <DialogScrollArea>{children}</DialogScrollArea>
+        {footer}
+      </fieldset>
+    </form>
   )
 }
 
@@ -102,6 +140,7 @@ export {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
   DialogTrigger,

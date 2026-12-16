@@ -4,9 +4,9 @@ import { useRef, useState, type FormEvent } from "react";
 
 import { FieldSelect } from "@/components/shared/field-select";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Alert, Field } from "@pongpakbn/ui";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { ACCOUNT_KINDS, kindHasNumber } from "@/lib/account-kinds";
 import { cleanAccountDetails } from "@/lib/data/transaction-analysis";
 import type { AccountDetails, AccountKind, FinancialAccount } from "@/types/finance";
@@ -48,49 +48,47 @@ export function AccountDialog({ account, onClose, onSave }: {
           <DialogTitle>{account ? "แก้ไขบัญชี" : "เพิ่มบัญชี"}</DialogTitle>
           <DialogDescription>บัญชีที่ใส่เลข 4 ตัวท้ายไว้ จะถูกเลือกให้อัตโนมัติเมื่อนำเข้า Statement ของบัญชีนั้น</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} noValidate className="space-y-4">
-          {error ? <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p> : null}
-          <fieldset disabled={busy} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="account-name">ชื่อบัญชี</Label>
-              <Input id="account-name" autoFocus required maxLength={60} placeholder="เช่น SCB ออมทรัพย์" value={name} onChange={e => setName(e.target.value)} />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="account-kind">ประเภท</Label>
-              <FieldSelect id="account-kind" className="w-full" value={kind} onValueChange={value => setKind(value as AccountKind)} options={ACCOUNT_KINDS.map(k => ({ value: k.value, label: k.label }))} />
-            </div>
-            {hasNumber ? <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
-              <div className="space-y-1.5">
-                <Label htmlFor="account-institution">ธนาคารหรือผู้ให้บริการ</Label>
-                <Input id="account-institution" maxLength={40} placeholder="เช่น SCB" value={institution} onChange={e => setInstitution(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="account-last4">เลข 4 ตัวท้าย</Label>
-                <Input id="account-last4" inputMode="numeric" autoComplete="off" placeholder="1234" className="tabular-nums" value={last4}
-                  onChange={e => setLast4(e.target.value.replace(/\D/g, "").slice(0, 4))}
-                  // A pasted full number ("123-4-56789-0") keeps its last 4 digits, not its first.
-                  onPaste={e => { const digits = e.clipboardData.getData("text").replace(/\D/g, ""); if (digits.length > 4) { e.preventDefault(); setLast4(digits.slice(-4)); } }}
-                  aria-describedby="account-last4-help" />
-              </div>
-              <p id="account-last4-help" className="text-xs text-text-secondary sm:col-span-2">ไม่บังคับ ใส่ 4 ตัวท้ายของเลขบัญชีหรือเลขบัตร หรือวางเลขเต็มก็ได้ ระบบเก็บแค่ 4 ตัวท้าย</p>
-            </div> : null}
-            {kind === "credit_card" ? <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="account-statement-day">วันตัดรอบ</Label>
-                <Input id="account-statement-day" type="number" inputMode="numeric" min={1} max={31} placeholder="เช่น 20" className="tabular-nums" value={statementDay} onChange={e => setStatementDay(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="account-due-day">วันครบกำหนดชำระ</Label>
-                <Input id="account-due-day" type="number" inputMode="numeric" min={1} max={31} placeholder="เช่น 5" className="tabular-nums" value={dueDay} onChange={e => setDueDay(e.target.value)} />
-              </div>
-              <p className="text-xs text-text-secondary sm:col-span-2">ไม่บังคับ ใส่แล้วหน้าแรกจะบอกยอดบัตรที่ต้องจ่ายรอบนี้และวันครบกำหนด (ต้องตั้งยอดตั้งต้นของบัตรด้วย) เดือนที่สั้นกว่าจะใช้วันสุดท้ายของเดือน</p>
-            </div> : null}
+        <DialogForm
+          onSubmit={submit}
+          noValidate
+          disabled={busy}
+          footer={
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button>
               <Button type="submit">{busy ? "กำลังบันทึก…" : account ? "บันทึกการแก้ไข" : "เพิ่มบัญชี"}</Button>
             </DialogFooter>
-          </fieldset>
-        </form>
+          }
+        >
+          {error ? <Alert tone="danger" title={error} /> : null}
+          <Field label="ชื่อบัญชี" id="account-name">
+            <Input autoFocus required maxLength={60} placeholder="เช่น SCB ออมทรัพย์" value={name} onChange={e => setName(e.target.value)} />
+          </Field>
+          <Field label="ประเภท" id="account-kind">
+            <FieldSelect id="account-kind" className="w-full" value={kind} onValueChange={value => setKind(value as AccountKind)} options={ACCOUNT_KINDS.map(k => ({ value: k.value, label: k.label }))} />
+          </Field>
+          {hasNumber ? <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_8rem]">
+            <Field label="ธนาคารหรือผู้ให้บริการ" id="account-institution">
+              <Input maxLength={40} placeholder="เช่น SCB" value={institution} onChange={e => setInstitution(e.target.value)} />
+            </Field>
+            <Field label="เลข 4 ตัวท้าย" id="account-last4">
+              <Input inputMode="numeric" autoComplete="off" placeholder="1234" className="tabular-nums" value={last4}
+                onChange={e => setLast4(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                // A pasted full number ("123-4-56789-0") keeps its last 4 digits, not its first.
+                onPaste={e => { const digits = e.clipboardData.getData("text").replace(/\D/g, ""); if (digits.length > 4) { e.preventDefault(); setLast4(digits.slice(-4)); } }}
+                describedBy="account-last4-help" />
+            </Field>
+            <p id="account-last4-help" className="text-xs text-text-secondary sm:col-span-2">ไม่บังคับ ใส่ 4 ตัวท้ายของเลขบัญชีหรือเลขบัตร หรือวางเลขเต็มก็ได้ ระบบเก็บแค่ 4 ตัวท้าย</p>
+          </div> : null}
+          {kind === "credit_card" ? <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="วันตัดรอบ" id="account-statement-day">
+              <Input type="number" inputMode="numeric" min={1} max={31} placeholder="เช่น 20" className="tabular-nums" value={statementDay} onChange={e => setStatementDay(e.target.value)} />
+            </Field>
+            <Field label="วันครบกำหนดชำระ" id="account-due-day">
+              <Input type="number" inputMode="numeric" min={1} max={31} placeholder="เช่น 5" className="tabular-nums" value={dueDay} onChange={e => setDueDay(e.target.value)} />
+            </Field>
+            <p className="text-xs text-text-secondary sm:col-span-2">ไม่บังคับ ใส่แล้วหน้าแรกจะบอกยอดบัตรที่ต้องจ่ายรอบนี้และวันครบกำหนด (ต้องตั้งยอดตั้งต้นของบัตรด้วย) เดือนที่สั้นกว่าจะใช้วันสุดท้ายของเดือน</p>
+          </div> : null}
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );

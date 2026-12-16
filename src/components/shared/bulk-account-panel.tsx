@@ -1,6 +1,7 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
+import { Disclosure } from "@pongpakbn/ui";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
@@ -17,6 +18,7 @@ export function BulkAccountPanel({ direction, rows, selected, onSelect, accounts
   accounts: FinancialAccount[]; demo: boolean; onSaved: (message: string) => void;
 }) {
   const [accountId, setAccountId] = useState("");
+  const [panelOpen, setPanelOpen] = useState(false);
   const confirmation = useConfirmedAction();
   const eligible = rows.filter(canBulkCategorize);
   const picked = eligible.filter(row => selected.includes(row.id));
@@ -36,9 +38,9 @@ export function BulkAccountPanel({ direction, rows, selected, onSelect, accounts
       },
     });
   }
-  return <section aria-label="ระบุบัญชีหลายรายการ" className="rounded-container-md border bg-surface-card p-4">
-    <details open={picked.length > 0}>
-      <summary className="summary-full cursor-pointer text-sm font-medium">ระบุบัญชีหลายรายการ{picked.length ? ` · เลือก ${picked.length} รายการ` : ""}</summary>
+  return <section aria-label="ระบุบัญชีหลายรายการ" className="py-1">
+    {/* A picked row opens the panel so the action is in view; the toggle stays the user's otherwise. */}
+    <Disclosure open={panelOpen || picked.length > 0} onOpenChange={setPanelOpen} summary={`ระบุบัญชีหลายรายการ${picked.length ? ` · เลือก ${picked.length} รายการ` : ""}`}>
       <div className="mt-3 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-medium">เลือก {picked.length} รายการ</p>
@@ -55,7 +57,7 @@ export function BulkAccountPanel({ direction, rows, selected, onSelect, accounts
         </div>
         {demo ? <p className="text-caption text-text-secondary">โหมดตัวอย่าง: ระบุบัญชีหลายรายการได้ทันที (รีเซ็ตเมื่อรีโหลดหน้า)</p> : null}
       </div>
-    </details>
+    </Disclosure>
     {confirmation.confirmation}
   </section>;
 }

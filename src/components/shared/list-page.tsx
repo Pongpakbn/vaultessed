@@ -6,7 +6,7 @@
 // visual tweak had to be made four times. One home now.
 
 
-import { ErrorState } from "@pongpakbn/ui";
+import { Alert, ErrorState } from "@pongpakbn/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -29,16 +29,13 @@ export function DemoBanner({
   onSwitchToReal?: () => void;
 }) {
   return (
-    <div role="status" className={cn("mb-4 flex flex-col gap-2 rounded-container-md border border-feedback-warning-border/40 bg-feedback-warning-solid/10 px-4 py-3 text-sm text-feedback-warning-foreground sm:flex-row sm:items-center sm:justify-between", className)}>
-      <p>
-        <span className="font-medium">โหมดตัวอย่าง</span> — {message}
-      </p>
-      {onSwitchToReal ? (
-        <Button variant="outline" size="sm" onClick={onSwitchToReal}>
-          เชื่อมต่อฐานข้อมูลจริง
-        </Button>
-      ) : null}
-    </div>
+    <Alert
+      tone="warning"
+      role="status"
+      className={cn("mb-4", className)}
+      title={<><span className="font-medium">โหมดตัวอย่าง</span> — {message}</>}
+      action={onSwitchToReal ? <Button variant="outline" size="sm" onClick={onSwitchToReal}>เชื่อมต่อฐานข้อมูลจริง</Button> : undefined}
+    />
   );
 }
 

@@ -3,10 +3,9 @@
 import { useRef, useState, type FormEvent } from "react";
 
 import { DatePicker } from "@/components/shared/date-picker";
+import { Alert, AmountInput, Field } from "@pongpakbn/ui";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { todayInBangkok } from "@/lib/dates";
 import type { FinancialAccount } from "@/types/finance";
 
@@ -48,24 +47,25 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
           <DialogTitle>ยอดตั้งต้นของ {account.name}</DialogTitle>
           <DialogDescription>ใส่ยอดเงินในบัญชี ณ สิ้นวันที่เลือก (ดูจากแอปธนาคารหรือ Statement) รายการที่ระบุบัญชีนี้และเงินโอนหลังวันนั้นจะถูกนำมาคำนวณยอดคงเหลือ</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} noValidate className="space-y-4">
-          {error ? <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p> : null}
-          <fieldset disabled={busy} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="opening-balance-amount">ยอดเงิน (บาท)</Label>
-              <Input id="opening-balance-amount" autoFocus type="number" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} aria-describedby="opening-balance-help" />
-              <p id="opening-balance-help" className="text-xs text-text-secondary">บัตรเครดิตหรือยอดค้างจ่าย ใส่เป็นค่าติดลบ เช่น -2500</p>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="opening-balance-date">ยอดนี้ ณ สิ้นวันที่</Label>
-              <DatePicker id="opening-balance-date" value={date} onChange={setDate} />
-            </div>
+        <DialogForm
+          onSubmit={submit}
+          noValidate
+          disabled={busy}
+          footer={
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button>
               <Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกยอด"}</Button>
             </DialogFooter>
-          </fieldset>
-        </form>
+          }
+        >
+          {error ? <Alert tone="danger" title={error} /> : null}
+          <Field label="ยอดเงิน (บาท)" id="opening-balance-amount" hint="บัตรเครดิตหรือยอดค้างจ่าย ใส่เป็นค่าติดลบ เช่น -2500">
+            <AmountInput autoFocus allowNegative placeholder="0.00" value={amount} onValueChange={({ value }) => setAmount(value)} />
+          </Field>
+          <Field label="ยอดนี้ ณ สิ้นวันที่" id="opening-balance-date">
+            <DatePicker id="opening-balance-date" value={date} onChange={setDate} />
+          </Field>
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );

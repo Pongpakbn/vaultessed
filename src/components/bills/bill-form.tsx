@@ -6,6 +6,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 
+import { Alert, AmountInput, Field } from "@pongpakbn/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -156,6 +158,17 @@ export function BillForm({
     }
   }
 
+  const footer = (
+    <DialogFooter>
+      <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={submitting}>
+        ยกเลิก
+      </Button>
+      <Button type="submit" disabled={submitting}>
+        {submitting ? "กำลังบันทึก…" : bill ? "บันทึกการแก้ไข" : "เพิ่มบิลประจำ"}
+      </Button>
+    </DialogFooter>
+  );
+
   return (
     <>
     <Dialog open={open} onOpenChange={changeOpen}>
@@ -169,52 +182,18 @@ export function BillForm({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
-          <fieldset disabled={submitting} className="space-y-4">
+        <DialogForm onSubmit={handleSubmit} noValidate disabled={submitting} footer={footer}>
+          {saveError ? <Alert tone="danger" title={saveError} /> : null}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="bill-name">
-                ชื่อบิล <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <Input
-                id="bill-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                placeholder="เช่น ค่าอินเทอร์เน็ต"
-                aria-invalid={!!errors.name}
-                aria-describedby={errors.name ? "bill-name-error" : undefined}
-              />
-              {errors.name ? (
-                <p id="bill-name-error" className="text-xs text-feedback-danger-foreground">{errors.name}</p>
-              ) : null}
-            </div>
+            <Field label="ชื่อบิล" id="bill-name" required error={errors.name} className="sm:col-span-2">
+              <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="เช่น ค่าอินเทอร์เน็ต" />
+            </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="bill-amount">
-                จำนวนเงิน (บาท) <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <Input
-                id="bill-amount"
-                type="number"
-                step="0.01"
-                min="0.01"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                aria-invalid={!!errors.amount}
-                aria-describedby={errors.amount ? "bill-amount-error" : undefined}
-              />
-              {errors.amount ? (
-                <p id="bill-amount-error" className="text-xs text-feedback-danger-foreground">{errors.amount}</p>
-              ) : null}
-            </div>
+            <Field label="จำนวนเงิน (บาท)" id="bill-amount" required error={errors.amount}>
+              <AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} placeholder="0.00" />
+            </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="bill-frequency">
-                ความถี่ <span className="text-feedback-danger-foreground">*</span>
-              </Label>
+            <Field label="ความถี่" id="bill-frequency" required>
               <Select
                 value={frequency}
                 onValueChange={(value) => {
@@ -236,19 +215,12 @@ export function BillForm({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
 
             {frequency === "weekly" ? (
-              <div className="space-y-1.5">
-                <Label htmlFor="bill-due-day">
-                  ครบกำหนดทุกวัน <span className="text-feedback-danger-foreground">*</span>
-                </Label>
-                <Select
-                  value={dueDay}
-                  onValueChange={(value) => setDueDay(String(value))}
-                  items={WEEKDAY_OPTIONS}
-                >
-                  <SelectTrigger id="bill-due-day" className="w-full" aria-invalid={!!errors.dueDay} aria-describedby={errors.dueDay ? "bill-due-day-error" : undefined}>
+              <Field label="ครบกำหนดทุกวัน" id="bill-due-day" required error={errors.dueDay}>
+                <Select value={dueDay} onValueChange={(value) => setDueDay(String(value))} items={WEEKDAY_OPTIONS}>
+                  <SelectTrigger id="bill-due-day" className="w-full" aria-invalid={!!errors.dueDay}>
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -259,22 +231,12 @@ export function BillForm({
                     ))}
                   </SelectContent>
                 </Select>
-                {errors.dueDay ? (
-                  <p id="bill-due-day-error" className="text-xs text-feedback-danger-foreground">{errors.dueDay}</p>
-                ) : null}
-              </div>
+              </Field>
             ) : (
-              <div className={frequency === "yearly" ? "grid grid-cols-2 gap-2 sm:col-span-2" : "space-y-1.5"}>
+              <div className={frequency === "yearly" ? "grid grid-cols-2 gap-2 sm:col-span-2" : undefined}>
                 {frequency === "yearly" ? (
-                  <div className="space-y-1.5">
-                    <Label htmlFor="bill-due-month">
-                      เดือน <span className="text-feedback-danger-foreground">*</span>
-                    </Label>
-                    <Select
-                      value={dueMonth}
-                      onValueChange={(value) => setDueMonth(String(value))}
-                      items={MONTH_OPTIONS}
-                    >
+                  <Field label="เดือน" id="bill-due-month" required>
+                    <Select value={dueMonth} onValueChange={(value) => setDueMonth(String(value))} items={MONTH_OPTIONS}>
                       <SelectTrigger id="bill-due-month" className="w-full">
                         <SelectValue />
                       </SelectTrigger>
@@ -286,18 +248,11 @@ export function BillForm({
                         ))}
                       </SelectContent>
                     </Select>
-                  </div>
+                  </Field>
                 ) : null}
-                <div className="space-y-1.5">
-                  <Label htmlFor="bill-due-day">
-                    วันที่ครบกำหนด <span className="text-feedback-danger-foreground">*</span>
-                  </Label>
-                  <Select
-                    value={dueDay}
-                    onValueChange={(value) => setDueDay(String(value))}
-                    items={DAY_OPTIONS}
-                  >
-                    <SelectTrigger id="bill-due-day" className="w-full" aria-invalid={!!errors.dueDay} aria-describedby={errors.dueDay ? "bill-due-day-error" : undefined}>
+                <Field label="วันที่ครบกำหนด" id="bill-due-day" required error={errors.dueDay}>
+                  <Select value={dueDay} onValueChange={(value) => setDueDay(String(value))} items={DAY_OPTIONS}>
+                    <SelectTrigger id="bill-due-day" className="w-full" aria-invalid={!!errors.dueDay}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
@@ -308,17 +263,11 @@ export function BillForm({
                       ))}
                     </SelectContent>
                   </Select>
-                  {errors.dueDay ? (
-                    <p id="bill-due-day-error" className="text-xs text-feedback-danger-foreground">{errors.dueDay}</p>
-                  ) : null}
-                </div>
+                </Field>
               </div>
             )}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="bill-category">
-                หมวดหมู่ <span className="text-feedback-danger-foreground">*</span>
-              </Label>
+            <Field label="หมวดหมู่" id="bill-category" required>
               <Select
                 value={category}
                 onValueChange={(value) => setCategory(String(value))}
@@ -335,18 +284,20 @@ export function BillForm({
                   ))}
                 </SelectContent>
               </Select>
-            </div>
+            </Field>
 
             {accounts.length ? <div className="space-y-3 sm:col-span-2">
               {cards.length ? <div className="flex items-center gap-2">
                 <Switch id="bill-is-card" checked={isCardBill} onCheckedChange={checked => setIsCardBill(Boolean(checked))} />
                 <Label htmlFor="bill-is-card" className="text-sm font-normal">บิลนี้คือค่าบัตรเครดิต</Label>
               </div> : null}
-              {isCardBill ? <div className="space-y-1.5">
-                <Label htmlFor="bill-card">บัตรที่ต้องจ่าย</Label>
+              {isCardBill ? <Field
+                label="บัตรที่ต้องจ่าย"
+                id="bill-card"
+                hint="การจ่ายบัตรเป็นเงินโอนเข้าบัตร ไม่ใช่รายจ่าย จึงบันทึกจ่ายโดยเชื่อมกับรายการโอนเข้าบัตร หนี้บัตรลดยอดที่ใช้ได้แล้ว บิลนี้จึงไม่ถูกกันเงินซ้ำเมื่อใช้ยอดจากบัญชี"
+              >
                 <FieldSelect id="bill-card" className="w-full" value={cardId} onValueChange={setCardId} emptyLabel="เลือกบัตร" options={cards.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} />
-                <p className="text-xs text-text-secondary">การจ่ายบัตรเป็นเงินโอนเข้าบัตร ไม่ใช่รายจ่าย จึงบันทึกจ่ายโดยเชื่อมกับรายการโอนเข้าบัตร หนี้บัตรลดยอดที่ใช้ได้แล้ว บิลนี้จึงไม่ถูกกันเงินซ้ำเมื่อใช้ยอดจากบัญชี</p>
-              </div> : <AccountSelect id="bill-account" accounts={accounts} value={payFrom} onChange={setPayFrom} className="space-y-1.5" />}
+              </Field> : <AccountSelect id="bill-account" controlClassName="w-full" accounts={accounts} value={payFrom} onChange={setPayFrom} />}
               {!isCardBill ? <p className="-mt-2 text-xs text-text-secondary">ไม่บังคับ ถ้าเลือก เวลากดจ่ายแบบสร้างรายจ่ายใหม่ รายจ่ายจะอยู่ในบัญชีนี้โดยไม่ต้องเลือกอีก</p> : null}
             </div> : null}
 
@@ -364,26 +315,7 @@ export function BillForm({
               </div>
             </div>
           </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => changeOpen(false)}
-              disabled={submitting}
-            >
-              ยกเลิก
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting
-                ? "กำลังบันทึก…"
-                : bill
-                  ? "บันทึกการแก้ไข"
-                  : "เพิ่มบิลประจำ"}
-            </Button>
-          </DialogFooter>
-          </fieldset>
-        </form>
+        </DialogForm>
       </DialogContent>
     </Dialog>
     {confirmation.confirmation}

@@ -17,9 +17,8 @@ import { SettingsSection } from "@/components/settings/settings-section";
 import { DatePicker } from "@/components/shared/date-picker";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/shared/time-field";
-import { Label } from "@/components/ui/label";
+import { Field, AmountInput } from "@pongpakbn/ui";
 import {
   Select,
   SelectContent,
@@ -105,8 +104,8 @@ export function FinanceSettingsContent() {
   const [nextIncomeAmount, setNextIncomeAmount] = useState("");
   const balanceAsOf = balanceDate && balanceTime ? `${balanceDate}T${balanceTime}+07:00` : "";
   const balanceTimeFields = <div className="grid gap-3 sm:grid-cols-2">
-    <div className="space-y-1.5"><Label htmlFor="balance-date">วันที่ตรวจยอด</Label><DatePicker id="balance-date" value={balanceDate} onChange={setBalanceDate} /></div>
-    <div className="space-y-1.5"><Label htmlFor="balance-time">เวลาที่ตรวจยอด</Label><TimeField id="balance-time" value={balanceTime} onChange={setBalanceTime} required /></div>
+    <Field label="วันที่ตรวจยอด" id="balance-date"><DatePicker id="balance-date" value={balanceDate} onChange={setBalanceDate} /></Field>
+    <Field label="เวลาที่ตรวจยอด" id="balance-time" required><TimeField id="balance-time" value={balanceTime} onChange={setBalanceTime} required /></Field>
     <Button type="button" variant="outline" onClick={() => { const now = new Date(); setBalanceDate(toBangkokISODate(now)); setBalanceTime(new Date(now.getTime() + 7 * 3600000).toISOString().slice(11, 19)); }}>ใช้วันเวลาปัจจุบัน</Button>
     <p className="text-xs text-text-secondary sm:col-span-2">ใช้เวลาไทย ณ ตอนที่คุณตรวจยอดจากบัญชี รายการที่เกิดหลังเวลานี้จะปรับเงินคงเหลือต่อจากยอดที่กรอก</p>
   </div>;
@@ -312,8 +311,9 @@ export function FinanceSettingsContent() {
         <form onSubmit={handleBalanceSave} className="space-y-3">
           <fieldset disabled={savingBalance || saving} className="space-y-3">
           <p className="text-sm text-text-secondary">ยอดอ้างอิงเดิม {formatCurrency(loaded.financialSettings.currentBalance)} ณ {new Date(loaded.financialSettings.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>
-          <Label htmlFor="actual-balance">เงินรวมที่ตรวจสอบแล้ว</Label>
-          <Input id="actual-balance" type="number" step="0.01" inputMode="decimal" value={actualBalance} onChange={e => setActualBalance(e.target.value)} placeholder="กรอกยอดที่ตรวจสอบแล้ว" disabled={savingBalance || saving} required />
+          <Field label="เงินรวมที่ตรวจสอบแล้ว" id="actual-balance" required>
+            <AmountInput allowNegative value={actualBalance} onValueChange={({ value }) => setActualBalance(value)} placeholder="กรอกยอดที่ตรวจสอบแล้ว" />
+          </Field>
           {balanceTimeFields}
           <Button type="submit" variant="outline" disabled={savingBalance || saving || !actualBalance.trim()}>{savingBalance ? "กำลังบันทึก…" : "อัปเดตยอดเงินจริง"}</Button>
           </fieldset>
@@ -331,76 +331,20 @@ export function FinanceSettingsContent() {
         <form onSubmit={handleSave} className="space-y-4" noValidate>
           <fieldset disabled={saving || savingBalance} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {!loaded.financialSettings ? <div className="space-y-1.5">
-              <Label htmlFor="current-balance">
-                ยอดเงินปัจจุบัน <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <Input
-                id="current-balance"
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={currentBalance}
-                onChange={(event) => setCurrentBalance(event.target.value)}
-                aria-invalid={!!errors.currentBalance}
-                aria-describedby={errors.currentBalance ? "current-balance-error current-balance-hint" : "current-balance-hint"}
-              />
-              {errors.currentBalance ? (
-                <p id="current-balance-error" className="text-xs text-feedback-danger-foreground">
-                  {errors.currentBalance}
-                </p>
-              ) : null}
-              <p id="current-balance-hint" className="text-xs text-text-secondary">รวมเงินทุกบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอดด้านล่าง</p>
+            {!loaded.financialSettings ? <div className="space-y-4">
+              <Field label="ยอดเงินปัจจุบัน" id="current-balance" required error={errors.currentBalance} hint="รวมเงินทุกบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอดด้านล่าง">
+                <AmountInput allowNegative value={currentBalance} onValueChange={({ value }) => setCurrentBalance(value)} placeholder="0.00" />
+              </Field>
               {balanceTimeFields}
             </div> : null}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="safety-buffer">
-                เงินสำรองขั้นต่ำ <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <Input
-                id="safety-buffer"
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={safetyBuffer}
-                onChange={(event) => setSafetyBuffer(event.target.value)}
-                aria-invalid={!!errors.safetyBuffer}
-                aria-describedby={errors.safetyBuffer ? "safety-buffer-error" : undefined}
-              />
-              {errors.safetyBuffer ? (
-                <p id="safety-buffer-error" className="text-xs text-feedback-danger-foreground">
-                  {errors.safetyBuffer}
-                </p>
-              ) : null}
-            </div>
+            <Field label="เงินสำรองขั้นต่ำ" id="safety-buffer" required error={errors.safetyBuffer}>
+              <AmountInput value={safetyBuffer} onValueChange={({ value }) => setSafetyBuffer(value)} placeholder="0.00" />
+            </Field>
 
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="planned-savings">เงินออมตามแผน</Label>
-              <Input
-                id="planned-savings"
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                placeholder="0.00 (ไม่บังคับ)"
-                value={plannedSavings}
-                onChange={(event) => setPlannedSavings(event.target.value)}
-                aria-invalid={!!errors.plannedSavings}
-                aria-describedby={errors.plannedSavings ? "planned-savings-error planned-savings-hint" : "planned-savings-hint"}
-              />
-              {errors.plannedSavings ? (
-                <p id="planned-savings-error" className="text-xs text-feedback-danger-foreground">
-                  {errors.plannedSavings}
-                </p>
-              ) : null}
-              <p id="planned-savings-hint" className="text-xs text-text-secondary">
-                เงินที่ตั้งใจเก็บไว้ก่อนรับเงินครั้งถัดไป หักออกจากยอดที่ใช้ได้
-              </p>
-            </div>
+            <Field label="เงินออมตามแผน" id="planned-savings" className="sm:col-span-2" error={errors.plannedSavings} hint="เงินที่ตั้งใจเก็บไว้ก่อนรับเงินครั้งถัดไป หักออกจากยอดที่ใช้ได้">
+              <AmountInput value={plannedSavings} onValueChange={({ value }) => setPlannedSavings(value)} placeholder="0.00 (ไม่บังคับ)" />
+            </Field>
 
             <div className="flex items-center justify-between gap-2 sm:col-span-2">
               <span className="text-label-md">รอบรับเงิน</span>
@@ -412,14 +356,17 @@ export function FinanceSettingsContent() {
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor={incomeMode === "monthly" ? "income-day" : "next-income-date"}>
-                {incomeMode === "monthly"
-                  ? "รับเงินทุกเดือน วันที่"
-                  : "วันที่รายรับครั้งถัดไป"}
-              </Label>
+            <Field
+              label={incomeMode === "monthly" ? "รับเงินทุกเดือน วันที่" : "วันที่รายรับครั้งถัดไป"}
+              id={incomeMode === "monthly" ? "income-day" : "next-income-date"}
+              error={incomeMode === "monthly" ? errors.incomeDay : errors.nextIncomeDate}
+              hint={incomeMode === "monthly" ? (
+                preview?.nextIncomeDate
+                      ? `ครั้งถัดไป ${formatDate(preview.nextIncomeDate)} · ตรวจเงินเข้าจากรายการประเภทเงินเดือนที่รวมครบยอดในช่วง 7 วันก่อน–หลังวันรับเงินเท่านั้น`
+                      : "เลื่อนไปเดือนถัดไปเองทุกเดือน ไม่ต้องแก้มือ"
+              ) : undefined}
+            >
               {incomeMode === "monthly" ? (
-                <>
                   <Select
                     value={incomeDay === "" ? null : incomeDay}
                     onValueChange={(value) => setIncomeDay(value === null ? "" : String(value))}
@@ -428,8 +375,6 @@ export function FinanceSettingsContent() {
                     <SelectTrigger
                       id="income-day"
                       className="w-full"
-                      aria-invalid={!!errors.incomeDay}
-                      aria-describedby={errors.incomeDay ? "income-day-error income-day-hint" : "income-day-hint"}
                     >
                       <SelectValue placeholder="เลือกวันที่" />
                     </SelectTrigger>
@@ -441,57 +386,18 @@ export function FinanceSettingsContent() {
                       ))}
                     </SelectContent>
                   </Select>
-                  {errors.incomeDay ? (
-                    <p id="income-day-error" className="text-xs text-feedback-danger-foreground">{errors.incomeDay}</p>
-                  ) : null}
-                  <p id="income-day-hint" className="text-xs text-text-secondary">
-                    {preview?.nextIncomeDate
-                      ? `ครั้งถัดไป ${formatDate(preview.nextIncomeDate)} · ตรวจเงินเข้าจากรายการประเภทเงินเดือนที่รวมครบยอดในช่วง 7 วันก่อน–หลังวันรับเงินเท่านั้น`
-                      : "เลื่อนไปเดือนถัดไปเองทุกเดือน ไม่ต้องแก้มือ"}
-                  </p>
-                </>
               ) : (
-                <>
                   <DatePicker
                     id="next-income-date"
                     value={nextIncomeDate}
                     onChange={setNextIncomeDate}
-                    aria-invalid={!!errors.nextIncomeDate}
-                    aria-describedby={errors.nextIncomeDate ? "next-income-date-error" : undefined}
                   />
-                  {errors.nextIncomeDate ? (
-                    <p id="next-income-date-error" className="text-xs text-feedback-danger-foreground">
-                      {errors.nextIncomeDate}
-                    </p>
-                  ) : null}
-                </>
               )}
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="next-income-amount">
-                จำนวนรายรับครั้งถัดไป
-              </Label>
-              <Input
-                id="next-income-amount"
-                type="number"
-                step="0.01"
-                min="0.01"
-                inputMode="decimal"
-                placeholder="0.00 (ไม่บังคับ)"
-                value={nextIncomeAmount}
-                onChange={(event) =>
-                  setNextIncomeAmount(event.target.value)
-                }
-                aria-invalid={!!errors.nextIncomeAmount}
-                aria-describedby={errors.nextIncomeAmount ? "next-income-amount-error" : undefined}
-              />
-              {errors.nextIncomeAmount ? (
-                <p id="next-income-amount-error" className="text-xs text-feedback-danger-foreground">
-                  {errors.nextIncomeAmount}
-                </p>
-              ) : null}
-            </div>
+            <Field label="จำนวนรายรับครั้งถัดไป" id="next-income-amount" error={errors.nextIncomeAmount}>
+              <AmountInput value={nextIncomeAmount} onValueChange={({ value }) => setNextIncomeAmount(value)} placeholder="0.00 (ไม่บังคับ)" />
+            </Field>
           </div>
 
           <div className="flex justify-end">

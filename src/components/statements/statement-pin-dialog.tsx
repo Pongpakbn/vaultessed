@@ -1,12 +1,11 @@
 "use client";
 
-import { Checkbox } from "@pongpakbn/ui";
+import { Alert, Checkbox, Field } from "@pongpakbn/ui";
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { applyPinBackspace, applyPinDigit, applyPinPaste, emptyPin, isPinComplete, joinPinDigits, PIN_LENGTH } from "./statement-pin";
 
 type Mode = "pin" | "password";
@@ -98,14 +97,13 @@ function PinForm({ mode, onModeChange, fileName, reading, progress, error, onOpe
           ))}
         </div>
       ) : (
-        <div className="space-y-1.5">
-          <Label htmlFor="statement-password">รหัสผ่าน</Label>
-          <Input ref={passwordRef} id="statement-password" type={showPassword ? "text" : "password"} autoComplete="off" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} disabled={reading} aria-invalid={!!error} />
-        </div>
+        <Field label="รหัสผ่าน" id="statement-password">
+          <Input ref={passwordRef} type={showPassword ? "text" : "password"} autoComplete="off" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} disabled={reading} aria-invalid={!!error} />
+        </Field>
       )}
       <Checkbox className="min-h-11" label="แสดงรหัส" checked={showPassword} onCheckedChange={value => setShowPassword(value === true)} disabled={reading} />
       {reading ? <p role="status" className="rounded-container-sm bg-background-subtle p-3 text-sm text-text-secondary">{progress || "กำลังอ่านไฟล์…"}</p> : null}
-      {error ? <p role="alert" className="rounded-container-sm bg-feedback-danger-background p-3 text-sm text-feedback-danger-foreground">{error}</p> : null}
+      {error ? <Alert tone="danger" title={error} /> : null}
       <DialogFooter>
         <Button type="button" variant="ghost" disabled={reading} onClick={() => onOpenChange(false)}>ยกเลิก</Button>
         <Button type="submit" disabled={reading || !canSubmit}>{reading ? "กำลังอ่าน…" : "ยืนยันและอ่านไฟล์"}</Button>

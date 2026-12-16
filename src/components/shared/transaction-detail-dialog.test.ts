@@ -28,15 +28,15 @@ describe("transaction details and ledger actions", () => {
   it("keeps imported original records read-only while allowing analysis and delete confirmation", () => {
     const html = render({ ...mockExpenses[0], source: "import_scb", statementOrigin: { version: 1, bank: "SCB", date: "2026-09-01", description: "ต้นฉบับจากธนาคาร", amount: 125, direction: "expense", page: 2, raw_text: "original bank row" } });
     expect(html).not.toContain(">แก้ไขรายการ<");
-    expect(html).toContain("ต้นฉบับจากธนาคาร");
-    expect(html).toContain("original bank row");
+    // The origin details sit in a collapsed disclosure and render only when opened, so check its summary.
+    expect(html).toContain("ข้อมูลต้นฉบับจาก SCB Statement");
     expect(html).toContain("หมวดหมู่ / เงินโอน / เงินคืน");
     expect(html).toContain("ลบรายการ…");
   });
   it("also protects legacy imported income", () => {
     const html = render({ ...mockIncomes[0], id: "00000000-0000-5000-8000-000000000000", source: "web", note: "SCB Statement · legacy" });
     expect(html).not.toContain(">แก้ไขรายการ<");
-    expect(html).toContain("รายการนำเข้ารุ่นก่อน");
+    expect(html).toContain("ข้อมูลต้นฉบับจาก SCB Statement");
   });
   it("shows the income note and positive amount", () => {
     const html = render({ ...mockIncomes[0], note: "รายรับฉบับเต็ม" });

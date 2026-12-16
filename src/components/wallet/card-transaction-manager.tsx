@@ -90,7 +90,7 @@ export function CardTransactionManager({ row, demo, onClose, onChanged }: { row:
   const name = isExpense ? row.merchantName ?? "ไม่ระบุ" : row.source ?? "ไม่ระบุ";
   return <>
     <Drawer open={!deleting} onOpenChange={next => { if (!next) guarded(onClose); }}>
-      <DrawerContent side="right" className="sm:max-w-2xl">
+      <DrawerContent side="right" size="lg">
         <DrawerHeader><DrawerTitle>รายละเอียด{isExpense ? "รายจ่าย" : "รายรับ"}</DrawerTitle><DrawerDescription>ดู แก้ไข หรือจัดหมวดรายการนี้โดยไม่ต้องออกจากหน้าบัตร</DrawerDescription></DrawerHeader>
         <DrawerBody>
           <Tabs value={tab} onValueChange={value => { if (value !== tab) guarded(() => showTab(value as Tab)); }}>
