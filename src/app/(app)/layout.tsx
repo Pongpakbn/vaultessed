@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 
 import { AuthProvider } from "@/components/providers/auth-provider";
 import { AuthReadyGate } from "@/components/providers/auth-ready-gate";
+import { QueryProvider } from "@/components/providers/query-provider";
 import { AppShell } from "@/components/layout/app-shell";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { proxyPolicy } from "@pongpakbn/auth/next";
@@ -36,7 +37,7 @@ export default async function AppGroupLayout({
 
   return (
     <AuthProvider authConfigured={authConfigured}>
-      <AuthReadyGate><AppShell>{children}</AppShell></AuthReadyGate>
+      <QueryProvider><AuthReadyGate><AppShell>{children}</AppShell></AuthReadyGate></QueryProvider>
     </AuthProvider>
   );
 }
