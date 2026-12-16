@@ -7,7 +7,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   assertValidIncomeInput,
-  insertIncomeRow,
   isIncomesError,
 } from "./incomes-core";
 import type { IncomeInput } from "@/types/finance";
@@ -79,68 +78,6 @@ const VALID: IncomeInput & { source: string } = {
   source: "web",
 };
 
-// ---------- insertIncomeRow ----------
-
-describe("insertIncomeRow", () => {
-  it("inserts through the injected client and maps the stored row", async () => {
-    const captured: Captured = { inserted: [] };
-    const supabase = makeSupabaseStub({}, captured);
-
-    const income = await insertIncomeRow(supabase, "profile-uuid-1", VALID);
-
-    expect(captured.inserted).toHaveLength(1);
-    expect(captured.inserted[0]).toEqual({
-      user_id: "profile-uuid-1",
-      amount: 45000,
-      income_date: "2026-10-01",
-      income_type: "เงินเดือน",
-      source: "web",
-      note: null,
-    });
-    expect(income).toMatchObject({
-      id: "income-id-1",
-      userId: "profile-uuid-1",
-      amount: 45000,
-      incomeType: "เงินเดือน",
-      source: "web",
-    });
-  });
-
-  it("keeps the caller's source — the channel is never inferred", async () => {
-    const captured: Captured = { inserted: [] };
-    const supabase = makeSupabaseStub({}, captured);
-    await insertIncomeRow(supabase, "profile-uuid-1", {
-      ...VALID,
-      source: "discord_text",
-    });
-    expect(captured.inserted[0].source).toBe("discord_text");
-  });
-
-  it("validates before touching the database", async () => {
-    const captured: Captured = { inserted: [] };
-    const supabase = makeSupabaseStub({}, captured);
-
-    await expect(
-      insertIncomeRow(supabase, "profile-uuid-1", { ...VALID, amount: 0 })
-    ).rejects.toSatisfy((error: unknown) =>
-      isIncomesError(error) && error.kind === "invalid_input"
-    );
-    expect(captured.inserted).toHaveLength(0);
-  });
-
-  it("wraps database errors without losing the message", async () => {
-    const supabase = makeSupabaseStub({
-      error: pgError("XX000", "connection refused"),
-    });
-    await expect(
-      insertIncomeRow(supabase, "profile-uuid-1", VALID)
-    ).rejects.toSatisfy((error: unknown) =>
-      isIncomesError(error) &&
-      error.kind === "database" &&
-      error.message.includes("connection refused")
-    );
-  });
-});
 
 // ---------- assertValidIncomeInput ----------
 

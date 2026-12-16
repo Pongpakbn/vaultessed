@@ -12,7 +12,6 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { loadFinanceSnapshot, type FinanceSnapshot } from "@/lib/data/dashboard-core";
 import { saveTransactionAnalysis } from "@/lib/data/transaction-analysis";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { isInternalTransfer, relationToBalance } from "@/lib/transaction-analysis";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -23,7 +22,7 @@ export function BalanceReviewContent() {
   const [lastReview, setLastReview] = useState<{ direction: "expense" | "income"; row: Expense | Income; anchor: string } | null>(null);
   const { ready, user } = useAuth(); const [snapshot, setSnapshot] = useState<FinanceSnapshot | null>(null);
   const [error, setError] = useState(""); const [busy, setBusy] = useState(false); const lock = useRef(false);
-  const load = useCallback(async () => { const client = getSupabaseBrowserClient(); if (!client) throw new Error("กรุณาเชื่อมต่อฐานข้อมูลก่อน"); const now = new Date(); const next = await loadFinanceSnapshot(client, null, toBangkokISODate(now).slice(0, 7) + "-01", now); setSnapshot(next); return next; }, []);
+  const load = useCallback(async () => { const now = new Date(); const next = await loadFinanceSnapshot(toBangkokISODate(now).slice(0, 7) + "-01", now); setSnapshot(next); return next; }, []);
   // Synchronize the signed-in account with an asynchronous database read.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { if (ready && user) void load().catch(() => setError("โหลดข้อมูลไม่สำเร็จ กรุณาตรวจการเชื่อมต่อและ migration 033")); }, [ready, user, load]);

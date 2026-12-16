@@ -1,71 +1,7 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AccountDetails, AccountKind, AccountTransfer, Expense, FinancialAccount, Income, TransactionAnalysis } from "@/types/finance";
 import { api, ApiError, toApiError } from "@/lib/api-client";
-import { readAllRows } from "./read-all";
 
-type Annotation = { id: string; expense_id: string | null; income_id: string | null; analysis_category: string | null; kind: TransactionAnalysis["kind"]; account_id: string | null; account_name: string | null; transfer_id: string | null; refund_expense_id: string | null; refund_category: string | null; balance_treatment: TransactionAnalysis["balanceTreatment"]; balance_anchor: string | null };
 
-const mapAnnotation = (r: Annotation): TransactionAnalysis => ({ category: r.analysis_category, kind: r.kind, accountId: r.account_id, accountName: r.account_name, transferId: r.transfer_id, refundExpenseId: r.refund_expense_id, refundCategory: r.refund_category, balanceTreatment: r.balance_treatment, balanceAnchor: r.balance_anchor });
-
-/** Analysis for just these expenses (a small read, unlike attachTransactionAnalysis which reads every row). */
-export async function attachExpenseAnalysis(supabase: SupabaseClient, expenses: Expense[]): Promise<Expense[]> {
-  if (!expenses.length) return expenses;
-  const { data, error } = await supabase.from("transaction_analysis").select("*").in("expense_id", expenses.map(e => e.id));
-  // Before migration 033 there is no analysis to attach; the rows are still usable without it.
-  if (error) return expenses;
-  const byExpense = new Map((data as Annotation[]).map(r => [r.expense_id, r]));
-  return expenses.map(e => byExpense.has(e.id) ? { ...e, analysis: mapAnnotation(byExpense.get(e.id)!) } : e);
-}
-
-/**
- * Analysis rows for the entries on screen. A month holds a few hundred entries but the table holds every entry the user
- * ever analysed, so reading it whole on each page load was the bulk of the load time.
- *
- * Simple version: read the whole table (still used past ENTRY_LIMIT, where many small requests cost more than one scan).
- * Not yet timed against production data; the saving is the table scan, which grows with history while a month does not.
- * Watch out: ids go in the URL, so keep ID_CHUNK small (100 uuids is ~4 KB; thousands overflow the request line).
- */
-const ID_CHUNK = 100;
-const ENTRY_LIMIT = 500;
-const chunk = <T,>(items: T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
-async function readAnalysisRows(supabase: SupabaseClient, userId: string | null, expenseIds: string[], incomeIds: string[]): Promise<Annotation[]> {
-  if (expenseIds.length + incomeIds.length > ENTRY_LIMIT) {
-    return readAllRows<Annotation>((from, to) => {
-      let query = supabase.from("transaction_analysis").select("*");
-      if (userId) query = query.eq("user_id", userId);
-      return query.order("id", { ascending: true }).range(from, to);
-    });
-  }
-  const requests = [
-    ...chunk(expenseIds, ID_CHUNK).map(ids => ["expense_id", ids] as const),
-    ...chunk(incomeIds, ID_CHUNK).map(ids => ["income_id", ids] as const),
-  ];
-  const results = await Promise.all(requests.map(async ([column, ids]) => {
-    let query = supabase.from("transaction_analysis").select("*").in(column, ids);
-    if (userId) query = query.eq("user_id", userId);
-    const { data, error } = await query;
-    if (error) throw error;
-    return (data ?? []) as Annotation[];
-  }));
-  return results.flat();
-}
-
-export async function attachTransactionAnalysis(supabase: SupabaseClient, userId: string | null, expenses: Expense[], incomes: Income[]): Promise<{ expenses: Expense[]; incomes: Income[] }> {
-  if (!expenses.length && !incomes.length) return { expenses, incomes };
-  const rows = await readAnalysisRows(supabase, userId, expenses.map(e => e.id), incomes.map(i => i.id)).catch(error => {
-    const code = (error as { code?: string } | null)?.code;
-    throw new Error(code === "PGRST205" || code === "42P01"
-      ? "ฐานข้อมูลของเว็บนี้ยังไม่ได้อัปเดตข้อมูลวิเคราะห์ กรุณาติดต่อผู้ดูแลระบบ"
-      : "โหลดข้อมูลวิเคราะห์รายการไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
-  });
-  const byExpense = new Map(rows.filter(r => r.expense_id).map(r => [r.expense_id, r]));
-  const byIncome = new Map(rows.filter(r => r.income_id).map(r => [r.income_id, r]));
-  const map = mapAnnotation;
-  return {
-    expenses: expenses.map(e => byExpense.has(e.id) ? { ...e, analysis: map(byExpense.get(e.id)!) } : e),
-    incomes: incomes.map(i => byIncome.has(i.id) ? { ...i, analysis: map(byIncome.get(i.id)!) } : i),
-  };
-}
 
 export type AccountRow = { id: string; name: string; opening_balance?: number | string | null; opening_balance_date?: string | null; kind?: AccountKind; institution?: string | null; number_last4?: string | null; archived_at?: string | null; is_default?: boolean; statement_day?: number | null; due_day?: number | null };
 

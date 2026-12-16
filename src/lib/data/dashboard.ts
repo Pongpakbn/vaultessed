@@ -21,11 +21,8 @@ import {
   type CategoryExpenseSummary as CoreCategoryExpenseSummary,
   type MonthFlow,
 } from "@/lib/data/dashboard-core";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
 import type { UpcomingBill } from "@/lib/finance-calc";
 import type { UnpaidInstallment } from "@/lib/installments";
-import { ExpensesError } from "@/lib/data/expenses";
 import type { AccountsTotal } from "@/lib/account-activity";
 import type {
   AccountTransfer,
@@ -107,15 +104,8 @@ export async function getDashboardData(
 ): Promise<DashboardData> {
   const month = normalizeMonthStart(monthStart);
 
-  // Mirrors the per-table layers: no Supabase credentials → typed
-  // not_configured error, never a fake snapshot.
-  const client = getSupabaseBrowserClient();
-  if (!client) {
-    throw new ExpensesError("not_configured", SUPABASE_NOT_CONFIGURED_MESSAGE);
-  }
-
   const [snapshot, budgets] = await Promise.all([
-    loadFinanceSnapshot(client, null, month, new Date()),
+    loadFinanceSnapshot(month, new Date()),
     getBudgets(month),
   ]);
 

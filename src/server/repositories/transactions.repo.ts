@@ -15,7 +15,7 @@ const nextMonth = (monthStart: string) => {
   return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
 };
 
-export type ExpenseFilter = { scope: "all" | "pending" | string } | { from: string; to: string };
+export type ExpenseFilter = { scope: "all" | "pending" | string } | { from: string; to: string } | { since: string };
 
 const set = (entries: [string, unknown][]): SQL => sql.join(entries.map(([column, value]) => sql`${sql.raw(column)} = ${value}`), sql`, `);
 
@@ -46,7 +46,9 @@ export async function attachAnalysis(tx: Db, userId: string, expenses: Expense[]
 // ---------- expenses ----------
 
 export async function listExpenses(tx: Db, userId: string, filter: ExpenseFilter): Promise<Expense[]> {
-  const where = "from" in filter
+  const where = "since" in filter
+    ? sql`(expense_date >= ${filter.since} or status = 'pending')` // pending rows stay visible whatever their date until reviewed
+    : "from" in filter
     ? sql`expense_date >= ${filter.from} and expense_date <= ${filter.to}`
     : filter.scope === "all" ? sql`true`
     : filter.scope === "pending" ? sql`status = 'pending'`
@@ -92,8 +94,8 @@ export async function expenseDuplicates(tx: Db, userId: string, amount: number, 
 
 // ---------- incomes ----------
 
-export async function listIncomes(tx: Db, userId: string, monthStart?: string): Promise<Income[]> {
-  const where = monthStart ? sql`income_date >= ${monthStart} and income_date < ${nextMonth(monthStart)}` : sql`true`;
+export async function listIncomes(tx: Db, userId: string, monthStart?: string, since?: string): Promise<Income[]> {
+  const where = since ? sql`income_date >= ${since}` : monthStart ? sql`income_date >= ${monthStart} and income_date < ${nextMonth(monthStart)}` : sql`true`;
   const found = await rows<{ r: IncomeRow }>(tx, sql`select to_jsonb(i) as r from public.incomes i where user_id = ${userId} and ${where} order by income_date desc, created_at desc, id asc`);
   return (await attachAnalysis(tx, userId, [], found.map((x) => mapIncomeRow(x.r)))).incomes;
 }

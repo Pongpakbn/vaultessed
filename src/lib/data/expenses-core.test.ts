@@ -6,7 +6,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   assertValidExpenseInput,
-  insertExpenseRow,
   isExpensesError,
   mapRow,
 } from "./expenses-core";
@@ -71,68 +70,6 @@ const VALID: ExpenseInput = {
   aiConfidence: 0.92,
 };
 
-// ---------- insertExpenseRow ----------
-
-describe("insertExpenseRow", () => {
-  it("inserts through the injected client and maps the stored row", async () => {
-    const captured: Captured = { inserted: [] };
-    const supabase = makeSupabaseStub({}, captured);
-
-    const expense = await insertExpenseRow(supabase, "profile-uuid-1", VALID);
-
-    expect(captured.inserted).toHaveLength(1);
-    expect(captured.inserted[0]).toMatchObject({
-      user_id: "profile-uuid-1",
-      amount: 185,
-      source: "discord_receipt",
-      status: "pending",
-      ai_confidence: 0.92,
-    });
-    expect(expense.aiConfidence).toBe(0.92);
-    expect(expense.amount).toBe(185);
-  });
-
-  it("writes ai_confidence NULL when the caller has none", async () => {
-    const captured: Captured = { inserted: [] };
-    const supabase = makeSupabaseStub({}, captured);
-
-    await insertExpenseRow(supabase, "profile-uuid-1", {
-      ...VALID,
-      source: "web",
-      status: "confirmed",
-      aiConfidence: undefined,
-    });
-
-    expect(captured.inserted[0].ai_confidence).toBeNull();
-  });
-
-  it("validates before touching the database", async () => {
-    const captured: Captured = { inserted: [] };
-    const supabase = makeSupabaseStub({}, captured);
-
-    await expect(
-      insertExpenseRow(supabase, "profile-uuid-1", { ...VALID, amount: 0 })
-    ).rejects.toSatisfy((error: unknown) =>
-      isExpensesError(error) && error.kind === "invalid_input"
-    );
-    expect(captured.inserted).toHaveLength(0);
-  });
-
-  it("wraps database errors without losing the message", async () => {
-    const supabase = makeSupabaseStub({
-      error: Object.assign(new Error("connection refused"), {
-        code: "XX000",
-      }),
-    });
-    await expect(
-      insertExpenseRow(supabase, "profile-uuid-1", VALID)
-    ).rejects.toSatisfy((error: unknown) =>
-      isExpensesError(error) &&
-      error.kind === "database" &&
-      error.message.includes("connection refused")
-    );
-  });
-});
 
 // ---------- mapRow ----------
 

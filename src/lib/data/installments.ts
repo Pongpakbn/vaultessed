@@ -1,7 +1,6 @@
 import { api, ApiError, toApiError } from "@/lib/api-client";
 import { validateInstallmentTerms, type InstallmentState, type InstallmentTerm } from "../installments";
 import { installmentError } from "./installments-core";
-export { loadInstallmentState } from "./installments-core";
 
 // Every call goes to the Hono API, which runs it as the signed-in user in one transaction. A failed call keeps the
 // database's own error (message token + SQLSTATE) so installmentError can word it as before.
