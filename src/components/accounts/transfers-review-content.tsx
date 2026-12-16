@@ -81,7 +81,7 @@ export function TransfersReviewContent() {
   const options = (list: FinancialAccount[]) => sortAccounts(list.filter(a => !a.archivedAt)).map(a => ({ value: a.id, label: accountOptionLabel(a) }));
   return <>
     <ActionFeedback message={feedback} />
-    <PageHeader back={{ href: "/accounts", label: "บัญชีและเงินโอน" }} title="รายการที่น่าจะเป็นเงินโอน" description="เงินที่ย้ายระหว่างบัญชีของคุณไม่ใช่รายรับหรือรายจ่าย ตรวจแล้วยืนยันทีละคู่หรือทั้งกลุ่ม" />
+    <PageHeader back={{ href: "/wallet?view=manage", label: "บัญชีและเงินโอน" }} title="รายการที่น่าจะเป็นเงินโอน" description="เงินที่ย้ายระหว่างบัญชีของคุณไม่ใช่รายรับหรือรายจ่าย ตรวจแล้วยืนยันทีละคู่หรือทั้งกลุ่ม" />
     {state.status === "loading" ? <p role="status">กำลังตรวจรายการ…</p> : null}
     {state.status === "error" ? <div role="alert" className="text-sm text-feedback-danger-foreground">โหลดรายการไม่สำเร็จ <Button variant="outline" size="sm" onClick={state.reload}>ลองอีกครั้ง</Button></div> : null}
     {error ? <p role="alert" className="mb-4 text-sm text-feedback-danger-foreground">{error}</p> : null}

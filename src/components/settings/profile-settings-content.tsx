@@ -3,6 +3,7 @@
 // /settings: the signed-in account (with logout) and the editable display
 // name, stored per user when signed in and in the local mock in demo mode.
 
+import { displayEmail } from "@/lib/user-email";
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 
@@ -27,6 +28,7 @@ export function ProfileSettingsContent() {
 function ProfileSettingsForm() {
   const { profile, updateProfile } = useFinance();
   const { user } = useAuth();
+  const shownEmail = displayEmail(user?.email);
 
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -77,16 +79,13 @@ function ProfileSettingsForm() {
                 <p className="truncate text-sm font-medium">
                   {profile.username
                     ? `ชื่อผู้ใช้: ${profile.username}`
-                    : (user.email ?? "ไม่ทราบอีเมล")}
+                    : (shownEmail ?? "ไม่ทราบอีเมล")}
                 </p>
-                {profile.username && user.email ? (
+                {profile.username && shownEmail ? (
                   <p className="mt-0.5 truncate text-xs text-text-secondary">
-                    อีเมล: {user.email}
+                    อีเมล: {shownEmail}
                   </p>
                 ) : null}
-                <p className="mt-0.5 text-xs text-text-secondary">
-                  รหัสผู้ใช้: {user.id}
-                </p>
                 <p className="mt-1 text-xs text-text-secondary">
                   ชื่อและรูปแมวเหมือนกันทุกโปรเจกต์ ใช้บัญชี Workspace เดียวกัน
                 </p>

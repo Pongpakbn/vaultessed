@@ -129,10 +129,12 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
   const safeToSpend =
     liveBalance - upcomingBills - safetyBuffer - plannedSavings;
 
+  // Negative wins over "needs review": an overdrawn plan must never read as merely "caution".
+  // The caution zone up to safetyBuffer is deliberate (tests 5-8), so the buffer is NOT dropped from this comparison.
   const status: SafeToSpendResult["status"] =
-    balanceReviewCount > 0 ? "caution" : safeToSpend < 0
+    safeToSpend < 0
       ? "at_risk"
-      : safeToSpend <= safetyBuffer
+      : balanceReviewCount > 0 || safeToSpend <= safetyBuffer
         ? "caution"
         : "safe";
 

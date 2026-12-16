@@ -140,6 +140,16 @@ describe("month helpers", () => {
     expect(expenseInScope(oct, "pending")).toBe(false);
   });
 
+  it("cashFlowSeries moves one account's balance by its transfers without calling them income or expense", () => {
+    const points = cashFlowSeries(1000, [], [], new Date("2026-11-20T05:00:00Z"), [
+      { date: "2026-11-03", amount: 500 },
+      { date: "2026-11-05", amount: -200 },
+      { date: "2026-10-30", amount: 999 },
+      { date: "2026-11-25", amount: 999 },
+    ]);
+    expect(points.map(p => [p.transfer, p.endBalance, p.income, p.expense])).toEqual([[500, 1500, 0, 0], [-200, 1300, 0, 0]]);
+  });
+
   it("cashFlowSeries walks the month from its opening balance only", () => {
     const now = new Date("2026-10-10T03:00:00.000Z");
     const incomes = [

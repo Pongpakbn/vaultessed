@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { SignalIcon } from "@pongpakbn/icons";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -48,7 +49,7 @@ const formatPercent = (percent: number) => percent < 1 ? "<1%" : `${Math.round(p
 // The donut and the list sit side by side only when the CARD is wide enough (@lg = 32rem, a container query), not
 // when the screen is: this card is a third of the page next to the sidebar, so a screen breakpoint left the list a
 // sliver and its text broke one syllable per line.
-export function ExpenseByCategoryChart({ data, className }: { data: CategoryExpensePoint[]; className?: string }) {
+export function ExpenseByCategoryChart({ data, className, monthStart }: { data: CategoryExpensePoint[]; className?: string; /** YYYY-MM-01 of the month shown; when given, each category links to its rows on the expenses page. */ monthStart?: string }) {
   const slices = categorySlices(data);
   const refunds = data.filter(row => row.amount < 0);
   const total = data.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
@@ -77,7 +78,7 @@ export function ExpenseByCategoryChart({ data, className }: { data: CategoryExpe
           return <li key={slice.category} className="flex items-start gap-3 text-sm">
             <span aria-hidden="true" className="mt-1.5 size-3 shrink-0 rounded-full" style={{ backgroundColor: CHART_CATEGORICAL[index] }} />
             <span className="min-w-0 flex-1">
-              <span className="block">{slice.category}{slice.merged ? <span className="whitespace-nowrap text-text-secondary"> ({slice.merged} หมวด)</span> : null}</span>
+              <span className="block">{monthStart && !slice.merged ? <Link href={`/expenses?month=${monthStart}&category=${encodeURIComponent(slice.category)}`} className="underline-offset-2 hover:underline">{slice.category}</Link> : slice.category}{slice.merged ? <span className="whitespace-nowrap text-text-secondary"> ({slice.merged} หมวด)</span> : null}</span>
               {change ? <span className={cn("block text-xs tabular-nums", change.tone === "up" ? "text-feedback-danger-foreground" : change.tone === "down" ? "text-feedback-success-foreground" : "text-text-secondary")}>{change.text}</span> : null}
             </span>
             <span className="shrink-0 text-right tabular-nums"><span className="block font-medium">{formatCurrency(slice.amount)}</span><span className="block text-xs text-text-secondary">{formatPercent(slice.percent)}</span></span>

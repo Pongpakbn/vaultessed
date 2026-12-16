@@ -33,7 +33,7 @@ describe("accountActivity", () => {
   });
 });
 
-import { accountBalance } from "@/lib/account-activity";
+import { accountBalance, sameDayUncounted } from "@/lib/account-activity";
 
 describe("accountBalance", () => {
   const transfers: AccountTransfer[] = [
@@ -54,5 +54,19 @@ describe("accountBalance", () => {
   });
   it("can go negative (credit card)", () => {
     expect(accountBalance({ id: "b", name: "บัตร", openingBalance: -200, openingBalanceDate: "2026-11-01" }, [expense(80, "2026-11-04", "b")], [], [])).toBe(-280);
+  });
+});
+
+describe("sameDayUncounted", () => {
+  const account = { id: "a", name: "SCB", openingBalance: 1000, openingBalanceDate: "2026-11-01" };
+  it("counts this account's confirmed rows and transfers dated on the opening day, which the balance leaves out", () => {
+    const transfers: AccountTransfer[] = [{ id: "t", fromAccountId: "a", toAccountId: "b", amount: 5, date: "2026-11-01", expenseId: null, incomeId: null }];
+    const count = sameDayUncounted(account,
+      [expense(10, "2026-11-01", "a"), expense(20, "2026-11-01", "b"), expense(30, "2026-11-01", "a", { status: "pending" }), expense(40, "2026-11-02", "a")],
+      [income(50, "2026-11-01", "a")], transfers);
+    expect(count).toBe(3);
+  });
+  it("is 0 without an opening balance", () => {
+    expect(sameDayUncounted({ id: "a", name: "SCB" }, [expense(10, "2026-11-01", "a")], [], [])).toBe(0);
   });
 });

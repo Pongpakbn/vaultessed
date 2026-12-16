@@ -45,7 +45,7 @@ export function CardInfoPanel({ account, summary, detail }: { account: Financial
       <Section title="ข้อมูลบัตร">
         <dl className="divide-y">
           <Row label="เลขท้าย" value={maskedNumber(account) ?? "ยังไม่ระบุ"} />
-          <Row label="ยอดตั้งต้น" value={account.openingBalance == null ? "ยังไม่ตั้ง" : <>{formatCurrency(account.openingBalance)}{account.openingBalanceDate ? <span className="block text-caption text-text-secondary">ณ {formatDate(account.openingBalanceDate)}</span> : null}</>} />
+          <Row label="ยอดตั้งต้น" value={account.openingBalance == null ? "ยังไม่ตั้ง" : <>{formatCurrency(account.openingBalance)}{account.openingBalanceDate ? <span className="block text-caption text-text-secondary">ณ สิ้นวัน {formatDate(account.openingBalanceDate)}</span> : null}</>} />
           {summary.variant === "credit" ? <>
             <Row label="วันตัดรอบ" value={account.statementDay ? `ทุกวันที่ ${account.statementDay}` : "ยังไม่ตั้ง"} />
             <Row label="วันครบกำหนดชำระ" value={account.dueDay ? `ทุกวันที่ ${account.dueDay}` : "ยังไม่ตั้ง"} />

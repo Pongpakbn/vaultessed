@@ -64,7 +64,7 @@ type FormErrors = {
 
 type Loaded = Pick<
   FinanceSnapshot,
-  "financialSettings" | "safeToSpend" | "bills" | "expenses" | "incomes" | "installmentDues"
+  "financialSettings" | "safeToSpend" | "bills" | "expenses" | "incomes" | "installmentDues" | "accountsTotal" | "accounts" | "transfers"
 >;
 
 const roundBaht = (amount: number) => Math.round(amount * 100) / 100;
@@ -162,7 +162,10 @@ export function FinanceSettingsContent() {
       incomeMode === "monthly" && Number.isInteger(day) && day >= 1 && day <= 31;
     const now = new Date();
     if (!Number.isFinite(balance) || !Number.isFinite(buffer) || (!loaded.financialSettings && (!balanceAsOf || !Number.isFinite(Date.parse(balanceAsOf)) || Date.parse(balanceAsOf) > now.getTime()))) return null;
+    // Same inputs as the dashboard: with the accounts source the balance is the accounts' total, not the typed number.
+    const total = loaded.financialSettings?.balanceSource === "accounts" ? loaded.accountsTotal : null;
     return calculateSafeToSpend({
+      ...(total?.status === "ready" ? { accountsBalance: { liveBalance: total.total, unplaced: total.ambiguous } } : {}),
       currentBalance: loaded.financialSettings?.currentBalance ?? balance,
       balanceAsOf: loaded.financialSettings?.balanceAsOf ?? (balanceAsOf || now.toISOString()),
       safetyBuffer: Number.isNaN(buffer) ? 0 : buffer,
@@ -306,7 +309,7 @@ export function FinanceSettingsContent() {
     <>
       {/* The three manual-entry steps only apply while the balance is typed in; with accounts it comes from the accounts page. */}
       {loaded.financialSettings?.balanceSource !== "accounts" ? <ol className="flex flex-wrap gap-3 text-sm text-text-secondary" aria-label="ขั้นตอนตั้งยอดเงิน"><li>1. กรอกเงินรวมทุกบัญชีและเงินสด</li><li>2. ระบุเวลาที่ตรวจยอด</li><li>3. ตรวจรายการที่ยังไม่ทราบเวลา</li></ol> : null}
-      {loaded.financialSettings ? <BalanceSourceSection source={loaded.financialSettings.balanceSource ?? "manual"} manualBalance={loaded.financialSettings.balanceSource === "accounts" ? null : loaded.safeToSpend?.liveBalance ?? null} onChanged={() => setLoadAttempt(n => n + 1)} /> : null}
+      {loaded.financialSettings ? <BalanceSourceSection ledger={loaded} source={loaded.financialSettings.balanceSource ?? "manual"} manualBalance={loaded.financialSettings.balanceSource === "accounts" ? null : loaded.safeToSpend?.liveBalance ?? null} onChanged={() => setLoadAttempt(n => n + 1)} /> : null}
       {loaded.financialSettings && loaded.financialSettings.balanceSource !== "accounts" ? <SettingsSection title="อัปเดตยอดเงินจริง" description="รวมเงินในบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอด การบันทึกนี้จะเปลี่ยนจุดอ้างอิงของเงินคงเหลือ">
         <form onSubmit={handleBalanceSave} className="space-y-3">
           <fieldset disabled={savingBalance || saving} className="space-y-3">
@@ -319,7 +322,7 @@ export function FinanceSettingsContent() {
           </fieldset>
         </form>
       </SettingsSection> : null}
-      {loaded.financialSettings?.balanceSource === "accounts" ? <SettingsSection title="ยอดเงินจริง" description="ตอนนี้ยอดเงินมาจากบัญชีของคุณ"><p className="text-sm text-text-secondary">แก้ยอดตั้งต้นและเงินโอนได้ที่ <Link href="/accounts" className="text-text-link underline">หน้าบัญชี</Link> ยอดที่เคยกรอกเองยังเก็บไว้ ถ้ากลับไปใช้ยอดที่กรอกเอง</p></SettingsSection> : null}
+      {loaded.financialSettings?.balanceSource === "accounts" ? <SettingsSection title="ยอดเงินจริง" description="ตอนนี้ยอดเงินมาจากบัญชีของคุณ"><p className="text-sm text-text-secondary">แก้ยอดตั้งต้นและเงินโอนได้ที่ <Link href="/wallet?view=manage" className="text-text-link underline">หน้าบัญชี</Link> ยอดที่เคยกรอกเองยังเก็บไว้ ถ้ากลับไปใช้ยอดที่กรอกเอง</p></SettingsSection> : null}
       <SettingsSection
         title="ข้อมูลการเงินของคุณ"
         description={
@@ -481,7 +484,7 @@ export function FinanceSettingsContent() {
           />
         )}
       </section>
-      <Link href="/accounts" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">จัดการบัญชีและเชื่อมเงินโอน</Link>
+      <Link href="/wallet?view=manage" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">จัดการบัญชีและเชื่อมเงินโอน</Link>
     </>
   );
 }

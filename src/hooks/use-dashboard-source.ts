@@ -16,7 +16,9 @@ import { createIncome } from "@/lib/data/incomes";
 import { demoAnalysisFor, getDemoAccounts, getDemoTransfers } from "@/lib/demo-accounts";
 import { getDemoLedger, subscribeDemoLedger, setDemoExpenses, setDemoIncomes } from "@/lib/demo-ledger";
 import { MOCK_USER_ID } from "@/lib/mock-data";
-import type { Expense, Income, ExpenseInput, IncomeInput } from "@/types/finance";
+import type { Expense, FinancialSettings, Income, ExpenseInput, IncomeInput } from "@/types/finance";
+import { accountsTotal } from "@/lib/account-activity";
+import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
 
 import {
   getDashboardData,
@@ -28,7 +30,7 @@ import { expensesErrorMessage } from "@/hooks/use-expenses-source";
 import { incomesErrorMessage } from "@/hooks/use-incomes-source";
 import { demoBudgetSummaries } from "@/lib/demo-finance";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
-import { monthKeyOf, upcomingBills } from "@/lib/finance-calc";
+import { monthKeyOf, toBangkokISODate, upcomingBills } from "@/lib/finance-calc";
 import {
   mockRecurringBills,
 } from "@/lib/mock-data";
@@ -73,9 +75,27 @@ function sortByNewest<T extends { expenseDate: string; createdAt: string }>(
 }
 
 /** Demo dataset with the exact same rules as the real data layer. */
+const DEMO_FINANCIAL_SETTINGS: FinancialSettings = {
+  id: "demo-settings",
+  userId: MOCK_USER_ID,
+  currentBalance: 0,
+  balanceAsOf: "2000-01-01T00:00:00+07:00",
+  safetyBuffer: 5_000,
+  plannedSavings: 3_000,
+  incomeDay: 25,
+  nextIncomeDate: null,
+  nextIncomeAmount: 45_000,
+  balanceSource: "accounts",
+  createdAt: "2000-01-01T00:00:00+07:00",
+  updatedAt: "2000-01-01T00:00:00+07:00",
+};
+
 function mockDashboardData(monthStart: string, expenses: Expense[] = getDemoLedger().expenses, incomes: Income[] = getDemoLedger().incomes): DashboardData {
   const newest = sortByNewest(expenses);
   const now = new Date();
+  const accounts = getDemoAccounts();
+  const transfers = getDemoTransfers();
+  const total = accountsTotal(accounts, expenses, incomes, transfers, toBangkokISODate(now));
 
   return {
     monthStart,
@@ -86,12 +106,28 @@ function mockDashboardData(monthStart: string, expenses: Expense[] = getDemoLedg
     budgetSummary: demoBudgetSummaries(monthStart),
     expenses,
     incomes,
-    // Demo mode has no financial settings row → the card shows its
-    // setup state (never fake numbers).
-    financialSettings: null,
-    safeToSpend: null,
-    accounts: getDemoAccounts(),
-    transfers: getDemoTransfers(),
+    // Sample settings, so the hero card shows what it looks like with real data. The balance comes from the sample
+    // accounts (every one has an opening balance), the same source a real user picks in settings.
+    financialSettings: DEMO_FINANCIAL_SETTINGS,
+    accountsTotal: total,
+    safeToSpend: total.status === "ready"
+      ? calculateSafeToSpend({
+          accountsBalance: { liveBalance: total.total, unplaced: total.ambiguous },
+          currentBalance: DEMO_FINANCIAL_SETTINGS.currentBalance,
+          balanceAsOf: DEMO_FINANCIAL_SETTINGS.balanceAsOf,
+          safetyBuffer: DEMO_FINANCIAL_SETTINGS.safetyBuffer,
+          plannedSavings: DEMO_FINANCIAL_SETTINGS.plannedSavings,
+          incomeDay: DEMO_FINANCIAL_SETTINGS.incomeDay,
+          nextIncomeDate: null,
+          nextIncomeAmount: DEMO_FINANCIAL_SETTINGS.nextIncomeAmount,
+          bills: mockRecurringBills,
+          expenses,
+          incomes,
+          now,
+        })
+      : null,
+    accounts,
+    transfers,
   };
 }
 

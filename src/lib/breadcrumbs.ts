@@ -7,7 +7,6 @@ const TITLES: Record<string, string> = {
   "/incomes": "รายรับ",
   "/statements": "นำเข้า Statement",
   "/wallet": "บัญชีและบัตร",
-  "/accounts": "จัดการบัญชีและเงินโอน",
   "/accounts/transfers-review": "ตรวจรายการโอน",
   "/bills": "บิล",
   "/budgets": "งบประมาณ",
@@ -18,8 +17,6 @@ const TITLES: Record<string, string> = {
   "/settings/finance": "ข้อมูลการเงิน",
   "/settings/appearance": "การแสดงผล",
   "/settings/about": "เกี่ยวกับระบบ",
-  "/settings/integrations": "การเชื่อมต่อ",
-  "/settings/notifications": "การแจ้งเตือน",
   "/balance-review": "ตรวจยอดคงเหลือ",
   "/more": "เพิ่มเติม",
 };
@@ -34,15 +31,12 @@ const PARENTS: Record<string, Crumb | string> = {
   "/expenses": GROUP_RECORDS,
   "/incomes": GROUP_RECORDS,
   "/statements": GROUP_RECORDS,
-  "/accounts": "/wallet",
-  "/accounts/transfers-review": "/accounts",
+  "/accounts/transfers-review": "/wallet",
   "/balance-review": "/settings",
   "/settings/security": "/settings",
   "/settings/finance": "/settings",
   "/settings/appearance": "/settings",
   "/settings/about": "/settings",
-  "/settings/integrations": "/settings",
-  "/settings/notifications": "/settings",
 };
 
 /**

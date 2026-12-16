@@ -62,7 +62,7 @@ const under = (pathname: string, route: string) => pathname === route || pathnam
 export function isActivePath(pathname: string, href: string): boolean {
   if (href === "/") return pathname === "/";
   if (href === "/expenses") return RECORD_ROUTES.some(route => under(pathname, route));
-  // The wallet and the accounts/transfers pages are one section with two tabs.
+  // The wallet page (cards and account management) and the transfer review are one section.
   if (href === "/wallet") return WALLET_ROUTES.some(route => under(pathname, route));
   if (href === "/settings") return SETTINGS_ROUTES.some(route => under(pathname, route));
   if (href === "/more") return MORE_ROUTES.some(route => under(pathname, route));
@@ -77,14 +77,8 @@ export const RECORD_LINKS = [
   { href: "/statements", label: "นำเข้า Statement", icon: UploadIcon },
 ];
 
-/** Page title shared by both pages of the "บัญชีและบัตร" section. */
+/** Page title shared by both views of the "บัญชีและบัตร" page. */
 export const WALLET_TITLE = "บัญชีและบัตร";
-
-/** Tabs inside the "บัญชีและบัตร" section: the cards, and the accounts / transfers page. */
-export const WALLET_LINKS = [
-  { href: "/wallet", label: "บัตรของฉัน" },
-  { href: "/accounts", label: "จัดการบัญชีและเงินโอน" },
-];
 
 export type AddAction = { href: string; label: string };
 
@@ -95,8 +89,7 @@ const ADD_ACTIONS: Record<string, AddAction> = {
   "/bills": { href: "/bills?add=1", label: "เพิ่มบิลประจำ" },
   "/budgets": { href: "/budgets?add=1", label: "เพิ่มงบประมาณ" },
   "/goals": { href: "/goals?add=1", label: "เพิ่มเป้าหมายออม" },
-  "/wallet": { href: "/accounts?add=1", label: "เพิ่มบัญชี" },
-  "/accounts": { href: "/accounts?add=1", label: "เพิ่มบัญชี" },
+  "/wallet": { href: "/wallet?view=manage&add=1", label: "เพิ่มบัญชี" },
 };
 export const QUICK_ENTRY_ACTION: AddAction = { href: "/#quick-entry", label: "เพิ่มรายการ" };
 

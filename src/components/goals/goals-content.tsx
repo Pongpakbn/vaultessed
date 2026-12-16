@@ -1,5 +1,6 @@
 "use client";
 
+import { hasAtMostTwoDecimals } from "@/lib/money";
 import { BookmarkIcon, EditIcon, FlagIcon, MinusIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
 import { SavingsIllustration } from "@pongpakbn/illustrations";
 import { ActionMenu, Alert, AmountInput, Field, UsageMeter } from "@pongpakbn/ui";
@@ -177,7 +178,7 @@ function MigrationNotice() {
   return (
     <div role="status" className="space-y-2 rounded-container-md border border-feedback-warning-border/40 bg-feedback-warning-background p-5 text-sm text-feedback-warning-foreground">
       <p className="font-medium">ฐานข้อมูลยังไม่มีตารางเป้าหมายออม</p>
-      <p>ผู้ดูแลระบบต้องรัน <code>supabase/migrations/037_savings_goals_account_balances.sql</code> ใน Supabase SQL Editor แล้วตรวจด้วย <code>supabase/verify/037_savings_goals_account_balances.sql</code> จากนั้นรีเฟรชหน้านี้</p>
+      <p>ระบบยังไม่พร้อมใช้ส่วนนี้ กรุณาแจ้งผู้ดูแลระบบให้อัปเดตฐานข้อมูล แล้วรีเฟรชหน้านี้</p>
     </div>
   );
 }
@@ -195,7 +196,7 @@ function MoveMoneyDialog({ goal, direction, onClose, onSave }: { goal: SavingsGo
     event.preventDefault();
     if (lock.current) return;
     const value = Number(amount);
-    if (!amount.trim() || !Number.isFinite(value) || value <= 0 || Math.round(value * 100) !== value * 100) { setError("กรุณาระบุจำนวนเงินมากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง"); return; }
+    if (!amount.trim() || !Number.isFinite(value) || value <= 0 || !hasAtMostTwoDecimals(value)) { setError("กรุณาระบุจำนวนเงินมากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง"); return; }
     const next = (Math.round(goal.savedAmount * 100) + (direction === "add" ? 1 : -1) * Math.round(value * 100)) / 100;
     if (next < 0) { setError(`ถอนได้ไม่เกิน ${formatCurrency(goal.savedAmount)}`); return; }
     try { validateGoal({ name: goal.name, targetAmount: goal.targetAmount, savedAmount: next, targetDate: goal.targetDate }); } catch (cause) { setError(cause instanceof Error ? cause.message : "ข้อมูลไม่ถูกต้อง"); return; }

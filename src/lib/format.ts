@@ -113,6 +113,11 @@ export function formatSource(source: ExpenseSource): string {
   return SOURCE_LABELS[source];
 }
 
+/** Source text for a list row: nothing for "web" (typed in the app, which is almost every row), so the label only appears where it tells something. */
+export function formatSourceIfNotWeb(source: string): string | null {
+  return source === "web" ? null : formatSourceLabel(source);
+}
+
 /** Thai label for a recording channel stored as free text: incomes.source
  *  has no CHECK constraint, so an unknown value shows as stored. */
 export function formatSourceLabel(source: string): string {

@@ -39,7 +39,8 @@ export function BudgetOverview({ summaries, limit = 3 }: { summaries: BudgetSumm
       description={`ใช้ไป ${formatCurrency(totalSpent)} จาก ${formatCurrency(totalBudget)}`}
       action={<SectionCardLink as={Link} href="/budgets" />}
     >
-      <ul className="space-y-4">
+      {/* Side by side from md: a full-width row of one stacked list leaves the right half empty. */}
+      <ul className="grid gap-x-8 gap-y-5 md:grid-cols-3">
         {top.map(row => {
           const status = getBudgetStatus(row.percentageUsed);
           return (

@@ -38,6 +38,9 @@ function makeSupabaseStub(
         eq: (column: string, value: unknown) => typeof query;
         gte: (column: string, value: string) => typeof query;
         or: (expression: string) => typeof query;
+        in: (column: string, values: unknown[]) => typeof query;
+        /** Lets `await query` end a chain with no .order()/.range(), as the analysis lookup by id does. */
+        then: (resolve: (result: { data: unknown; error: unknown }) => void) => void;
         order: () => typeof query;
         range: (from: number, to: number) => Promise<{ data: unknown; error: unknown }>;
         maybeSingle: () => Promise<{ data: unknown; error: unknown }>;
@@ -58,6 +61,11 @@ function makeSupabaseStub(
           filtered = filtered.filter((r) => terms.some((t) => matches(r, t)));
           return query;
         },
+        in: (column, values) => {
+          filtered = filtered.filter((r) => values.includes(r[column]));
+          return query;
+        },
+        then: (resolve) => resolve({ data: filtered, error: null }),
         order: () => query,
         range: async (from, to) => ({ data: filtered.slice(from, to + 1), error: null }),
         maybeSingle: async () => ({

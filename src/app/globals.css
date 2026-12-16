@@ -93,6 +93,16 @@
 /* "Hero" cards use the inverse surface: black in light mode, but white in dark mode, which
    makes a large white block on a dark page (and a white flash while it loads). In dark mode
    keep them on the normal dark card surface instead. */
+/* The hero card is an inverse surface (dark in the light theme), but design-system parts placed inside it, such as the
+   "how is this calculated" Disclosure, take their colours from the normal text tokens: near-black on the dark card,
+   so the whole panel was invisible in the light theme. Point those tokens at the card's own foreground inside it.
+   In the dark theme the card is remapped below to a normal surface and text-inverse is the normal text, so this
+   stays correct there too. */
+[data-hero-card] {
+  --wds-color-text-primary: var(--wds-color-text-inverse);
+  --wds-color-text-secondary: var(--wds-color-text-inverse);
+}
+
 [data-theme="dark"] [data-hero-card] {
   --wds-color-surface-inverse: var(--wds-color-surface-raised);
   --wds-color-text-inverse: var(--wds-color-text-primary);
@@ -126,17 +136,33 @@ button[data-slot="control"][data-disabled] {
    width is taken off the right padding to keep the gap even. Firefox keeps the design system's "thin" bar. */
 .dialog-scroll {
   margin-right: calc(var(--wds-dialog-padding) * -1);
-  padding-right: calc(var(--wds-dialog-padding) - 4px);
+  padding-right: calc(var(--wds-dialog-padding) - 10px);
 }
 
+/* Focus ring room. A focused field draws a 2px outline 2px outside its box (4px), and the scroll area clips
+   whatever leaves it. The design system leaves exactly 4px on the left and none above and below, so the ring was
+   cut at the left edge and on the first and last field (sub-pixel rounding made it worse). 4px more on each side,
+   taken back with a negative margin, so nothing moves. */
+.dialog-scroll {
+  margin-left: -8px;
+  padding-left: 8px;
+  margin-block: -4px;
+  padding-block: 4px;
+}
+
+/* The bar looks 4px wide, but its grab area is 10px: a 4px target was too thin to catch with the mouse, so dragging
+   the bar did not work. The visible thumb is 4px (the rest is a transparent border clipped out of the background),
+   and 10px is taken off the right padding so the content does not move. */
 .dialog-scroll::-webkit-scrollbar {
-  width: 4px;
+  width: 10px;
 }
 
 /* The design system's thumb colour (border-default) is the same grey as the dark dialog surface, so the bar is
    invisible until hovered. disabled-border is the nearest visible mid-tone; drop this when the design system fixes it. */
 .dialog-scroll::-webkit-scrollbar-thumb {
   background-color: var(--wds-color-disabled-border);
+  border-left: 6px solid transparent;
+  background-clip: padding-box;
 }
 
 /* Wallet cards: each card wears one of six accent tones (the chart categorical colours). */

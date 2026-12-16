@@ -6,6 +6,8 @@
 
 import { demoAnalysisFor } from "@/lib/demo-accounts";
 import { todayInBangkok } from "@/lib/dates";
+import { addDaysISO } from "@/lib/finance-calc";
+import type { InstallmentPlan } from "@/lib/installments";
 import type {
   Budget,
   Expense,
@@ -324,9 +326,9 @@ const baseBudgets: Budget[] = [
 const ANCHOR_YEAR = 2026;
 const ANCHOR_MONTH = 9;
 
-function shiftDemoDate(iso: string, today: string = todayInBangkok()): string {
+function shiftDemoDate(iso: string, today: string = todayInBangkok(), monthsBack = 0): string {
   const [ty, tm, td] = today.split("-").map(Number);
-  const offset = (ty - ANCHOR_YEAR) * 12 + (tm - ANCHOR_MONTH);
+  const offset = (ty - ANCHOR_YEAR) * 12 + (tm - ANCHOR_MONTH) - monthsBack;
   const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
   const total = y * 12 + (m - 1) + offset;
   const year = Math.floor(total / 12);
@@ -349,16 +351,52 @@ let seedCache: { day: string; seed: DemoSeed } | null = null;
  * when this module loaded, so a server that stayed up across a month change rendered last month's demo data
  * while the browser rendered this month's: ฿0 on the server, a hydration error, and stale numbers.
  */
+/** One sample SPayLater plan (3 terms, the first due in 10 days), so the installments section shows what a plan looks like. */
+export function demoInstallmentPlans(today: string = todayInBangkok()): InstallmentPlan[] {
+  return [{
+    id: "plan-demo-1",
+    name: "SPayLater (ตัวอย่าง)",
+    isActive: true,
+    accountId: "acc-demo-4",
+    terms: [10, 40, 70].map((days, i) => ({ dueDate: addDaysISO(today, days), amount: i === 2 ? 1_150 : 1_200 })),
+  }];
+}
+
 /** Sample entries are spread over the sample accounts (null = no account, so the "unassigned" line has a case). */
 const DEMO_SPREAD = ["acc-demo-1", "acc-demo-4", "acc-demo-3", "acc-demo-1", "acc-demo-4", null, "acc-demo-3"];
 
+/**
+ * Last month's sample rows: a few of this month's confirmed rows moved back one month at slightly different
+ * amounts. Without them every month-over-month figure in the sample reports compared against nothing
+ * (the sample once showed "+953% vs last month" because last month held a single ฿800 row).
+ */
+function previousMonthRows(today: string) {
+  const expenses = baseExpenses.filter(row => row.status === "confirmed").slice(0, 10).map((row, i) => ({
+    ...row,
+    id: `${row.id}-prev`,
+    amount: Math.round(row.amount * (i % 2 ? 0.9 : 1.1) * 100) / 100,
+    analysis: row.analysis ?? demoAnalysisFor(DEMO_SPREAD[i % DEMO_SPREAD.length]),
+    expenseDate: shiftDemoDate(row.expenseDate, today, 1),
+    createdAt: shiftDemoDate(row.createdAt, today, 1),
+  }));
+  const incomes = baseIncomes.slice(0, 2).map(row => ({
+    ...row,
+    id: `${row.id}-prev`,
+    analysis: row.analysis ?? demoAnalysisFor("acc-demo-1"),
+    incomeDate: shiftDemoDate(row.incomeDate, today, 1),
+    createdAt: shiftDemoDate(row.createdAt, today, 1),
+  }));
+  return { expenses, incomes };
+}
+
 export function demoSeed(today: string = todayInBangkok()): DemoSeed {
   if (seedCache?.day !== today) {
+    const previous = previousMonthRows(today);
     seedCache = {
       day: today,
       seed: {
-        expenses: baseExpenses.map((row, i) => ({ ...row, analysis: row.analysis ?? demoAnalysisFor(DEMO_SPREAD[i % DEMO_SPREAD.length]), expenseDate: shiftDemoDate(row.expenseDate, today), createdAt: shiftDemoDate(row.createdAt, today) })),
-        incomes: baseIncomes.map(row => ({ ...row, analysis: row.analysis ?? demoAnalysisFor("acc-demo-1"), incomeDate: shiftDemoDate(row.incomeDate, today), createdAt: shiftDemoDate(row.createdAt, today) })),
+        expenses: [...baseExpenses.map((row, i) => ({ ...row, analysis: row.analysis ?? demoAnalysisFor(DEMO_SPREAD[i % DEMO_SPREAD.length]), expenseDate: shiftDemoDate(row.expenseDate, today), createdAt: shiftDemoDate(row.createdAt, today) })), ...previous.expenses],
+        incomes: [...baseIncomes.map(row => ({ ...row, analysis: row.analysis ?? demoAnalysisFor("acc-demo-1"), incomeDate: shiftDemoDate(row.incomeDate, today), createdAt: shiftDemoDate(row.createdAt, today) })), ...previous.incomes],
         budgets: baseBudgets.map(row => ({ ...row, monthStart: shiftDemoDate(row.monthStart, today) })),
       },
     };

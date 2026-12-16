@@ -25,7 +25,6 @@ describe("breadcrumbsFor", () => {
     expect(breadcrumbsFor("/settings/appearance")).toEqual([{ label: "ตั้งค่า", href: "/settings" }, { label: "การแสดงผล" }]);
     expect(breadcrumbsFor("/accounts/transfers-review")).toEqual([
       { label: "บัญชีและบัตร", href: "/wallet" },
-      { label: "จัดการบัญชีและเงินโอน", href: "/accounts" },
       { label: "ตรวจรายการโอน" },
     ]);
   });

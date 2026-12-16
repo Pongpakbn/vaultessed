@@ -10,6 +10,7 @@ import { CATEGORIES, INCOME_TYPES } from "@/lib/constants";
 import { bulkDemoCategorize } from "@/lib/demo-ledger";
 import { bulkCategorize, getCategoryRules, removeCategoryRule, type CategoryRule } from "@/lib/data/transaction-analysis";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
+import { expenseCategory, incomeCategory } from "@/lib/transaction-analysis";
 import type { Expense, Income } from "@/types/finance";
 
 export function canBulkCategorize(row: Expense | Income) {
@@ -32,6 +33,8 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
   const confirmation = useConfirmedAction();
   // Expenses have หมวด, incomes have ประเภท (the word the income form, filter and table use).
   const noun = direction === "expense" ? "หมวด" : "ประเภท";
+  // "Not categorised yet" is what the user sees: the fallback bucket, not "has no saved analysis" (a row can show อาหาร without one).
+  const isUncategorized = (row: Expense | Income) => (direction === "expense" ? expenseCategory(row as Expense) : incomeCategory(row as Income)) === "อื่น ๆ";
   const eligible = rows.filter(canBulkCategorize);
   const picked = eligible.filter(row => selected.includes(row.id));
   const identities = [...new Set(picked.map(ruleIdentity).filter(Boolean))];
@@ -67,11 +70,11 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
       <p className="text-sm font-medium">เลือก {picked.length} รายการ</p>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" disabled={confirmation.busy || !eligible.length} onClick={() => onSelect(eligible.slice(0, 500).map(row => row.id))}>เลือกทั้งหมดที่ตรงตัวกรอง{eligible.length > 500 ? " (500 รายการแรก)" : ""}</Button>
-        <Button variant="outline" disabled={confirmation.busy || !eligible.some(row => !row.analysis?.category)} onClick={() => onSelect(eligible.filter(row => !row.analysis?.category).slice(0, 500).map(row => row.id))}>เลือกที่ยังไม่จัด{noun}</Button>
+        <Button variant="outline" disabled={confirmation.busy || !eligible.some(isUncategorized)} onClick={() => onSelect(eligible.filter(isUncategorized).slice(0, 500).map(row => row.id))}>เลือกที่ยังไม่จัด{noun}</Button>
         <Button variant="ghost" disabled={!picked.length || confirmation.busy} onClick={() => onSelect([])}>ล้างที่เลือก</Button>
       </div>
     </div>
-    <p className="text-caption text-text-secondary">เลือกข้ามหน้าได้ ครั้งละไม่เกิน 500 รายการ · “ยังไม่จัด{noun}” คือยังไม่มี{noun}วิเคราะห์ · เว้นรายการเงินโอน เงินคืน และรายการยกเลิก</p>
+    <p className="text-caption text-text-secondary">เลือกข้ามหน้าได้ ครั้งละไม่เกิน 500 รายการ · “ยังไม่จัด{noun}” คือรายการที่แสดง{noun}เป็น “อื่น ๆ” · เว้นรายการเงินโอน เงินคืน และรายการยกเลิก</p>
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-xs"><Label htmlFor="bulk-category">{noun}ที่ต้องการ</Label><FieldSelect id="bulk-category" className="w-full" value={category} disabled={confirmation.busy} onValueChange={setCategory} emptyLabel={`เลือก${noun}`} options={(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => ({ value, label: value }))} /></div>
       <Button variant="outline" className="shrink-0" disabled={!category || !picked.length || confirmation.busy} onClick={save}>จัด{noun} {picked.length} รายการ</Button>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOBILE_TABS, MORE_ITEMS, NAV_ITEMS, PLAN_NAV_ITEMS, REPORTS_NAV_ITEM, WALLET_LINKS, SETTINGS_NAV_ITEM, addAction, isActivePath } from "./navigation";
+import { MOBILE_TABS, MORE_ITEMS, NAV_ITEMS, PLAN_NAV_ITEMS, REPORTS_NAV_ITEM, SETTINGS_NAV_ITEM, addAction, isActivePath } from "./navigation";
 
 const SIDEBAR = [...NAV_ITEMS, ...PLAN_NAV_ITEMS, REPORTS_NAV_ITEM, SETTINGS_NAV_ITEM];
 
@@ -25,10 +25,6 @@ describe("sidebar navigation", () => {
   it("lists on the mobile More page what is not a bottom tab", () => {
     expect(MORE_ITEMS.map(item => item.href)).toEqual(["/wallet", "/budgets", "/goals", "/reports"]);
   });
-  it("lists both wallet tabs", () => {
-    expect(WALLET_LINKS.map(link => link.href)).toEqual(["/wallet", "/accounts"]);
-    expect(WALLET_LINKS.map(link => link.label)).toEqual(["บัตรของฉัน", "จัดการบัญชีและเงินโอน"]);
-  });
   it("does not select the record group for a similarly named URL", () => {
     expect(isActivePath("/expenses-other", "/expenses")).toBe(false);
   });
@@ -37,8 +33,8 @@ describe("sidebar navigation", () => {
 describe("mobile add button", () => {
   it.each([
     ["/expenses", "/expenses?add=1"], ["/incomes", "/incomes?add=1"], ["/bills", "/bills?add=1"], ["/budgets", "/budgets?add=1"],
-    ["/goals", "/goals?add=1"], ["/accounts", "/accounts?add=1"], ["/wallet", "/accounts?add=1"],
-    ["/wallet", "/accounts?add=1"], ["/wallet/acc-1", "/accounts?add=1"], ["/", "/#quick-entry"], ["/reports", "/#quick-entry"], ["/statements", "/#quick-entry"], ["/accounts/transfers-review", "/#quick-entry"],
+    ["/goals", "/goals?add=1"], ["/wallet", "/wallet?view=manage&add=1"],
+    ["/wallet/acc-1", "/wallet?view=manage&add=1"], ["/", "/#quick-entry"], ["/reports", "/#quick-entry"], ["/statements", "/#quick-entry"], ["/accounts/transfers-review", "/#quick-entry"],
   ])("%s adds via %s", (pathname, href) => {
     expect(addAction(pathname).href).toBe(href);
   });

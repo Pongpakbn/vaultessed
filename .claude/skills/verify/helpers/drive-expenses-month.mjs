@@ -15,8 +15,6 @@ process.loadEnvFile(".env.local");
 const BASE = "http://localhost:4000";
 const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const EDGE_PORT = 9334;
-const USERNAME = "verify.bot";
-const PASSWORD = "VerifyBot1234!";
 const USER_ID = "10efbab2-6c4f-431b-b67c-a627506c4c3f";
 const TAG = "month-drive";
 

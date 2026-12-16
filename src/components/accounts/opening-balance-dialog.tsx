@@ -1,5 +1,6 @@
 "use client";
 
+import { hasAtMostTwoDecimals } from "@/lib/money";
 import { useRef, useState, type FormEvent } from "react";
 
 import { DatePicker } from "@/components/shared/date-picker";
@@ -28,7 +29,7 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
     event.preventDefault();
     if (lock.current) return;
     const value = Number(amount);
-    if (!amount.trim() || !Number.isFinite(value) || Math.abs(value) > 10_000_000 || Math.round(value * 100) !== value * 100) {
+    if (!amount.trim() || !Number.isFinite(value) || Math.abs(value) > 10_000_000 || !hasAtMostTwoDecimals(value)) {
       setError("กรุณาระบุยอดระหว่าง −10,000,000 ถึง 10,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง");
       return;
     }

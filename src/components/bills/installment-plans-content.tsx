@@ -1,5 +1,7 @@
 "use client";
 
+import { demoInstallmentPlans } from "@/lib/mock-data";
+import { addDaysISO } from "@/lib/finance-calc";
 import { CalendarClockIcon, PlusIcon } from "@pongpakbn/icons";
 import { Alert, AmountInput, Checkbox, Field, Radio, RadioGroup } from "@pongpakbn/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -19,7 +21,7 @@ import { accountOptionLabel } from "@/lib/account-kinds";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { getInstallments, linkInstallmentPayment, reconcileInstallmentPayment, saveInstallmentPlan, unlinkInstallmentPayment } from "@/lib/data/installments";
-import { getExpenses } from "@/lib/data/expenses";
+import { getExpensesBetween } from "@/lib/data/expenses";
 import { calculateInstallments, installmentDates, unpaidInstallments, validateInstallmentTerms, type InstallmentCalculation, type InstallmentPlan, type InstallmentState, type InstallmentTerm } from "@/lib/installments";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
@@ -30,7 +32,7 @@ import type { Expense } from "@/types/finance";
 
 /** `accountId`: only the plans paid with that account (the chosen card); null shows every plan. */
 export function InstallmentPlansContent({ demo, accountId = null }: { demo: boolean; accountId?: string | null }) {
-  const [state, setState] = useState<InstallmentState | null>(() => demo ? { plans: [], payments: [] } : null);
+  const [state, setState] = useState<InstallmentState | null>(() => demo ? { plans: demoInstallmentPlans(), payments: [] } : null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
   const [editing, setEditing] = useState<InstallmentPlan | "new" | null>(null);
@@ -185,10 +187,10 @@ function InstallmentPaymentDialog({ plan, term, usedIds, demo, onClose, onSave }
   const [acceptActual, setAcceptActual] = useState(false);
   useEffect(() => {
     let active = true;
-    const load = demo ? Promise.resolve(getDemoLedger().expenses) : getExpenses("all");
+    const load = demo ? Promise.resolve(getDemoLedger().expenses) : getExpensesBetween(addDaysISO(term.dueDate, -31), addDaysISO(term.dueDate, 31));
     load.then(items => { if (active) { setRows(items); setLoading(false); setError(""); } }).catch(() => { if (active) { setLoading(false); setError("โหลดรายจ่ายไม่สำเร็จ กรุณาลองใหม่"); } });
     return () => { active = false; };
-  }, [demo, attempt]);
+  }, [demo, attempt, term.dueDate]);
   const candidates = rows.filter(row => row.status === "confirmed" && !isInternalTransfer(row) && !usedIds.includes(row.id) && row.amount > 0 && row.expenseDate <= toBangkokISODate(new Date()) && Math.abs(Date.parse(row.expenseDate) - Date.parse(term.dueDate)) <= 31 * 86400000)
     .sort((a,b) => Number(b.analysis?.accountId === plan.accountId && !!plan.accountId) - Number(a.analysis?.accountId === plan.accountId && !!plan.accountId) || Number(Math.round(b.amount * 100) === Math.round(term.amount * 100)) - Number(Math.round(a.amount * 100) === Math.round(term.amount * 100)) || Math.abs(Date.parse(a.expenseDate) - Date.parse(term.dueDate)) - Math.abs(Date.parse(b.expenseDate) - Date.parse(term.dueDate)));
   const visible = candidates.filter(row => row.id === selected || `${row.merchantName ?? ""} ${row.note ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));

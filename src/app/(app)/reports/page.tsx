@@ -7,10 +7,11 @@
 // While this source uses the demo dataset, the banner says so
 // — real and mock are never silently blended.
 
+import { SegmentedControl } from "@/components/shared/segmented-control";
 import { cn } from "@/lib/utils";
 import { useDemoMode } from "@/components/layout/demo-mode";
-import { AlertTriangleIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
-import { useMemo } from "react";
+import { AlertTriangleIcon, DownloadIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
+import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -22,6 +23,7 @@ import {
   useDashboardSource,
 } from "@/hooks/use-dashboard-source";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { downloadCsv, expensesCsv, incomesCsv } from "@/lib/csv-export";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
@@ -129,6 +131,13 @@ export default function DashboardPage() {
   const filtering = accountFilter !== "all" && (accountFilter === ACCOUNT_FILTER_NONE || !!filterAccount);
   const scopedExpenses = useMemo(() => filtering ? (data?.expenses ?? []).filter(e => matchesAccountFilter(e, accountFilter)) : data?.expenses ?? [], [data?.expenses, filtering, accountFilter]);
   const scopedIncomes = useMemo(() => filtering ? (data?.incomes ?? []).filter(i => matchesAccountFilter(i, accountFilter)) : data?.incomes ?? [], [data?.incomes, filtering, accountFilter]);
+  // The month on screen, for the chosen account: expenses first, then incomes (two files, same month in the name).
+  function exportMonthCsv() {
+    const month = monthStart.slice(0, 7);
+    const inMonth = <T,>(rows: T[], dateOf: (row: T) => string) => rows.filter(row => dateOf(row).startsWith(month));
+    downloadCsv(`report-expenses-${month}.csv`, expensesCsv(inMonth(scopedExpenses, e => e.expenseDate)));
+    downloadCsv(`report-incomes-${month}.csv`, incomesCsv(inMonth(scopedIncomes, i => i.incomeDate)));
+  }
   const summary = useMemo(() => filtering && data ? summarizeMonth(scopedExpenses, scopedIncomes, data.monthStart) : null, [filtering, data, scopedExpenses, scopedIncomes]);
   const loading = status === "loading";
   const isDemoMode = mode === "mock";
@@ -161,11 +170,15 @@ export default function DashboardPage() {
         : liveBalance === null
           ? 0
           : monthOpeningBalance(liveBalance, scopedIncomes, scopedExpenses, reportDate);
-    return cashFlowSeries(opening, scopedIncomes, scopedExpenses, reportDate);
-  }, [scopedIncomes, scopedExpenses, liveBalance, reportDate, filtering, accountOpening]);
+    const transferMoves = filterAccount
+      ? (data?.transfers ?? []).flatMap(t => t.toAccountId === filterAccount.id ? [{ date: t.date, amount: t.amount }] : t.fromAccountId === filterAccount.id ? [{ date: t.date, amount: -t.amount }] : [])
+      : [];
+    return cashFlowSeries(opening, scopedIncomes, scopedExpenses, reportDate, transferMoves);
+  }, [scopedIncomes, scopedExpenses, liveBalance, reportDate, filtering, accountOpening, filterAccount, data?.transfers]);
+  const [rangeMonths, setRangeMonths] = useState<"3" | "6" | "12">("12");
   const monthlyData = useMemo(
-    () => monthlySeries(scopedIncomes, scopedExpenses),
-    [scopedIncomes, scopedExpenses]
+    () => monthlySeries(scopedIncomes, scopedExpenses).slice(-Number(rangeMonths)),
+    [scopedIncomes, scopedExpenses, rangeMonths]
   );
 
   // First load, with nothing to show yet: draw the same skeleton the route's loading.tsx did, so the
@@ -182,7 +195,7 @@ export default function DashboardPage() {
             : "เลือกเดือนเพื่อดูรายรับ รายจ่าย และแนวโน้มของคุณ"
         }
         action={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
         <Select
           value={monthStart}
           onValueChange={(value) => switchMonth(String(value))}
@@ -202,7 +215,9 @@ export default function DashboardPage() {
             ))}
           </SelectContent>
         </Select>
+        <SegmentedControl label="ช่วงของกราฟรายเดือน" value={rangeMonths} onChange={setRangeMonths} options={[["3", "3 เดือน"], ["6", "6 เดือน"], ["12", "12 เดือน"]] as const} />
         {allAccounts.some(a => !a.archivedAt) ? <AccountFilter className="w-40 sm:w-52" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={setAccountFilter} /> : null}
+        <Button variant="outline" disabled={loading || !data} onClick={exportMonthCsv}><DownloadIcon className="size-4" aria-hidden="true" />ส่งออก CSV</Button>
         {!isDemoMode ? <Button variant="outline" disabled={loading} onClick={retryLoad} aria-label="โหลดข้อมูลล่าสุด"><RefreshCwIcon className="size-4" aria-hidden="true" /><span className="hidden sm:inline">โหลดล่าสุด</span></Button> : null}
           </div>
         }
@@ -221,7 +236,7 @@ export default function DashboardPage() {
         >
           <p className="flex items-start gap-2">
             <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
-            <span>โหลดข้อมูลแดชบอร์ดไม่สำเร็จ: {loadError}</span>
+            <span>โหลดข้อมูลรายงานไม่สำเร็จ: {loadError}</span>
           </p>
           <div className="flex shrink-0 gap-2">
             <Button variant="outline" size="sm" onClick={retryLoad}>
@@ -279,6 +294,7 @@ export default function DashboardPage() {
               />
             ) : (
               <ExpenseByCategoryChart
+                monthStart={monthStart}
                 data={((summary ?? data)?.categoryExpense ?? []).map(({ category, total }) => ({
                   category,
                   amount: total,

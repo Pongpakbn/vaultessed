@@ -10,7 +10,7 @@ import { DataTableCard } from "@/components/shared/data-table-card";
 import { TablePagination } from "@/components/shared/table-pagination";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
 import { CardTransactionManager } from "@/components/wallet/card-transaction-manager";
 import { usePagination } from "@/hooks/use-pagination";
@@ -43,7 +43,6 @@ export function CardTransactionsTab({ accountId, expenses, incomes, transfers, a
   const feed = accountFeed(accountId, expenses, incomes, transfers, accountName);
   const rows = applyFeedView(feed, search, filters, sort);
   const pagination = usePagination(rows, `${search}|${filters.type}|${filters.month}|${sort.column}${sort.direction}`);
-  const id = encodeURIComponent(accountId);
   const filtering = search.trim() !== "" || filters.type !== "" || filters.month !== "";
   const clickSort = (column: FeedColumn) => setSort(current => current.column === column ? { column, direction: current.direction === "asc" ? "desc" : "asc" } : { column, direction: column === "date" || column === "amount" ? "desc" : "asc" });
   // A transfer with no expense or income row behind it has no detail to open.
@@ -61,10 +60,6 @@ export function CardTransactionsTab({ accountId, expenses, incomes, transfers, a
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
         <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="ค้นหารายการ ประเภท หรือยอดเงิน…" aria-label="ค้นหารายการของบัตรนี้" className="px-8" />
         {search ? <button type="button" onClick={() => setSearch("")} aria-label="ล้างคำค้นหา" className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center text-text-secondary"><XIcon className="size-4" aria-hidden="true" /></button> : null}
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <Link href={`/expenses?account=${id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>ดูรายจ่ายทั้งหมด</Link>
-        <Link href={`/incomes?account=${id}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>ดูรายรับทั้งหมด</Link>
       </div>
       <FieldSelect aria-label="กรองตามประเภท" className="w-full sm:ml-auto sm:w-40" value={filters.type} emptyLabel="ทุกประเภท" options={FEED_TYPE_OPTIONS.map(value => ({ value, label: value }))} onValueChange={value => setFilters(current => ({ ...current, type: value as FeedTypeFilter }))} />
       <FieldSelect aria-label="กรองตามเดือน" className="w-full sm:w-44" value={filters.month} emptyLabel="ทุกเดือน" options={monthOptions(feed)} onValueChange={value => setFilters(current => ({ ...current, month: value }))} />

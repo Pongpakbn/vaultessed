@@ -5,9 +5,8 @@ import { useEffect, useState } from "react";
 import { useAuth } from "@/components/providers/auth-provider";
 import { accountsTotal } from "@/lib/account-activity";
 import { todayInBangkok } from "@/lib/dates";
-import { getExpenses } from "@/lib/data/expenses";
-import { getIncomes } from "@/lib/data/incomes";
-import { getAccountTransfers, getFinancialAccounts } from "@/lib/data/transaction-analysis";
+import { getFullLedger } from "@/lib/data/full-ledger";
+import { getFinancialAccounts } from "@/lib/data/transaction-analysis";
 import { getDemoAccounts, getDemoTransfers } from "@/lib/demo-accounts";
 import { getDemoLedger } from "@/lib/demo-ledger";
 import type { AccountTransfer, Expense, FinancialAccount, Income } from "@/types/finance";
@@ -33,7 +32,10 @@ export function totalAcrossAccounts(accounts: FinancialAccount[], expenses: Expe
  * balance (that is the only case a total is shown); otherwise one small accounts read. Any failure
  * hides the line: it is extra information, never a reason for an error on the home page.
  */
-export function useAccountTotal(): AccountTotal {
+export function useAccountTotal(
+  /** Change it after saving an entry: the total is read again (the old figure stays on screen meanwhile). */
+  revision = 0,
+): AccountTotal {
   const { user, ready, authConfigured } = useAuth();
   const demo = ready && !user && !authConfigured;
   const [result, setResult] = useState<AccountTotal>({ status: "loading" });
@@ -45,13 +47,13 @@ export function useAccountTotal(): AccountTotal {
       const quick = totalAcrossAccounts(accounts, [], [], []);
       if (quick.status !== "ready") return quick;
       if (demo) return totalAcrossAccounts(accounts, getDemoLedger().expenses, getDemoLedger().incomes, getDemoTransfers());
-      const [expenses, incomes, transfers] = await Promise.all([getExpenses("all"), getIncomes(), getAccountTransfers()]);
+      const { expenses, incomes, transfers } = await getFullLedger();
       return totalAcrossAccounts(accounts, expenses, incomes, transfers);
     })().then(
       value => { if (!cancelled) setResult(value); },
       () => { if (!cancelled) setResult({ status: "hidden" }); },
     );
     return () => { cancelled = true; };
-  }, [ready, user, demo]);
+  }, [ready, user, demo, revision]);
   return result;
 }

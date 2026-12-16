@@ -4,6 +4,9 @@
 // amount must be > 0 and the date is required; everything else is optional
 // or has a sensible default.
 
+import { formatCurrency } from "@/lib/format";
+import { findLikelyDuplicates } from "@/lib/entry-duplicates";
+import { expenseCategory } from "@/lib/transaction-analysis";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Alert, AmountInput, Disclosure, Field } from "@pongpakbn/ui";
@@ -58,6 +61,7 @@ export function ExpenseForm({
   onDirtyChange,
   expense,
   onSubmit,
+  knownExpenses = [],
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -67,6 +71,8 @@ export function ExpenseForm({
   onDirtyChange?: (dirty: boolean) => void;
   /** When set, the form edits this expense; otherwise it creates a new one. */
   expense: Expense | null;
+  /** Rows already loaded on the page; a same-date, same-amount match shows a warning (never blocks saving). */
+  knownExpenses?: Expense[];
   /** May be async (database write) — the dialog closes only on success. */
   onSubmit: (values: ExpenseInput) => void | Promise<void>;
 }) {
@@ -75,8 +81,9 @@ export function ExpenseForm({
     expense?.expenseDate ?? toBangkokISODate(new Date())
   );
   const [merchantName, setMerchantName] = useState(expense?.merchantName ?? "");
+  // Edit starts from the category the list shows (a saved analysis can override the base column), so the form never disagrees with the row.
   // No preselected category (it was อาหาร, so an unchanged form filed everything as food): the field is required.
-  const [category, setCategory] = useState(expense?.category ?? "");
+  const [category, setCategory] = useState(expense ? expenseCategory(expense) : "");
   const [paymentMethod, setPaymentMethod] = useState(
     expense?.paymentMethod ?? "none"
   );
@@ -165,6 +172,7 @@ export function ExpenseForm({
     }
   }
 
+  const duplicates = findLikelyDuplicates(knownExpenses, { amount: Number(amount), expenseDate }, expense?.id);
   const saveErrorMessage = saveError ? <Alert tone="danger" title={saveError} /> : null;
   const fields = (
     <>
@@ -186,6 +194,8 @@ export function ExpenseForm({
         <Field label="วันที่" id="expense-date" required error={errors.expenseDate}>
           <DatePicker id="expense-date" value={expenseDate} onChange={setExpenseDate} />
         </Field>
+
+        {duplicates.length ? <Alert tone="warning" className="sm:col-span-2" role="status" title={`มีรายจ่าย ${formatCurrency(Number(amount))} วันเดียวกันอยู่แล้ว (${duplicates[0].merchantName ?? duplicates[0].category}${duplicates.length > 1 ? ` และอีก ${duplicates.length - 1}` : ""}) ถ้าเป็นคนละรายการ บันทึกต่อได้เลย`} /> : null}
 
         <Field label="ร้านค้า / ผู้รับเงิน" id="expense-merchant" className="sm:col-span-2">
           <Input

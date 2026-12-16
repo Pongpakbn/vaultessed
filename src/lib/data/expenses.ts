@@ -107,6 +107,16 @@ export async function getExpenses(scope: ExpenseScope | "all"): Promise<Expense[
   return (await attachTransactionAnalysis(supabase, null, rows.map(mapRow), [])).expenses;
 }
 
+/** Own expenses dated from `from` to `to` inclusive (YYYY-MM-DD), newest first. For screens that only look at a few weeks. */
+export async function getExpensesBetween(from: string, to: string): Promise<Expense[]> {
+  const { supabase } = await requireAuthContext();
+  const rows = await readAllRows<ExpenseRow>((start, end) =>
+    supabase.from("expenses").select("*").gte("expense_date", from).lte("expense_date", to)
+      .order("expense_date", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: true }).range(start, end)
+  ).catch(error => { throw toExpensesError(error); });
+  return (await attachTransactionAnalysis(supabase, null, rows.map(mapRow), [])).expenses;
+}
+
 /**
  * Inserts one expense for the signed-in user; returns the stored row.
  * The insert itself lives in expenses-core — user_id here is the

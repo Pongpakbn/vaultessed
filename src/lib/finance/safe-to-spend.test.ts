@@ -457,4 +457,12 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
     expect(result.safeToSpend).toBe(-500);
     expect(result.status).toBe("at_risk");
   });
+
+  it("9) ติดลบเป็น at_risk เสมอ แม้ยังมีรายการรอตรวจยอด", () => {
+    const result = calculateSafeToSpend(
+      input({ accountsBalance: { liveBalance: 0, unplaced: 3 }, bills: [{ amount: 100, dueDay: 30, isActive: true }] })
+    );
+    expect(result.safeToSpend).toBe(-100);
+    expect(result.status).toBe("at_risk");
+  });
 });
