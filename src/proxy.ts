@@ -21,13 +21,15 @@ export async function proxy(request: NextRequest) {
     supabaseUrl: getSupabaseEnv()?.url ?? null,
     isDev: process.env.NODE_ENV === "development",
   });
+  // The API docs page ships its own policy (its viewer loads from a CDN); the nonce policy would block it.
+  const ownsCsp = request.nextUrl.pathname === "/api/v1/docs";
   const withCsp = (response: NextResponse) => {
-    response.headers.set("Content-Security-Policy", csp);
+    if (!ownsCsp) response.headers.set("Content-Security-Policy", csp);
     return response;
   };
   const pass = () => {
     const headers = new Headers(request.headers);
-    headers.set("Content-Security-Policy", csp);
+    if (!ownsCsp) headers.set("Content-Security-Policy", csp);
     return withCsp(NextResponse.next({ request: { headers } }));
   };
   const unavailable = () =>

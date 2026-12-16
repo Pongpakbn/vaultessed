@@ -5,7 +5,8 @@ import { BookmarkIcon, EditIcon, FlagIcon, MinusIcon, PlusIcon, TrashIcon } from
 import { SavingsIllustration } from "@pongpakbn/illustrations";
 import { ActionMenu, Alert, AmountInput, Field, UsageMeter } from "@pongpakbn/ui";
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 
 import { GoalForm } from "@/components/goals/goal-form";
 import { PageHeader } from "@/components/layout/page-header";
@@ -21,6 +22,7 @@ import { useDemoMode } from "@/components/layout/demo-mode";
 import { useAddIntent } from "@/hooks/use-add-intent";
 import { ListErrorCard } from "@/components/shared/list-page";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
+import { goalsKeys, useGoalsQuery } from "@/hooks/use-goals";
 import { todayInBangkok } from "@/lib/dates";
 import {
   createSavingsGoal, deleteSavingsGoal, getSavingsGoals, GoalsMigrationMissingError, setSavingsGoalArchived, updateSavingsGoal, validateGoal, type SavingsGoalInput,
@@ -52,8 +54,6 @@ export function GoalsContent() {
   // Sample goals → the shell shows the demo banner, as on the other pages.
   useDemoMode(demo);
   const api = demo ? demoApi : realApi;
-  const [goals, setGoals] = useState<SavingsGoal[]>([]);
-  const [state, setState] = useState<LoadState>("loading");
   const [view, setView] = useState<"active" | "archived">("active");
   const [editing, setEditing] = useState<SavingsGoal | null>(null);
   const [formOpen, setFormOpen] = useState(false);
@@ -61,17 +61,12 @@ export function GoalsContent() {
   const confirmation = useConfirmedAction();
   const today = todayInBangkok();
 
-  const load = useCallback(async () => {
-    try {
-      setGoals(await api.list());
-      setState("ready");
-    } catch (error) {
-      setState(error instanceof GoalsMigrationMissingError ? "migration" : "error");
-    }
-  }, [api]);
-  // Synchronize with the signed-in account (or sample mode) once auth is known.
-  // eslint-disable-next-line react-hooks/set-state-in-effect
-  useEffect(() => { if (ready && (user || demo)) void load(); }, [ready, user, demo, load]);
+  // Cached by TanStack Query: leaving the page and coming back shows the last list at once and refreshes it quietly.
+  const queryClient = useQueryClient();
+  const query = useGoalsQuery(api.list, { demo, enabled: ready && (!!user || demo) });
+  const goals = query.data ?? [];
+  const state: LoadState = query.isError ? (query.error instanceof GoalsMigrationMissingError ? "migration" : "error") : query.data ? "ready" : "loading";
+  const load = useCallback(() => queryClient.invalidateQueries({ queryKey: goalsKeys.all }), [queryClient]);
 
   async function save(input: SavingsGoalInput) {
     if (editing) await api.update(editing.id, input); else await api.create(input);
@@ -99,7 +94,7 @@ export function GoalsContent() {
     </div>
       : !user && !demo ? <p className="text-sm">เข้าสู่ระบบเพื่อจัดการเป้าหมายออม</p>
       : state === "migration" ? <MigrationNotice />
-      : state === "error" ? <ListErrorCard title="โหลดเป้าหมายไม่สำเร็จ" description="ตรวจการเชื่อมต่อแล้วลองอีกครั้ง" onRetry={() => { setState("loading"); void load(); }} />
+      : state === "error" ? <ListErrorCard title="โหลดเป้าหมายไม่สำเร็จ" description="ตรวจการเชื่อมต่อแล้วลองอีกครั้ง" onRetry={() => void query.refetch()} />
       : <>
         {/* Shown as soon as there is any goal, not only once one is archived: the archive is discoverable, and archiving the
             first goal doesn't make the switch appear and push the page down. */}
