@@ -86,7 +86,7 @@ const details = (d: AccountDetails) => ({ name: d.name, kind: d.kind, institutio
 
 /** Set (or clear, with null) an account's balance as of the end of `date`. Needs migration 037. */
 export async function setAccountOpeningBalance(id: string, balance: number | null, date: string | null): Promise<void> {
-  if (balance !== null && (!Number.isFinite(balance) || Math.abs(balance) > 10_000_000 || Math.round(balance * 100) !== balance * 100)) throw new Error("ยอดเงินต้องอยู่ระหว่าง −10,000,000 ถึง 10,000,000 บาท และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
+  if (balance !== null && (!Number.isFinite(balance) || Math.abs(balance) > 10_000_000 || Math.round(balance * 100) / 100 !== balance)) throw new Error("ยอดเงินต้องอยู่ระหว่าง −10,000,000 ถึง 10,000,000 บาท และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
   if (balance !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) throw new Error("กรุณาเลือกวันที่ของยอดเงิน");
   await run(async () => { await ok(await api.accounts[":id"]["opening-balance"].$put({ param: { id }, json: { balance, date: balance === null ? null : date } })); },
     e => new Error(e.code === "42703" ? "ยังตั้งยอดเงินต่อบัญชีไม่ได้ ต้องติดตั้ง migration 037 ก่อน" : "บันทึกยอดเงินของบัญชีไม่สำเร็จ กรุณาลองใหม่"));
