@@ -10,6 +10,7 @@ import type { Db } from "../../db/client";
 import * as schema from "../../db/schema";
 import { createScope } from "../../db/user-scope";
 import { createAccountsService } from "../../services/accounts.service";
+import { createBillsService } from "../../services/bills.service";
 import { createGoalsService } from "../../services/goals.service";
 import { createTransactionsService } from "../../services/transactions.service";
 
@@ -24,7 +25,7 @@ create role authenticated; create role anon; create role service_role; create sc
 create table auth.users(id uuid primary key); insert into auth.users values('${ALICE}'),('${BOB}');
 create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 grant usage on schema auth to authenticated;
-create table recurring_bills(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,name text,amount numeric,category text,is_active boolean default true,last_paid_due_date date,created_at timestamptz default now());
+create table recurring_bills(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,name text not null,amount numeric check (amount>0),category text default 'อื่น ๆ',frequency text not null default 'monthly',due_day int not null default 1,due_month int,is_active boolean default true,last_paid_due_date date,created_at timestamptz default now(),updated_at timestamptz default now());
 create table expenses(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,amount numeric check (amount>0),merchant_name text,expense_date date,category text default 'อื่น ๆ',source text default 'web',status text default 'confirmed',note text,payment_method text,ai_confidence numeric,recurring_bill_id uuid references recurring_bills(id) on delete set null,created_at timestamptz default now(),updated_at timestamptz default now());
 create table incomes(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,amount numeric check (amount>0),income_date date,income_type text default 'อื่น ๆ',source text default 'web',note text,created_at timestamptz default now(),updated_at timestamptz default now());
 create table budgets(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,category text,month_start date,amount numeric,unique(user_id,category,month_start));
@@ -59,6 +60,7 @@ export async function createTestDb(extra: string[] = []): Promise<TestDb> {
     goals: createGoalsService(scope),
     transactions: createTransactionsService(scope),
     accounts: createAccountsService(scope),
+    bills: createBillsService(scope),
     docs: false,
   };
   return {
