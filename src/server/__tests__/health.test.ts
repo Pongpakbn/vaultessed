@@ -6,6 +6,7 @@ import { createApp, type AppDeps } from "../app";
 const deps = (over: Partial<AppDeps> = {}): AppDeps => ({
   verifyAuth: async () => { throw AppError.unauthorized(); },
   goals: {} as AppDeps["goals"],
+  transactions: {} as AppDeps["transactions"],
   docs: true,
   ...over,
 });

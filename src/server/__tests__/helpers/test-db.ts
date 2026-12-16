@@ -1,0 +1,74 @@
+import { PGlite } from "@electric-sql/pglite";
+import { drizzle } from "drizzle-orm/pglite";
+import { readFileSync } from "node:fs";
+
+import type { AuthUser } from "@pongpakbn/auth";
+
+import { AppError } from "../../../domain/errors";
+import { createApp, type AppDeps } from "../../app";
+import type { Db } from "../../db/client";
+import * as schema from "../../db/schema";
+import { createScope } from "../../db/user-scope";
+import { createGoalsService } from "../../services/goals.service";
+import { createTransactionsService } from "../../services/transactions.service";
+
+export const ALICE = "11111111-1111-4111-8111-111111111111";
+export const BOB = "22222222-2222-4222-8222-222222222222";
+
+const migration = (file: string) => readFileSync(new URL(`../../../../supabase/migrations/${file}`, import.meta.url), "utf8");
+
+// Supabase pieces the migrations lean on (roles, auth.uid) plus the pre-migration tables; then the real migration files.
+const BASE = `
+create role authenticated; create role anon; create role service_role; create schema auth;
+create table auth.users(id uuid primary key); insert into auth.users values('${ALICE}'),('${BOB}');
+create function auth.uid() returns uuid language sql as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
+grant usage on schema auth to authenticated;
+create table recurring_bills(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,name text,amount numeric,category text,is_active boolean default true,last_paid_due_date date,created_at timestamptz default now());
+create table expenses(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,amount numeric check (amount>0),merchant_name text,expense_date date,category text default 'อื่น ๆ',source text default 'web',status text default 'confirmed',note text,payment_method text,ai_confidence numeric,recurring_bill_id uuid references recurring_bills(id) on delete set null,created_at timestamptz default now(),updated_at timestamptz default now());
+create table incomes(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,amount numeric check (amount>0),income_date date,income_type text default 'อื่น ๆ',source text default 'web',note text,created_at timestamptz default now(),updated_at timestamptz default now());
+create table budgets(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,category text,month_start date,amount numeric,unique(user_id,category,month_start));
+create table financial_settings(user_id uuid primary key references auth.users(id) on delete cascade,balance_as_of timestamptz,current_balance numeric);
+alter table expenses enable row level security;alter table incomes enable row level security;alter table recurring_bills enable row level security;alter table budgets enable row level security;alter table financial_settings enable row level security;
+create policy own on expenses to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+create policy own on incomes to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+create policy own on recurring_bills to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+create policy own on budgets to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+create policy own on financial_settings to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+grant select,insert,update,delete on expenses,incomes,recurring_bills,budgets,financial_settings to authenticated;`;
+
+export type TestDb = { pg: PGlite; db: Db; app: ReturnType<typeof createApp>; reset: () => Promise<void> };
+
+/** An in-memory Postgres with the app's real migrations, and the API running on top of it. `migrations` extends the default set. */
+export async function createTestDb(extra: string[] = []): Promise<TestDb> {
+  const pg = new PGlite();
+  await pg.exec(BASE);
+  for (const file of ["031_statement_provenance.sql", "032_finance_workflows.sql", "033_transaction_analysis.sql"]) await pg.exec(migration(file));
+  // 038 adds this wrapper; the rest of 038 rewrites tables these tests do not create.
+  await pg.exec("create or replace function public.current_user_id() returns uuid language sql stable as $$ select auth.uid() $$;grant execute on function public.current_user_id() to anon,authenticated;");
+  for (const file of ["041_account_details.sql", "042_default_account.sql", "043_create_with_account.sql", "044_bulk_account.sql", ...extra]) await pg.exec(migration(file));
+  const db = drizzle({ client: pg, schema }) as unknown as Db;
+  const scope = createScope(db);
+  const deps: AppDeps = {
+    // Test sign-in: the user id travels in a header. Production verifies the Workspace session cookie instead.
+    verifyAuth: async (headers) => {
+      const id = headers.get("x-test-user");
+      if (!id) throw AppError.unauthorized();
+      return { id } as AuthUser;
+    },
+    goals: createGoalsService(scope),
+    transactions: createTransactionsService(scope),
+    docs: false,
+  };
+  return {
+    pg, db, app: createApp(deps),
+    reset: async () => { await pg.exec("reset role; truncate bill_payments, transaction_annotations, account_transfers, financial_accounts, expenses, incomes, recurring_bills, budgets, financial_settings cascade"); },
+  };
+}
+
+/** Calls the API as `user` (null = signed out). */
+export const caller = (t: TestDb) => (user: string | null, method: string, path: string, body?: unknown) =>
+  t.app.request(`/api/v1${path}`, {
+    method,
+    headers: { ...(user ? { "x-test-user": user } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
