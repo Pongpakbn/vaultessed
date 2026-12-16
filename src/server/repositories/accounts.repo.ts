@@ -4,7 +4,7 @@ import { AppError } from "../../domain/errors";
 import type { AccountDetailsIn, TransferIn } from "../../domain/schemas/accounts";
 import type { AccountTransfer, FinancialAccount } from "../../types/finance";
 import type { Db } from "../db/client";
-import { toAppError } from "../db/pg-error";
+import { attempt, missingColumn } from "../db/attempt";
 import { rows } from "../db/user-scope";
 import { mapAccountRow, mapTransferRow, type AccountRow, type TransferRow } from "../mappers/accounts";
 
@@ -16,11 +16,6 @@ const uuidArray = (ids: string[]) => sql`array[${sql.join(ids.map((i) => sql`${i
 const call = async <T = unknown>(tx: Db, name: string, args: SQL): Promise<T> => (await rows<{ r: T }>(tx, sql`select ${sql.raw(`public.${name}`)}(${args}) as r`))[0]?.r;
 const set = (entries: [string, unknown][]): SQL => sql.join(entries.map(([column, value]) => sql`${sql.raw(column)} = ${value}`), sql`, `);
 
-/** Runs `fn` in a savepoint so a failure (e.g. a column an older database lacks) does not abort the surrounding transaction. */
-async function attempt<T>(tx: Db, fn: (s: Db) => Promise<T>): Promise<{ ok: true; value: T } | { ok: false; error: unknown }> {
-  try { return { ok: true, value: await tx.transaction((s) => fn(s as unknown as Db)) }; } catch (error) { return { ok: false, error: toAppError(error) }; }
-}
-const missingColumn = (error: unknown) => error instanceof AppError && error.pgCode === "42703";
 const migration = (token: string) => new AppError("MIGRATION_MISSING", 503, token, "42703");
 
 // ---------- accounts ----------
