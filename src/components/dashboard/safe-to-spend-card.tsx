@@ -7,19 +7,20 @@
 //   • null + loading        → loading placeholder
 //   • null + not loading    → setup state (never fake numbers)
 
-import { AlertCircleIcon, CheckCircleIcon, InfoIcon, SettingsIcon, UploadIcon } from "@pongpakbn/icons";
-import { Disclosure, SignedAmount } from "@pongpakbn/ui";
+import { AlertCircleIcon, CheckCircleIcon, InfoIcon, SettingsIcon } from "@pongpakbn/icons";
+import { Popover, PopoverContent, PopoverTrigger, SignedAmount } from "@pongpakbn/ui";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 
-import { StatusBadge } from "@/components/shared/status-badge";
+import { SafeToSpendDonut } from "@/components/dashboard/safe-to-spend-donut";
+import { StatCard } from "@/components/shared/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { dailyPace } from "@/lib/daily-pace";
-import { SAFE_TO_SPEND_TONE } from "@/lib/status-tone";
-import { cn } from "@/lib/utils";
 import type { SafeToSpendResult } from "@/types/finance";
 
 const STATUS_META: Record<
@@ -31,7 +32,8 @@ const STATUS_META: Record<
   at_risk: { label: "เสี่ยงเกินงบ", icon: AlertCircleIcon },
 };
 
-export function SafeToSpendCard({
+function SafeToSpendCardBody({
+  stats,
   result,
   calculatedAt,
   loading = false,
@@ -48,6 +50,8 @@ export function SafeToSpendCard({
   canSignIn?: boolean;
   /** Balance source is "accounts" but some accounts have no opening balance yet: names of those accounts. */
   accountsMissing?: string[] | null;
+  /** The month-in-numbers StatCards; the bento puts them in the hero's own grid. */
+  stats?: ReactNode;
 }) {
   const r = result; // narrowed copy for JSX guards below
   const isSetup = !loading && r === null;
@@ -101,93 +105,93 @@ export function SafeToSpendCard({
     );
   }
 
+  // What is held back from the balance, in the order the formula takes it away.
   const reserved = r ? [
-    { label: "บิลและงวดผ่อน", amount: r.upcomingBills, tone: "bg-text-inverse/45" },
-    { label: "เงินสำรอง", amount: r.safetyBuffer, tone: "bg-text-inverse/25" },
-    ...(r.plannedSavings > 0 ? [{ label: "เงินออมตามแผน", amount: r.plannedSavings, tone: "bg-text-inverse/12" }] : []),
+    { label: "บิลและงวดผ่อน", amount: r.upcomingBills },
+    { label: "เงินสำรอง", amount: r.safetyBuffer },
+    ...(r.plannedSavings > 0 ? [{ label: "เงินออมตามแผน", amount: r.plannedSavings }] : []),
   ] : [];
-  const meterTotal = r ? Math.max(r.liveBalance, Math.max(r.safeToSpend, 0) + reserved.reduce((sum, row) => sum + row.amount, 0)) : 0;
   const pace = r ? dailyPace(r.safeToSpend, r.windowEnd, toBangkokISODate(calculatedAt)) : null;
-  const pct = (value: number) => (meterTotal > 0 ? `${Math.max(0, (value / meterTotal) * 100)}%` : "0%");
+  const StatusIcon = r ? STATUS_META[r.status].icon : CheckCircleIcon;
+  const until = r?.windowEnd ? formatDate(r.windowEnd) : null;
 
   return (
-    <section aria-label="เงินที่ยังใช้ได้" data-hero-card className="rounded-container-md bg-surface-inverse p-4 text-text-inverse sm:p-6">
-      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,16rem)]">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-text-inverse/70">
-              ใช้ได้อีก{r?.windowEnd ? ` ถึง ${formatDate(r.windowEnd)}` : ""}
-            </p>
-            {r ? (
-              <div className="flex flex-wrap items-center gap-2">
-                {pace !== null ? <span className="rounded-full bg-text-inverse/10 px-2.5 py-1 text-xs tabular-nums text-text-inverse">เฉลี่ยวันละ {formatCurrency(pace)}/วัน</span> : null}
-                <StatusBadge tone={SAFE_TO_SPEND_TONE[r.status]} className="bg-surface-card" icon={STATUS_META[r.status].icon}>
-                  {STATUS_META[r.status].label}
-                </StatusBadge>
-              </div>
-            ) : null}
-          </div>
-          {r ? (
-            <p className="mt-2 break-words text-display-md tabular-nums">{formatCurrency(r.safeToSpend)}</p>
-          ) : null}
-          <p className="mt-1 text-xs text-text-inverse/70">ค่าประมาณจากข้อมูลที่บันทึก ไม่ใช่ยอดจากบัญชีธนาคาร</p>
-          {r ? (
-            <div className="mt-5 flex h-2.5 overflow-hidden rounded-full bg-text-inverse/10" aria-hidden="true">
-              <span className="bg-text-inverse" style={{ width: pct(r.safeToSpend) }} />
-              {reserved.map(row => <span key={row.label} className={row.tone} style={{ width: pct(row.amount) }} />)}
-            </div>
-          ) : null}
-        </div>
+    // Tiles for the page's bento grid (the page owns the grid): the amount, the month's StatCards, then the calculation donut.
+    <>
+      <StatCard
+        tone="inverse"
+        className="col-span-2 h-full sm:col-span-1 lg:col-span-3"
+        label="เงินที่ใช้ได้ตอนนี้"
+        icon={r ? <StatusIcon className="size-4" aria-hidden="true" /> : undefined}
+        value={r ? formatCurrency(r.safeToSpend) : "—"}
+        hint={r ? (
+          r.safeToSpend < 0 ? `ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))} เมื่อรวมบิลและเงินที่กันไว้`
+            : pace !== null ? `เฉลี่ยวันละ ${formatCurrency(pace)}${until ? ` ถึง ${until}` : ""}`
+            : until ? `คิดถึง ${until}` : undefined
+        ) : undefined}
+      />
+      {stats}
 
-        {r ? (
-          <dl className="space-y-2 text-sm md:border-l md:border-text-inverse/15 md:pl-6">
-            <div className="flex justify-between gap-3 text-text-inverse/75"><dt>ยอดเงินโดยประมาณ</dt><dd className="tabular-nums"><SignedAmount sign="auto" amount={r.liveBalance} /></dd></div>
-            {reserved.map(row => (
-              <div key={row.label} className="flex justify-between gap-3 text-text-inverse/75">
-                <dt className="flex items-center gap-2"><span className={cn("size-2 rounded-full", row.tone)} aria-hidden="true" />{row.label}</dt>
-                <dd className="tabular-nums"><SignedAmount sign="-" amount={row.amount} /></dd>
-              </div>
-            ))}
-            <div className="flex justify-between gap-3 border-t border-text-inverse/15 pt-2 font-semibold">
-              <dt className="flex items-center gap-2"><span className="size-2 rounded-full bg-text-inverse" aria-hidden="true" />ใช้ได้</dt>
-              <dd className="tabular-nums">{formatCurrency(r.safeToSpend)}</dd>
-            </div>
-          </dl>
-        ) : null}
-      </div>
-
+      {/* Right: the calculation as a donut; how it is worked out sits behind an info popover (tap works on touch, unlike hover). */}
       {r ? (
-        <nav aria-label="ทางลัดนำเข้ารายการ" className="mt-4 flex flex-wrap gap-2">
-          <Link href="/statements" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-text-inverse/25 px-4 text-sm text-text-inverse transition-colors hover:bg-text-inverse/10"><UploadIcon className="size-4" aria-hidden="true" />นำเข้า Statement</Link>
-        </nav>
-      ) : null}
-
-      {r ? (
-        <div className="mt-5 text-text-inverse/75">
-        <Disclosure summary="ยอดนี้คำนวณอย่างไร">
-          <div className="space-y-2 pb-1 text-xs">
-            {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-text-inverse">รวมบิลและงวดผ่อนค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
-            {r.expectedIncome > 0 ? <p className="rounded-container-sm bg-text-inverse/10 p-3 text-sm">คาดการณ์หลังรายรับเข้า{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · รายรับที่คาดไว้ {formatCurrency(r.expectedIncome)} ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
-            {r.balanceSource === "accounts" ? <p>
-              ยอดเงินโดยประมาณ = ยอดรวมทุกบัญชีของคุณ (ยอดตั้งต้น + รายการที่ระบุบัญชี + เงินโอน) บัตรเครดิตที่ติดลบทำให้ยอดนี้ลดลง
-              {(r.unplacedEntries ?? 0) > 0 ? <> · มี {r.unplacedEntries} รายการที่ยังไม่ระบุบัญชีและยังไม่นับ <Link href="/expenses?account=none" className="text-text-inverse underline">ระบุบัญชี</Link></> : null}
-            </p> : <p>
-              ยอดเงินโดยประมาณ = ยอดที่บันทึกไว้ {formatCurrency(r.currentBalance)} เมื่อ{" "}
-              {new Date(r.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}
-              {r.spentSinceBalance > 0 ? ` − ใช้ไปหลังจากนั้น ${formatCurrency(r.spentSinceBalance)}` : ""}
-              {r.receivedSinceBalance > 0 ? ` + รับเข้าหลังจากนั้น ${formatCurrency(r.receivedSinceBalance)}` : ""}
-            </p>}
-            <p>
-              {r.safeToSpend < 0
-                ? `ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรอง${r.plannedSavings > 0 ? "และเงินออม" : ""} (${formatCurrency(r.upcomingBills + r.safetyBuffer + r.plannedSavings)}) มากกว่าเงินที่มีตอนนี้ (${formatCurrency(r.liveBalance)}) — ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))}`
-                : `คำนวณเมื่อ ${formatDate(toBangkokISODate(calculatedAt))} · สูตร: ยอดเงินโดยประมาณ − บิลและงวดผ่อนที่กำลังจะถึงหรือค้างชำระ − เงินสำรอง${r.plannedSavings > 0 ? " − เงินออมตามแผน" : ""}`}
-            </p>
-            <Link href="/settings/finance" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-inverse underline">
-              <SettingsIcon className="size-4" aria-hidden="true" />อัปเดตยอดเงินจริงและเงินที่กันไว้
-            </Link>
+        <section aria-label="การคำนวณเงินที่ใช้ได้" className="flex min-w-0 flex-col rounded-container-md border bg-surface-card p-4 text-text-primary col-span-2 lg:col-span-3 lg:row-span-2 sm:p-5">
+          <CardHeader className="p-0 pb-4"><CardTitle>การคำนวณ</CardTitle><CardDescription>เงินที่ใช้ได้เทียบกับที่กันไว้</CardDescription></CardHeader>
+          <div className="min-h-0 flex-1">
+          <SafeToSpendDonut
+            parts={[{ label: "ใช้ได้", amount: Math.max(r.safeToSpend, 0) }, ...reserved]}
+            centerLabel={r.safeToSpend < 0 ? "ขาด" : "ใช้ได้"}
+            centerValue={formatCurrency(Math.abs(r.safeToSpend))}
+            footer={
+              <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
+                <span className="flex items-center gap-0.5 whitespace-nowrap">
+                  ยอดเงินโดยประมาณ
+                  <Popover>
+                    <PopoverTrigger asChild>
+                      <Button variant="ghost" size="icon" aria-label="ยอดนี้คำนวณอย่างไร"><InfoIcon className="size-4" aria-hidden="true" /></Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-80 p-4">
+                      <h3 className="mb-2 text-sm font-medium">ยอดนี้คำนวณอย่างไร</h3>
+                      <p className="mb-2 text-xs text-text-secondary">ค่าประมาณจากข้อมูลที่บันทึก ไม่ใช่ยอดจากบัญชีธนาคาร</p>
+                  <div className="space-y-2 text-sm text-text-secondary">
+                    {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-text-primary">รวมบิลและงวดผ่อนค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
+                    {r.expectedIncome > 0 ? <p className="rounded-container-sm bg-background-subtle p-3 text-sm text-text-primary">คาดการณ์หลังรายรับเข้า{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · รายรับที่คาดไว้ {formatCurrency(r.expectedIncome)} ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
+                    {r.balanceSource === "accounts" ? <p>
+                      ยอดเงินโดยประมาณ = ยอดรวมทุกบัญชีของคุณ (ยอดตั้งต้น + รายการที่ระบุบัญชี + เงินโอน) บัตรเครดิตที่ติดลบทำให้ยอดนี้ลดลง
+                      {(r.unplacedEntries ?? 0) > 0 ? <> · มี {r.unplacedEntries} รายการที่ยังไม่ระบุบัญชีและยังไม่นับ <Link href="/expenses?account=none" className="text-text-link underline">ระบุบัญชี</Link></> : null}
+                    </p> : <p>
+                      ยอดเงินโดยประมาณ = ยอดที่บันทึกไว้ {formatCurrency(r.currentBalance)} เมื่อ{" "}
+                      {new Date(r.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}
+                      {r.spentSinceBalance > 0 ? ` − ใช้ไปหลังจากนั้น ${formatCurrency(r.spentSinceBalance)}` : ""}
+                      {r.receivedSinceBalance > 0 ? ` + รับเข้าหลังจากนั้น ${formatCurrency(r.receivedSinceBalance)}` : ""}
+                    </p>}
+                    <p>
+                      {r.safeToSpend < 0
+                        ? `ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรอง${r.plannedSavings > 0 ? "และเงินออม" : ""} (${formatCurrency(r.upcomingBills + r.safetyBuffer + r.plannedSavings)}) มากกว่าเงินที่มีตอนนี้ (${formatCurrency(r.liveBalance)}) — ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))}`
+                        : `คำนวณเมื่อ ${formatDate(toBangkokISODate(calculatedAt))} · สูตร: ยอดเงินโดยประมาณ − บิลและงวดผ่อนที่กำลังจะถึงหรือค้างชำระ − เงินสำรอง${r.plannedSavings > 0 ? " − เงินออมตามแผน" : ""}`}
+                    </p>
+                    <Link href="/settings/finance" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-link underline">
+                      <SettingsIcon className="size-4" aria-hidden="true" />อัปเดตยอดเงินจริงและเงินที่กันไว้
+                    </Link>
+                  </div>
+                    </PopoverContent>
+                  </Popover>
+                </span>
+                <span className="font-medium tabular-nums"><SignedAmount sign="auto" amount={r.liveBalance} /></span>
+              </div>
+            }
+          />
           </div>
-        </Disclosure></div>
+        </section>
       ) : null}
-    </section>
+    </>
   );
+}
+
+/** Grid items for the home page's bento: hero tile, the stats it is given, the calculation donut. States without a hero take a full row, then the stats. */
+export function SafeToSpendCard(props: Parameters<typeof SafeToSpendCardBody>[0]) {
+  const r = props.result;
+  const hasHero = r !== null && !((r.balanceReviewCount ?? 0) > 0 && r.balanceSource !== "accounts");
+  if (hasHero) return <SafeToSpendCardBody {...props} />;
+  const { stats, ...rest } = props;
+  return <><div className="col-span-2 sm:col-span-2 lg:col-span-12"><SafeToSpendCardBody {...rest} /></div>{stats}</>;
 }

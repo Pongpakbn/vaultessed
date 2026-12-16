@@ -97,8 +97,10 @@
    "how is this calculated" Disclosure, take their colours from the normal text tokens: near-black on the dark card,
    so the whole panel was invisible in the light theme. Point those tokens at the card's own foreground inside it.
    In the dark theme the card is remapped below to a normal surface and text-inverse is the normal text, so this
-   stays correct there too. */
-[data-hero-card] {
+   stays correct there too. Not in the dark theme: there text-inverse is defined as text-primary, so also pointing
+   text-primary at text-inverse made the two refer to each other and both came out empty (bars and tints with
+   bg-text-inverse/NN drew nothing). */
+:root:not([data-theme="dark"]) [data-hero-card] {
   --wds-color-text-primary: var(--wds-color-text-inverse);
   --wds-color-text-secondary: var(--wds-color-text-inverse);
 }
