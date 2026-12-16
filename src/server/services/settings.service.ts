@@ -3,6 +3,7 @@ import type { BalanceIn, PreferencesIn, SettingsIn } from "../../domain/schemas/
 import type { BudgetChange, BudgetCreate } from "../../domain/schemas/budgets";
 import type { BalanceSource } from "../../types/finance";
 import type { Scope } from "../db/user-scope";
+import * as dashboard from "../repositories/dashboard.repo";
 import * as budgets from "../repositories/budgets.repo";
 import * as repo from "../repositories/settings.repo";
 
@@ -20,6 +21,8 @@ export function createSettingsService(scope: Scope) {
     savePreferences: (u: string, input: PreferencesIn) => scope(u, (tx) => repo.updatePreferences(tx, u, input)),
     saveBalance: (u: string, input: BalanceIn) => scope(u, (tx) => repo.updateBalance(tx, u, input)),
     saveBalanceSource: (u: string, source: BalanceSource) => scope(u, (tx) => repo.updateBalanceSource(tx, u, source)),
+
+    snapshot: (u: string, month: string) => scope(u, (tx) => dashboard.snapshotInputs(tx, u, month, new Date())),
 
     getProfile: (u: string) => scope(u, (tx) => repo.getProfile(tx, u)),
     ensureProfile: (user: { id: string; email?: string; displayName?: string }) => scope(user.id, async (tx) => (await repo.getProfile(tx, user.id)) ?? repo.ensureProfile(tx, user.id, fallbackProfile(user).displayName)),

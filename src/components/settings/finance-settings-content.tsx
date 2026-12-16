@@ -44,7 +44,6 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import {
   describeError,
-  getSupabaseBrowserClient,
 } from "@/lib/supabase/client";
 import { useAuth } from "@/components/providers/auth-provider";
 
@@ -115,10 +114,8 @@ export function FinanceSettingsContent() {
   useEffect(() => {
     if (!authConfigured) return;
     let cancelled = false;
-    const client = getSupabaseBrowserClient();
-    if (!client) return;
     const now = new Date();
-    loadFinanceSnapshot(client, null, `${toBangkokISODate(now).slice(0, 7)}-01`, now)
+    loadFinanceSnapshot(`${toBangkokISODate(now).slice(0, 7)}-01`, now)
       .then((snapshot) => {
         if (cancelled) return;
         setLoaded(snapshot); setLoadError(null);
@@ -266,13 +263,10 @@ export function FinanceSettingsContent() {
       setLoaded(prev => prev ? { ...prev, financialSettings: settings } : prev);
       setActualBalance("");
       notify.success("อัปเดตยอดเงินจริงแล้ว");
-      const client = getSupabaseBrowserClient();
-      if (client) {
-        try {
-          const now = new Date();
-          setLoaded(await loadFinanceSnapshot(client, null, `${toBangkokISODate(now).slice(0, 7)}-01`, now));
-        } catch { notify.info("บันทึกยอดแล้ว แต่โหลดภาพรวมใหม่ไม่สำเร็จ กรุณารีเฟรชหน้า"); }
-      }
+      try {
+        const now = new Date();
+        setLoaded(await loadFinanceSnapshot(`${toBangkokISODate(now).slice(0, 7)}-01`, now));
+      } catch { notify.info("บันทึกยอดแล้ว แต่โหลดภาพรวมใหม่ไม่สำเร็จ กรุณารีเฟรชหน้า"); }
     } catch (error) { notify.error(settingsErrorMessage(error)); }
     finally { writeLock.current = false; setSavingBalance(false); }
   }

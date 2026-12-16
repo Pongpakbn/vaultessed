@@ -9,6 +9,7 @@ import { verifyAuth, type VerifyAuth } from "./middleware/auth";
 import { healthRoutes } from "./routes/health";
 import { createGoalsRoutes } from "./routes/goals";
 import { createAccountsRoutes, createCategoryRulesRoutes, createRefundsRoutes, createTransactionsAnalysisRoutes, createTransfersRoutes } from "./routes/accounts";
+import { createDashboardRoutes } from "./routes/dashboard";
 import { createBudgetsRoutes, createProfileRoutes, createSettingsRoutes } from "./routes/settings";
 import { createBillsRoutes, createInstallmentsRoutes } from "./routes/bills";
 import { createExpensesRoutes, createIncomesRoutes, createStatementsRoutes } from "./routes/transactions";
@@ -66,7 +67,8 @@ export function createApp(deps: AppDeps) {
     .route("/installments", createInstallmentsRoutes(deps.bills, deps.verifyAuth))
     .route("/budgets", createBudgetsRoutes(deps.settings, deps.verifyAuth))
     .route("/settings", createSettingsRoutes(deps.settings, deps.verifyAuth))
-    .route("/profile", createProfileRoutes(deps.settings, deps.verifyAuth));
+    .route("/profile", createProfileRoutes(deps.settings, deps.verifyAuth))
+    .route("/dashboard", createDashboardRoutes(deps.settings, deps.verifyAuth));
 
   if (deps.docs) {
     routes.doc31("/openapi.json", { openapi: "3.1.0", info: { title: "vaultessed API", version: "1.0.0" } });

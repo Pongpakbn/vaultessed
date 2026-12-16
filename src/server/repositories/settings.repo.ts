@@ -7,11 +7,11 @@ import type { Db } from "../db/client";
 import { rows } from "../db/user-scope";
 
 type SettingsRow = {
-  id: string; user_id: string; current_balance: number | string; balance_as_of: string; safety_buffer: number | string; planned_savings: number | string;
+  id: string; user_id: string; current_balance: number | string; balance_as_of?: string | null; safety_buffer: number | string; planned_savings: number | string;
   income_day: number | null; next_income_date: string | null; next_income_amount: number | string | null; balance_source?: BalanceSource | null; created_at: string; updated_at: string;
 };
 const mapSettings = (r: SettingsRow): FinancialSettings => ({
-  id: r.id, userId: r.user_id, currentBalance: Number(r.current_balance), balanceAsOf: r.balance_as_of, safetyBuffer: Number(r.safety_buffer), plannedSavings: Number(r.planned_savings ?? 0),
+  id: r.id, userId: r.user_id, currentBalance: Number(r.current_balance), balanceAsOf: r.balance_as_of ?? r.updated_at /* rows from before migration 017 have none */, safetyBuffer: Number(r.safety_buffer), plannedSavings: Number(r.planned_savings ?? 0),
   incomeDay: r.income_day ?? null, nextIncomeDate: r.next_income_date, nextIncomeAmount: r.next_income_amount == null ? null : Number(r.next_income_amount),
   balanceSource: r.balance_source === "accounts" ? "accounts" : "manual", createdAt: r.created_at, updatedAt: r.updated_at,
 });
