@@ -56,7 +56,7 @@ describe("transaction details and ledger actions", () => {
     expect(html).toContain("บัญชีทดสอบ");
   });
   it("keeps only the detail entry point in expense and income rows", () => {
-    const tables = [renderToStaticMarkup(createElement(ExpenseTable, { expenses: [mockExpenses[0]], onView: () => {} })), renderToStaticMarkup(createElement(IncomeTable, { incomes: [mockIncomes[0]], onView: () => {} }))];
+    const tables = [renderToStaticMarkup(createElement(ExpenseTable, { expenses: [mockExpenses[0]], onView: () => {}, sort: { column: "date", direction: "desc" }, onSort: () => {} })), renderToStaticMarkup(createElement(IncomeTable, { incomes: [mockIncomes[0]], onView: () => {}, sort: { column: "date", direction: "desc" }, onSort: () => {} }))];
     for (const html of tables) {
       expect(html).toContain("ดูรายละเอียด");
       expect(html).not.toContain("แก้ไขรายการ");

@@ -133,10 +133,12 @@ export function parseScbStatement(pages: StatementPage[]): StatementPreview {
         if (cents(expected) !== cents(balance)) { mismatchedBalances++; direction = "unknown"; }
       }
       previousBalance = balance;
-      const description = raw.replace(DATE, "").replace(MONEY, "").replace(/\s+/g, " ").trim();
       if (rows.length && date < rows[rows.length - 1].date) outOfOrder = true;
       // Accept a time directly after the date, never a merchant description containing a time.
       const time = raw.slice(match[0].length).match(/^\s+([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?(?=\s|$)/);
+      // The time is its own column, not part of the merchant text: left in, it breaks the match with a saved category rule.
+      const afterDate = raw.slice(match[0].length + (time ? time[0].length : 0));
+      const description = afterDate.replace(MONEY, "").replace(/\s+/g, " ").trim();
       const occurredAt = time ? new Date(`${date}T${time[1]}:${time[2]}:${time[3] ?? "00"}+07:00`).toISOString() : undefined;
       rows.push({ key: `${page.number}:${index}`, page: page.number, date, description: description || "รายการจาก SCB Statement", amount, direction, balance, rawText: raw, ...(occurredAt ? { occurredAt } : {}) });
     }

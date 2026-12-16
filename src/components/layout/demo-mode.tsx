@@ -44,7 +44,7 @@ export function DemoModeProvider({ children }: { children: ReactNode }) {
       {show ? (
         <DemoBanner
           className="mb-6"
-          message="ข้อมูลที่เห็นเป็นตัวอย่าง การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง และหายเมื่อรีโหลดหน้า"
+          message={<><span className="sm:hidden">ข้อมูลตัวอย่าง ไม่บันทึกจริง</span><span className="max-sm:hidden">ข้อมูลที่เห็นเป็นตัวอย่าง การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง และหายเมื่อรีโหลดหน้า</span></>}
           onSwitchToReal={page?.canSwitch ? () => switchRef.current?.() : undefined}
         />
       ) : null}

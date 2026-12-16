@@ -78,6 +78,26 @@ export function accountBalance(
   return sum([account.openingBalance, ...into.map(r => r.amount), ...out.map(r => -r.amount), ...tIn.map(r => r.amount), ...tOut.map(r => -r.amount)]);
 }
 
+/**
+ * Entries of this account dated ON its opening-balance day. The balance counts from the day after (the opening balance is
+ * stated for the END of that day), so these are not inside it: this is how many rows a user may expect to move the balance
+ * but do not. Shown next to the balance so the number is not read as a bug.
+ */
+export function sameDayUncounted(
+  account: FinancialAccount,
+  expenses: Expense[],
+  incomes: Income[],
+  transfers: AccountTransfer[],
+): number {
+  const day = account.openingBalanceDate;
+  if (account.openingBalance == null || !day) return 0;
+  return (
+    expenses.filter(row => row.status === "confirmed" && !isInternalTransfer(row) && row.analysis?.accountId === account.id && row.expenseDate === day).length +
+    incomes.filter(row => !isInternalTransfer(row) && row.analysis?.accountId === account.id && row.incomeDate === day).length +
+    transfers.filter(row => (row.toAccountId === account.id || row.fromAccountId === account.id) && row.date === day).length
+  );
+}
+
 export type AccountsTotal =
   | { status: "none" }
   /** Some visible accounts have no opening balance, so a total would be partial. */

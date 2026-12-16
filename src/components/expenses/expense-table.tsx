@@ -19,10 +19,22 @@ import {
 import {
   formatCategory,
   formatDate,
-  formatSource,
+  formatSourceIfNotWeb,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { ColumnHeader } from "@/components/shared/column-header";
+import type { SortState } from "@/lib/table-sort";
 import type { Expense } from "@/types/finance";
+
+export type ExpenseSortColumn = "date" | "merchant" | "category" | "amount" | "status";
+
+const EXPENSE_COLUMNS: { column: ExpenseSortColumn; label: string; align?: "right" }[] = [
+  { column: "date", label: "วันที่" },
+  { column: "merchant", label: "ร้านค้า / ผู้รับเงิน" },
+  { column: "category", label: "หมวดหมู่" },
+  { column: "amount", label: "จำนวนเงิน", align: "right" },
+  { column: "status", label: "สถานะ" },
+];
 
 /**
  * Expense list — a full table on desktop and stacked cards on mobile,
@@ -33,7 +45,11 @@ export function ExpenseTable({
   onView,
   selectedIds,
   onToggleSelection,
+  sort,
+  onSort,
 }: {
+  sort: SortState<ExpenseSortColumn>;
+  onSort: (column: ExpenseSortColumn) => void;
   expenses: Expense[];
   selectedIds?: string[];
   onToggleSelection?: (id: string) => void;
@@ -47,11 +63,9 @@ export function ExpenseTable({
           <TableHeader>
             <TableRow>
               {onToggleSelection && <TableHead className="w-12">เลือก</TableHead>}
-              <TableHead>วันที่</TableHead>
-              <TableHead>ร้านค้า / ผู้รับเงิน</TableHead>
-              <TableHead>หมวดหมู่</TableHead>
-              <TableHead className="text-right">จำนวนเงิน</TableHead>
-              <TableHead>สถานะ</TableHead>
+              {EXPENSE_COLUMNS.map(({ column, label, align }) => (
+                <ColumnHeader key={column} label={label} align={align} sortDirection={sort.column === column ? sort.direction : null} onSort={() => onSort(column)} />
+              ))}
               <TableHead className="w-12 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -110,7 +124,7 @@ export function ExpenseTable({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{expense.merchantName ?? "ไม่ระบุ"}</p>
                     <p className="truncate text-caption text-text-secondary">
-                      {[formatDate(expense.expenseDate), formatCategory(expenseCategory(expense)), formatSource(expense.source), expense.paymentMethod, expense.analysis ? analysisSummary(expense.analysis) : null].filter(Boolean).join(" · ")}
+                      {[formatDate(expense.expenseDate), formatCategory(expenseCategory(expense)), formatSourceIfNotWeb(expense.source), expense.paymentMethod, expense.analysis ? analysisSummary(expense.analysis) : null].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">

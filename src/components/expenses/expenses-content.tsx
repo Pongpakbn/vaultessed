@@ -26,13 +26,15 @@ import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/a
 import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { TransactionDetailDialog } from "@/components/shared/transaction-detail-dialog";
 import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
-import { expenseCategory } from "@/lib/transaction-analysis";
+import { analysisForNewEntry, expenseCategory } from "@/lib/transaction-analysis";
 import { isStatementRecord } from "@/lib/statement-record";
 
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { ExpenseFilters } from "@/components/expenses/expense-filters";
 import { ExpenseForm } from "@/components/expenses/expense-form";
-import { ExpenseTable } from "@/components/expenses/expense-table";
+import { ExpenseTable, type ExpenseSortColumn } from "@/components/expenses/expense-table";
+import { focusListHeadingAfterDelete } from "@/lib/focus";
+import { nextSort, sortRows, type SortState } from "@/lib/table-sort";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionNavigation } from "@/components/layout/section-navigation";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -70,6 +72,27 @@ import { formatCurrency, formatMonthLabel, getStatusLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
+
+const EXPENSE_SORT_VALUES: Record<ExpenseSortColumn, (expense: Expense) => string | number> = {
+  date: expense => expense.expenseDate,
+  merchant: expense => expense.merchantName ?? "",
+  category: expense => expenseCategory(expense),
+  amount: expense => expense.amount,
+  status: expense => getStatusLabel(expense.status),
+};
+
+type ListFilters = { scope: ExpenseScope; category: string; statusFilter: ExpenseStatus | "all"; accountFilter: string; search: string };
+
+function expenseMatchesFilters(expense: Expense, { scope, category, statusFilter, accountFilter, search }: ListFilters) {
+  const query = search.trim().toLowerCase();
+  return (
+    expenseInScope(expense, scope) &&
+    (category === "all" || expenseCategory(expense) === category) &&
+    (statusFilter === "all" || expense.status === statusFilter) &&
+    matchesAccountFilter(expense, accountFilter) &&
+    (!query || `${expense.merchantName ?? ""} ${expense.statementOrigin?.description ?? ""} ${expense.note ?? ""}`.toLowerCase().includes(query))
+  );
+}
 
 export function ExpensesContent({
   initialAddOpen = false,
@@ -116,6 +139,7 @@ export function ExpensesContent({
   const [analyzing, setAnalyzing] = useState<Expense | null>(null);
   const [deleting, setDeleting] = useState<Expense | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortState<ExpenseSortColumn>>({ column: "date", direction: "desc" });
   const detail = expenses.find(row => row.id === detailId);
 
   // A quick-add URL is an external navigation event, including repeated visits
@@ -139,26 +163,17 @@ export function ExpensesContent({
 
   // ---------- Filtering (view only — same rules as before) ----------
 
+  const filters: ListFilters = { scope, category, statusFilter, accountFilter, search };
   const filtered = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    return sortExpensesByDateDesc(
-      expenses.filter(
-        (expense) =>
-          expenseInScope(expense, scope) &&
-          (category === "all" || expenseCategory(expense) === category) &&
-          (statusFilter === "all" || expense.status === statusFilter) &&
-          matchesAccountFilter(expense, accountFilter) &&
-          (!query ||
-            `${expense.merchantName ?? ""} ${expense.statementOrigin?.description ?? ""}`.toLowerCase().includes(query))
-      )
-    );
-  }, [expenses, scope, search, category, statusFilter, accountFilter]);
+    const matching = sortExpensesByDateDesc(expenses.filter(expense => expenseMatchesFilters(expense, { scope, category, statusFilter, accountFilter, search })));
+    return sortRows(matching, sort, EXPENSE_SORT_VALUES);
+  }, [expenses, scope, search, category, statusFilter, accountFilter, sort]);
 
   const listTotal = expenseListTotal(filtered, statusFilter);
 
   const pagination = usePagination(
     filtered,
-    [scope, search, category, statusFilter, accountFilter, savedId, savedRevision].join("|"),
+    [scope, search, category, statusFilter, accountFilter, sort.column, sort.direction, savedId, savedRevision].join("|"),
     filtered.findIndex(row => row.id === savedId)
   );
 
@@ -206,8 +221,13 @@ export function ExpensesContent({
     setFormOpen(true);
   }
 
-  /** Clear the filters but land on the saved row's month, so the row is on screen even when it is not this month's. */
-  function revealSaved(id: string, date: string) {
+  /** Clear the filters (unless an edited row still matches them) and land on the saved row's month, so the row is on screen. */
+  function revealSaved(id: string, date: string, editedRow?: Expense) {
+    // An edit that still passes the filters stays where it is, so a search or filter is not thrown away.
+    if (editedRow && expenseMatchesFilters(editedRow, filters)) {
+      setSavedId(id); setSavedRevision(n => n + 1);
+      return;
+    }
     resetFilters();
     const savedMonth = `${date.slice(0, 7)}-01`;
     if (savedMonth !== currentMonth) setMonth(months.includes(savedMonth) ? savedMonth : "all");
@@ -230,7 +250,7 @@ export function ExpensesContent({
               ...prev,
             ]
       );
-      revealSaved(mockId, values.expenseDate);
+      revealSaved(mockId, values.expenseDate, editing ? applyDemoEdit(editing, values) : undefined);
       notify.success(
         editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)"
       );
@@ -246,15 +266,21 @@ export function ExpensesContent({
             prev.map((e) => (e.id === updated.id ? { ...updated, analysis: e.analysis } : e))
           );
         }
-        if (nextAccountId !== undefined) {
-          // The account lives in the analysis block, so it is saved there, keeping the row's category and cut-off treatment.
-          await saveTransactionAnalysis("expense", editing.id, editing.analysis?.category ?? null, nextAccountId, editing.analysis?.balanceTreatment ?? null);
+        // The saved analysis can override the category column. When it does, keep it in step with the form, otherwise the
+        // list (which shows the override) would not change after the user edits the category.
+        const nextCategory = editing.analysis?.category != null ? values.category : editing.analysis?.category ?? null;
+        const categoryChanged = nextCategory !== (editing.analysis?.category ?? null);
+        if (nextAccountId !== undefined || categoryChanged) {
+          // The account lives in the analysis block, so it is saved there, keeping the row's cut-off treatment.
+          await saveTransactionAnalysis("expense", editing.id, nextCategory, nextAccountId !== undefined ? nextAccountId : editing.analysis?.accountId ?? null, editing.analysis?.balanceTreatment ?? null);
           retryLoad();
         }
-        revealSaved(editing.id, values.expenseDate);
+        const editedAnalysis = editing.analysis ? { ...editing.analysis, category: nextCategory, accountId: nextAccountId !== undefined ? nextAccountId : editing.analysis.accountId } : undefined;
+        revealSaved(editing.id, values.expenseDate, { ...editing, ...changes, analysis: editedAnalysis });
         notify.success("บันทึกการแก้ไขเรียบร้อย");
       } else {
-        const created = await createExpense(values);
+        const createdRow = await createExpense(values);
+        const created = { ...createdRow, analysis: createdRow.analysis ?? analysisForNewEntry(allAccounts.find(a => a.id === values.accountId)) };
         setExpenses((prev) => [created, ...prev]);
         revealSaved(created.id, created.expenseDate);
         notify.success("เพิ่มรายจ่ายเรียบร้อย");
@@ -270,6 +296,7 @@ export function ExpensesContent({
     if (mode === "mock") {
       setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
       setDeleting(null);
+      focusListHeadingAfterDelete();
       notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
@@ -278,6 +305,7 @@ export function ExpensesContent({
       await deleteExpense(deleting.id);
       setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
       setDeleting(null);
+      focusListHeadingAfterDelete();
       notify.success("ลบรายจ่ายเรียบร้อย");
     } catch (error) {
       notify.error(expensesErrorMessage(error));
@@ -362,6 +390,8 @@ export function ExpensesContent({
             selectedIds={selectedIds}
             onToggleSelection={mode === "real" ? toggleSelection : undefined}
             onView={row => setDetailId(row.id)}
+            sort={sort}
+            onSort={column => setSort(current => nextSort(current, column))}
           />
           <TablePagination pagination={pagination} />
         </DataTableCard>
@@ -393,6 +423,7 @@ export function ExpensesContent({
         open={formOpen}
         onOpenChange={setFormOpen}
         expense={editing}
+        knownExpenses={expenses}
         onSubmit={handleSubmit}
       />}
 
@@ -403,7 +434,7 @@ export function ExpensesContent({
         actions={{ onEdit: () => openEditForm(detail), onAnalyze: () => setAnalyzing(detail), onDelete: () => setDeleting(detail) }}
       />}
 
-      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { resetFilters(); setSavedId(analyzing.id); setSavedRevision(n => n + 1); notify.success(message); retryLoad(); }} />}
+      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { setSavedId(analyzing.id); setSavedRevision(n => n + 1); notify.success(message); retryLoad(); }} />}
 
       <ConfirmDeleteDialog
         open={deleting !== null}

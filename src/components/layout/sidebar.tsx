@@ -1,5 +1,6 @@
 "use client";
 
+import { displayEmail } from "@/lib/user-email";
 import { LogOutIcon, SettingsIcon, UserIcon } from "@pongpakbn/icons";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame } from "@pongpakbn/ui";
 
@@ -79,7 +80,7 @@ export function Sidebar() {
               <DropdownMenuContent align="start" side="top" className="min-w-60">
                 <DropdownMenuLabel>
                   <span className="block text-text-primary">{profile.displayName}</span>
-                  {user.email && !user.email.endsWith(".invalid") && <span className="block text-xs text-text-secondary" lang="en" dir="ltr">{user.email}</span>}
+                  {displayEmail(user.email) && <span className="block text-xs text-text-secondary" lang="en" dir="ltr">{displayEmail(user.email)}</span>}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {/* No asChild: the design system's DropdownMenuItem renders icon and label as several children, which a Slot rejects. */}

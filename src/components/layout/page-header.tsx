@@ -29,7 +29,8 @@ export function PageHeader({
         {back.label}
       </Link>
     ) : null}
-    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
+    {/* Phones stack the title over the action: side by side, the action squeezed the description into five lines. */}
+    <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between sm:gap-x-4 sm:gap-y-2">
       <div className="min-w-0 flex-1">
         <h1 className="text-heading-md sm:text-heading-lg">{title}</h1>
         {description ? (

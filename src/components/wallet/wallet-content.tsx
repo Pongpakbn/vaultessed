@@ -5,8 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
 
 import { PageHeader } from "@/components/layout/page-header";
-import { SectionNavigation } from "@/components/layout/section-navigation";
-import { WALLET_LINKS, WALLET_TITLE } from "@/lib/navigation";
+import { WALLET_TITLE } from "@/lib/navigation";
+import { AccountsContent } from "@/components/accounts/accounts-content";
+import { useWalletView, WalletViewSwitch } from "@/components/wallet/wallet-view-switch";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { PageSkeleton } from "@/components/skeletons/page-skeleton";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -21,10 +22,14 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { walletCardSummary } from "@/lib/wallet";
 import { cardDesign, presetDesign, useWalletCardDesigns } from "@/lib/wallet-card-design";
 
-const TITLE_PROPS = { title: WALLET_TITLE, tabs: <SectionNavigation links={WALLET_LINKS} label="ส่วนบัญชีและบัตร" /> };
+const TITLE_PROPS = { title: WALLET_TITLE, tabs: <WalletViewSwitch /> };
 
-/** The list of every card. Each card opens its own page, /wallet/[id]. */
+/** The list of every card (each opens /wallet/[id]), or, with ?view=manage, adding accounts and recording transfers. */
 export function WalletContent() {
+  return useWalletView() === "manage" ? <AccountsContent /> : <WalletCards />;
+}
+
+function WalletCards() {
   const source = useDashboardSource();
   const { data, mode, status, retryLoad, switchToReal } = source;
   const { authConfigured } = useAuth();
@@ -46,7 +51,7 @@ export function WalletContent() {
   const expenses = data.expenses, incomes = data.incomes, transfers = data.transfers ?? [];
   return <>
     <PageHeader {...TITLE_PROPS} description="เลือกบัตรหรือบัญชีเพื่อดูยอดและรายละเอียดของใบนั้น" />
-    {!accounts.length ? <Card><CardContent><EmptyState title="ยังไม่มีบัญชีหรือบัตร" description="เพิ่มบัญชีธนาคาร บัตรเครดิต หรือเงินสด แล้วจะแสดงเป็นบัตรที่นี่" action={<Link href="/accounts" className={buttonVariants({})}>เพิ่มบัญชี</Link>} /></CardContent></Card>
+    {!accounts.length ? <Card><CardContent><EmptyState title="ยังไม่มีบัญชีหรือบัตร" description="เพิ่มบัญชีธนาคาร บัตรเครดิต หรือเงินสด แล้วจะแสดงเป็นบัตรที่นี่" action={<Link href="/wallet?view=manage&add=1" className={buttonVariants({})}>เพิ่มบัญชี</Link>} /></CardContent></Card>
       : <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {accounts.map(account => {
           // Keyed on the stored order, not the sorted one, so making a card the default does not repaint it.

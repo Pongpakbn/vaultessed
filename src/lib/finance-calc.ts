@@ -445,6 +445,8 @@ export type CashFlowPoint = {
   startBalance: number;
   income: number;
   expense: number;
+  /** Net money moved between the user's own accounts that day (one account's view only; 0 otherwise). */
+  transfer: number;
   endBalance: number;
 };
 
@@ -477,28 +479,36 @@ export function monthOpeningBalance(
 
 /**
  * End-of-day balance walk over the current month's activity, starting
- * from `openingBalance` on the 1st. Only days with income or confirmed
- * expenses appear.
+ * from `openingBalance` on the 1st. Only days with income, confirmed
+ * expenses or transfers appear.
+ *
+ * `transfers` is for a single account's view: signed amounts (in positive, out negative). They move that account's
+ * balance without being income or expense, so without them the last point would not match the account's real balance.
  */
 export function cashFlowSeries(
   openingBalance: number,
   incomes: Income[],
   expenses: Expense[],
-  now: Date
+  now: Date,
+  transfers: { date: string; amount: number }[] = []
 ): CashFlowPoint[] {
   const monthKey = monthKeyOf(now);
   let balance = openingBalance;
 
   const events = new Map<
     string,
-    { date: string; income: number; expense: number }
+    { date: string; income: number; expense: number; transfer: number }
   >();
-  const addEvent = (date: string, income: number, expense: number) => {
-    const event = events.get(date) ?? { date, income: 0, expense: 0 };
+  const addEvent = (date: string, income: number, expense: number, transfer = 0) => {
+    const event = events.get(date) ?? { date, income: 0, expense: 0, transfer: 0 };
     event.income += income;
     event.expense += expense;
+    event.transfer += transfer;
     events.set(date, event);
   };
+  for (const transfer of transfers) {
+    if (transfer.date.slice(0, 7) === monthKey && transfer.date <= toBangkokISODate(now)) addEvent(transfer.date, 0, 0, transfer.amount);
+  }
   for (const income of incomes) {
     if (!isInternalTransfer(income) && income.incomeDate.slice(0, 7) === monthKey && income.incomeDate <= toBangkokISODate(now)) {
       addEvent(income.incomeDate, income.amount, 0);
@@ -519,13 +529,14 @@ export function cashFlowSeries(
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((event) => {
       const startBalance = balance;
-      balance += event.income - event.expense;
+      balance += event.income - event.expense + event.transfer;
       return {
         date: event.date,
         dayLabel: formatDayMonth(event.date),
         startBalance,
         income: event.income,
         expense: event.expense,
+        transfer: event.transfer,
         endBalance: balance,
       };
     });

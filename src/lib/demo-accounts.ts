@@ -11,8 +11,8 @@ function lastDayOfPreviousMonth() {
 
 let accounts: FinancialAccount[] = [
   { id: "acc-demo-1", name: "SCB ออมทรัพย์", isDefault: true, kind: "bank", institution: "SCB", numberLast4: "4821", openingBalance: 25_000, openingBalanceDate: lastDayOfPreviousMonth() },
-  { id: "acc-demo-2", name: "กสิกร เงินเดือน", kind: "bank", institution: "กสิกรไทย", numberLast4: null },
-  { id: "acc-demo-3", name: "เงินสด", kind: "cash", institution: null, numberLast4: null },
+  { id: "acc-demo-2", name: "กสิกร เงินเดือน", kind: "bank", institution: "กสิกรไทย", numberLast4: null, openingBalance: 12_000, openingBalanceDate: lastDayOfPreviousMonth() },
+  { id: "acc-demo-3", name: "เงินสด", kind: "cash", institution: null, numberLast4: null, openingBalance: 1_500, openingBalanceDate: lastDayOfPreviousMonth() },
   { id: "acc-demo-4", name: "บัตรเครดิต", kind: "credit_card", institution: "SCB", numberLast4: "9012", openingBalance: 0, openingBalanceDate: lastDayOfPreviousMonth() },
 ];
 let transfers: AccountTransfer[] = [

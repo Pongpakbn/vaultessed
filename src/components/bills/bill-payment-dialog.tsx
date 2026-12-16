@@ -1,5 +1,6 @@
 "use client";
 
+import { hasAtMostTwoDecimals } from "@/lib/money";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Alert, AmountInput, Field } from "@pongpakbn/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -15,6 +16,7 @@ import { getDemoLedger } from "@/lib/demo-ledger";
 import { findExpenseDuplicates } from "@/lib/data/expense-duplicates";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { AccountSelect } from "@/components/shared/account-select";
+import { LockedLink } from "@/components/layout/navigation-lock";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import type { Expense, RecurringBill } from "@/types/finance";
 
@@ -58,7 +60,7 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
     if (busyRef.current) return;
     if (kind === "existing" && !expenseId) { setError("กรุณาเลือกรายจ่ายที่บันทึกไว้"); return; }
     const value = Number(amount);
-    if (kind === "new" && (!amount.trim() || !Number.isFinite(value) || value <= 0 || value > 10_000_000 || Math.round(value * 100) / 100 !== value || !paidOn || paidOn > toBangkokISODate(new Date()))) { setError("กรุณากรอกยอดจ่ายจริงมากกว่า 0 ไม่เกิน 10,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง และวันที่ไม่เกินวันนี้"); return; }
+    if (kind === "new" && (!amount.trim() || !Number.isFinite(value) || value <= 0 || value > 10_000_000 || !hasAtMostTwoDecimals(value) || !paidOn || paidOn > toBangkokISODate(new Date()))) { setError("กรุณากรอกยอดจ่ายจริงมากกว่า 0 ไม่เกิน 10,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง และวันที่ไม่เกินวันนี้"); return; }
     busyRef.current = true; setBusy(true); setError("");
     const persist = async () => {
       busyRef.current = true; setBusy(true); setError("");
@@ -82,7 +84,7 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   return <><Dialog open onOpenChange={open => { if (!open && !busyRef.current) onClose(); }}><DialogContent className="sm:max-w-lg">
     <DialogHeader><DialogTitle>บันทึกจ่าย {bill.name}</DialogTitle><DialogDescription>งวด {formatDate(dueDate)} · ยอดที่ตั้งไว้ {formatCurrency(bill.amount)}{demo ? " · โหมดตัวอย่าง ไม่บันทึกข้อมูลจริง" : ""}</DialogDescription></DialogHeader>
     <DialogForm onSubmit={submit} disabled={busy} footer={<DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit" disabled={busy || (kind === "existing" && (loading || !expenseId))}>{busy ? "กำลังบันทึก…" : "บันทึกว่าจ่ายแล้ว"}</Button></DialogFooter>}>
-      {isCardBill ? <p className="text-sm text-text-secondary">บิลนี้คือค่าบัตรเครดิต การจ่ายบัตรเป็นเงินโอนเข้าบัตร ไม่ใช่รายจ่ายใหม่ เลือกรายการโอนเข้าบัตรที่บันทึกไว้แล้ว ถ้ายังไม่มี ให้ <a className="text-text-brand underline" href="/accounts">บันทึกเงินโอนในหน้าบัญชี</a> หรือนำเข้า Statement แล้วจับคู่เงินโอนก่อน</p>
+      {isCardBill ? <p className="text-sm text-text-secondary">บิลนี้คือค่าบัตรเครดิต การจ่ายบัตรเป็นเงินโอนเข้าบัตร ไม่ใช่รายจ่ายใหม่ เลือกรายการโอนเข้าบัตรที่บันทึกไว้แล้ว ถ้ายังไม่มี ให้ <LockedLink className="text-text-brand underline" href="/wallet?view=manage">บันทึกเงินโอนในหน้าบัญชี</LockedLink> หรือนำเข้า Statement แล้วจับคู่เงินโอนก่อน</p>
         : <div className="space-y-2"><p className="text-sm font-medium" aria-hidden="true">วิธีบันทึก</p><SegmentedControl<"existing" | "new"> label="วิธีบันทึก" fullWidth value={kind} onChange={setKind} options={[["existing", "เชื่อมรายจ่ายที่บันทึกแล้ว"], ["new", "สร้างรายจ่ายใหม่"]]} /></div>}
       {kind === "existing" || isCardBill ? <>
         <Field label="ค้นหารายจ่ายเดิม" id="bill-pay-search"><Input value={search} disabled={loading} onChange={event => setSearch(event.target.value)} placeholder="ชื่อร้าน รายละเอียด หรือยอดเงิน" /></Field>

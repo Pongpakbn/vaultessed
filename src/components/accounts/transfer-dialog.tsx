@@ -1,5 +1,6 @@
 "use client";
 
+import { hasAtMostTwoDecimals } from "@/lib/money";
 import { useRef, useState, type FormEvent } from "react";
 
 import { DatePicker } from "@/components/shared/date-picker";
@@ -29,7 +30,7 @@ export function TransferDialog({ accounts, onClose, onSave }: {
     if (lock.current) return;
     const value = Number(amount);
     if (!from || !to || from === to) { setError("เลือกบัญชีต้นทางและปลายทางให้ต่างกัน"); return; }
-    if (!amount.trim() || !Number.isFinite(value) || value <= 0 || value > 10_000_000 || Math.round(value * 100) !== value * 100) {
+    if (!amount.trim() || !Number.isFinite(value) || value <= 0 || value > 10_000_000 || !hasAtMostTwoDecimals(value)) {
       setError("ระบุจำนวนเงินมากกว่า 0 ไม่เกิน 10,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง"); return;
     }
     if (!date) { setError("กรุณาเลือกวันที่โอน"); return; }

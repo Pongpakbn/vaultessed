@@ -15,7 +15,11 @@ async function handle(request: Request, { params }: { params: Promise<{ action: 
   } catch {
     config = null;
   }
-  if (!config) return new Response("Sign-in is not configured", { status: 503 });
+  if (!config) {
+    // A person who pressed "sign in" gets a readable page; only machine calls (POST: logout, token) keep the bare 503.
+    if (request.method === "GET") return Response.redirect(new URL("/auth/error?reason=unconfigured", request.url), 303);
+    return new Response("Sign-in is not configured", { status: 503 });
+  }
   return createAuthRoutes(config)[action as Action](request);
 }
 

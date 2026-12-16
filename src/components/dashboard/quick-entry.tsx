@@ -1,5 +1,6 @@
 "use client";
 
+import { hasAtMostTwoDecimals } from "@/lib/money";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 
 import { PlusIcon } from "@pongpakbn/icons";
@@ -69,7 +70,7 @@ export function QuickEntry({ demo, preferredAccountId, onExpense, onIncome, onSa
     event.preventDefault();
     if (lock.current || busy) return;
     const value = Number(amount);
-    if (!amount.trim() || !Number.isFinite(value) || value <= 0 || value > MAX_TRANSACTION_AMOUNT || Math.round(value * 100) / 100 !== value) {
+    if (!amount.trim() || !Number.isFinite(value) || value <= 0 || value > MAX_TRANSACTION_AMOUNT || !hasAtMostTwoDecimals(value)) {
       setError("กรอกจำนวนเงินมากกว่า 0 ไม่เกิน 10,000,000 บาท และทศนิยมไม่เกิน 2 ตำแหน่ง"); amountRef.current?.focus(); return;
     }
     if (!date) { setError("กรุณาเลือกวันที่ทำรายการ"); setDetailsOpen(true); requestAnimationFrame(() => document.getElementById("quick-entry-date")?.focus()); return; }
@@ -88,7 +89,8 @@ export function QuickEntry({ demo, preferredAccountId, onExpense, onIncome, onSa
     finally { lock.current = false; }
   }
   return <>
-    <Button type="button" onClick={() => setOpen(true)}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มรายการ{hasEntryDraft(draft.fields) ? " (มีฉบับร่าง)" : ""}</Button>
+    {/* Below lg the bottom bar has its own + (it opens this same dialog through #quick-entry), so this one would be a second add button. */}
+    <Button type="button" className="max-lg:hidden" onClick={() => setOpen(true)}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มรายการ{hasEntryDraft(draft.fields) ? " (มีฉบับร่าง)" : ""}</Button>
     <Dialog open={open} onOpenChange={next => { if (!busy) setOpen(next); }}>
       <DialogContent id="quick-entry" className="sm:max-w-lg" showCloseButton={!busy}>
         <DialogHeader><DialogTitle>เพิ่มรายการเอง</DialogTitle><DialogDescription>สำหรับเงินสดหรือรายการที่ไม่อยู่ใน Statement</DialogDescription></DialogHeader>

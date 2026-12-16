@@ -67,9 +67,9 @@ export function ExpenseFilters({
         <Input
           value={search}
           onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="ค้นหาชื่อร้านหรือผู้รับเงิน…"
+          placeholder="ค้นหาร้าน ผู้รับเงิน หรือหมายเหตุ…"
           className="pl-8"
-          aria-label="ค้นหาชื่อร้านหรือผู้รับเงิน"
+          aria-label="ค้นหาร้าน ผู้รับเงิน หรือหมายเหตุ"
         />
       </div>
       {/* Phones: the dropdowns fold behind one button so the list starts on the first screen */}

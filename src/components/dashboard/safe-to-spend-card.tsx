@@ -7,7 +7,7 @@
 //   • null + loading        → loading placeholder
 //   • null + not loading    → setup state (never fake numbers)
 
-import { AlertCircleIcon, CheckCircleIcon, InfoIcon, PlusIcon, SettingsIcon, UploadIcon } from "@pongpakbn/icons";
+import { AlertCircleIcon, CheckCircleIcon, InfoIcon, SettingsIcon, UploadIcon } from "@pongpakbn/icons";
 import { Disclosure, SignedAmount } from "@pongpakbn/ui";
 import Link from "next/link";
 
@@ -61,7 +61,7 @@ export function SafeToSpendCard({
   if (isSetup && accountsMissing?.length) return <section aria-label="เงินที่ยังใช้ได้" className="space-y-4 rounded-container-md border bg-surface-card p-4 sm:p-5 text-text-primary">
     <h2 className="flex items-center gap-2 text-heading-sm"><InfoIcon className="size-4 shrink-0 text-text-brand" aria-hidden="true" />ตั้งยอดตั้งต้นอีก {accountsMissing.length} บัญชี</h2>
     <p className="text-sm text-text-secondary">ตอนนี้ใช้ยอดรวมจากบัญชี จึงต้องมียอดตั้งต้นครบทุกบัญชี ยังขาด: {accountsMissing.join(", ")}</p>
-    <Link href="/accounts" className={buttonVariants({ variant: "outline" })}>ไปตั้งยอดที่หน้าบัญชี</Link>
+    <Link href="/wallet?view=manage" className={buttonVariants({ variant: "outline" })}>ไปตั้งยอดที่หน้าบัญชี</Link>
   </section>;
 
   // Setup explains why no spendable amount is shown; never substitute
@@ -157,8 +157,7 @@ export function SafeToSpendCard({
       </div>
 
       {r ? (
-        <nav aria-label="ทางลัดบันทึกรายการ" className="mt-4 flex flex-wrap gap-2">
-          <Link href="/#quick-entry" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-text-inverse/25 px-4 text-sm text-text-inverse transition-colors hover:bg-text-inverse/10"><PlusIcon className="size-4" aria-hidden="true" />เพิ่มรายการ</Link>
+        <nav aria-label="ทางลัดนำเข้ารายการ" className="mt-4 flex flex-wrap gap-2">
           <Link href="/statements" className="inline-flex min-h-11 items-center gap-2 rounded-full border border-text-inverse/25 px-4 text-sm text-text-inverse transition-colors hover:bg-text-inverse/10"><UploadIcon className="size-4" aria-hidden="true" />นำเข้า Statement</Link>
         </nav>
       ) : null}

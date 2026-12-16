@@ -15,8 +15,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDate, formatSourceLabel } from "@/lib/format";
+import { formatDate, formatSourceIfNotWeb } from "@/lib/format";
+import { ColumnHeader } from "@/components/shared/column-header";
+import type { SortState } from "@/lib/table-sort";
 import type { Income } from "@/types/finance";
+
+export type IncomeSortColumn = "date" | "detail" | "category" | "amount";
+
+const INCOME_COLUMNS: { column: IncomeSortColumn; label: string; align?: "right" }[] = [
+  { column: "date", label: "วันที่" },
+  { column: "detail", label: "รายละเอียด" },
+  { column: "category", label: "ประเภทรายรับ" },
+  { column: "amount", label: "จำนวนเงิน", align: "right" },
+];
 
 /** What the money was: the bank's description for Statement rows, otherwise the note. Mirrors the
  *  expense table's "ร้านค้า / ผู้รับเงิน" column so both lists read date · who/what · category · amount · last column. */
@@ -31,7 +42,11 @@ export function IncomeTable({
   onView,
   selectedIds,
   onToggleSelection,
+  sort,
+  onSort,
 }: {
+  sort: SortState<IncomeSortColumn>;
+  onSort: (column: IncomeSortColumn) => void;
   incomes: Income[];
   selectedIds?: string[];
   onToggleSelection?: (id: string) => void;
@@ -45,10 +60,9 @@ export function IncomeTable({
           <TableHeader>
             <TableRow>
               {onToggleSelection && <TableHead className="w-12">เลือก</TableHead>}
-              <TableHead>วันที่</TableHead>
-              <TableHead>รายละเอียด</TableHead>
-              <TableHead>ประเภทรายรับ</TableHead>
-              <TableHead className="text-right">จำนวนเงิน</TableHead>
+              {INCOME_COLUMNS.map(({ column, label, align }) => (
+                <ColumnHeader key={column} label={label} align={align} sortDirection={sort.column === column ? sort.direction : null} onSort={() => onSort(column)} />
+              ))}
               <TableHead className="w-12 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
             </TableRow>
           </TableHeader>
@@ -85,7 +99,7 @@ export function IncomeTable({
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{incomeDetail(income) ?? incomeCategory(income)}</p>
                     <p className="truncate text-caption text-text-secondary">
-                      {[formatDate(income.incomeDate), incomeCategory(income), formatSourceLabel(income.source), income.analysis ? analysisSummary(income.analysis) : null].filter(Boolean).join(" · ")}
+                      {[formatDate(income.incomeDate), incomeCategory(income), formatSourceIfNotWeb(income.source), income.analysis ? analysisSummary(income.analysis) : null].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <span className="shrink-0 text-sm font-bold tabular-nums text-feedback-success-foreground">

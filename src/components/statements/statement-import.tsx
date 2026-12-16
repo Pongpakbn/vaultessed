@@ -115,6 +115,7 @@ export function StatementImport() {
   const eligible = canImport ? rows.filter(r => r.direction !== "unknown" && !r.outcome) : [];
   const duplicateSignature = (matches: StatementDuplicates, key: string) =>
     (matches[key] ?? []).map(item => item.id).sort().join(",");
+  const selectedPossibleDuplicates = rows.filter(row => !row.outcome && row.selected && possibleDuplicates[row.key]?.length).length;
   const unresolvedDuplicates = selected.some(row => possibleDuplicates[row.key]?.length && keptDuplicates[row.key] !== duplicateSignature(possibleDuplicates, row.key));
   function showUnresolved(matches: StatementDuplicates) {
     const index = rows.findIndex(row => row.selected && !row.outcome && matches[row.key]?.length && keptDuplicates[row.key] !== duplicateSignature(matches, row.key));
@@ -138,6 +139,12 @@ export function StatementImport() {
   function selectRow(key: string, selected: boolean) {
     setConfirmed(false);
     setRows(current => current.map(r => r.key === key && !r.outcome && r.direction !== "unknown" ? { ...r, selected } : r));
+  }
+
+  // One click for the common case: the file overlaps what is already saved, so leave out every row flagged as a possible duplicate.
+  function skipAllPossibleDuplicates() {
+    setConfirmed(false);
+    setRows(current => current.map(r => !r.outcome && possibleDuplicates[r.key]?.length ? { ...r, selected: false } : r));
   }
 
   function resetAll() {
@@ -242,7 +249,7 @@ export function StatementImport() {
         {needsBankAccount ? (
           <Card>
             <CardContent>
-              <EmptyState title="ต้องมีบัญชีธนาคารก่อนนำเข้า" description="เพิ่มบัญชีธนาคารที่หน้าบัญชี แล้วกลับมาเลือกไฟล์ Statement" action={<Link href="/accounts" className={buttonVariants({})}>เพิ่มบัญชี</Link>} />
+              <EmptyState title="ต้องมีบัญชีธนาคารก่อนนำเข้า" description="เพิ่มบัญชีธนาคารที่หน้าบัญชี แล้วกลับมาเลือกไฟล์ Statement" action={<Link href="/wallet?view=manage" className={buttonVariants({})}>เพิ่มบัญชี</Link>} />
             </CardContent>
           </Card>
         ) : preview && file && !reading ? (
@@ -349,6 +356,7 @@ export function StatementImport() {
                   ["unselected", "ยังไม่เลือก", { count: rows.filter(row => !row.outcome && !row.selected).length }],
                   ["saved", "ดำเนินการแล้ว", { count: saved + duplicates }],
                 ]} />
+                {selectedPossibleDuplicates ? <Button type="button" variant="outline" className="mb-3" disabled={saving || reading} onClick={skipAllPossibleDuplicates}>ข้ามรายการที่อาจซ้ำทั้งหมด ({selectedPossibleDuplicates})</Button> : null}
                 <Checkbox className="min-h-11" label={<>เลือกทั้งหมดที่แยกเงินเข้า–ออกได้ ({eligible.length})</>} disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected) ? true : eligible.some(r => r.selected) ? "indeterminate" : false} onCheckedChange={value => {
                   const checked = value === true;
                   setConfirmed(false); setRows(current => current.map(r => !r.outcome && r.direction !== "unknown" ? { ...r, selected: checked } : r));
@@ -418,7 +426,7 @@ export function StatementImport() {
                 <li className="flex gap-3"><InfoIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>ใช้ PDF Statement จากแอป SCB EASY รหัสเปิดไฟล์คือรหัสที่ธนาคารแจ้ง ไม่ใช่ PIN เข้าแอป</span></li>
                 <li className="flex gap-3"><CopyIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>นำเข้าไฟล์เดิมซ้ำได้ รายการที่เคยบันทึกจะถูกข้าม และรายการที่อาจซ้ำกับช่องทางอื่นจะแจ้งให้ตรวจก่อน</span></li>
               </ul>
-              <p className="mt-4 border-t pt-4 text-xs text-text-secondary">ใส่เลข 4 ตัวท้ายให้บัญชีที่ <Link href="/accounts" className="text-text-link underline">หน้าบัญชี</Link> แล้วระบบจะเลือกบัญชีให้เองเมื่ออ่านไฟล์ของบัญชีนั้น</p>
+              <p className="mt-4 border-t pt-4 text-xs text-text-secondary">ใส่เลข 4 ตัวท้ายให้บัญชีที่ <Link href="/wallet?view=manage" className="text-text-link underline">หน้าบัญชี</Link> แล้วระบบจะเลือกบัญชีให้เองเมื่ออ่านไฟล์ของบัญชีนั้น</p>
             </CardContent>
           </Card>
         )}

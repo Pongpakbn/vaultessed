@@ -4,6 +4,7 @@
 // date and type are required. The recording channel (source) is set
 // by the data layer, not by this form.
 
+import { incomeCategory } from "@/lib/transaction-analysis";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { Alert, AmountInput, Disclosure, Field } from "@pongpakbn/ui";
@@ -64,7 +65,7 @@ export function IncomeForm({
     income?.incomeDate ?? toBangkokISODate(new Date())
   );
   // No preselected type (it was เงินเดือน, which feeds Safe-to-Spend): the field is required.
-  const [incomeType, setIncomeType] = useState(income?.incomeType ?? "");
+  const [incomeType, setIncomeType] = useState(income ? incomeCategory(income) : "");
   const [note, setNote] = useState(income?.note ?? "");
   const [time, setTime] = useState(() => income?.occurredAt ? new Date(Date.parse(income.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : "");
   const [errors, setErrors] = useState<FormErrors>({});

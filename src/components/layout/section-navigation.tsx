@@ -11,7 +11,7 @@ type SectionLink = { href: string; label: string; icon?: ComponentType<IconProps
 
 /**
  * Sub-section switch, passed to PageHeader `tabs`. By default the expense / income switch of the "รายการ" pages;
- * pass `links` (e.g. WALLET_LINKS) for another section. They are separate pages, so this is the design system's
+ * pass `links` for another section. They are separate pages, so this is the design system's
  * SegmentedNav (links, aria-current) in the same subtle look and sliding pill as the app's SegmentedControl.
  */
 export function SectionNavigation({ links = RECORD_LINKS, label = "หมวดรายการ" }: { links?: SectionLink[]; label?: string }) {

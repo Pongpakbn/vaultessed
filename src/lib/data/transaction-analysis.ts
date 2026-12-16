@@ -17,13 +17,42 @@ export async function attachExpenseAnalysis(supabase: SupabaseClient, expenses: 
   return expenses.map(e => byExpense.has(e.id) ? { ...e, analysis: mapAnnotation(byExpense.get(e.id)!) } : e);
 }
 
+/**
+ * Analysis rows for the entries on screen. A month holds a few hundred entries but the table holds every entry the user
+ * ever analysed, so reading it whole on each page load was the bulk of the load time.
+ *
+ * Simple version: read the whole table (still used past ENTRY_LIMIT, where many small requests cost more than one scan).
+ * Not yet timed against production data; the saving is the table scan, which grows with history while a month does not.
+ * Watch out: ids go in the URL, so keep ID_CHUNK small (100 uuids is ~4 KB; thousands overflow the request line).
+ */
+const ID_CHUNK = 100;
+const ENTRY_LIMIT = 500;
+const chunk = <T,>(items: T[], size: number) => Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size));
+async function readAnalysisRows(supabase: SupabaseClient, userId: string | null, expenseIds: string[], incomeIds: string[]): Promise<Annotation[]> {
+  if (expenseIds.length + incomeIds.length > ENTRY_LIMIT) {
+    return readAllRows<Annotation>((from, to) => {
+      let query = supabase.from("transaction_analysis").select("*");
+      if (userId) query = query.eq("user_id", userId);
+      return query.order("id", { ascending: true }).range(from, to);
+    });
+  }
+  const requests = [
+    ...chunk(expenseIds, ID_CHUNK).map(ids => ["expense_id", ids] as const),
+    ...chunk(incomeIds, ID_CHUNK).map(ids => ["income_id", ids] as const),
+  ];
+  const results = await Promise.all(requests.map(async ([column, ids]) => {
+    let query = supabase.from("transaction_analysis").select("*").in(column, ids);
+    if (userId) query = query.eq("user_id", userId);
+    const { data, error } = await query;
+    if (error) throw error;
+    return (data ?? []) as Annotation[];
+  }));
+  return results.flat();
+}
+
 export async function attachTransactionAnalysis(supabase: SupabaseClient, userId: string | null, expenses: Expense[], incomes: Income[]): Promise<{ expenses: Expense[]; incomes: Income[] }> {
   if (!expenses.length && !incomes.length) return { expenses, incomes };
-  const rows = await readAllRows<Annotation>((from, to) => {
-    let query = supabase.from("transaction_analysis").select("*");
-    if (userId) query = query.eq("user_id", userId);
-    return query.order("id", { ascending: true }).range(from, to);
-  }).catch(error => {
+  const rows = await readAnalysisRows(supabase, userId, expenses.map(e => e.id), incomes.map(i => i.id)).catch(error => {
     const code = (error as { code?: string } | null)?.code;
     throw new Error(code === "PGRST205" || code === "42P01"
       ? "ฐานข้อมูลของเว็บนี้ยังไม่ได้อัปเดตข้อมูลวิเคราะห์ กรุณาติดต่อผู้ดูแลระบบ"

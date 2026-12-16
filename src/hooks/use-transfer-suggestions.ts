@@ -4,8 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { findTransferSuggestions, type TransferSuggestions } from "@/lib/transfer-matching";
-import { getExpenses } from "@/lib/data/expenses";
-import { getIncomes } from "@/lib/data/incomes";
+import { getFullLedger } from "@/lib/data/full-ledger";
 import { clearTransferDismissals, dismissTransferMatch, getFinancialAccounts, getTransferMatchData } from "@/lib/data/transaction-analysis";
 import { todayInBangkok } from "@/lib/dates";
 import { getDemoAccounts } from "@/lib/demo-accounts";
@@ -41,7 +40,7 @@ export function useTransferSuggestions(): TransferSuggestionState & { reload: ()
       if (accounts.filter(a => !a.archivedAt).length < 2) return { accounts, expenses: [], incomes: [], extra: { paidExpenseIds: new Set<string>(), dismissals: [], dismissalsAvailable: true } };
       const [expenses, incomes, extra] = demo
         ? [getDemoLedger().expenses, getDemoLedger().incomes, { paidExpenseIds: new Set<string>(), dismissals: [], dismissalsAvailable: false }] as const
-        : await Promise.all([getExpenses("all"), getIncomes(), getTransferMatchData()]);
+        : await Promise.all([getFullLedger(), getTransferMatchData()]).then(([ledger, matchData]) => [ledger.expenses, ledger.incomes, matchData] as const);
       return { accounts, expenses, incomes, extra };
     })().then(({ accounts, expenses, incomes, extra }) => {
       if (!active) return;

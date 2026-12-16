@@ -26,7 +26,7 @@ import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error"
 import { useDashboardSource } from "@/hooks/use-dashboard-source";
 import { sortAccounts } from "@/lib/account-kinds";
 import { countableExpensesInMonth, dailyExpenseSeries, toBangkokISODate } from "@/lib/finance-calc";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { accountMonthView } from "@/lib/home-account-view";
 import { useAuth } from "@/components/providers/auth-provider";
 import { accountDetail, billsForAccount, cardVariant, plansForAccount, walletCardSummary } from "@/lib/wallet";
@@ -67,7 +67,7 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   if (status === "error") return <><PageHeader title="รายละเอียดบัตร" /><DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /></>;
   if (!data) return null;
   if (!account) return <>
-    <PageHeader title="รายละเอียดบัตร" />
+    <PageHeader title="รายละเอียดบัตร" back={{ href: "/wallet", label: "บัญชีและบัตร" }} />
     <Card><CardContent><EmptyState title="ไม่พบบัญชีหรือบัตรนี้" description="บัญชีอาจถูกลบหรือซ่อนไว้ กลับไปเลือกจากรายการบัตรได้" action={<Link href="/wallet" className={buttonVariants({})}>กลับไปบัญชีและบัตร</Link>} /></CardContent></Card>
   </>;
 
@@ -89,7 +89,7 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   const back = hasBack ? <WalletCardBack account={account} summary={summary} month={view} design={design} className="aspect-auto h-full" /> : undefined;
 
   return <>
-    <PageHeader title={account.name} description="รายละเอียดและความเคลื่อนไหวของบัตรใบนี้" />
+    <PageHeader title={account.name} description="รายละเอียดและความเคลื่อนไหวของบัตรใบนี้" back={{ href: "/wallet", label: "บัญชีและบัตร" }} />
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
         <div className="rounded-container-md border bg-surface-card p-4 sm:p-5 lg:col-span-8">
@@ -104,7 +104,7 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
       <StatGrid columns={4} label={`สรุปของ ${account.name}`}>
         <StatCard label={summary.variant === "credit" ? "ยอดค้าง" : "ยอดคงเหลือ"} icon={<CardsIcon className="size-4" aria-hidden="true" />} value={summary.variant === "credit" ? (summary.owed === null ? "ยังไม่ตั้งยอด" : formatCurrency(summary.owed)) : summary.balance === null ? "ยังไม่ตั้งยอด" : formatCurrency(summary.balance)} />
         {summary.variant === "credit"
-          ? <StatCard label="ต้องจ่ายรอบนี้" icon={<CalendarClockIcon className="size-4" aria-hidden="true" />} value={statement ? formatCurrency(statement.outstanding) : "ยังไม่พร้อม"} hint={statement ? `ภายใน ${statement.dueDate}` : "ตั้งวันตัดรอบและวันครบกำหนด"} />
+          ? <StatCard label="ต้องจ่ายรอบนี้" icon={<CalendarClockIcon className="size-4" aria-hidden="true" />} value={statement ? formatCurrency(statement.outstanding) : "ยังไม่พร้อม"} hint={statement ? `ภายใน ${formatDate(statement.dueDate)}` : "ตั้งวันตัดรอบและวันครบกำหนด"} />
           : <StatCard label="รายรับเดือนนี้" icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={formatCurrency(view.monthlyIncome)} />}
         <StatCard label="รายจ่ายเดือนนี้" icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={formatCurrency(view.monthlyExpense)} />
         <StatCard label="เงินโอนเดือนนี้" icon={<ShuffleIcon className="size-4" aria-hidden="true" />} value={netTransfer === 0 ? formatCurrency(0) : `${netTransfer > 0 ? "+" : "−"}${formatCurrency(Math.abs(netTransfer))}`} hint={<><span className="whitespace-nowrap">เข้า {formatCurrency(view.transferIn)}</span> · <span className="whitespace-nowrap">ออก {formatCurrency(view.transferOut)}</span></>} />
