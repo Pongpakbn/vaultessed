@@ -2,34 +2,34 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import { httpInstrumentationMiddleware } from "@hono/otel";
 import { Scalar } from "@scalar/hono-api-reference";
 
-import { createGoalsRepo } from "./repositories/goals.repo";
 import { getDb } from "./db/client";
+import { createScope } from "./db/user-scope";
 import { errorHandler, notFoundHandler, validationHook } from "./middleware/error-handler";
 import { verifyAuth, type VerifyAuth } from "./middleware/auth";
 import { healthRoutes } from "./routes/health";
 import { createGoalsRoutes } from "./routes/goals";
+import { createExpensesRoutes, createIncomesRoutes, createStatementsRoutes } from "./routes/transactions";
+import type { Scope } from "./db/user-scope";
 import { createGoalsService, type GoalsService } from "./services/goals.service";
+import { createTransactionsService, type TransactionsService } from "./services/transactions.service";
 
 export const API_BASE = "/api/v1";
 
 export type AppDeps = {
   verifyAuth: VerifyAuth;
   goals: GoalsService;
+  transactions: TransactionsService;
   /** Serve /openapi.json and /docs. Default: everywhere except production (set API_DOCS=1 to turn on). */
   docs: boolean;
 };
 
 /** Real dependencies. The database is opened on first use, so building the app needs no DATABASE_URL. */
 export function defaultDeps(): AppDeps {
-  let goals: GoalsService | undefined;
+  const scope: Scope = (userId, fn) => createScope(getDb())(userId, fn);
   return {
     verifyAuth,
-    goals: {
-      list: (...args) => (goals ??= createGoalsService(createGoalsRepo(getDb()))).list(...args),
-      create: (...args) => (goals ??= createGoalsService(createGoalsRepo(getDb()))).create(...args),
-      update: (...args) => (goals ??= createGoalsService(createGoalsRepo(getDb()))).update(...args),
-      remove: (...args) => (goals ??= createGoalsService(createGoalsRepo(getDb()))).remove(...args),
-    },
+    goals: createGoalsService(scope),
+    transactions: createTransactionsService(scope),
     docs: process.env.NODE_ENV !== "production" || process.env.API_DOCS === "1",
   };
 }
@@ -41,7 +41,10 @@ export function createApp(deps: AppDeps) {
   app.onError(errorHandler);
   app.notFound(notFoundHandler);
 
-  const routes = app.route("/health", healthRoutes).route("/goals", createGoalsRoutes(deps.goals, deps.verifyAuth));
+  const routes = app.route("/health", healthRoutes).route("/goals", createGoalsRoutes(deps.goals, deps.verifyAuth))
+    .route("/expenses", createExpensesRoutes(deps.transactions, deps.verifyAuth))
+    .route("/incomes", createIncomesRoutes(deps.transactions, deps.verifyAuth))
+    .route("/statements", createStatementsRoutes(deps.transactions, deps.verifyAuth));
 
   if (deps.docs) {
     routes.doc31("/openapi.json", { openapi: "3.1.0", info: { title: "vaultessed API", version: "1.0.0" } });

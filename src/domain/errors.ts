@@ -21,6 +21,8 @@ export class AppError extends Error {
     readonly code: ErrorCode,
     readonly status: ErrorStatus,
     message: string,
+    /** SQLSTATE of the database error behind this one (e.g. 42883 for a function a migration has not created yet). */
+    readonly pgCode?: string,
   ) {
     super(message);
     this.name = "AppError";

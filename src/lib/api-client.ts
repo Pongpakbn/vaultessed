@@ -10,7 +10,7 @@ export const api = hc<AppType>("/").api.v1;
 
 /** A failed API call: a stable `code` for logic, a Thai `message` safe to show. */
 export class ApiError extends Error {
-  constructor(readonly code: ErrorCode | "NETWORK", readonly status: number, message: string) {
+  constructor(readonly code: ErrorCode | "NETWORK", readonly status: number, message: string, readonly pgCode?: string) {
     super(message);
     this.name = "ApiError";
   }
@@ -18,6 +18,6 @@ export class ApiError extends Error {
 
 /** Turns a non-ok response into an ApiError, reading the `{ error: { code, message } }` body when there is one. */
 export async function toApiError(res: Response): Promise<ApiError> {
-  const body = (await res.json().catch(() => null)) as { error?: { code?: ErrorCode; message?: string } } | null;
-  return new ApiError(body?.error?.code ?? (res.status >= 500 ? "INTERNAL" : "BAD_REQUEST"), res.status, body?.error?.message ?? "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง");
+  const body = (await res.json().catch(() => null)) as { error?: { code?: ErrorCode; message?: string; pgCode?: string } } | null;
+  return new ApiError(body?.error?.code ?? (res.status >= 500 ? "INTERNAL" : "BAD_REQUEST"), res.status, body?.error?.message ?? "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง", body?.error?.pgCode);
 }

@@ -6,7 +6,7 @@ import { AppError } from "../../domain/errors";
 import { createApp } from "../app";
 import type { Db } from "../db/client";
 import * as schema from "../db/schema";
-import { createGoalsRepo } from "../repositories/goals.repo";
+import { createScope } from "../db/user-scope";
 import { createGoalsService } from "../services/goals.service";
 
 const ALICE = "11111111-1111-4111-8111-111111111111";
@@ -25,7 +25,13 @@ create table savings_goals (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
-create unique index savings_goals_name_idx on savings_goals(user_id, lower(btrim(name)));`;
+create unique index savings_goals_name_idx on savings_goals(user_id, lower(btrim(name)));
+create role authenticated;
+grant all on savings_goals to authenticated;
+alter table savings_goals enable row level security;
+create policy own on savings_goals to authenticated
+  using (user_id = nullif(current_setting('request.jwt.claim.sub', true), '')::uuid)
+  with check (user_id = nullif(current_setting('request.jwt.claim.sub', true), '')::uuid);`;
 
 let pg: PGlite;
 let db: Db;
@@ -42,7 +48,8 @@ beforeAll(async () => {
       if (!id) throw AppError.unauthorized();
       return { id } as Awaited<ReturnType<import("../middleware/auth").VerifyAuth>>;
     },
-    goals: createGoalsService(createGoalsRepo(db)),
+    goals: createGoalsService(createScope(db)),
+    transactions: {} as never,
     docs: false,
   });
 });
@@ -133,9 +140,11 @@ describe("one user never sees another's goals", () => {
 describe("missing migration", () => {
   it("answers 503 MIGRATION_MISSING when the table does not exist", async () => {
     const empty = new PGlite();
+    await empty.exec("create role authenticated");
     const broken = createApp({
       verifyAuth: async () => ({ id: ALICE }) as never,
-      goals: createGoalsService(createGoalsRepo(drizzle({ client: empty, schema }) as unknown as Db)),
+      goals: createGoalsService(createScope(drizzle({ client: empty, schema }) as unknown as Db)),
+      transactions: {} as never,
       docs: false,
     });
     const res = await broken.request("/api/v1/goals", { headers: { "x-test-user": ALICE } });
