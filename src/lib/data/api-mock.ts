@@ -5,4 +5,4 @@ export const reply = (status: number, body?: unknown) => new Response(body === u
 export const failure = (status: number, code: string, message: string, pgCode?: string) => reply(status, { error: { code, message, ...(pgCode ? { pgCode } : {}) } });
 
 /** A `$get`/`$post`/... spy that resolves to a Response. */
-export const endpoint = () => vi.fn(async (..._args: unknown[]): Promise<Response> => reply(200, []));
+export const endpoint = () => vi.fn(async (): Promise<Response> => reply(200, []));
