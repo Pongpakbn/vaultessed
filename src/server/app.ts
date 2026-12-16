@@ -8,9 +8,11 @@ import { errorHandler, notFoundHandler, validationHook } from "./middleware/erro
 import { verifyAuth, type VerifyAuth } from "./middleware/auth";
 import { healthRoutes } from "./routes/health";
 import { createGoalsRoutes } from "./routes/goals";
+import { createAccountsRoutes, createCategoryRulesRoutes, createRefundsRoutes, createTransactionsAnalysisRoutes, createTransfersRoutes } from "./routes/accounts";
 import { createExpensesRoutes, createIncomesRoutes, createStatementsRoutes } from "./routes/transactions";
 import type { Scope } from "./db/user-scope";
 import { createGoalsService, type GoalsService } from "./services/goals.service";
+import { createAccountsService, type AccountsService } from "./services/accounts.service";
 import { createTransactionsService, type TransactionsService } from "./services/transactions.service";
 
 export const API_BASE = "/api/v1";
@@ -19,6 +21,7 @@ export type AppDeps = {
   verifyAuth: VerifyAuth;
   goals: GoalsService;
   transactions: TransactionsService;
+  accounts: AccountsService;
   /** Serve /openapi.json and /docs. Default: everywhere except production (set API_DOCS=1 to turn on). */
   docs: boolean;
 };
@@ -30,6 +33,7 @@ export function defaultDeps(): AppDeps {
     verifyAuth,
     goals: createGoalsService(scope),
     transactions: createTransactionsService(scope),
+    accounts: createAccountsService(scope),
     docs: process.env.NODE_ENV !== "production" || process.env.API_DOCS === "1",
   };
 }
@@ -44,7 +48,12 @@ export function createApp(deps: AppDeps) {
   const routes = app.route("/health", healthRoutes).route("/goals", createGoalsRoutes(deps.goals, deps.verifyAuth))
     .route("/expenses", createExpensesRoutes(deps.transactions, deps.verifyAuth))
     .route("/incomes", createIncomesRoutes(deps.transactions, deps.verifyAuth))
-    .route("/statements", createStatementsRoutes(deps.transactions, deps.verifyAuth));
+    .route("/statements", createStatementsRoutes(deps.transactions, deps.verifyAuth))
+    .route("/accounts", createAccountsRoutes(deps.accounts, deps.verifyAuth))
+    .route("/transfers", createTransfersRoutes(deps.accounts, deps.verifyAuth))
+    .route("/transactions", createTransactionsAnalysisRoutes(deps.accounts, deps.verifyAuth))
+    .route("/refunds", createRefundsRoutes(deps.accounts, deps.verifyAuth))
+    .route("/category-rules", createCategoryRulesRoutes(deps.accounts, deps.verifyAuth));
 
   if (deps.docs) {
     routes.doc31("/openapi.json", { openapi: "3.1.0", info: { title: "vaultessed API", version: "1.0.0" } });

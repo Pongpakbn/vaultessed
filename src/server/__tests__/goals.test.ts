@@ -50,6 +50,7 @@ beforeAll(async () => {
     },
     goals: createGoalsService(createScope(db)),
     transactions: {} as never,
+    accounts: {} as never,
     docs: false,
   });
 });
@@ -145,6 +146,7 @@ describe("missing migration", () => {
       verifyAuth: async () => ({ id: ALICE }) as never,
       goals: createGoalsService(createScope(drizzle({ client: empty, schema }) as unknown as Db)),
       transactions: {} as never,
+      accounts: {} as never,
       docs: false,
     });
     const res = await broken.request("/api/v1/goals", { headers: { "x-test-user": ALICE } });

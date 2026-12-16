@@ -9,6 +9,7 @@ import { createApp, type AppDeps } from "../../app";
 import type { Db } from "../../db/client";
 import * as schema from "../../db/schema";
 import { createScope } from "../../db/user-scope";
+import { createAccountsService } from "../../services/accounts.service";
 import { createGoalsService } from "../../services/goals.service";
 import { createTransactionsService } from "../../services/transactions.service";
 
@@ -42,10 +43,10 @@ export type TestDb = { pg: PGlite; db: Db; app: ReturnType<typeof createApp>; re
 export async function createTestDb(extra: string[] = []): Promise<TestDb> {
   const pg = new PGlite();
   await pg.exec(BASE);
-  for (const file of ["031_statement_provenance.sql", "032_finance_workflows.sql", "033_transaction_analysis.sql"]) await pg.exec(migration(file));
+  for (const file of ["031_statement_provenance.sql", "032_finance_workflows.sql", "033_transaction_analysis.sql", "034_bulk_categories.sql", "035_installment_plans.sql", "036_installment_statement_reconciliation.sql", "037_savings_goals_account_balances.sql"]) await pg.exec(migration(file));
   // 038 adds this wrapper; the rest of 038 rewrites tables these tests do not create.
   await pg.exec("create or replace function public.current_user_id() returns uuid language sql stable as $$ select auth.uid() $$;grant execute on function public.current_user_id() to anon,authenticated;");
-  for (const file of ["041_account_details.sql", "042_default_account.sql", "043_create_with_account.sql", "044_bulk_account.sql", ...extra]) await pg.exec(migration(file));
+  for (const file of ["041_account_details.sql", "042_default_account.sql", "043_create_with_account.sql", "044_bulk_account.sql", "045_balance_source.sql", "046_transfer_matching.sql", "047_bills_cards_accounts.sql", "048_statement_banks.sql", ...extra]) await pg.exec(migration(file));
   const db = drizzle({ client: pg, schema }) as unknown as Db;
   const scope = createScope(db);
   const deps: AppDeps = {
@@ -57,6 +58,7 @@ export async function createTestDb(extra: string[] = []): Promise<TestDb> {
     },
     goals: createGoalsService(scope),
     transactions: createTransactionsService(scope),
+    accounts: createAccountsService(scope),
     docs: false,
   };
   return {

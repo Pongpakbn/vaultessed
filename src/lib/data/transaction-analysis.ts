@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { AccountDetails, AccountKind, AccountTransfer, Expense, FinancialAccount, Income, TransactionAnalysis } from "@/types/finance";
-import { resolveAuthContext } from "./auth-context";
+import { api, ApiError, toApiError } from "@/lib/api-client";
 import { readAllRows } from "./read-all";
 
 type Annotation = { id: string; expense_id: string | null; income_id: string | null; analysis_category: string | null; kind: TransactionAnalysis["kind"]; account_id: string | null; account_name: string | null; transfer_id: string | null; refund_expense_id: string | null; refund_category: string | null; balance_treatment: TransactionAnalysis["balanceTreatment"]; balance_anchor: string | null };
@@ -67,28 +67,6 @@ export async function attachTransactionAnalysis(supabase: SupabaseClient, userId
   };
 }
 
-async function context() {
-  const ctx = await resolveAuthContext();
-  if (!ctx.ok) throw new Error("กรุณาเข้าสู่ระบบและเชื่อมต่อฐานข้อมูลก่อน");
-  return ctx;
-}
-async function rpc(name: string, args: Record<string, unknown>) {
-  const { supabase } = await context();
-  const { data, error } = await supabase.rpc(name, args);
-  if (error) {
-    const reason = error.message.includes("refund_exceeds_expense") ? "ยอดคืนรวมต้องไม่เกินรายจ่ายเดิม"
-      : /invalid_refund/.test(error.message) ? "ระบุยอดเงินคืนมากกว่า 0 และวันที่รับคืนตั้งแต่วันซื้อจนถึงวันนี้"
-      : /transaction_already_linked|invalid_transfer_leg/.test(error.message) ? "รายการถูกเชื่อมแล้ว หรือยอด/วันที่ไม่ตรงกับรายการโอน"
-      : /invalid_accounts|account_not_found/.test(error.message) ? "เลือกบัญชีต้นทางและปลายทางของคุณให้ต่างกัน"
-      : error.message.includes("balance_not_configured") ? "ตั้งยอดเงินจริงก่อนระบุจุดตัดยอด"
-      : /batch_linked_or_cancelled/.test(error.message) ? "บางรายการถูกเชื่อมหรือยกเลิกแล้ว กรุณาโหลดใหม่และเลือกอีกครั้ง"
-      : /missing_rule_identity/.test(error.message) ? "บางรายการไม่มีชื่อร้านหรือรายละเอียด กรุณาปิดการจำกฎแล้วลองใหม่"
-      : /invalid_batch/.test(error.message) ? "เลือก 1–500 รายการและหมวดที่ต้องการ"
-      : "บันทึกไม่สำเร็จ กรุณาลองใหม่หรือติดต่อผู้ดูแลระบบ";
-    throw new Error(reason);
-  }
-  return data;
-}
 export type AccountRow = { id: string; name: string; opening_balance?: number | string | null; opening_balance_date?: string | null; kind?: AccountKind; institution?: string | null; number_last4?: string | null; archived_at?: string | null; is_default?: boolean; statement_day?: number | null; due_day?: number | null };
 
 /** Postgres "undefined column" / PostgREST "column not found": the database predates a migration. */
@@ -97,17 +75,6 @@ export const isMissingColumn = (error: unknown) => {
   return e?.code === "42703" || e?.code === "PGRST204" || /column .* does not exist/i.test(e?.message ?? "");
 };
 
-export async function getFinancialAccounts(): Promise<FinancialAccount[]> {
-  const { supabase } = await context();
-  const read = (columns: string) => readAllRows<AccountRow>((from, to) => supabase.from("financial_accounts").select(columns).order("id", { ascending: true }).range(from, to));
-  // Opening balances arrive with 037 and details with 041. Before they run, keep listing accounts without them.
-  const fallback = (next: () => Promise<AccountRow[]>) => (error: unknown) => { if (isMissingColumn(error)) return next(); throw error; };
-  const rows = await read("id,name,opening_balance,opening_balance_date,kind,institution,number_last4,archived_at,is_default,statement_day,due_day")
-    .catch(fallback(() => read("id,name,opening_balance,opening_balance_date,kind,institution,number_last4,archived_at,is_default")
-    .catch(fallback(() => read("id,name,opening_balance,opening_balance_date,kind,institution,number_last4,archived_at")
-      .catch(fallback(() => read("id,name,opening_balance,opening_balance_date").catch(fallback(() => read("id,name")))))))));
-  return rows.map(mapAccountRow);
-}
 export function mapAccountRow(r: AccountRow): FinancialAccount {
   return {
     id: r.id, name: r.name,
@@ -133,132 +100,146 @@ export function cleanAccountDetails(input: AccountDetails): AccountDetails {
   const isCard = input.kind === "credit_card";
   return { name, kind: input.kind, institution, numberLast4, statementDay: isCard ? day(input.statementDay, "วันตัดรอบ") : null, dueDay: isCard ? day(input.dueDay, "วันครบกำหนดชำระ") : null };
 }
-const detailColumns = (d: AccountDetails) => ({ kind: d.kind, institution: d.institution, number_last4: d.numberLast4 });
-const cycleColumns = (d: AccountDetails) => ({ statement_day: d.statementDay ?? null, due_day: d.dueDay ?? null });
-const needs047 = "ยังเก็บวันตัดรอบและวันครบกำหนดของบัตรไม่ได้ ต้องติดตั้ง migration 047 ก่อน";
+export type TransferRow = { id: string; from_account_id: string; to_account_id: string; amount: number | string; transfer_date: string; expense_id: string | null; income_id: string | null };
+export function mapTransferRow(r: TransferRow): AccountTransfer {
+  return { id: r.id, fromAccountId: r.from_account_id, toAccountId: r.to_account_id, amount: Number(r.amount), date: r.transfer_date, expenseId: r.expense_id, incomeId: r.income_id };
+}
+
+// ---------- API calls ----------
+// Every function below calls the Hono API (src/server). The API runs the query or RPC as the signed-in user in one
+// transaction and sends back the database's own error (`pgCode` plus the exception token), which the messages below read.
+
+type Failure = { code?: string; message: string; status: number };
+const missingFunction = (e: Failure) => e.code === "PGRST202" || e.code === "42883";
+
+async function run<T>(fn: () => Promise<T>, translate: (failure: Failure) => Error): Promise<T> {
+  try { return await fn(); } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.status === 401) throw new Error("กรุณาเข้าสู่ระบบและเชื่อมต่อฐานข้อมูลก่อน");
+      throw translate({ code: error.pgCode, message: error.message, status: error.status });
+    }
+    throw new Error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่");
+  }
+}
+/** Throws the ApiError for a failed response, otherwise returns the response typed as successful. */
+async function ok<R extends Response>(res: R): Promise<R> { if (!res.ok) throw await toApiError(res); return res; }
+
+function analysisMessage(error: Failure): Error {
+  const m = error.message;
+  return new Error(m.includes("refund_exceeds_expense") ? "ยอดคืนรวมต้องไม่เกินรายจ่ายเดิม"
+    : /invalid_refund/.test(m) ? "ระบุยอดเงินคืนมากกว่า 0 และวันที่รับคืนตั้งแต่วันซื้อจนถึงวันนี้"
+    : /transaction_already_linked|invalid_transfer_leg/.test(m) ? "รายการถูกเชื่อมแล้ว หรือยอด/วันที่ไม่ตรงกับรายการโอน"
+    : /invalid_accounts|account_not_found/.test(m) ? "เลือกบัญชีต้นทางและปลายทางของคุณให้ต่างกัน"
+    : m.includes("balance_not_configured") ? "ตั้งยอดเงินจริงก่อนระบุจุดตัดยอด"
+    : /batch_linked_or_cancelled/.test(m) ? "บางรายการถูกเชื่อมหรือยกเลิกแล้ว กรุณาโหลดใหม่และเลือกอีกครั้ง"
+    : /missing_rule_identity/.test(m) ? "บางรายการไม่มีชื่อร้านหรือรายละเอียด กรุณาปิดการจำกฎแล้วลองใหม่"
+    : /invalid_batch/.test(m) ? "เลือก 1–500 รายการและหมวดที่ต้องการ"
+    : "บันทึกไม่สำเร็จ กรุณาลองใหม่หรือติดต่อผู้ดูแลระบบ");
+}
+
+export async function getFinancialAccounts(): Promise<FinancialAccount[]> {
+  // Columns from migrations an older database lacks are simply absent from the rows; the list still loads.
+  return run(async () => (await (await ok(await api.accounts.$get())).json()) as FinancialAccount[], e => new Error(e.message));
+}
+
+const needs: Record<string, string> = {
+  needs_047: "ยังเก็บวันตัดรอบและวันครบกำหนดของบัตรไม่ได้ ต้องติดตั้ง migration 047 ก่อน",
+  needs_041: "ยังเก็บประเภท ธนาคาร และเลขบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน",
+};
+const details = (d: AccountDetails) => ({ name: d.name, kind: d.kind, institution: d.institution, numberLast4: d.numberLast4, statementDay: d.statementDay ?? null, dueDay: d.dueDay ?? null });
 
 /** Set (or clear, with null) an account's balance as of the end of `date`. Needs migration 037. */
 export async function setAccountOpeningBalance(id: string, balance: number | null, date: string | null): Promise<void> {
   if (balance !== null && (!Number.isFinite(balance) || Math.abs(balance) > 10_000_000 || Math.round(balance * 100) !== balance * 100)) throw new Error("ยอดเงินต้องอยู่ระหว่าง −10,000,000 ถึง 10,000,000 บาท และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
   if (balance !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) throw new Error("กรุณาเลือกวันที่ของยอดเงิน");
-  const { supabase } = await context();
-  const { error } = await supabase.from("financial_accounts").update({ opening_balance: balance, opening_balance_date: balance === null ? null : date }).eq("id", id);
-  if (error) throw new Error(isMissingColumn(error) ? "ยังตั้งยอดเงินต่อบัญชีไม่ได้ ต้องติดตั้ง migration 037 ก่อน" : "บันทึกยอดเงินของบัญชีไม่สำเร็จ กรุณาลองใหม่");
+  await run(async () => { await ok(await api.accounts[":id"]["opening-balance"].$put({ param: { id }, json: { balance, date: balance === null ? null : date } })); },
+    e => new Error(e.code === "42703" ? "ยังตั้งยอดเงินต่อบัญชีไม่ได้ ต้องติดตั้ง migration 037 ก่อน" : "บันทึกยอดเงินของบัญชีไม่สำเร็จ กรุณาลองใหม่"));
 }
 export async function createFinancialAccount(input: AccountDetails): Promise<void> {
-  const details = cleanAccountDetails(input);
-  const { supabase, user } = await context();
-  let { error } = await supabase.from("financial_accounts").insert({ user_id: user.id, name: details.name, ...detailColumns(details), ...cycleColumns(details) });
-  if (isMissingColumn(error)) {
-    // Before 047 the cycle days have no column: retry without them unless the user typed some.
-    if (details.statementDay != null || details.dueDay != null) throw new Error(needs047);
-    ({ error } = await supabase.from("financial_accounts").insert({ user_id: user.id, name: details.name, ...detailColumns(details) }));
-  }
-  if (isMissingColumn(error)) {
-    // Before 041: only a name can be stored. Refuse rather than silently drop the details the user typed.
-    if (details.institution || details.numberLast4 || details.kind !== "other") throw new Error("ยังเก็บประเภท ธนาคาร และเลขบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน");
-    ({ error } = await supabase.from("financial_accounts").insert({ user_id: user.id, name: details.name }));
-  }
-  if (error) throw new Error(error.code === "23505" ? "มีบัญชีชื่อนี้แล้ว" : "เพิ่มบัญชีไม่สำเร็จ กรุณาลองใหม่");
+  const d = cleanAccountDetails(input);
+  await run(async () => { await ok(await api.accounts.$post({ json: details(d) })); },
+    e => new Error(needs[e.message] ?? (e.code === "23505" ? "มีบัญชีชื่อนี้แล้ว" : "เพิ่มบัญชีไม่สำเร็จ กรุณาลองใหม่")));
 }
 export async function updateFinancialAccount(id: string, input: AccountDetails): Promise<void> {
-  const details = cleanAccountDetails(input);
-  const { supabase } = await context();
-  let { error } = await supabase.from("financial_accounts").update({ name: details.name, ...detailColumns(details), ...cycleColumns(details) }).eq("id", id);
-  if (isMissingColumn(error)) {
-    if (details.statementDay != null || details.dueDay != null) throw new Error(needs047);
-    ({ error } = await supabase.from("financial_accounts").update({ name: details.name, ...detailColumns(details) }).eq("id", id));
-  }
-  if (error?.message.includes("account_is_bill_card")) throw new Error("บัตรใบนี้ถูกบิลค่าบัตรผูกอยู่ เปลี่ยนประเภทไม่ได้ ให้ยกเลิกการผูกที่บิลก่อน");
-  if (error) throw new Error(isMissingColumn(error) ? "ยังแก้ไขบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน" : error.code === "23505" ? "มีบัญชีชื่อนี้แล้ว" : "บันทึกบัญชีไม่สำเร็จ กรุณาลองใหม่");
+  const d = cleanAccountDetails(input);
+  await run(async () => { await ok(await api.accounts[":id"].$patch({ param: { id }, json: details(d) })); },
+    e => new Error(e.message.includes("account_is_bill_card") ? "บัตรใบนี้ถูกบิลค่าบัตรผูกอยู่ เปลี่ยนประเภทไม่ได้ ให้ยกเลิกการผูกที่บิลก่อน"
+      : needs[e.message] ?? (e.code === "42703" ? "ยังแก้ไขบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน" : e.code === "23505" ? "มีบัญชีชื่อนี้แล้ว" : "บันทึกบัญชีไม่สำเร็จ กรุณาลองใหม่")));
 }
 /** Deletes an unused account, or hides one that has history. Needs migration 041. */
 export async function removeFinancialAccount(id: string): Promise<"deleted" | "archived"> {
-  const { supabase } = await context();
-  const { data, error } = await supabase.rpc("remove_financial_account", { p_id: id });
-  if (error) throw new Error(error.code === "PGRST202" || error.code === "42883" ? "ยังลบบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน" : "ลบบัญชีไม่สำเร็จ กรุณาลองใหม่");
-  return data === "archived" ? "archived" : "deleted";
+  return run(async () => (await (await ok(await api.accounts[":id"].$delete({ param: { id } }))).json()).result,
+    e => new Error(missingFunction(e) ? "ยังลบบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน" : "ลบบัญชีไม่สำเร็จ กรุณาลองใหม่"));
 }
 /** Marks one account as the default for new entries. Needs migration 042. */
 export async function setDefaultAccount(id: string): Promise<void> {
-  const { supabase } = await context();
-  const { error } = await supabase.rpc("set_default_account", { p_id: id });
-  if (error) throw new Error(error.code === "PGRST202" || error.code === "42883" ? "ยังตั้งบัญชีหลักไม่ได้ ต้องติดตั้ง migration 042 ก่อน" : /account_not_found/.test(error.message) ? "ไม่พบบัญชีนี้ หรือบัญชีถูกซ่อนอยู่" : "ตั้งบัญชีหลักไม่สำเร็จ กรุณาลองใหม่");
+  await run(async () => { await ok(await api.accounts[":id"].default.$post({ param: { id } })); },
+    e => new Error(missingFunction(e) ? "ยังตั้งบัญชีหลักไม่ได้ ต้องติดตั้ง migration 042 ก่อน" : /account_not_found/.test(e.message) ? "ไม่พบบัญชีนี้ หรือบัญชีถูกซ่อนอยู่" : "ตั้งบัญชีหลักไม่สำเร็จ กรุณาลองใหม่"));
 }
 export async function restoreFinancialAccount(id: string): Promise<void> {
-  const { supabase } = await context();
-  const { error } = await supabase.from("financial_accounts").update({ archived_at: null }).eq("id", id);
-  if (error) throw new Error("แสดงบัญชีกลับไม่สำเร็จ กรุณาลองใหม่");
+  await run(async () => { await ok(await api.accounts[":id"].restore.$post({ param: { id } })); }, () => new Error("แสดงบัญชีกลับไม่สำเร็จ กรุณาลองใหม่"));
 }
 export async function getAccountTransfers(): Promise<AccountTransfer[]> {
-  const { supabase } = await context();
-  const rows = await readAllRows<{ id: string; from_account_id: string; to_account_id: string; amount: number | string; transfer_date: string; expense_id: string | null; income_id: string | null }>((from, to) => supabase.from("account_transfers").select("*").order("transfer_date", { ascending: false }).order("id", { ascending: true }).range(from, to));
-  return rows.map(mapTransferRow);
-}
-export type TransferRow = { id: string; from_account_id: string; to_account_id: string; amount: number | string; transfer_date: string; expense_id: string | null; income_id: string | null };
-export function mapTransferRow(r: TransferRow): AccountTransfer {
-  return { id: r.id, fromAccountId: r.from_account_id, toAccountId: r.to_account_id, amount: Number(r.amount), date: r.transfer_date, expenseId: r.expense_id, incomeId: r.income_id };
+  return run(async () => (await (await ok(await api.transfers.$get())).json()) as AccountTransfer[], e => new Error(e.message));
 }
 export async function saveTransactionAnalysis(direction: "expense" | "income", id: string, category: string | null, accountId: string | null, balanceTreatment: TransactionAnalysis["balanceTreatment"] | null = null) {
-  await rpc("save_transaction_analysis", { p_direction: direction, p_id: id, p_category: category, p_account_id: accountId, p_balance_treatment: balanceTreatment });
+  await run(async () => { await ok(await api.transactions[":direction"][":id"].analysis.$put({ param: { direction, id }, json: { category, accountId, balanceTreatment } })); }, analysisMessage);
 }
 /** Sets (or clears, with null) the account of many entries in one transaction. Needs migration 044. */
 export async function bulkSetAccount(direction: "expense" | "income", ids: string[], accountId: string | null): Promise<number> {
-  const { supabase } = await context();
-  const { data, error } = await supabase.rpc("bulk_set_account", { p_direction: direction, p_ids: ids, p_account_id: accountId });
-  if (error) {
-    throw new Error(error.code === "PGRST202" || error.code === "42883" ? "ยังระบุบัญชีหลายรายการไม่ได้ ต้องติดตั้ง migration 044 ก่อน"
-      : /batch_linked_or_cancelled/.test(error.message) ? "บางรายการถูกเชื่อมเป็นเงินโอนหรือถูกยกเลิกแล้ว กรุณาโหลดใหม่และเลือกอีกครั้ง"
-      : /account_not_found/.test(error.message) ? "ไม่พบบัญชีนี้ หรือบัญชีถูกซ่อนอยู่ กรุณาเลือกบัญชีใหม่"
-      : /invalid_batch/.test(error.message) ? "เลือก 1–500 รายการ"
-      : "ระบุบัญชีไม่สำเร็จ กรุณาลองใหม่");
-  }
-  return Number(data);
+  return run(async () => (await (await ok(await api.transactions[":direction"]["bulk-account"].$post({ param: { direction }, json: { ids, accountId } }))).json()).count,
+    e => new Error(missingFunction(e) ? "ยังระบุบัญชีหลายรายการไม่ได้ ต้องติดตั้ง migration 044 ก่อน"
+      : /batch_linked_or_cancelled/.test(e.message) ? "บางรายการถูกเชื่อมเป็นเงินโอนหรือถูกยกเลิกแล้ว กรุณาโหลดใหม่และเลือกอีกครั้ง"
+      : /account_not_found/.test(e.message) ? "ไม่พบบัญชีนี้ หรือบัญชีถูกซ่อนอยู่ กรุณาเลือกบัญชีใหม่"
+      : /invalid_batch/.test(e.message) || e.status === 400 ? "เลือก 1–500 รายการ"
+      : "ระบุบัญชีไม่สำเร็จ กรุณาลองใหม่"));
 }
 /** What the transfer suggestions need besides the entries: expenses that pay a bill or installment, and rejected suggestions. */
 export async function getTransferMatchData(): Promise<{ paidExpenseIds: Set<string>; dismissals: { expenseId: string | null; incomeId: string | null }[]; dismissalsAvailable: boolean }> {
-  const { supabase } = await context();
-  const ids = (table: string) => readAllRows<{ expense_id: string }>((from, to) => supabase.from(table).select("expense_id").order("expense_id").range(from, to));
-  const [bills, installments] = await Promise.all([ids("bill_payments"), ids("installment_payments")]);
-  const dismissals = await readAllRows<{ id: string; expense_id: string | null; income_id: string | null }>((from, to) => supabase.from("transfer_match_dismissals").select("id,expense_id,income_id").order("id").range(from, to))
-    .then(rows => ({ rows, available: true }), error => { if (isMissingColumn(error) || /transfer_match_dismissals|PGRST205|42P01/.test(`${(error as { code?: string })?.code} ${(error as { message?: string })?.message}`)) return { rows: [], available: false }; throw error; });
-  return { paidExpenseIds: new Set([...bills, ...installments].map(r => r.expense_id)), dismissals: dismissals.rows.map(r => ({ expenseId: r.expense_id, incomeId: r.income_id })), dismissalsAvailable: dismissals.available };
+  const data = await run(async () => (await ok(await api.transfers["match-data"].$get())).json(), e => new Error(e.message));
+  return { paidExpenseIds: new Set(data.paidExpenseIds), dismissals: data.dismissals, dismissalsAvailable: data.dismissalsAvailable };
 }
-async function needsMigration046(name: string, args: Record<string, unknown>) {
-  const { supabase } = await context();
-  const { data, error } = await supabase.rpc(name, args);
-  if (error) {
-    throw new Error(error.code === "PGRST202" || error.code === "42883" ? "ยังทำส่วนนี้ไม่ได้ ต้องติดตั้ง migration 046 ก่อน"
-      : /transaction_already_linked|invalid_transfer_leg/.test(error.message) ? "บางรายการถูกเชื่อมแล้ว หรือยอด/วันที่ไม่ตรงกัน กรุณาโหลดใหม่แล้วตรวจอีกครั้ง ยังไม่มีคู่ใดถูกบันทึก"
-      : /invalid_accounts|account_not_found/.test(error.message) ? "เลือกบัญชีต้นทางและปลายทางของคุณให้ต่างกัน"
-      : /invalid_batch/.test(error.message) ? "เลือกได้ครั้งละ 1–200 คู่"
-      : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
-  }
-  return data;
+function transferMessage(e: Failure): Error {
+  return new Error(missingFunction(e) ? "ยังทำส่วนนี้ไม่ได้ ต้องติดตั้ง migration 046 ก่อน"
+    : /transaction_already_linked|invalid_transfer_leg/.test(e.message) ? "บางรายการถูกเชื่อมแล้ว หรือยอด/วันที่ไม่ตรงกัน กรุณาโหลดใหม่แล้วตรวจอีกครั้ง ยังไม่มีคู่ใดถูกบันทึก"
+    : /invalid_accounts|account_not_found/.test(e.message) ? "เลือกบัญชีต้นทางและปลายทางของคุณให้ต่างกัน"
+    : /invalid_batch/.test(e.message) || (e.status === 400 && !e.code) ? "เลือกได้ครั้งละ 1–200 คู่"
+    : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
 }
 export type TransferPairInput = { from: string; to: string; amount: number; date: string; expenseId: string | null; incomeId: string | null };
 /** Links every pair or none. Needs migration 046. */
 export async function linkTransferPairs(pairs: TransferPairInput[]): Promise<number> {
-  return Number(await needsMigration046("link_transfer_pairs", { p_pairs: pairs.map(p => ({ from: p.from, to: p.to, amount: p.amount, date: p.date, expense_id: p.expenseId, income_id: p.incomeId })) }));
+  return run(async () => (await (await ok(await api.transfers.pairs.$post({ json: { pairs } }))).json()).count, transferMessage);
 }
-export async function dismissTransferMatch(expenseId: string | null, incomeId: string | null): Promise<void> { await needsMigration046("dismiss_transfer_match", { p_expense_id: expenseId, p_income_id: incomeId }); }
-export async function clearTransferDismissals(): Promise<number> { return Number(await needsMigration046("clear_transfer_match_dismissals", {})); }
+export async function dismissTransferMatch(expenseId: string | null, incomeId: string | null): Promise<void> {
+  await run(async () => { await ok(await api.transfers.dismissals.$post({ json: { expenseId, incomeId } })); }, transferMessage);
+}
+export async function clearTransferDismissals(): Promise<number> {
+  return run(async () => (await (await ok(await api.transfers.dismissals.$delete())).json()).count, transferMessage);
+}
 export async function recordRefund(expenseId: string, input: { incomeId: string } | { amount: number; date: string }) {
-  await rpc("record_refund", { p_expense_id: expenseId, p_income_id: "incomeId" in input ? input.incomeId : null, p_amount: "amount" in input ? input.amount : null, p_date: "date" in input ? input.date : null });
+  await run(async () => { await ok(await api.refunds.$post({ json: { expenseId, ...input } })); }, analysisMessage);
 }
-export async function clearRefundLink(incomeId: string) { await rpc("clear_refund_link", { p_income_id: incomeId }); }
+export async function clearRefundLink(incomeId: string) {
+  await run(async () => { await ok(await api.refunds[":id"].$delete({ param: { id: incomeId } })); }, analysisMessage);
+}
 export async function recordAccountTransfer(from: string, to: string, amount: number, date: string, expenseId: string | null = null, incomeId: string | null = null) {
-  await rpc("record_account_transfer", { p_from: from, p_to: to, p_amount: amount, p_date: date, p_expense_id: expenseId, p_income_id: incomeId });
+  await run(async () => { await ok(await api.transfers.$post({ json: { from, to, amount, date, expenseId, incomeId } })); }, analysisMessage);
 }
-export async function linkTransferLeg(transferId: string, direction: "expense" | "income", recordId: string) { await rpc("link_transfer_leg", { p_transfer_id: transferId, p_direction: direction, p_record_id: recordId }); }
-export async function removeAccountTransfer(id: string) { await rpc("remove_account_transfer", { p_id: id }); }
+export async function linkTransferLeg(transferId: string, direction: "expense" | "income", recordId: string) {
+  await run(async () => { await ok(await api.transfers[":id"].legs.$post({ param: { id: transferId }, json: { direction, recordId } })); }, analysisMessage);
+}
+export async function removeAccountTransfer(id: string) {
+  await run(async () => { await ok(await api.transfers[":id"].$delete({ param: { id } })); }, analysisMessage);
+}
 
 export type CategoryRule = { id: string; direction: "expense" | "income"; match_text: string; category: string };
 export async function getCategoryRules(): Promise<CategoryRule[]> {
-  const { supabase } = await context();
-  return readAllRows<CategoryRule>((from, to) => supabase.from("category_rules").select("id,direction,match_text,category").order("id").range(from, to));
+  return run(async () => (await (await ok(await api["category-rules"].$get())).json()) as CategoryRule[], e => new Error(e.message));
 }
 export async function bulkCategorize(direction: "expense" | "income", ids: string[], category: string, remember: boolean): Promise<number> {
-  return Number(await rpc("bulk_categorize", { p_direction: direction, p_ids: ids, p_category: category, p_remember: remember }));
+  return run(async () => (await (await ok(await api.transactions[":direction"]["bulk-category"].$post({ param: { direction }, json: { ids, category, remember } }))).json()).count, analysisMessage);
 }
-export async function removeCategoryRule(id: string): Promise<void> { await rpc("remove_category_rule", { p_id: id }); }
+export async function removeCategoryRule(id: string): Promise<void> {
+  await run(async () => { await ok(await api["category-rules"][":id"].$delete({ param: { id } })); }, analysisMessage);
+}
