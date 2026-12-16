@@ -9,6 +9,7 @@ const deps = (over: Partial<AppDeps> = {}): AppDeps => ({
   transactions: {} as AppDeps["transactions"],
   accounts: {} as AppDeps["accounts"],
   bills: {} as AppDeps["bills"],
+  settings: {} as AppDeps["settings"],
   docs: true,
   ...over,
 });
