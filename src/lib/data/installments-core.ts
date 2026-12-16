@@ -1,8 +1,3 @@
-import { validateInstallmentTerms, type InstallmentState, type InstallmentTerm } from "../installments";
-
-type PlanRow = { id: string; name: string; is_active: boolean; terms: InstallmentTerm[]; /** Missing before migration 047. */ account_id?: string | null };
-type PaymentRow = { id: string; plan_id: string; due_date: string; expense_id: string };
-
 export function installmentError(error: unknown): Error {
   const message = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? "");
   const code = String((error as { code?: string })?.code ?? "");

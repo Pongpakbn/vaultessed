@@ -1,4 +1,4 @@
-import type { AccountDetails, AccountKind, AccountTransfer, Expense, FinancialAccount, Income, TransactionAnalysis } from "@/types/finance";
+import type { AccountDetails, AccountKind, AccountTransfer, FinancialAccount, TransactionAnalysis } from "@/types/finance";
 import { api, ApiError, toApiError } from "@/lib/api-client";
 
 

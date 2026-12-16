@@ -13,10 +13,7 @@
 // The database speaks snake_case; the app keeps the camelCase domain
 // types from ../../types/finance. Row mapping happens here, once.
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-
 import { describeError } from "../supabase/env";
-import { accountWriteError } from "../account-kinds";
 import { MAX_TRANSACTION_AMOUNT } from "../constants";
 import type { Income, IncomeInput } from "../../types/finance";
 
