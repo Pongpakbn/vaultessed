@@ -1,13 +1,13 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { Alert, Field } from "@pongpakbn/ui";
 
 import { FieldSelect } from "@/components/shared/field-select";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { accountOptionLabel } from "@/lib/account-kinds";
 import type { FinancialAccount } from "@/types/finance";
 
@@ -64,21 +64,17 @@ export function StatementAccountDialog({ bank, last4, candidates, onClose, onCre
           </DialogHeader>
           <SegmentedControl<Mode> label="วิธีระบุบัญชี" disabled={busy} value={mode} onChange={setMode} options={[["create", `สร้างบัญชี ${bank}${tail}`], ["attach", "ผูกกับบัญชีที่มีอยู่"]]} />
           {mode === "create" ? (
-            <div className="space-y-1.5">
-              <Label htmlFor="statement-new-account">ชื่อบัญชี</Label>
-              <Input id="statement-new-account" value={name} maxLength={60} disabled={busy} onChange={e => setName(e.target.value)} />
-              <p className="text-xs text-text-secondary">สร้างเป็นบัญชีธนาคาร {bank}{last4 ? ` เลข 4 ตัวท้าย ${last4}` : ""} แล้วเลือกให้ Statement นี้ทันที</p>
-            </div>
+            <Field label="ชื่อบัญชี" id="statement-new-account" hint={<>สร้างเป็นบัญชีธนาคาร {bank}{last4 ? ` เลข 4 ตัวท้าย ${last4}` : ""} แล้วเลือกให้ Statement นี้ทันที</>}>
+              <Input value={name} maxLength={60} disabled={busy} onChange={e => setName(e.target.value)} />
+            </Field>
           ) : (
-            <div className="space-y-1.5">
-              <Label htmlFor="statement-attach-account">บัญชีที่มีอยู่</Label>
+            <Field label="บัญชีที่มีอยู่" id="statement-attach-account" hint={<>{last4 ? `ระบบจะใส่เลข ${last4} และธนาคาร ${bank} ให้บัญชีที่เลือก ครั้งต่อไปจะจับคู่ให้อัตโนมัติ` : "บัญชีที่เลือกจะเป็นเจ้าของ Statement นี้"}</>}>
               {candidates.length ? (
                 <FieldSelect id="statement-attach-account" className="w-full" disabled={busy} value={target} onValueChange={setTarget} placeholder="เลือกบัญชี" options={candidates.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} />
               ) : <p className="text-sm text-text-secondary">ไม่มีบัญชีธนาคารที่ยังไม่ได้ใส่เลข 4 ตัวท้าย สร้างบัญชีใหม่แทนได้</p>}
-              <p className="text-xs text-text-secondary">{last4 ? `ระบบจะใส่เลข ${last4} และธนาคาร ${bank} ให้บัญชีที่เลือก ครั้งต่อไปจะจับคู่ให้อัตโนมัติ` : "บัญชีที่เลือกจะเป็นเจ้าของ Statement นี้"}</p>
-            </div>
+            </Field>
           )}
-          {error ? <p role="alert" className="rounded-container-sm bg-feedback-danger-background p-3 text-sm text-feedback-danger-foreground">{error}</p> : null}
+          {error ? <Alert tone="danger" title={error} /> : null}
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button>
             <Button type="submit" disabled={busy || (mode === "create" ? !name.trim() : !target)}>{busy ? "กำลังบันทึก…" : mode === "create" ? "สร้างและใช้บัญชีนี้" : "ผูกและใช้บัญชีนี้"}</Button>

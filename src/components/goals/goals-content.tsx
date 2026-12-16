@@ -2,7 +2,7 @@
 
 import { BookmarkIcon, EditIcon, FlagIcon, MinusIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
 import { SavingsIllustration } from "@pongpakbn/illustrations";
-import { ActionMenu, UsageMeter } from "@pongpakbn/ui";
+import { ActionMenu, Alert, AmountInput, Field, UsageMeter } from "@pongpakbn/ui";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
@@ -15,9 +15,7 @@ import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { useAddIntent } from "@/hooks/use-add-intent";
 import { ListErrorCard } from "@/components/shared/list-page";
@@ -217,19 +215,22 @@ function MoveMoneyDialog({ goal, direction, onClose, onSave }: { goal: SavingsGo
               : `ตอนนี้เก็บแล้ว ${formatCurrency(goal.savedAmount)} ถอนได้ไม่เกินยอดนี้`}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} noValidate className="space-y-4">
-          {error ? <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p> : null}
-          <fieldset disabled={busy} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="goal-move-amount">{direction === "add" ? "จำนวนเงินที่เพิ่ม (บาท)" : "จำนวนเงินที่ถอน (บาท)"}</Label>
-              <Input id="goal-move-amount" autoFocus type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} />
-            </div>
+        <DialogForm
+          onSubmit={submit}
+          noValidate
+          disabled={busy}
+          footer={
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button>
               <Button type="submit">{busy ? "กำลังบันทึก…" : direction === "add" ? "เพิ่มเงิน" : "ถอนเงิน"}</Button>
             </DialogFooter>
-          </fieldset>
-        </form>
+          }
+        >
+          {error ? <Alert tone="danger" title={error} /> : null}
+          <Field label={direction === "add" ? "จำนวนเงินที่เพิ่ม (บาท)" : "จำนวนเงินที่ถอน (บาท)"} id="goal-move-amount">
+            <AmountInput autoFocus placeholder="0.00" value={amount} onValueChange={({ value }) => setAmount(value)} />
+          </Field>
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );

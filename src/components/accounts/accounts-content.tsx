@@ -2,7 +2,7 @@
 
 import { PlusIcon, ShuffleIcon } from "@pongpakbn/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { SignedAmount, ActionMenu, SectionCard } from "@pongpakbn/ui";
+import { Disclosure, SignedAmount, ActionMenu, SectionCard } from "@pongpakbn/ui";
 import Link from "next/link";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
@@ -148,7 +148,7 @@ export function AccountsContent() {
       {error && <div role="alert" className="mb-4 text-sm text-feedback-danger-foreground">{error} <Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง")); }}>ลองอีกครั้ง</Button></div>}
       {!loaded && !error && <p role="status">กำลังโหลด…</p>}
       <SectionCard title="บัญชีของฉัน" description={<>ตั้ง “ยอดตั้งต้น” จากเมนู … ของแต่ละบัญชี แล้วหน้านี้จะคำนวณยอดคงเหลือให้</>}><div className="space-y-4">
-        <details className="text-xs text-text-secondary"><summary className="cursor-pointer font-medium text-text-primary">วิธีคำนวณยอด</summary><p className="mt-2">ยอดคงเหลือ = ยอดตั้งต้น + รายการที่ระบุบัญชีไว้ + เงินโอน บัญชีที่ยังไม่ตั้งยอดจะแสดงแค่เงินเข้า–ออกของเดือนนี้ ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี ถ้ารายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้น แล้วเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></p></details>
+        <Disclosure summary="วิธีคำนวณยอด"><p className="mt-2">ยอดคงเหลือ = ยอดตั้งต้น + รายการที่ระบุบัญชีไว้ + เงินโอน บัญชีที่ยังไม่ตั้งยอดจะแสดงแค่เงินเข้า–ออกของเดือนนี้ ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี ถ้ารายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้น แล้วเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></p></Disclosure>
         {hasDefaultSupport && visibleAccounts.length && !defaultAccount(accounts) ? <p className="text-xs text-text-secondary">ยังไม่มีบัญชีหลัก เลือกจากเมนู … ของบัญชี ระบบจะใช้บัญชีหลักเป็นค่าเริ่มต้นตอนบันทึกรายการ</p> : null}
         {activity && activity.unassigned > 0 && visibleAccounts.length ? <p className="text-xs text-text-secondary">เดือนนี้มี {activity.unassigned} รายการที่ยังไม่ระบุบัญชี <Link href="/expenses?account=none" className="text-text-link underline">ดูรายจ่าย</Link> · <Link href="/incomes?account=none" className="text-text-link underline">ดูรายรับ</Link> แล้วระบุบัญชีทีละหลายรายการได้</p> : null}
         {knownTotal !== null ? <p className="text-sm">ยอดรวมทุกบัญชี <span className="font-semibold tabular-nums">{formatCurrency(knownTotal)}</span></p> : null}
@@ -156,10 +156,10 @@ export function AccountsContent() {
           onEdit={() => setEditing(a)} onMakeDefault={() => makeDefault(a)} onRemove={() => requestRemoveAccount(a)} onSetBalance={() => setBalancing(a)}
           onClearBalance={() => confirmation.request({ title: `ล้างยอดตั้งต้นของ ${a.name}?`, description: "บัญชีนี้จะกลับไปแสดงแค่เงินเข้า–ออกของเดือนนี้ ตั้งยอดใหม่ได้ทุกเมื่อ", confirmLabel: "ล้างยอด", successMessage: "ล้างยอดตั้งต้นแล้ว", action: async () => { await api.setOpeningBalance(a.id, null, null); await load(); } })} />)}</ul>
           : loaded ? <EmptyState size="sm" title="ยังไม่มีบัญชี" description="กด “เพิ่มบัญชี” ด้านบน เช่น บัญชีธนาคาร บัตร หรือเงินสด แล้วใช้บันทึกเงินโอนระหว่างกันได้" /> : null}
-        {hiddenAccounts.length ? <details className="text-sm"><summary className="cursor-pointer text-text-secondary">บัญชีที่ซ่อนไว้ ({hiddenAccounts.length})</summary>
+        {hiddenAccounts.length ? <Disclosure summary={`บัญชีที่ซ่อนไว้ (${hiddenAccounts.length})`}>
           <ul className="mt-2 divide-y rounded-container-sm border">{hiddenAccounts.map(a => <li key={a.id} className="flex items-center justify-between gap-3 p-3"><span className="min-w-0"><span className="block">{a.name}</span><span className="block text-xs text-text-secondary">ซ่อนไว้เพราะมีประวัติเงินโอนหรือรายการ</span></span>
             <Button variant="outline" size="sm" disabled={busy} onClick={() => restore(a)}>แสดงกลับ</Button></li>)}</ul>
-        </details> : null}
+        </Disclosure> : null}
       </div></SectionCard>
       <SectionCard className="mt-6" title={`ประวัติเงินโอน (${transfers.length})`} action={<SegmentedControl label="กรองการเชื่อมเงินโอน" value={filter} onChange={setFilter} options={[["incomplete", "ยังเชื่อมไม่ครบ"], ["complete", "เชื่อมครบแล้ว"], ["all", "ทั้งหมด"]] as const} />}>
       {suggestionCount > 0 ? <p className="mb-3 rounded-container-sm border p-3 text-sm">พบ {suggestionCount} รายการที่น่าจะเป็นเงินโอนระหว่างบัญชีของคุณ <Link href="/accounts/transfers-review" className="text-text-link underline">ตรวจและยืนยัน</Link></p> : null}

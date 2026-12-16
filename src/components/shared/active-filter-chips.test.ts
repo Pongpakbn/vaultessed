@@ -15,7 +15,7 @@ describe("ActiveFilterChips", () => {
   it("shows one removable chip without the clear-all button", () => {
     const html = render([chip("category", "หมวด: อาหาร")]);
     expect(html).toContain("หมวด: อาหาร");
-    expect(html).toContain("ลบตัวกรอง หมวด: อาหาร");
+    expect(html).toContain("ลบ หมวด: อาหาร");
     expect(html).not.toContain("ล้างทั้งหมด");
   });
   it("offers clear-all from two filters", () => {

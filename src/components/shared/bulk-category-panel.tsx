@@ -1,6 +1,7 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
+import { Checkbox, Disclosure } from "@pongpakbn/ui";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -23,6 +24,7 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
   onSelect: (ids: string[]) => void; demo: boolean; onSaved: (message: string) => void;
 }) {
   const [category, setCategory] = useState("");
+  const [panelOpen, setPanelOpen] = useState(false);
   const [remember, setRemember] = useState(false);
   const [rules, setRules] = useState<CategoryRule[] | null>(null);
   const [error, setError] = useState("");
@@ -57,9 +59,9 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
       },
     });
   }
-  return <section aria-label={`จัด${noun}หลายรายการ`} className="space-y-3 rounded-container-md border bg-surface-card p-4">
-    <details open={picked.length > 0}>
-      <summary className="summary-full cursor-pointer text-sm font-medium">จัด{noun}หลายรายการ{picked.length ? ` · เลือก ${picked.length} รายการ` : ""}</summary>
+  return <section aria-label={`จัด${noun}หลายรายการ`} className="space-y-3 py-1">
+    {/* A picked row opens the panel so the action is in view; the toggle stays the user's otherwise. */}
+    <Disclosure open={panelOpen || picked.length > 0} onOpenChange={setPanelOpen} summary={`จัด${noun}หลายรายการ${picked.length ? ` · เลือก ${picked.length} รายการ` : ""}`}>
       <div className="mt-3 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <p className="text-sm font-medium">เลือก {picked.length} รายการ</p>
@@ -74,19 +76,18 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
       <div className="grid min-w-0 flex-1 gap-1 text-sm sm:max-w-xs"><Label htmlFor="bulk-category">{noun}ที่ต้องการ</Label><FieldSelect id="bulk-category" className="w-full" value={category} disabled={confirmation.busy} onValueChange={setCategory} emptyLabel={`เลือก${noun}`} options={(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(value => ({ value, label: value }))} /></div>
       <Button variant="outline" className="shrink-0" disabled={!category || !picked.length || confirmation.busy} onClick={save}>จัด{noun} {picked.length} รายการ</Button>
     </div>
-    <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1 size-4 accent-action-primary-default" checked={remember && canRemember} disabled={!canRemember || demo || confirmation.busy} onChange={event => setRemember(event.target.checked)} />จำ{noun}นี้สำหรับ Statement ถัดไปที่ชื่อร้านหรือรายละเอียดตรงกัน</label>
+    <Checkbox label={`จำ${noun}นี้สำหรับ Statement ถัดไปที่ชื่อร้านหรือรายละเอียดตรงกัน`} checked={remember && canRemember} disabled={!canRemember || demo || confirmation.busy} onCheckedChange={value => setRemember(value === true)} />
     {picked.length > 0 && !canRemember && <p className="text-caption text-text-secondary">บางรายการไม่มีชื่อร้านหรือรายละเอียด หรือยาวเกิน 2,000 ตัวอักษร จัด{noun}ครั้งนี้ได้ แต่ยังจำกฎให้ไม่ได้</p>}
-    <details onToggle={event => { if (event.currentTarget.open && rules === null && !demo && !loading) void loadRules(); }}>
-      <summary className="summary-full cursor-pointer text-sm font-medium">กฎจำ{noun}ของฉัน</summary>
+    {demo && <p className="text-caption text-text-secondary">โหมดตัวอย่างจัด{noun}หลายรายการได้ทันที ส่วนการจำกฎสำหรับ Statement ถัดไปใช้ได้เมื่อเข้าสู่ระบบ</p>}
+      </div>
+    </Disclosure>
+    <Disclosure summary={`กฎจำ${noun}ของฉัน`} onOpenChange={open => { if (open && rules === null && !demo && !loading) void loadRules(); }}>
       <p className="mt-2 text-caption text-text-secondary">ใช้กับรายการใหม่จาก SCB ที่รายละเอียดตรงกันเท่านั้น การปิดกฎไม่เปลี่ยนรายการที่จัดไปแล้ว หากต้องการเปลี่ยนกฎ ให้เลือกชื่อเดิมและบันทึก{noun}ใหม่พร้อมจำกฎ</p>
       {loading && <p role="status">กำลังโหลดกฎ…</p>}
       {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => void loadRules()}>ลองใหม่</Button></div>}
       {rules?.length === 0 && <EmptyState size="sm" title="ยังไม่มีกฎที่บันทึกไว้" />}
       <ul className="mt-2 divide-y">{rules?.map(rule => <li key={rule.id} className="flex items-center gap-3 py-2"><p className="min-w-0 flex-1 break-words text-sm">{rule.match_text} · {rule.category}</p><Button variant="outline" disabled={confirmation.busy} onClick={() => confirmation.request({ title: `ปิดกฎจำ${noun}นี้?`, description: `${rule.match_text} · ${rule.category}\nรายการที่จัดไว้แล้วจะยังคงเดิม`, confirmLabel: "ปิดกฎ", successMessage: "ปิดกฎแล้ว", action: async () => { await removeCategoryRule(rule.id); setRules(previous => previous?.filter(item => item.id !== rule.id) ?? null); } })}>ปิดกฎ</Button></li>)}</ul>
-    </details>
-    {demo && <p className="text-caption text-text-secondary">โหมดตัวอย่างจัด{noun}หลายรายการได้ทันที ส่วนการจำกฎสำหรับ Statement ถัดไปใช้ได้เมื่อเข้าสู่ระบบ</p>}
-      </div>
-    </details>
+    </Disclosure>
     {confirmation.confirmation}
   </section>;
 }

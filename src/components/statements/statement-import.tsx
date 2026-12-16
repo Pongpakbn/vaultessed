@@ -1,7 +1,7 @@
 "use client";
 
 import { CardsIcon, CheckIcon, CopyIcon, InfoIcon, LockIcon, UploadIcon } from "@pongpakbn/icons";
-import { Checkbox, SignedAmount, FileDropzone } from "@pongpakbn/ui";
+import { Checkbox, Disclosure, SignedAmount, FileDropzone } from "@pongpakbn/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LockedLink as Link, useLockNavigation } from "@/components/layout/navigation-lock";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -326,11 +326,8 @@ export function StatementImport() {
               )}
               <p className="text-xs text-text-secondary">{statementAccountHint(preview.accountLast4, bankLabel, matches.length)}</p>
             </CardContent></Card> : null}
-            {preview.validation ? <details className="rounded-container-md border bg-surface-card px-4 py-3 text-sm">
-              <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
-                <span className="flex flex-wrap items-center gap-2 font-medium">ผลตรวจรายการ <StatusBadge tone={preview.validation.status === "matched" ? "success" : preview.validation.status === "mismatch" ? "danger" : "warning"}>{preview.validation.status === "matched" ? "ยอดที่ตรวจได้ตรงกัน" : preview.validation.status === "mismatch" ? "พบข้อมูลไม่ตรงกัน" : "ยังตรวจยอดได้ไม่ครบ"}</StatusBadge></span>
-                <span className="text-xs tabular-nums text-text-secondary">อ่านได้ {rows.length}/{preview.validation.detectedRows} แถว · ยอดไม่ตรง {preview.validation.mismatchedBalances} จุด</span>
-              </summary>
+            {preview.validation ? <div className="text-sm"><Disclosure summary={<span className="flex flex-wrap items-center justify-between gap-2"><span className="flex flex-wrap items-center gap-2 font-medium">ผลตรวจรายการ <StatusBadge tone={preview.validation.status === "matched" ? "success" : preview.validation.status === "mismatch" ? "danger" : "warning"}>{preview.validation.status === "matched" ? "ยอดที่ตรวจได้ตรงกัน" : preview.validation.status === "mismatch" ? "พบข้อมูลไม่ตรงกัน" : "ยังตรวจยอดได้ไม่ครบ"}</StatusBadge></span>
+                <span className="text-xs tabular-nums text-text-secondary">อ่านได้ {rows.length}/{preview.validation.detectedRows} แถว · ยอดไม่ตรง {preview.validation.mismatchedBalances} จุด</span></span>}>
               <div className="mt-3 space-y-3">
                 <p>พบแถวรายการ {preview.validation.detectedRows} แถว · อ่านได้ {rows.length} แถว · อ่านไม่ได้ {preview.validation.unreadRows} แถว</p>
                 <p>ตรวจยอดคงเหลือรายแถวได้ {preview.validation.checkedBalances} แถว · ยอดไม่ตรง {preview.validation.mismatchedBalances} จุด · ยังแยกเงินเข้า–ออกไม่ได้ {preview.validation.unknownRows} แถว</p>
@@ -343,7 +340,7 @@ export function StatementImport() {
                 </div>
                 <p className="text-xs text-text-secondary">ผลตรวจครอบคลุมข้อความและรูปแบบตารางที่ตัวอ่านรองรับ ยังต้องตรวจเทียบกับ PDF ต้นฉบับ โดยเฉพาะเมื่อไม่พบยอดยกมาหรือยอดยกไป</p>
               </div>
-            </details> : null}
+            </Disclosure></div> : null}
             {rows.length ? <Card className="gap-0 py-0">
               <div className="border-b p-4">
                 <SegmentedControl<typeof filter> label="แสดงรายการ" className="mb-3" scrollable disabled={saving || reading} value={filter} onChange={value => { setFilter(value); setFocusRowKey(""); }} options={[
@@ -387,7 +384,7 @@ export function StatementImport() {
               {visibleRows.length === 0 ? <EmptyState size="sm" variant="no-results" title="ไม่มีรายการในตัวกรองนี้" description="ลองเลือกการแสดงรายการแบบอื่น" /> : null}
               <TablePagination pagination={pagination} />
             </Card> : null}
-            <details className="rounded-container-md border bg-surface-card p-4"><summary className="cursor-pointer text-sm font-medium">ดูข้อความต้นฉบับที่อ่านได้ ({preview.pages} หน้า)</summary><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{preview.text}</pre></details>
+            <div className="text-sm"><Disclosure summary={`ดูข้อความต้นฉบับที่อ่านได้ (${preview.pages} หน้า)`}><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{preview.text}</pre></Disclosure></div>
           </>
         ) : null}
       </div>

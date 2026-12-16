@@ -8,7 +8,7 @@
 //   • null + not loading    → setup state (never fake numbers)
 
 import { AlertCircleIcon, CheckCircleIcon, InfoIcon, PlusIcon, SettingsIcon, UploadIcon } from "@pongpakbn/icons";
-import { SignedAmount } from "@pongpakbn/ui";
+import { Disclosure, SignedAmount } from "@pongpakbn/ui";
 import Link from "next/link";
 
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -164,8 +164,8 @@ export function SafeToSpendCard({
       ) : null}
 
       {r ? (
-        <details className="mt-5 border-t border-text-inverse/15 pt-3 text-text-inverse/75">
-          <summary className="min-h-11 cursor-pointer py-2 text-sm text-text-inverse">ยอดนี้คำนวณอย่างไร</summary>
+        <div className="mt-5 text-text-inverse/75">
+        <Disclosure summary="ยอดนี้คำนวณอย่างไร">
           <div className="space-y-2 pb-1 text-xs">
             {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-text-inverse">รวมบิลและงวดผ่อนค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
             {r.expectedIncome > 0 ? <p className="rounded-container-sm bg-text-inverse/10 p-3 text-sm">คาดการณ์หลังรายรับเข้า{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · รายรับที่คาดไว้ {formatCurrency(r.expectedIncome)} ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
@@ -187,7 +187,7 @@ export function SafeToSpendCard({
               <SettingsIcon className="size-4" aria-hidden="true" />อัปเดตยอดเงินจริงและเงินที่กันไว้
             </Link>
           </div>
-        </details>
+        </Disclosure></div>
       ) : null}
     </section>
   );

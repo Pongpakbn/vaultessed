@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Alert, AmountInput, Field } from "@pongpakbn/ui";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { DatePicker } from "@/components/shared/date-picker";
 import { SegmentedControl } from "@/components/shared/segmented-control";
@@ -81,25 +81,23 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
     .map(e => ({ value: e.id, label: `${formatDate(e.expenseDate)} · ${e.merchantName ?? "ไม่ระบุ"} · ${formatCurrency(e.amount)}` }));
   return <><Dialog open onOpenChange={open => { if (!open && !busyRef.current) onClose(); }}><DialogContent className="sm:max-w-lg">
     <DialogHeader><DialogTitle>บันทึกจ่าย {bill.name}</DialogTitle><DialogDescription>งวด {formatDate(dueDate)} · ยอดที่ตั้งไว้ {formatCurrency(bill.amount)}{demo ? " · โหมดตัวอย่าง ไม่บันทึกข้อมูลจริง" : ""}</DialogDescription></DialogHeader>
-    <form onSubmit={submit} className="space-y-4">
-      <fieldset disabled={busy} className="space-y-4">
+    <DialogForm onSubmit={submit} disabled={busy} footer={<DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit" disabled={busy || (kind === "existing" && (loading || !expenseId))}>{busy ? "กำลังบันทึก…" : "บันทึกว่าจ่ายแล้ว"}</Button></DialogFooter>}>
       {isCardBill ? <p className="text-sm text-text-secondary">บิลนี้คือค่าบัตรเครดิต การจ่ายบัตรเป็นเงินโอนเข้าบัตร ไม่ใช่รายจ่ายใหม่ เลือกรายการโอนเข้าบัตรที่บันทึกไว้แล้ว ถ้ายังไม่มี ให้ <a className="text-text-brand underline" href="/accounts">บันทึกเงินโอนในหน้าบัญชี</a> หรือนำเข้า Statement แล้วจับคู่เงินโอนก่อน</p>
         : <div className="space-y-2"><p className="text-sm font-medium" aria-hidden="true">วิธีบันทึก</p><SegmentedControl<"existing" | "new"> label="วิธีบันทึก" fullWidth value={kind} onChange={setKind} options={[["existing", "เชื่อมรายจ่ายที่บันทึกแล้ว"], ["new", "สร้างรายจ่ายใหม่"]]} /></div>}
       {kind === "existing" || isCardBill ? <>
-        <div className="space-y-2"><Label htmlFor="bill-pay-search">ค้นหารายจ่ายเดิม</Label><Input id="bill-pay-search" value={search} disabled={busy || loading} onChange={event => setSearch(event.target.value)} placeholder="ชื่อร้าน รายละเอียด หรือยอดเงิน" /></div>
-        <div className="space-y-2"><Label htmlFor="bill-pay-expense">รายจ่ายเดิม</Label><Select value={expenseId || null} disabled={busy || loading || !items.length} items={items} onValueChange={v => setExpenseId(String(v))}><SelectTrigger id="bill-pay-expense" className="w-full"><SelectValue placeholder={loading ? "กำลังโหลด…" : "เลือกรายจ่าย"} /></SelectTrigger><SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent></Select>
-          <p className="text-xs text-text-secondary">{expenseId && expenseId === suggestedId ? "เลือกให้แล้ว: ยอดตรงกับบิลและอยู่ใกล้วันครบกำหนด · " : ""}{isCardBill ? "แสดงเฉพาะรายการโอนเข้าบัตรใบนี้" : bill.accountId ? "รายการจากบัญชีของบิลขึ้นก่อน แล้วเรียงยอดที่ใกล้บิล" : "เรียงยอดที่ใกล้บิลก่อน"} · เฉพาะรายการยืนยันแล้วที่ยังไม่เชื่อมบิล ภายใน 31 วันก่อนและหลังวันครบกำหนด</p>
-          {!loading && !items.length ? <p className="text-sm text-text-secondary">{isCardBill ? "ยังไม่มีรายการโอนเข้าบัตรใบนี้ให้เชื่อม" : "ไม่มีรายจ่ายให้เลือก ถ้ายังไม่ได้บันทึก ให้เลือก “สร้างรายจ่ายใหม่”"}</p> : null}</div>
+        <Field label="ค้นหารายจ่ายเดิม" id="bill-pay-search"><Input value={search} disabled={loading} onChange={event => setSearch(event.target.value)} placeholder="ชื่อร้าน รายละเอียด หรือยอดเงิน" /></Field>
+        <Field label="รายจ่ายเดิม" id="bill-pay-expense" hint={<>{expenseId && expenseId === suggestedId ? "เลือกให้แล้ว: ยอดตรงกับบิลและอยู่ใกล้วันครบกำหนด · " : ""}{isCardBill ? "แสดงเฉพาะรายการโอนเข้าบัตรใบนี้" : bill.accountId ? "รายการจากบัญชีของบิลขึ้นก่อน แล้วเรียงยอดที่ใกล้บิล" : "เรียงยอดที่ใกล้บิลก่อน"} · เฉพาะรายการยืนยันแล้วที่ยังไม่เชื่อมบิล ภายใน 31 วันก่อนและหลังวันครบกำหนด</>}>
+          <Select value={expenseId || null} disabled={loading || !items.length} items={items} onValueChange={v => setExpenseId(String(v))}><SelectTrigger id="bill-pay-expense" className="w-full"><SelectValue placeholder={loading ? "กำลังโหลด…" : "เลือกรายจ่าย"} /></SelectTrigger><SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent></Select>
+        </Field>
+        {!loading && !items.length ? <p className="text-sm text-text-secondary">{isCardBill ? "ยังไม่มีรายการโอนเข้าบัตรใบนี้ให้เชื่อม" : "ไม่มีรายจ่ายให้เลือก ถ้ายังไม่ได้บันทึก ให้เลือก “สร้างรายจ่ายใหม่”"}</p> : null}
       </> : <>
         <p className="text-sm text-text-secondary">จะเพิ่มรายจ่ายใหม่ ตรวจก่อนว่ายังไม่ได้บันทึกจากสลิปหรือ Statement</p>
-        <div className="space-y-2"><Label htmlFor="bill-pay-amount">ยอดที่จ่ายจริง</Label><Input id="bill-pay-amount" type="number" inputMode="decimal" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} disabled={busy} /></div>
-        <div className="space-y-2"><Label htmlFor="bill-pay-date">วันที่จ่ายจริง</Label><DatePicker id="bill-pay-date" value={paidOn} onChange={setPaidOn} /></div>
-        <AccountSelect id="bill-pay-account" accounts={accounts} value={accountId} onChange={id => setAccountChoice(id || "none")} />
+        <Field label="ยอดที่จ่ายจริง" id="bill-pay-amount"><AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} /></Field>
+        <Field label="วันที่จ่ายจริง" id="bill-pay-date"><DatePicker id="bill-pay-date" value={paidOn} onChange={setPaidOn} /></Field>
+        <AccountSelect id="bill-pay-account" controlClassName="w-full" accounts={accounts} value={accountId} onChange={id => setAccountChoice(id || "none")} />
       </>}
-      {error ? <div role="alert" className="space-y-2 text-sm text-feedback-danger-foreground"><p>{error}</p>{error.startsWith("โหลด") ? <Button type="button" variant="outline" onClick={() => { setLoading(true); setRetry(n => n + 1); }}>ลองโหลดใหม่</Button> : null}</div> : null}
+      {error ? <Alert tone="danger" title={error} action={error.startsWith("โหลด") ? <Button type="button" variant="outline" onClick={() => { setLoading(true); setRetry(n => n + 1); }}>ลองโหลดใหม่</Button> : undefined} /> : null}
       {kind === "existing" && !loading && items.length > 0 && !expenseId ? <p className="text-xs text-text-secondary">เลือกรายจ่ายก่อน แล้วปุ่มบันทึกจะกดได้</p> : null}
-      <DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit" disabled={busy || (kind === "existing" && (loading || !expenseId))}>{busy ? "กำลังบันทึก…" : "บันทึกว่าจ่ายแล้ว"}</Button></DialogFooter>
-      </fieldset>
-    </form>
+    </DialogForm>
   </DialogContent></Dialog>{confirmation.confirmation}</>;
 }

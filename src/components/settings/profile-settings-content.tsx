@@ -13,7 +13,7 @@ import { useFinance } from "@/components/providers/finance-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field } from "@pongpakbn/ui";
 import { notify } from "@/lib/notify";
 
 export function ProfileSettingsContent() {
@@ -114,21 +114,9 @@ function ProfileSettingsForm() {
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
           noValidate
         >
-          <div className="flex-1 space-y-1.5">
-            <Label htmlFor="display-name">
-              ชื่อที่แสดง <span className="text-feedback-danger-foreground">*</span>
-            </Label>
-            <Input
-              id="display-name"
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              aria-invalid={!!nameError}
-              aria-describedby={nameError ? "display-name-error" : undefined}
-            />
-            {nameError ? (
-              <p id="display-name-error" className="text-xs text-feedback-danger-foreground">{nameError}</p>
-            ) : null}
-          </div>
+          <Field label="ชื่อที่แสดง" id="display-name" required error={nameError || undefined} className="flex-1">
+            <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
+          </Field>
           <Button type="submit" disabled={saving}>
             {saving ? "กำลังบันทึก…" : "บันทึก"}
           </Button>

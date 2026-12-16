@@ -4,9 +4,9 @@ import { useRef, useState, type FormEvent } from "react";
 
 import { DatePicker } from "@/components/shared/date-picker";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Alert, AmountInput, Field } from "@pongpakbn/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { validateGoal, type SavingsGoalInput } from "@/lib/data/savings-goals";
 import type { SavingsGoal } from "@/types/finance";
@@ -76,34 +76,34 @@ function GoalFormBody({ onOpenChange, goal, onSubmit }: { onOpenChange: (open: b
           <DialogTitle>{goal ? "แก้ไขเป้าหมาย" : "เพิ่มเป้าหมายออม"}</DialogTitle>
           <DialogDescription>ตั้งยอดที่อยากเก็บ และวันที่อยากได้ ถ้ามี ระบบจะบอกว่าต้องเก็บเดือนละเท่าไร</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} noValidate className="space-y-4">
-          {error ? <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p> : null}
-          <fieldset disabled={submitting} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="goal-name">ชื่อเป้าหมาย <span className="text-feedback-danger-foreground">*</span></Label>
-              <Input id="goal-name" maxLength={60} placeholder="เช่น เงินสำรองฉุกเฉิน หรือ เที่ยวญี่ปุ่น" value={draft.name} onChange={e => set("name")(e.target.value)} />
-            </div>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="goal-target">ยอดเป้าหมาย (บาท) <span className="text-feedback-danger-foreground">*</span></Label>
-                <Input id="goal-target" type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={draft.target} onChange={e => set("target")(e.target.value)} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="goal-saved">เก็บแล้ว (บาท)</Label>
-                <Input id="goal-saved" type="number" min="0" step="0.01" inputMode="decimal" value={draft.saved} onChange={e => set("saved")(e.target.value)} />
-              </div>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="goal-date">อยากได้ภายในวันที่ (ไม่บังคับ)</Label>
-              <DatePicker id="goal-date" value={draft.date} onChange={set("date")} />
-              {draft.date ? <Button type="button" variant="link" size="sm" className="px-0" onClick={() => set("date")("")}>ไม่กำหนดวันที่</Button> : null}
-            </div>
+        <DialogForm
+          onSubmit={submit}
+          noValidate
+          disabled={submitting}
+          footer={
             <DialogFooter>
               <Button type="button" variant="ghost" onClick={() => changeOpen(false)}>ยกเลิก</Button>
               <Button type="submit">{submitting ? "กำลังบันทึก…" : goal ? "บันทึกการแก้ไข" : "เพิ่มเป้าหมาย"}</Button>
             </DialogFooter>
-          </fieldset>
-        </form>
+          }
+        >
+          {error ? <Alert tone="danger" title={error} /> : null}
+          <Field label="ชื่อเป้าหมาย" id="goal-name" required>
+            <Input maxLength={60} placeholder="เช่น เงินสำรองฉุกเฉิน หรือ เที่ยวญี่ปุ่น" value={draft.name} onChange={e => set("name")(e.target.value)} />
+          </Field>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="ยอดเป้าหมาย (บาท)" id="goal-target" required>
+              <AmountInput placeholder="0.00" value={draft.target} onValueChange={({ value }) => set("target")(value)} />
+            </Field>
+            <Field label="เก็บแล้ว (บาท)" id="goal-saved">
+              <AmountInput value={draft.saved} onValueChange={({ value }) => set("saved")(value)} />
+            </Field>
+          </div>
+          <Field label="อยากได้ภายในวันที่" id="goal-date" markOptional>
+            <DatePicker id="goal-date" value={draft.date} onChange={set("date")} />
+          </Field>
+          {draft.date ? <Button type="button" variant="link" size="sm" className="self-start px-0" onClick={() => set("date")("")}>ไม่กำหนดวันที่</Button> : null}
+        </DialogForm>
       </DialogContent>
     </Dialog>
     {confirmation.confirmation}

@@ -1,6 +1,6 @@
 "use client";
 
-import { XIcon } from "@pongpakbn/icons";
+import { Tag } from "@pongpakbn/ui";
 
 import { Button } from "@/components/ui/button";
 
@@ -19,18 +19,7 @@ export function ActiveFilterChips({ chips, onClearAll }: { chips: ActiveFilterCh
   if (chips.length === 0) return null;
   return (
     <div role="group" aria-label="ตัวกรองที่ใช้อยู่" className="flex items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
-      {chips.map(chip => (
-        <button
-          key={chip.key}
-          type="button"
-          onClick={chip.onRemove}
-          aria-label={`ลบตัวกรอง ${chip.label}`}
-          className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border bg-background-subtle px-3 text-xs text-text-primary transition-colors hover:bg-interactive-hover"
-        >
-          <span className="whitespace-nowrap">{chip.label}</span>
-          <XIcon className="size-3.5 shrink-0 text-text-secondary" aria-hidden="true" />
-        </button>
-      ))}
+      {chips.map(chip => <Tag key={chip.key} onRemove={chip.onRemove} className="shrink-0">{chip.label}</Tag>)}
       {chips.length > 1 ? <Button variant="ghost" size="sm" className="shrink-0" onClick={onClearAll}>ล้างทั้งหมด</Button> : null}
     </div>
   );
