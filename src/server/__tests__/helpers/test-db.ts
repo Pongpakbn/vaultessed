@@ -11,6 +11,7 @@ import * as schema from "../../db/schema";
 import { createScope } from "../../db/user-scope";
 import { createAccountsService } from "../../services/accounts.service";
 import { createBillsService } from "../../services/bills.service";
+import { createSettingsService } from "../../services/settings.service";
 import { createGoalsService } from "../../services/goals.service";
 import { createTransactionsService } from "../../services/transactions.service";
 
@@ -29,14 +30,16 @@ create table recurring_bills(id uuid primary key default gen_random_uuid(),user_
 create table expenses(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,amount numeric check (amount>0),merchant_name text,expense_date date,category text default 'อื่น ๆ',source text default 'web',status text default 'confirmed',note text,payment_method text,ai_confidence numeric,recurring_bill_id uuid references recurring_bills(id) on delete set null,created_at timestamptz default now(),updated_at timestamptz default now());
 create table incomes(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,amount numeric check (amount>0),income_date date,income_type text default 'อื่น ๆ',source text default 'web',note text,created_at timestamptz default now(),updated_at timestamptz default now());
 create table budgets(id uuid primary key default gen_random_uuid(),user_id uuid references auth.users(id) on delete cascade,category text,month_start date,amount numeric,unique(user_id,category,month_start));
-create table financial_settings(user_id uuid primary key references auth.users(id) on delete cascade,balance_as_of timestamptz,current_balance numeric);
-alter table expenses enable row level security;alter table incomes enable row level security;alter table recurring_bills enable row level security;alter table budgets enable row level security;alter table financial_settings enable row level security;
+create table financial_settings(id uuid default gen_random_uuid(),user_id uuid primary key references auth.users(id) on delete cascade,balance_as_of timestamptz,current_balance numeric,safety_buffer numeric not null default 0,planned_savings numeric not null default 0,income_day int,next_income_date date,next_income_amount numeric,created_at timestamptz default now(),updated_at timestamptz default now());
+create table profiles(id uuid primary key references auth.users(id) on delete cascade,display_name text not null default 'ผู้ใช้' check (char_length(display_name) between 1 and 100),username text,created_at timestamptz default now(),updated_at timestamptz default now());
+alter table expenses enable row level security;alter table incomes enable row level security;alter table recurring_bills enable row level security;alter table budgets enable row level security;alter table financial_settings enable row level security;alter table profiles enable row level security;
 create policy own on expenses to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
 create policy own on incomes to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
 create policy own on recurring_bills to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
 create policy own on budgets to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
+create policy own on profiles to authenticated using(id=auth.uid()) with check(id=auth.uid());
 create policy own on financial_settings to authenticated using(user_id=auth.uid()) with check(user_id=auth.uid());
-grant select,insert,update,delete on expenses,incomes,recurring_bills,budgets,financial_settings to authenticated;`;
+grant select,insert,update,delete on expenses,incomes,recurring_bills,budgets,financial_settings,profiles to authenticated;`;
 
 export type TestDb = { pg: PGlite; db: Db; app: ReturnType<typeof createApp>; reset: () => Promise<void> };
 
@@ -55,12 +58,15 @@ export async function createTestDb(extra: string[] = []): Promise<TestDb> {
     verifyAuth: async (headers) => {
       const id = headers.get("x-test-user");
       if (!id) throw AppError.unauthorized();
-      return { id } as AuthUser;
+      // Optional extra account fields (email, displayName) for the tests that need them.
+      const extra = headers.get("x-test-account");
+      return { ...(extra ? JSON.parse(extra) : {}), id } as AuthUser;
     },
     goals: createGoalsService(scope),
     transactions: createTransactionsService(scope),
     accounts: createAccountsService(scope),
     bills: createBillsService(scope),
+    settings: createSettingsService(scope),
     docs: false,
   };
   return {
@@ -70,9 +76,9 @@ export async function createTestDb(extra: string[] = []): Promise<TestDb> {
 }
 
 /** Calls the API as `user` (null = signed out). */
-export const caller = (t: TestDb) => (user: string | null, method: string, path: string, body?: unknown) =>
+export const caller = (t: TestDb) => (user: string | null, method: string, path: string, body?: unknown, account?: Record<string, unknown>) =>
   t.app.request(`/api/v1${path}`, {
     method,
-    headers: { ...(user ? { "x-test-user": user } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }) },
+    headers: { ...(user ? { "x-test-user": user } : {}), ...(account ? { "x-test-account": JSON.stringify(account) } : {}), ...(body === undefined ? {} : { "content-type": "application/json" }) },
     body: body === undefined ? undefined : JSON.stringify(body),
   });

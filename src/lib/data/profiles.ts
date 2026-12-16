@@ -5,14 +5,8 @@
 //
 // Error taxonomy mirrors @/lib/data/expenses.
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { AuthUser } from "@pongpakbn/auth";
-
-import { resolveAuthContext } from "@/lib/data/auth-context";
-import {
-  describeError,
-  SUPABASE_NOT_CONFIGURED_MESSAGE,
-} from "@/lib/supabase/env";
+import { api, ApiError, toApiError } from "@/lib/api-client";
+export { fallbackProfile } from "@/domain/profile";
 import type { Profile } from "@/types/finance";
 
 // ---------- Errors ----------
@@ -32,128 +26,35 @@ export class ProfileError extends Error {
   }
 }
 
-// ---------- Row mapping ----------
+// ---------- API errors ----------
 
-type ProfileRow = {
-  id: string;
-  display_name: string;
-  username: string;
-  created_at: string;
-  updated_at: string;
-};
-
-function mapRow(row: ProfileRow): Profile {
-  return {
-    id: row.id,
-    displayName: row.display_name,
-    username: row.username,
-  };
-}
-
-/**
- * The profile a user would get from their own account data: the
- * display_name sent at signup, else the email handle, else the generic
- * Thai default. Seeds a missing row, and stands in on screen while the
- * row cannot be read.
- */
-export function fallbackProfile(
-  user: Pick<AuthUser, "id" | "email" | "displayName">
-): Profile {
-  const metadataName = user.displayName;
-  return {
-    id: user.id,
-    displayName:
-      (typeof metadataName === "string" && metadataName.trim()) ||
-      user.email?.split("@")[0] ||
-      "ผู้ใช้",
-    username: null,
-  };
-}
-
-// ---------- Context guard ----------
-
-async function requireAuthContext(): Promise<{
-  supabase: SupabaseClient;
-  user: AuthUser;
-}> {
-  const ctx = await resolveAuthContext();
-  if (!ctx.ok) {
-    throw new ProfileError(
-      ctx.reason,
-      ctx.reason === "not_configured"
-        ? SUPABASE_NOT_CONFIGURED_MESSAGE
-        : "Profile access requires a signed-in user (auth session missing)"
-    );
+async function call<T>(fn: () => Promise<T>): Promise<T> {
+  try { return await fn(); } catch (error) {
+    if (!(error instanceof ApiError)) throw new ProfileError("database", error instanceof Error ? error.message : "request failed");
+    if (error.status === 401) throw new ProfileError("not_authenticated", "Profile access requires a signed-in user (auth session missing)");
+    throw new ProfileError("database", error.message);
   }
-  return { supabase: ctx.supabase, user: ctx.user };
 }
+async function ok<R extends Response>(res: R): Promise<R> { if (!res.ok) throw await toApiError(res); return res; }
 
 // ---------- Public API ----------
 
 /** The signed-in user's profile, or null when the row does not exist. */
 export async function getProfile(): Promise<Profile | null> {
-  const { supabase } = await requireAuthContext();
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .maybeSingle();
-  if (error) throw new ProfileError("database", describeError(error));
-  return data ? mapRow(data as ProfileRow) : null;
+  return call(async () => (await (await ok(await api.profile.$get())).json()) as Profile | null);
 }
 
 /**
  * Returns the signed-in user's profile, creating it when missing.
  *
- * Normally the on_auth_user_created trigger already inserted the row at
- * signup; this covers signups that happened before the trigger existed
- * (e.g. migrations applied after the account was created). Never
- * overwrites an existing row.
+ * Normally the on_auth_user_created trigger already inserted the row at signup; this covers signups that
+ * happened before the trigger existed. Never overwrites an existing row.
  */
 export async function ensureProfile(): Promise<Profile> {
-  const { supabase, user } = await requireAuthContext();
-
-  const existing = await getProfile();
-  if (existing) return existing;
-
-  const fallbackName = fallbackProfile(user).displayName;
-
-  const { data, error } = await supabase
-    .from("profiles")
-    .upsert(
-      { id: user.id, display_name: fallbackName },
-      { onConflict: "id", ignoreDuplicates: true }
-    )
-    .select("*")
-    .maybeSingle();
-  if (error) throw new ProfileError("database", describeError(error));
-
-  // Another writer (the trigger) may have won the race — read it back.
-  if (data) return mapRow(data as ProfileRow);
-  const reread = await getProfile();
-  if (!reread) {
-    throw new ProfileError(
-      "database",
-      "Profile row is missing and could not be created"
-    );
-  }
-  return reread;
+  return call(async () => (await (await ok(await api.profile.$post())).json()) as Profile);
 }
 
-/**
- * Updates the signed-in user's own profile (filtered by the
- * authenticated user's id — never a client-supplied one).
- */
-export async function updateProfileRow(
-  changes: Pick<Profile, "displayName">
-): Promise<Profile> {
-  const { supabase, user } = await requireAuthContext();
-
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({ display_name: changes.displayName })
-    .eq("id", user.id) // own row only — ownership filter, never unfiltered
-    .select("*")
-    .single();
-  if (error) throw new ProfileError("database", describeError(error));
-  return mapRow(data as ProfileRow);
+/** Updates the signed-in user's own profile. */
+export async function updateProfileRow(changes: Pick<Profile, "displayName">): Promise<Profile> {
+  return call(async () => (await (await ok(await api.profile.$patch({ json: { displayName: changes.displayName } }))).json()) as Profile);
 }

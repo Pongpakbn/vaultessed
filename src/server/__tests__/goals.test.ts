@@ -52,6 +52,7 @@ beforeAll(async () => {
     transactions: {} as never,
     accounts: {} as never,
     bills: {} as never,
+    settings: {} as never,
     docs: false,
   });
 });
@@ -149,6 +150,7 @@ describe("missing migration", () => {
       transactions: {} as never,
       accounts: {} as never,
       bills: {} as never,
+      settings: {} as never,
       docs: false,
     });
     const res = await broken.request("/api/v1/goals", { headers: { "x-test-user": ALICE } });
