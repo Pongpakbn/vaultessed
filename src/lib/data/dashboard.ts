@@ -43,6 +43,8 @@ export type DashboardData = {
   monthlyGrossExpense?: number;
   monthlyRefund?: number;
   monthStart: string;
+  /** The dates the month figures cover (the payday cycle, or the calendar month). */
+  cycle?: { start: string; end: string };
   /** Metric 1 — sum of the month's incomes. */
   monthlyIncome: number;
   /** Metric 2 — sum of the month's CONFIRMED expenses. */
@@ -111,6 +113,7 @@ export async function getDashboardData(
 
   return {
     monthStart: month,
+    cycle: snapshot.cycle,
     monthlyIncome: snapshot.monthlyIncome,
     monthlyExpense: snapshot.monthlyExpense,
     monthlyGrossExpense: snapshot.monthlyGrossExpense,
@@ -124,7 +127,7 @@ export async function getDashboardData(
     installmentDues: snapshot.installmentDues,
     upcomingBills: snapshot.upcomingBills,
     bills: snapshot.bills,
-    budgetSummary: computeBudgetSummaries(budgets, snapshot.expenses, month, snapshot.incomes),
+    budgetSummary: computeBudgetSummaries(budgets, snapshot.expenses, month, snapshot.incomes, snapshot.financialSettings?.incomeDay ?? null),
     expenses: snapshot.expenses,
     incomes: snapshot.incomes,
     financialSettings: snapshot.financialSettings,

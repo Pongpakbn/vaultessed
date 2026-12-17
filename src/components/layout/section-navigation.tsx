@@ -18,6 +18,8 @@ export function SectionNavigation({ links = RECORD_LINKS, label = "หมวด�
   const pathname = usePathname();
   if (links === RECORD_LINKS && !isActivePath(pathname, "/expenses")) return null;
   return (
+    // Four tabs are wider than a phone: scroll the switch sideways instead of widening the whole page.
+    <div className="max-w-full overflow-x-auto overscroll-x-contain">
     <SlidingPill groupKey={label}>
     <SegmentedNav
       aria-label={label}
@@ -31,5 +33,6 @@ export function SectionNavigation({ links = RECORD_LINKS, label = "หมวด�
       }))}
     />
     </SlidingPill>
+    </div>
   );
 }

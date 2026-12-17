@@ -1,0 +1,85 @@
+// Payday cycle: the financial "month" that starts on the day salary arrives (Settings > incomeDay).
+// Pure TypeScript (no React, no I/O). Dates are built in UTC so the host timezone never shifts them.
+//
+// Rule: the cycle is NAMED after the month it closes in. With incomeDay = 25, "December 2026" is
+// 25 Nov 2026 - 24 Dec 2026. With incomeDay null or 1 it is the calendar month, 1 - 31.
+
+export type PaydayCycleRange = {
+  /** YYYY-MM-DD, first day of the cycle (inclusive). */
+  start: string;
+  /** YYYY-MM-DD, last day of the cycle (inclusive). */
+  end: string;
+};
+
+const DAY_MS = 86_400_000;
+const THAI_SHORT_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const BUDDHIST_YEAR_OFFSET = 543;
+
+const isoOf = (date: Date) => date.toISOString().slice(0, 10);
+const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+/** True when the setting means "calendar month" (not set, or the 1st). */
+const usesCalendarMonth = (incomeDay: number | null | undefined) => incomeDay == null || incomeDay <= 1;
+
+/**
+ * The payday of a month, clamped to its last day (31 in February is the 28th or 29th).
+ * Both ends of a cycle use this same clamp, so consecutive cycles always touch without a gap or overlap.
+ */
+function paydayOf(year: number, month: number, incomeDay: number): Date {
+  const day = Math.min(Math.floor(incomeDay), daysInMonth(year, month));
+  return new Date(Date.UTC(year, month - 1, day));
+}
+
+/** `month` is 1-12 and may overflow (0 = December of the year before, 13 = January of the next). */
+function normalizedMonth(year: number, month: number): { year: number; month: number } {
+  const date = new Date(Date.UTC(year, month - 1, 1));
+  return { year: date.getUTCFullYear(), month: date.getUTCMonth() + 1 };
+}
+
+export function getPaydayCycleRange(year: number, month: number, incomeDay: number | null | undefined): PaydayCycleRange {
+  if (incomeDay == null || usesCalendarMonth(incomeDay)) {
+    return { start: isoOf(new Date(Date.UTC(year, month - 1, 1))), end: isoOf(new Date(Date.UTC(year, month, 0))) };
+  }
+  const previous = normalizedMonth(year, month - 1);
+  const start = paydayOf(previous.year, previous.month, incomeDay);
+  const nextPayday = paydayOf(year, month, incomeDay);
+  return { start: isoOf(start), end: isoOf(new Date(nextPayday.getTime() - DAY_MS)) };
+}
+
+/** The year and month (1-12) of the cycle that contains `todayISO`. */
+export function currentPaydayCycle(todayISO: string, incomeDay: number | null | undefined): { year: number; month: number } {
+  const year = Number(todayISO.slice(0, 4));
+  const month = Number(todayISO.slice(5, 7));
+  if (usesCalendarMonth(incomeDay)) return { year, month };
+  // After this month's cycle has closed (on the day before payday), today belongs to the next month's cycle.
+  return todayISO > getPaydayCycleRange(year, month, incomeDay).end ? normalizedMonth(year, month + 1) : { year, month };
+}
+
+export function isDateInCycle(isoDate: string, range: PaydayCycleRange): boolean {
+  return isoDate >= range.start && isoDate <= range.end;
+}
+
+/** Every day of the cycle, oldest first. */
+export function cycleDays(range: PaydayCycleRange): string[] {
+  const days: string[] = [];
+  const last = Date.parse(`${range.end}T00:00:00Z`);
+  for (let time = Date.parse(`${range.start}T00:00:00Z`); time <= last; time += DAY_MS) days.push(isoOf(new Date(time)));
+  return days;
+}
+
+/** "YYYY-MM-01" of the cycle that contains `todayISO`: the month the dashboard, budgets and reports open on. */
+export function currentCycleMonthStart(todayISO: string, incomeDay: number | null | undefined): string {
+  const { year, month } = currentPaydayCycle(todayISO, incomeDay);
+  return `${year}-${String(month).padStart(2, "0")}-01`;
+}
+
+const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${THAI_SHORT_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
+const buddhistYear = (iso: string) => Number(iso.slice(0, 4)) + BUDDHIST_YEAR_OFFSET;
+
+/** "25 พ.ย. – 24 ธ.ค. 2569"; the first year is shown too when the cycle crosses a year end. */
+export function formatCycleRangeLabel(range: PaydayCycleRange): string {
+  const startYear = range.start.slice(0, 4);
+  const endYear = range.end.slice(0, 4);
+  const startLabel = startYear === endYear ? dayMonth(range.start) : `${dayMonth(range.start)} ${buddhistYear(range.start)}`;
+  return `${startLabel} – ${dayMonth(range.end)} ${buddhistYear(range.end)}`;
+}

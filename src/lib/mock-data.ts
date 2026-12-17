@@ -216,9 +216,10 @@ const baseIncomes: Income[] = [
   },
 ];
 
-export const mockRecurringBills: RecurringBill[] = [
+const baseRecurringBills: RecurringBill[] = [
   {
     id: "bill-001",
+    lastPaidDueDate: "2026-09-01",
     userId: MOCK_USER_ID,
     name: "ค่าเช่าหอพัก",
     amount: 6_500,
@@ -230,6 +231,7 @@ export const mockRecurringBills: RecurringBill[] = [
   },
   {
     id: "bill-002",
+    lastPaidDueDate: "2026-09-10",
     userId: MOCK_USER_ID,
     name: "ค่าไฟฟ้า (ประมาณการ)",
     amount: 1_200,
@@ -252,6 +254,7 @@ export const mockRecurringBills: RecurringBill[] = [
   },
   {
     id: "bill-004",
+    lastPaidDueDate: "2026-09-06",
     userId: MOCK_USER_ID,
     name: "Netflix",
     amount: 419,
@@ -342,6 +345,16 @@ function shiftDemoDate(iso: string, today: string = todayInBangkok(), monthsBack
 
 /** Exported for tests: shift any anchor-month ISO date (or timestamp) relative to `today`. */
 export { shiftDemoDate };
+
+// Same anchor-month shift as the rows below. Without createdAt the schedule starts "today", so every due day
+// before today was skipped and the Bills page showed 0 overdue, 0 unpaid, 0 paid next to 4 active bills.
+// Rent, Netflix and electricity are marked paid this month; the internet bill (15th) is left unpaid.
+export const mockRecurringBills: RecurringBill[] = baseRecurringBills.map(bill => ({
+  ...bill,
+  createdAt: shiftDemoDate("2026-08-20T09:00:00"),
+  lastPaidDueDate: bill.lastPaidDueDate ? shiftDemoDate(bill.lastPaidDueDate) : null,
+}));
+
 
 type DemoSeed = { expenses: Expense[]; incomes: Income[]; budgets: Budget[] };
 let seedCache: { day: string; seed: DemoSeed } | null = null;

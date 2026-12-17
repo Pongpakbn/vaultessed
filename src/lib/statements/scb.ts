@@ -32,6 +32,21 @@ function isoDate(match: RegExpMatchArray, years: number[]): string | null {
   return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 }
 
+/** Where the description column starts: the item right after a date that sits in its own item. Null when the date shares an item with the text. */
+function descriptionColumnX(line: StatementText[], dateText: string): number | null {
+  const dateIndex = line.findIndex(item => item.text.trim() === dateText);
+  return dateIndex >= 0 && line[dateIndex + 1] ? line[dateIndex + 1].x : null;
+}
+
+/**
+ * A wrapped merchant name: plain text that is not a column header and, when the description column is known,
+ * starts inside it. A page footer or a note that starts at the date column is not part of the row above.
+ */
+function isContinuationLine(line: StatementText[], raw: string, descriptionX: number | null): boolean {
+  if (/withdraw|debit|deposit|credit|ถอนเงิน|ฝากเงิน|เงินออก|เงินเข้า|^(?:หน้า|page)\s*\d/i.test(raw)) return false;
+  return descriptionX === null || line[0].x >= descriptionX - 2;
+}
+
 /** Conservative SCB text-table reader. Ambiguous rows stay visible but cannot be imported. */
 /**
  * The last 4 digits of the account number in the statement header ("เลขที่บัญชี 123-4-56789-0",
@@ -63,6 +78,8 @@ export function parseScbStatement(pages: StatementPage[]): StatementPreview {
   let outOfOrder = false;
   let previousBalance: number | null = null;
   for (const page of allLines) {
+    // The row a following dateless text line belongs to (merchant names that wrap onto a second line).
+    let continuation: { row: StatementRow; descriptionX: number | null } | null = null;
     let debitX: number | null = null;
     let creditX: number | null = null;
     let balanceX: number | null = null;
@@ -83,6 +100,7 @@ export function parseScbStatement(pages: StatementPage[]): StatementPreview {
         signed: /^[+-]/.test(m[0]),
         x: item.x + item.width * ((m.index! + m[0].length / 2) / Math.max(item.text.length, 1)),
       }))).filter(m => Number.isFinite(m.value));
+      if (isOpening(raw) || isClosing(raw)) continuation = null;
       if (isOpening(raw)) {
         const opening = money.at(-1)?.value ?? null;
         if (opening !== null && previousBalance !== null && cents(opening) !== cents(previousBalance)) mismatchedBalances++;
@@ -97,6 +115,12 @@ export function parseScbStatement(pages: StatementPage[]): StatementPreview {
       }
       const match = raw.match(DATE);
       if (!match) {
+        if (continuation && money.length === 0 && isContinuationLine(line, raw, continuation.descriptionX)) {
+          continuation.row.description = `${continuation.row.description} ${raw}`.replace(/\s+/g, " ").trim();
+          continuation.row.rawText = `${continuation.row.rawText} ${raw}`;
+          continue;
+        }
+        continuation = null;
         if (/^\d{1,2}[/-]\d{1,2}(?:[/-]|\s|$)/.test(raw)) { detectedRows++; unread++; previousBalance = null; }
         if (/total\s+(?:deposits|credits)|รวม(?:ยอด)?(?:ฝาก|เงินเข้า)/i.test(raw)) declaredIncomeTotal = money.at(-1)?.value ?? null;
         if (/total\s+(?:withdrawals|debits)|รวม(?:ยอด)?(?:ถอน|เงินออก)/i.test(raw)) declaredExpenseTotal = money.at(-1)?.value ?? null;
@@ -104,6 +128,7 @@ export function parseScbStatement(pages: StatementPage[]): StatementPreview {
       }
       detectedRows++;
       const date = isoDate(match, years);
+      continuation = null;
       if (!date || money.length === 0) { unread++; previousBalance = null; continue; }
       const hasColumns = debitX !== null && creditX !== null && balanceX !== null && Math.abs(debitX - creditX) > 15;
       let amount: number | null = null;
@@ -140,7 +165,9 @@ export function parseScbStatement(pages: StatementPage[]): StatementPreview {
       const afterDate = raw.slice(match[0].length + (time ? time[0].length : 0));
       const description = afterDate.replace(MONEY, "").replace(/\s+/g, " ").trim();
       const occurredAt = time ? new Date(`${date}T${time[1]}:${time[2]}:${time[3] ?? "00"}+07:00`).toISOString() : undefined;
-      rows.push({ key: `${page.number}:${index}`, page: page.number, date, description: description || "รายการจาก SCB Statement", amount, direction, balance, rawText: raw, ...(occurredAt ? { occurredAt } : {}) });
+      const row: StatementRow = { key: `${page.number}:${index}`, page: page.number, date, description: description || "รายการจาก SCB Statement", amount, direction, balance, rawText: raw, ...(occurredAt ? { occurredAt } : {}) };
+      rows.push(row);
+      continuation = { row, descriptionX: descriptionColumnX(line, match[0]) };
     }
   }
   const warnings: string[] = [];

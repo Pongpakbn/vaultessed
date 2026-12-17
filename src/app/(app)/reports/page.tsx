@@ -45,6 +45,7 @@ import {
 } from "@/lib/finance-calc";
 import { formatMonthLabel } from "@/lib/format";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
+import { formatCycleRangeLabel, isDateInCycle } from "@/lib/payday-cycle";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { AccountFilter } from "@/components/shared/account-filter";
@@ -123,6 +124,7 @@ export default function DashboardPage() {
   useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
   const now = useMemo(() => new Date(), []);
   const months = useMemo(() => recentMonthOptions(), []);
+  const cycle = data?.cycle ?? null;
 
   // Account scope (the account filter beside the month, ?account=): the month figures and charts below follow it; budgets are not on this page (see the dashboard and /budgets).
   const { accounts: allAccounts } = useEntryAccounts(true);
@@ -134,11 +136,12 @@ export default function DashboardPage() {
   // The month on screen, for the chosen account: expenses first, then incomes (two files, same month in the name).
   function exportMonthCsv() {
     const month = monthStart.slice(0, 7);
-    const inMonth = <T,>(rows: T[], dateOf: (row: T) => string) => rows.filter(row => dateOf(row).startsWith(month));
-    downloadCsv(`report-expenses-${month}.csv`, expensesCsv(inMonth(scopedExpenses, e => e.expenseDate)));
-    downloadCsv(`report-incomes-${month}.csv`, incomesCsv(inMonth(scopedIncomes, i => i.incomeDate)));
+    // The same dates as the figures on screen: the payday cycle, or the calendar month when no income day is set.
+    const inCycle = <T,>(rows: T[], dateOf: (row: T) => string) => rows.filter(row => !cycle || isDateInCycle(dateOf(row), cycle));
+    downloadCsv(`report-expenses-${month}.csv`, expensesCsv(inCycle(scopedExpenses, e => e.expenseDate)));
+    downloadCsv(`report-incomes-${month}.csv`, incomesCsv(inCycle(scopedIncomes, i => i.incomeDate)));
   }
-  const summary = useMemo(() => filtering && data ? summarizeMonth(scopedExpenses, scopedIncomes, data.monthStart) : null, [filtering, data, scopedExpenses, scopedIncomes]);
+  const summary = useMemo(() => filtering && data ? summarizeMonth(scopedExpenses, scopedIncomes, data.monthStart, data.financialSettings?.incomeDay ?? null) : null, [filtering, data, scopedExpenses, scopedIncomes]);
   const loading = status === "loading";
   const isDemoMode = mode === "mock";
   // Demo fallback for one source can only happen in development; the
@@ -192,7 +195,7 @@ export default function DashboardPage() {
         description={
           isDemoMode
             ? "สรุปจากรายการที่บันทึก · ข้อมูลตัวอย่าง"
-            : "เลือกเดือนเพื่อดูรายรับ รายจ่าย และแนวโน้มของคุณ"
+            : cycle ? `รอบ ${formatCycleRangeLabel(cycle)} · เลือกเดือนเพื่อดูรายรับ รายจ่าย และแนวโน้มของคุณ` : "เลือกเดือนเพื่อดูรายรับ รายจ่าย และแนวโน้มของคุณ"
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -290,7 +293,7 @@ export default function DashboardPage() {
                 className="lg:col-span-5"
                 title="ยังไม่มีรายจ่ายในหมวดไหนเลย"
                 description="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้"
-                action={<Link href="/#quick-entry" className={buttonVariants({ variant: "outline", size: "sm" })}>เพิ่มรายการ</Link>}
+                action={<Link href="/expenses?add=1" className={buttonVariants({ variant: "outline", size: "sm" })}>บันทึกเงินสด</Link>}
               />
             ) : (
               <ExpenseByCategoryChart
@@ -316,7 +319,7 @@ export default function DashboardPage() {
                 className="lg:col-span-6"
                 title="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้"
                 description="เริ่มบันทึกแล้วกราฟจะขึ้นที่นี่"
-                action={<Link href="/#quick-entry" className={buttonVariants({ variant: "outline", size: "sm" })}>เพิ่มรายการ</Link>}
+                action={<Link href="/expenses?add=1" className={buttonVariants({ variant: "outline", size: "sm" })}>บันทึกเงินสด</Link>}
               />
             ) : (
               <DailyExpenseTrendChart
@@ -334,7 +337,7 @@ export default function DashboardPage() {
                 className="lg:col-span-6"
                 title="ยังไม่มีรายรับหรือรายจ่ายที่ยืนยันแล้ว"
                 description="กราฟกระแสเงินสดจะขึ้นเองเมื่อเริ่มบันทึก"
-                action={<Link href="/#quick-entry" className={buttonVariants({ variant: "outline", size: "sm" })}>เพิ่มรายการ</Link>}
+                action={<Link href="/expenses?add=1" className={buttonVariants({ variant: "outline", size: "sm" })}>บันทึกเงินสด</Link>}
               />
             ) : (
               <CashFlowChart

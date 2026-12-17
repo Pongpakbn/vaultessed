@@ -94,8 +94,9 @@ export async function expenseDuplicates(tx: Db, userId: string, amount: number, 
 
 // ---------- incomes ----------
 
-export async function listIncomes(tx: Db, userId: string, monthStart?: string, since?: string): Promise<Income[]> {
-  const where = since ? sql`income_date >= ${since}` : monthStart ? sql`income_date >= ${monthStart} and income_date < ${nextMonth(monthStart)}` : sql`true`;
+/** `until` (inclusive) only narrows `since`: together they are a date range, e.g. one payday cycle. */
+export async function listIncomes(tx: Db, userId: string, monthStart?: string, since?: string, until?: string): Promise<Income[]> {
+  const where = since && until ? sql`income_date >= ${since} and income_date <= ${until}` : since ? sql`income_date >= ${since}` : monthStart ? sql`income_date >= ${monthStart} and income_date < ${nextMonth(monthStart)}` : sql`true`;
   const found = await rows<{ r: IncomeRow }>(tx, sql`select to_jsonb(i) as r from public.incomes i where user_id = ${userId} and ${where} order by income_date desc, created_at desc, id asc`);
   return (await attachAnalysis(tx, userId, [], found.map((x) => mapIncomeRow(x.r)))).incomes;
 }

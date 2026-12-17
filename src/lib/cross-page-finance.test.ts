@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { getDemoLedger, setDemoExpenses, setDemoIncomes, setDemoMonthBudgets } from "./demo-ledger";
-import { demoBudgetSummaries } from "./demo-finance";
+import { DEMO_INCOME_DAY, demoBudgetSummaries } from "./demo-finance";
 import { summarizeMonth } from "./data/dashboard-core";
 import { computeBudgetSummaries } from "./data/budgets";
 import { expenseListTotal, dailyExpenseSeries } from "./finance-calc";
@@ -60,6 +60,6 @@ describe("cross-page finance consistency", () => {
     expect(demoBudgetSummaries(month)[0].budgetAmount).toBe(300);
     expect(getDemoLedger().budgets.filter(row => row.monthStart !== month)).toEqual(original.budgets.filter(row => row.monthStart !== month));
     expect(original.budgets.some(row => row.id === budget.id)).toBe(false);
-    expect(computeBudgetSummaries(getDemoLedger().budgets.filter(row => row.monthStart === month), getDemoLedger().expenses, month, getDemoLedger().incomes)).toEqual(demoBudgetSummaries(month));
+    expect(computeBudgetSummaries(getDemoLedger().budgets.filter(row => row.monthStart === month), getDemoLedger().expenses, month, getDemoLedger().incomes, DEMO_INCOME_DAY)).toEqual(demoBudgetSummaries(month));
   });
 });

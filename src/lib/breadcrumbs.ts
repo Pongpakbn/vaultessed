@@ -5,6 +5,7 @@ const TITLES: Record<string, string> = {
   "/": "ภาพรวม",
   "/expenses": "รายจ่าย",
   "/incomes": "รายรับ",
+  "/calendar": "ปฏิทิน",
   "/statements": "นำเข้า Statement",
   "/wallet": "บัญชีและบัตร",
   "/accounts/transfers-review": "ตรวจรายการโอน",
@@ -30,6 +31,7 @@ const GROUP_RECORDS: Crumb = { label: "รายการ", href: "/expenses" };
 const PARENTS: Record<string, Crumb | string> = {
   "/expenses": GROUP_RECORDS,
   "/incomes": GROUP_RECORDS,
+  "/calendar": GROUP_RECORDS,
   "/statements": GROUP_RECORDS,
   "/accounts/transfers-review": "/wallet",
   "/balance-review": "/settings",

@@ -62,7 +62,7 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
       },
     });
   }
-  return <section aria-label={`จัด${noun}หลายรายการ`} className="space-y-3 py-1">
+  return <section aria-label={`จัด${noun}หลายรายการ`} className="py-1">
     {/* A picked row opens the panel so the action is in view; the toggle stays the user's otherwise. */}
     <Disclosure open={panelOpen || picked.length > 0} onOpenChange={setPanelOpen} summary={`จัด${noun}หลายรายการ${picked.length ? ` · เลือก ${picked.length} รายการ` : ""}`}>
       <div className="mt-3 space-y-3">

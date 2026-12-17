@@ -39,6 +39,7 @@ import {
   updateActualBalance,
 } from "@/lib/data/financial-settings";
 import { toBangkokISODate } from "@/lib/finance-calc";
+import { currentPaydayCycle, formatCycleRangeLabel, getPaydayCycleRange } from "@/lib/payday-cycle";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
@@ -101,6 +102,13 @@ export function FinanceSettingsContent() {
   const [incomeDay, setIncomeDay] = useState("");
   const [nextIncomeDate, setNextIncomeDate] = useState("");
   const [nextIncomeAmount, setNextIncomeAmount] = useState("");
+  // The cycle the typed payday gives for today, so the effect of the setting is visible before saving.
+  const cyclePreview = (() => {
+    const day = Number(incomeDay);
+    if (incomeMode !== "monthly" || !Number.isInteger(day) || day < 2 || day > 31) return null;
+    const { year, month } = currentPaydayCycle(toBangkokISODate(new Date()), day);
+    return formatCycleRangeLabel(getPaydayCycleRange(year, month, day));
+  })();
   const balanceAsOf = balanceDate && balanceTime ? `${balanceDate}T${balanceTime}+07:00` : "";
   const balanceTimeFields = <div className="grid gap-3 sm:grid-cols-2">
     <Field label="วันที่ตรวจยอด" id="balance-date"><DatePicker id="balance-date" value={balanceDate} onChange={setBalanceDate} /></Field>
@@ -391,6 +399,12 @@ export function FinanceSettingsContent() {
                   />
               )}
             </Field>
+
+            <p className="text-xs text-text-secondary sm:col-span-2" role="status">
+              {cyclePreview
+                ? `วันรับเงินคือวันเริ่มรอบการเงินของทั้งระบบ รอบปัจจุบัน ${cyclePreview} ใช้กับหน้าแรก ปฏิทิน งบประมาณ และรายงาน`
+                : "ถ้าไม่ตั้งวันรับเงินรายเดือน ทุกหน้าจะนับเป็นเดือนปฏิทิน (1 ถึงสิ้นเดือน)"}
+            </p>
 
             <Field label="จำนวนรายรับครั้งถัดไป" id="next-income-amount" error={errors.nextIncomeAmount}>
               <AmountInput value={nextIncomeAmount} onValueChange={({ value }) => setNextIncomeAmount(value)} placeholder="0.00 (ไม่บังคับ)" />

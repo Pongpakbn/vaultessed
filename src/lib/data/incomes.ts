@@ -40,6 +40,15 @@ export async function getIncomes(monthStart?: string): Promise<Income[]> {
   });
 }
 
+/** Own incomes dated from `from` to `to` inclusive (YYYY-MM-DD), newest first. For one payday cycle. */
+export async function getIncomesBetween(from: string, to: string): Promise<Income[]> {
+  return guard(async () => {
+    const res = await api.incomes.$get({ query: { from, to } });
+    if (!res.ok) throw await toApiError(res);
+    return (await res.json()) as unknown as Income[];
+  });
+}
+
 /** Inserts one income for the signed-in user (`source` is the channel and is set here — never from a form). */
 export async function createIncome(input: IncomeInput): Promise<Income> {
   assertValidIncomeInput(input);

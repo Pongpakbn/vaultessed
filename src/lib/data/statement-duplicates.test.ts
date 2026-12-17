@@ -1,3 +1,4 @@
+import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { failure, reply } from "./api-mock";
 import { findStatementDuplicates } from "./statement-duplicates";
@@ -21,7 +22,7 @@ describe("statement duplicate warnings", () => {
   });
   it("fails closed on errors and a missing session", async () => {
     post.mockResolvedValue(failure(500, "INTERNAL", "offline"));
-    await expect(findStatementDuplicates("a".repeat(64), [row])).rejects.toThrow("offline");
+    await expect(findStatementDuplicates("a".repeat(64), [row])).rejects.toThrow(SERVER_ERROR_MESSAGE);
     post.mockResolvedValue(failure(401, "UNAUTHORIZED", "x"));
     await expect(findStatementDuplicates("a".repeat(64), [row])).rejects.toThrow("เข้าสู่ระบบ");
   });

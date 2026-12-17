@@ -20,7 +20,7 @@ const createExpense = createRoute({ method: "post", path: "/", tags: ["expenses"
 const updateExpense = createRoute({ method: "patch", path: "/{id}", tags: ["expenses"], summary: "Change an expense", request: { params: uuidParamSchema, body: body(expensePatchSchema) }, responses: { 200: { description: "Updated (null when nothing changed)", content: json(expenseSchema.nullable()) }, ...common, 404: err("Not found") } });
 const deleteExpense = createRoute({ method: "delete", path: "/{id}", tags: ["expenses"], summary: "Delete an expense", request: { params: uuidParamSchema }, responses: { 204: { description: "Deleted" }, ...common, 404: err("Not found") } });
 
-const listIncomes = createRoute({ method: "get", path: "/", tags: ["incomes"], summary: "List incomes with their analysis", request: { query: z.object({ month: z.string().regex(/^\d{4}-\d{2}-01$/).optional() }) }, responses: { 200: { description: "Newest first", content: json(z.array(incomeSchema)) }, ...common } });
+const listIncomes = createRoute({ method: "get", path: "/", tags: ["incomes"], summary: "List incomes with their analysis", request: { query: z.object({ month: z.string().regex(/^\d{4}-\d{2}-01$/).optional(), from: isoDateSchema.optional(), to: isoDateSchema.optional() }) }, responses: { 200: { description: "Newest first", content: json(z.array(incomeSchema)) }, ...common } });
 const createIncome = createRoute({ method: "post", path: "/", tags: ["incomes"], summary: "Record an income", request: { body: body(incomeInputSchema) }, responses: { 201: { description: "Created", content: json(incomeSchema) }, ...common } });
 const updateIncome = createRoute({ method: "patch", path: "/{id}", tags: ["incomes"], summary: "Change an income", request: { params: uuidParamSchema, body: body(incomePatchSchema) }, responses: { 200: { description: "Updated (null when nothing changed)", content: json(incomeSchema.nullable()) }, ...common, 404: err("Not found") } });
 const deleteIncome = createRoute({ method: "delete", path: "/{id}", tags: ["incomes"], summary: "Delete an income", request: { params: uuidParamSchema }, responses: { 204: { description: "Deleted" }, ...common, 404: err("Not found") } });
@@ -49,7 +49,10 @@ export function createIncomesRoutes(service: TransactionsService, verify: Verify
   const r = router();
   r.use("*", requireAuth(verify));
   return r
-    .openapi(listIncomes, async (c) => c.json(await service.listIncomes(c.get("user").id, c.req.valid("query").month), 200))
+    .openapi(listIncomes, async (c) => {
+      const q = c.req.valid("query");
+      return c.json(await service.listIncomes(c.get("user").id, q.month, q.from && q.to ? { from: q.from, to: q.to } : undefined), 200);
+    })
     .openapi(createIncome, async (c) => c.json(await service.createIncome(c.get("user").id, c.req.valid("json")), 201))
     .openapi(updateIncome, async (c) => c.json(await service.updateIncome(c.get("user").id, c.req.valid("param").id, c.req.valid("json")), 200))
     .openapi(deleteIncome, async (c) => { await service.deleteIncome(c.get("user").id, c.req.valid("param").id); return c.body(null, 204); });

@@ -9,7 +9,7 @@
 //
 // The month selector lives here: switching months reloads the metrics.
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
 import { createExpense } from "@/lib/data/expenses";
 import { createIncome } from "@/lib/data/incomes";
@@ -28,7 +28,8 @@ import { billsErrorMessage } from "@/hooks/use-bills-source";
 import { budgetsErrorMessage } from "@/hooks/use-budgets-source";
 import { expensesErrorMessage } from "@/hooks/use-expenses-source";
 import { incomesErrorMessage } from "@/hooks/use-incomes-source";
-import { demoBudgetSummaries } from "@/lib/demo-finance";
+import { DEMO_INCOME_DAY, demoBudgetSummaries } from "@/lib/demo-finance";
+import { currentCycleMonthStart } from "@/lib/payday-cycle";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
 import { monthKeyOf, toBangkokISODate, upcomingBills } from "@/lib/finance-calc";
 import {
@@ -60,8 +61,9 @@ export function dashboardErrorMessage(error: unknown): string {
   );
 }
 
-function currentMonthStart(now: Date = new Date()): string {
-  return `${monthKeyOf(now)}-01`;
+/** The month whose payday cycle contains today (the calendar month while no income day is set). */
+function currentMonthStart(now: Date = new Date(), incomeDay: number | null = null): string {
+  return incomeDay ? currentCycleMonthStart(toBangkokISODate(now), incomeDay) : `${monthKeyOf(now)}-01`;
 }
 
 function sortByNewest<T extends { expenseDate: string; createdAt: string }>(
@@ -82,7 +84,7 @@ const DEMO_FINANCIAL_SETTINGS: FinancialSettings = {
   balanceAsOf: "2000-01-01T00:00:00+07:00",
   safetyBuffer: 5_000,
   plannedSavings: 3_000,
-  incomeDay: 25,
+  incomeDay: DEMO_INCOME_DAY,
   nextIncomeDate: null,
   nextIncomeAmount: 45_000,
   balanceSource: "accounts",
@@ -99,7 +101,7 @@ function mockDashboardData(monthStart: string, expenses: Expense[] = getDemoLedg
 
   return {
     monthStart,
-    ...summarizeMonth(expenses, incomes, monthStart),
+    ...summarizeMonth(expenses, incomes, monthStart, DEMO_FINANCIAL_SETTINGS.incomeDay),
     pendingExpenses: newest.filter((e) => e.status === "pending"),
     upcomingBills: upcomingBills(mockRecurringBills, now, 4),
     bills: mockRecurringBills,
@@ -140,9 +142,11 @@ export function useDashboardSource() {
   const writes = useEntryWrites(mode === "mock");
   const writeStore = writes.store;
   const writeRevision = writes.revision;
-  const [monthStart, setMonthStart] = useState(() => currentMonthStart());
+  const [monthStart, setMonthStart] = useState(() => currentMonthStart(new Date(), initialMode === "mock" ? DEMO_INCOME_DAY : null));
+  // Once the user picks a month, a later load must not move them back to the current cycle.
+  const monthPicked = useRef(false);
   const [data, setData] = useState<DashboardData | null>(() =>
-    initialMode === "mock" ? mockDashboardData(currentMonthStart()) : null
+    initialMode === "mock" ? mockDashboardData(monthStart) : null
   );
   const [status, setStatus] = useState<DashboardStatus>(
     initialMode === "mock" ? "ready" : "loading"
@@ -161,6 +165,9 @@ export function useDashboardSource() {
     getDashboardData(monthStart)
       .then((dashboard) => {
         if (cancelled || revision !== writeStore.getSnapshot().revision) return;
+        // The income day is only known once Settings are read: if today already belongs to the next cycle, open that one.
+        const currentMonth = currentMonthStart(new Date(), dashboard.financialSettings?.incomeDay ?? null);
+        if (!monthPicked.current && currentMonth !== monthStart) { setMonthStart(currentMonth); return; }
         setData(dashboard);
         setLastLoadedAt(new Date());
         setStatus("ready");
@@ -185,6 +192,7 @@ export function useDashboardSource() {
   }
 
   function switchMonth(next: string) {
+    monthPicked.current = true;
     setMonthStart(next);
     if (mode === "mock") {
       setData(mockDashboardData(next));
