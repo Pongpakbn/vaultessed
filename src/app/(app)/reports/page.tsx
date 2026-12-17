@@ -12,7 +12,7 @@ import { SegmentedControl } from "@/components/shared/segmented-control";
 import { cn } from "@/lib/utils";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -45,6 +45,8 @@ import {
   recentMonthOptions,
 } from "@/lib/finance-calc";
 import { formatMonthLabel } from "@/lib/format";
+import { getExpenses } from "@/lib/data/expenses";
+import { getIncomes } from "@/lib/data/incomes";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
 import { formatCycleRangeLabel, isDateInCycle } from "@/lib/payday-cycle";
 import { useEntryAccounts } from "@/hooks/use-accounts";
@@ -126,6 +128,22 @@ export default function DashboardPage() {
   const now = useMemo(() => new Date(), []);
   const months = useMemo(() => recentMonthOptions(), []);
   const cycle = data?.cycle ?? null;
+  // Older months were imported and this one is empty: open the newest month that has anything (once per visit).
+  const triedFallback = useRef(false);
+  const [movedTo, setMovedTo] = useState<string | null>(null);
+  useEffect(() => {
+    if (mode !== "real" || status !== "ready" || !data || triedFallback.current) return;
+    if (data.monthlyIncome !== 0 || data.monthlyExpense !== 0 || monthStart.slice(0, 7) !== monthKeyOf(now)) return;
+    triedFallback.current = true;
+    Promise.all([getExpenses("all"), getIncomes()]).then(([expenses, incomes]) => {
+      const latest = [...expenses.map(e => e.expenseDate), ...incomes.map(i => i.incomeDate)].sort().at(-1);
+      if (!latest || latest.slice(0, 7) === monthKeyOf(now)) return;
+      const key = `${latest.slice(0, 7)}-01`;
+      if (!months.includes(key)) return;
+      switchMonth(key);
+      setMovedTo(formatMonthLabel(latest.slice(0, 7)));
+    }).catch(() => { /* staying on the empty month is harmless */ });
+  }, [mode, status, data, monthStart, now, months, switchMonth]);
 
   // Account scope (the account filter beside the month, ?account=): the month figures and charts below follow it; budgets are not on this page (see the dashboard and /budgets).
   const { accounts: allAccounts } = useEntryAccounts(true);
@@ -226,6 +244,7 @@ export default function DashboardPage() {
           </div>
         }
       />
+      {movedTo ? <p role="status" className="text-sm text-text-secondary">เดือนนี้ยังไม่มีรายการ จึงเปิดที่ {movedTo} ซึ่งมีรายการล่าสุด เลือกเดือนอื่นได้ที่ตัวเลือกเดือน</p> : null}
       {/* Data source: demo → the shell's banner (useDemoMode above); real → when it was loaded */}
       {isDemoMode ? null : (
         <p className="mb-4 text-xs text-text-secondary">

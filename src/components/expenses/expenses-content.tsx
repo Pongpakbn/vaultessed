@@ -262,6 +262,8 @@ export function ExpensesContent({
         tabs={<SectionNavigation />}
         action={
           <div className="flex flex-wrap gap-2">
+            {/* On a phone the "+" in the bottom bar adds cash and export is a desktop job, so only import stays above the list. */}
+            <div className="hidden gap-2 sm:flex">
             <Button
               variant="outline"
               onClick={exportCsv}
@@ -274,6 +276,7 @@ export function ExpensesContent({
               <PlusIcon className="size-4" />
               บันทึกเงินสด
             </Button>
+            </div>
             <Button render={<Link href="/statements" />}>
               <UploadIcon className="size-4" />
               นำเข้า Statement
