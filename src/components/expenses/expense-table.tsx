@@ -1,6 +1,6 @@
 "use client";
 import { expenseCategory } from "@/lib/transaction-analysis";
-import { SignedAmount } from "@pongpakbn/ui";
+import { Checkbox, SignedAmount } from "@pongpakbn/ui";
 import { canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { AnalysisBadges, analysisSummary } from "@/components/shared/analysis-badges";
 
@@ -76,7 +76,7 @@ export function ExpenseTable({
                 onClick={() => onView(expense)}
                 className={cn("cursor-pointer transition-colors hover:bg-interactive-hover", expense.status === "cancelled" && "[&>td]:text-text-secondary")}
               >
-                {onToggleSelection && <TableCell><label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} /></label></TableCell>}
+                {onToggleSelection && <TableCell><span onClick={event => event.stopPropagation()}><Checkbox labelHidden label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onCheckedChange={() => onToggleSelection?.(expense.id)} /></span></TableCell>}
                 <TableCell className="whitespace-nowrap text-text-secondary">
                   {formatDate(expense.expenseDate)}
                 </TableCell>
@@ -120,7 +120,7 @@ export function ExpenseTable({
                     expense.status === "cancelled" && "text-text-secondary"
                   )}
                 >
-                  {onToggleSelection && <label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onChange={() => onToggleSelection?.(expense.id)} /></label>}
+                  {onToggleSelection && <span onClick={event => event.stopPropagation()}><Checkbox labelHidden label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onCheckedChange={() => onToggleSelection?.(expense.id)} /></span>}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{expense.merchantName ?? "ไม่ระบุ"}</p>
                     <p className="truncate text-caption text-text-secondary">
