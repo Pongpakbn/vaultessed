@@ -23,7 +23,7 @@
     "@opentelemetry/resources": "^3.1.2",
     "@opentelemetry/sdk-node": "^0.302.0",
     "@opentelemetry/semantic-conventions": "^1.45.0",
-    "@pongpakbn/auth": "0.19.7",
+    "@pongpakbn/auth": "0.19.10",
     "@pongpakbn/cat-avatars": "0.23.2",
     "@pongpakbn/fonts": "0.23.2",
     "@pongpakbn/icons": "0.23.2",
