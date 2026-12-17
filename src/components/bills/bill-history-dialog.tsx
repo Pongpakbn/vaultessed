@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert } from "@pongpakbn/ui";
 import { HistoryIcon } from "@pongpakbn/icons";
 // Payment history of one bill: the expenses recorded by "บันทึกจ่าย"
 // (web or dashboard), newest first. Loads when opened.
@@ -71,7 +72,7 @@ export function BillHistoryDialog({
             <Skeleton className="h-10 w-full" />
           </div>
         ) : load.state === "error" ? (
-          <p role="alert" className="text-sm text-feedback-danger-foreground">{load.message}</p>
+          <Alert role="alert" tone="danger" title={load.message} />
         ) : load.payments.length === 0 ? (
           <EmptyState size="sm" icon={<HistoryIcon className="size-6" aria-hidden="true" />} title="ยังไม่มีการบันทึกจ่ายบิลนี้" description="เมื่อบันทึกจ่าย รายการจะแสดงที่นี่" />
         ) : (

@@ -7,7 +7,7 @@ import { ActionFeedback } from "@/components/shared/action-feedback";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { SectionCard } from "@pongpakbn/ui";
+import { SectionCard, Alert } from "@pongpakbn/ui";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card, CardContent } from "@/components/ui/card";
 import { loadFinanceSnapshot, type FinanceSnapshot } from "@/lib/data/dashboard-core";
@@ -60,7 +60,7 @@ export function BalanceReviewContent() {
   ].filter(({ row, date }) => settings && date <= toBangkokISODate(new Date()) && !isInternalTransfer(row) && relationToBalance(row, date, settings.balanceAsOf, day) === "review") : [];
   return <><ActionFeedback message={feedback} /><PageHeader back={{ href: "/settings/finance", label: "ตั้งค่า · ข้อมูลการเงิน" }} title="ตรวจรายการเทียบยอดเงินจริง" description="แสดงเฉพาะรายการที่ยังไม่ทราบว่าเกิดก่อนหรือหลังเวลาที่ตรวจยอด" />
     {!ready ? <p role="status">กำลังตรวจสอบบัญชี…</p> : !user ? <Card><CardContent><EmptyState icon={<LockIcon className="size-6" aria-hidden="true" />} title="เข้าสู่ระบบเพื่อตรวจยอด" description="การตรวจรายการเทียบยอดเงินจริงใช้ข้อมูลในบัญชีของคุณ" action={<Link href="/login?next=/balance-review" className={buttonVariants()}>เข้าสู่ระบบ</Link>} /></CardContent></Card> : <>
-      {error && <p role="alert" className="text-feedback-danger-foreground">{error} <Button variant="outline" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดไม่สำเร็จ กรุณาลองใหม่")); }}>ลองอีกครั้ง</Button></p>}
+      {error && <Alert role="alert" tone="danger" title={error} action={<Button variant="outline" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดไม่สำเร็จ กรุณาลองใหม่")); }}>ลองอีกครั้ง</Button>} />}
       {!snapshot && !error && <p role="status">กำลังโหลดรายการ…</p>}
       {accountsMode ? <p className="text-sm text-text-secondary">ตอนนี้ใช้ยอดรวมจากบัญชี จึงไม่ต้องตรวจจุดตัดยอดรายรายการ ถ้ามีรายการที่ยังไม่ระบุบัญชี ให้ระบุบัญชีที่ <Link href="/expenses?account=none" className="text-text-link underline">หน้ารายจ่าย</Link> หรือ <Link href="/incomes?account=none" className="text-text-link underline">หน้ารายรับ</Link></p> : null}
       {snapshot && !settings && <Card><CardContent><EmptyState icon={<DatabaseIcon className="size-6" aria-hidden="true" />} title="ยังไม่ได้ตั้งยอดเงินจริง" description="ตั้งยอดเงินจริงก่อน แล้วจึงตรวจรายการที่เกิดวันเดียวกับเวลาที่ตรวจยอด" action={<Link href="/settings/finance" className={buttonVariants()}>ตั้งยอดเงินจริง</Link>} /></CardContent></Card>}

@@ -5,6 +5,7 @@
 // onConfirm may be async — the dialog closes only after it resolves, with a busy
 // state while the request is in flight.
 
+import { Alert } from "@pongpakbn/ui";
 import { useRef, useState } from "react";
 
 import {
@@ -66,7 +67,7 @@ export function ConfirmActionDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        {error && <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p>}
+        {error && <Alert role="alert" tone="danger" title={error} />}
         <AlertDialogFooter>
           <AlertDialogCancel variant="ghost" disabled={busy}>ยกเลิก</AlertDialogCancel>
           <AlertDialogAction variant={variant} onClick={handleConfirm} disabled={busy}>

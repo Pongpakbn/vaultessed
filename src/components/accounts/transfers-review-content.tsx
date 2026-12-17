@@ -10,7 +10,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { FieldSelect } from "@/components/shared/field-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { SectionCard } from "@pongpakbn/ui";
+import { SectionCard, Alert } from "@pongpakbn/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
 import { accountOptionLabel, sortAccounts } from "@/lib/account-kinds";
@@ -83,8 +83,8 @@ export function TransfersReviewContent() {
     <ActionFeedback message={feedback} />
     <PageHeader back={{ href: "/wallet?view=manage", label: "บัญชีและเงินโอน" }} title="รายการที่น่าจะเป็นเงินโอน" description="เงินที่ย้ายระหว่างบัญชีของคุณไม่ใช่รายรับหรือรายจ่าย ตรวจแล้วยืนยันทีละคู่หรือทั้งกลุ่ม" />
     {state.status === "loading" ? <p role="status">กำลังตรวจรายการ…</p> : null}
-    {state.status === "error" ? <div role="alert" className="text-sm text-feedback-danger-foreground">โหลดรายการไม่สำเร็จ <Button variant="outline" size="sm" onClick={state.reload}>ลองอีกครั้ง</Button></div> : null}
-    {error ? <p role="alert" className="mb-4 text-sm text-feedback-danger-foreground">{error}</p> : null}
+    {state.status === "error" ? <Alert role="alert" tone="danger" title="โหลดรายการไม่สำเร็จ" action={<Button variant="outline" size="sm" onClick={state.reload}>ลองอีกครั้ง</Button>} /> : null}
+    {error ? <Alert role="alert" tone="danger" className="mb-4" title={error} /> : null}
     {ready && accounts.filter(a => !a.archivedAt).length < 2 ? <Card><CardContent><EmptyState icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="ต้องมีอย่างน้อย 2 บัญชี" description="เพิ่มบัญชีที่หน้าบัญชี แล้วระบุบัญชีให้รายการ ระบบจะหาเงินโอนระหว่างบัญชีให้" action={<Link href="/accounts" className="text-text-link underline">ไปหน้าบัญชี</Link>} /></CardContent></Card> : null}
     {ready && accounts.filter(a => !a.archivedAt).length >= 2 && total === 0 ? <Card><CardContent><EmptyState icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="ไม่มีรายการที่น่าจะเป็นเงินโอน" description="ระบบดูเฉพาะรายการที่ระบุบัญชีแล้ว ยอดเท่ากัน ต่างบัญชี และห่างกันไม่เกิน 3 วัน ระบุบัญชีให้รายการเพิ่มได้ที่หน้ารายจ่ายและรายรับ" /></CardContent></Card> : null}
     {ready && ready.suggestions.confident.length > 0 ? <SectionCard className="mb-6" title={`ตรงกันชัดเจน (${ready.suggestions.confident.length})`} description="รายจ่ายหนึ่งรายการกับรายรับหนึ่งรายการที่ตรงกันเพียงคู่เดียว" action={<Button disabled={busy || confirmation.busy} onClick={() => confirmAll(ready.suggestions.confident)}>ยืนยันทั้งหมด ({ready.suggestions.confident.length} คู่)</Button>}>
