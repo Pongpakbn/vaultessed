@@ -276,7 +276,6 @@ export function ExpensesContent({
         onCategoryChange={value => { setSelection({ key: "", ids: [] }); setCategory(value); }}
         status={statusFilter}
         onStatusChange={value => { setSelection({ key: "", ids: [] }); setStatusFilter(value); }}
-        hasActiveFilters={hasActiveFilters}
         onReset={resetFilters}
         chips={filterChips}
         accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setSelection({ key: "", ids: [] }); setAccountFilter(value); }} />}

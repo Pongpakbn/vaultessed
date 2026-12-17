@@ -240,7 +240,6 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         month={monthFilter}
         onMonthChange={value => { setSelection({ key: "", ids: [] }); setMonthFilter(value); }}
         monthOptions={monthOptions}
-        hasActiveFilters={hasActiveFilters}
         onReset={resetFilters}
         chips={filterChips}
         accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setSelection({ key: "", ids: [] }); setAccountFilter(value); }} />}

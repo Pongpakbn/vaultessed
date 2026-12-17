@@ -85,11 +85,11 @@ export default function TodayPage() {
       <MonthStat wide={wide} label="รายรับรอบนี้" cycle={cycle} icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={data?.monthlyIncome ?? 0} loading={loading} />
       <MonthStat wide={wide} label="รายจ่ายรอบนี้" cycle={cycle} icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={data?.monthlyExpense ?? 0} loading={loading} />
       {accountTotal.status === "ready" ? (
-        <Link href="/wallet?view=manage" className={`col-span-2 block rounded-container-md transition-colors sm:col-span-1 ${wide ? 'lg:col-span-4' : 'lg:col-span-3'} hover:[&_[data-stat-card]]:bg-interactive-hover`}>
+        <Link href="/wallet?view=manage" className={`col-span-2 block rounded-container-md transition-colors sm:col-span-1 ${wide ? 'lg:col-span-4' : 'lg:col-span-3'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
           <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${accountTotal.total < 0 ? "−" : ""}${formatCurrency(Math.abs(accountTotal.total))}`} hint={`${accountTotal.accounts} บัญชี · ดูบัญชีและเงินโอน`} />
         </Link>
       ) : (
-        <Link href="/wallet?view=manage" className={`col-span-2 block rounded-container-md transition-colors sm:col-span-1 ${wide ? 'lg:col-span-4' : 'lg:col-span-3'} hover:[&_[data-stat-card]]:bg-interactive-hover`}>
+        <Link href="/wallet?view=manage" className={`col-span-2 block rounded-container-md transition-colors sm:col-span-1 ${wide ? 'lg:col-span-4' : 'lg:col-span-3'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
           <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value="—" hint={accountTotal.status === "partial" ? `ตั้งยอดตั้งต้นอีก ${accountTotal.missing} บัญชีเพื่อดูเงินรวม` : "ตั้งยอดตั้งต้นของบัญชีเพื่อดูเงินรวม"} />
         </Link>
       )}
@@ -126,7 +126,7 @@ function latestStatementDate(dates: string[]): string | null {
 
 /** Income/expense of the month: the app's one StatCard, linking to the month's full picture on /reports. */
 function MonthStat({ label, icon, value, loading, wide, cycle }: { wide: boolean; cycle: { start: string; end: string } | null; label: string; icon: React.ReactNode; value: number; loading: boolean }) {
-  return <Link href="/reports" className={`block rounded-container-md transition-colors ${wide ? "lg:col-span-4" : "lg:col-span-3"} hover:[&_[data-stat-card]]:bg-interactive-hover`}>
+  return <Link href="/reports" className={`block rounded-container-md transition-colors ${wide ? "lg:col-span-4" : "lg:col-span-3"} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
     <StatCard className="h-full" label={label} icon={icon} value={formatCurrency(value)} hint={cycle ? formatCycleRangeLabel(cycle) : "ดูรายงานเดือนนี้"} loading={loading} />
   </Link>;
 }

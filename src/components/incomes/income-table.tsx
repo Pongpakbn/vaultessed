@@ -1,6 +1,6 @@
 "use client";
 import { incomeCategory } from "@/lib/transaction-analysis";
-import { SignedAmount } from "@pongpakbn/ui";
+import { Checkbox, SignedAmount } from "@pongpakbn/ui";
 import { canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { AnalysisBadges, analysisSummary } from "@/components/shared/analysis-badges";
 
@@ -69,7 +69,7 @@ export function IncomeTable({
           <TableBody>
             {incomes.map((income) => (
               <TableRow key={income.id} onClick={() => onView(income)} className="cursor-pointer transition-colors hover:bg-interactive-hover">
-                {onToggleSelection && <TableCell><label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></label></TableCell>}
+                {onToggleSelection && <TableCell><span onClick={event => event.stopPropagation()}><Checkbox labelHidden label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onCheckedChange={() => onToggleSelection?.(income.id)} /></span></TableCell>}
                 <TableCell className="whitespace-nowrap text-text-secondary">
                   {formatDate(income.incomeDate)}
                 </TableCell>
@@ -95,7 +95,7 @@ export function IncomeTable({
             <ul className="divide-y">
             {incomes.map((income) => (
                 <li key={income.id} onClick={() => onView(income)} className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2 transition-colors hover:bg-interactive-hover">
-                  {onToggleSelection && <label onClick={event => event.stopPropagation()} className="-m-3 flex size-10 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" className="size-4 accent-action-primary-default" aria-label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onChange={() => onToggleSelection?.(income.id)} /></label>}
+                  {onToggleSelection && <span onClick={event => event.stopPropagation()}><Checkbox labelHidden label={`เลือกรายรับวันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`} checked={selectedIds?.includes(income.id) ?? false} disabled={!canBulkCategorize(income)} onCheckedChange={() => onToggleSelection?.(income.id)} /></span>}
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{incomeDetail(income) ?? incomeCategory(income)}</p>
                     <p className="truncate text-caption text-text-secondary">
