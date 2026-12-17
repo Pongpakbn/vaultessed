@@ -13,6 +13,13 @@
 > **ความคืบหน้าการย้าย (2569-12-16):** ฟอร์มใน dialog ทั้งหมดย้ายไปใช้ `Field` / `AmountInput` / `Alert` / `Disclosure` และโครงสร้าง `DialogForm` (header กับ footer ตรึง เลื่อนเฉพาะเนื้อหา) แล้ว ได้แก่ รายจ่าย รายรับ บิล จ่ายบิล งบ เป้าหมาย บัญชี ยอดตั้งต้น โอนเงิน เพิ่มรายการด่วน แผนผ่อน (2 dialog) วิเคราะห์รายการ Statement (บัญชี, PIN) และหน้าตั้งค่าข้อมูลการเงิน
 > **`<details>` ทั้งหมดย้ายเป็น `Disclosure` แล้ว** (CSS `summary`/`details` ใน globals.css ลบแล้ว) · `DemoBanner` → `Alert`, profile-settings → `Field`, `Drawer size="lg"` ย้ายแล้ว · ตัวกรองที่ใช้อยู่ใช้ `Tag onRemove` แล้ว, กราฟรายจ่ายรายวันใช้ `Chart` แล้ว · **ที่ยังไม่ได้ย้าย:** `DataTableToolbar` (ขาดพับตัวกรองบนมือถือ, chips, ช่องใส่ตัวเลือกบัญชี) · `dirty`/`onDiscard` · checkbox ในแถวตาราง · `card-appearance-controls` · `BottomNavigation` (ขาดปุ่ม + กลางแถบ) · `Chart` อีก 3 ตัว (กระแสเงินสด, รายรับ-รายจ่ายรายเดือน, สัดส่วนหมวด — ใช้เส้นอ้างอิง/แท่งคู่/โดนัท ที่ `Chart` ยังไม่รองรับ)
 
+> **สถานะล่าสุด (2569-12-17):** `Alert` (17 ไฟล์), `Field` (17), `AmountInput` (12), `Disclosure` (9) ใช้ครบแล้ว และ `<details>` ดิบไม่เหลือ
+> ข้อความ error ที่เขียนเองด้วย `role="alert"` เปลี่ยนเป็น `Alert` แล้ว (เหลือเฉพาะ live region ที่ซ่อนไว้ในฟอร์มรายจ่ายและรายรับ ซึ่งตั้งใจ)
+> `transaction-drawer.tsx` เป็น drawer ตัวเดียวสำหรับเปิดรายการจากหน้ารายจ่าย รายรับ ปฏิทินและบัตร ใช้ `Drawer size="lg"` แล้ว
+> **ย้ายไม่ได้จนกว่า DS เพิ่ม:** `DataTableToolbar` (ขาดพับตัวกรองบนมือถือ + chips, N2) · `Chart` กับกราฟแท่งคู่และโดนัท (N7) · `Checkbox` ที่ซ่อน label (N13)
+> · `dirty`/`onDiscard`: DS ถามเฉพาะตอน Esc, คลิกนอก และปุ่มปิดมุม แต่ปุ่ม "ยกเลิก" ในฟอร์มเรียกปิดเองโดยไม่ผ่านตัวถาม จึงยังต้องเก็บ `useConfirmedAction` ไว้ (ดู N26)
+> **ที่ตั้งใจไม่ย้าย:** `type="number"` ที่เหลือ (วันที่ 1-31, จำนวนงวด, เปอร์เซ็นต์) ไม่ใช่เงิน จึงไม่ใช้ `AmountInput` · ช่องกรอก PIN เป็นกล่องทีละหลัก
+
 ลำดับความสำคัญ: **P1** ทำให้ก่อน โปรเจกต์อื่นเจอเรื่องเดียวกันแน่ · **P2** ควรทำ · **P3** ถ้ามีเวลา
 
 ---
@@ -26,8 +33,8 @@
 | 1.3 | P1 | **ปุ่มย่อ/ขยาย sidebar ที่ไอคอนต่างกันตามสถานะ** | `SidebarToggle` ใน `top-bar.tsx` ใช้ `useSidebarFrame()` + ไอคอน `SidebarPanelIcon` | `SidebarTrigger` ใช้ไอคอน panel-left-close (เปิดอยู่) / panel-left-open (ซ่อนอยู่) เป็นค่าเริ่มต้น |
 | 1.4 | P2 | **ThemeToggle** (ไอคอนดวงอาทิตย์/พระจันทร์) | `ThemeToggle` ใน `top-bar.tsx` อ่าน `data-theme` บน `<html>` ด้วย `useSyncExternalStore` + `MutationObserver` เพื่อไม่ให้ SSR พัง (`document is not defined`) และไม่ขัดกับที่อื่นที่สลับธีม | `<ThemeToggle value onChange />` หรือ hook `useResolvedTheme()` ที่ SSR-safe |
 | 1.5 | P1 | **หัวคอลัมน์ที่เรียงลำดับได้** | `src/components/shared/column-header.tsx`: `aria-sort`, ยังไม่เรียง = ลูกศรขึ้นลงซ้อนกัน, เรียงแล้ว = ลูกศรขึ้นหรือลง, มีข้อความ `sr-only` | `TableHead` รับ `sortDirection` + `onSort` และจัดการไอคอนกับ `aria-sort` ให้ |
-| 1.6 | P2 | **Drawer หลายขนาด** | `Drawer` กว้างตายตัว ต้องใช้ `className="sm:max-w-2xl"` (lint ห้ามค่า arbitrary เช่น `max-w-[..]`) ใน `card-transaction-manager.tsx` | `<Drawer size="sm\|md\|lg\|xl">` |
-| 1.7 | P2 | **เตือนก่อนทิ้งข้อมูลที่ยังไม่บันทึก** ใน Dialog/Drawer | เขียนเองใน `card-transaction-manager.tsx` (`dirtyRef` + `useConfirmedAction` ถามก่อนปิดหรือสลับแท็บ) และในฟอร์ม (`onDirtyChange`) | prop `dirty` + `onDiscard` บน `Dialog`/`Drawer` ที่ถามยืนยันเมื่อปิดด้วย Esc, คลิกนอก, ปุ่มปิด |
+| 1.6 | P2 | **Drawer หลายขนาด** | `Drawer` กว้างตายตัว ต้องใช้ `className="sm:max-w-2xl"` (lint ห้ามค่า arbitrary เช่น `max-w-[..]`) ใน `transaction-drawer.tsx` | `<Drawer size="sm\|md\|lg\|xl">` |
+| 1.7 | P2 | **เตือนก่อนทิ้งข้อมูลที่ยังไม่บันทึก** ใน Dialog/Drawer | เขียนเองใน `transaction-drawer.tsx` (`dirtyRef` + `useConfirmedAction` ถามก่อนปิดหรือสลับแท็บ) และในฟอร์ม (`onDirtyChange`) | prop `dirty` + `onDiscard` บน `Dialog`/`Drawer` ที่ถามยืนยันเมื่อปิดด้วย Esc, คลิกนอก, ปุ่มปิด |
 | 1.8 | P3 | **Disclosure / Accordion** | ใช้ `<details>` ของ HTML + CSS เอง (`globals.css` ราวบรรทัด 120) | คอมโพเนนต์ `Disclosure` |
 | 1.9 | P3 | **แถบเครื่องมือของตาราง** (ค้นหาพร้อมปุ่มล้าง + dropdown กรอง + แบ่งหน้า) | `data-table-card.tsx`, `field-select.tsx`, `table-pagination.tsx`, ช่องค้นหา+ปุ่มล้างใน `wallet-detail-tabs.tsx` | `DataTableToolbar` ให้ทุกตารางหน้าตาเหมือนกันตามกฎ "ทุกตารางต้องมี search/filter/sort" |
 
@@ -100,7 +107,7 @@
 | 1.3 | `SidebarTrigger` ไอคอนตามสถานะ + ไอคอน `PanelLeftClose/Open` | ใช่ (ไอคอนอยู่ในชุดแล้ว) | ใช้ `SidebarTrigger` แล้ว |
 | 1.4 | `ThemeToggle` + `useResolvedTheme` | ใช่ | ใช้แล้ว |
 | 1.5 | `TableHead` รับ `sortDirection`/`onSort` | ใช่ | ใช้แล้ว (`column-header.tsx` เหลือเป็น wrapper บางๆ) |
-| 1.6 | `Drawer size="sm\|md\|lg"` | ใช่ | **ยังไม่ย้าย** `card-transaction-manager.tsx` ยังใช้ `className="sm:max-w-2xl"` ควรเป็น `size="lg"` (768px) หรือ `md` (560px) |
+| 1.6 | `Drawer size="sm\|md\|lg"` | ใช่ | **ยังไม่ย้าย** `transaction-drawer.tsx` ยังใช้ `className="sm:max-w-2xl"` ควรเป็น `size="lg"` (768px) หรือ `md` (560px) |
 | 1.7 | `dirty` / `onDiscard` บน `ModalContent`/`DrawerContent` | ใช่ | **ยังไม่ย้าย** ถามก่อนทิ้งข้อมูลด้วย `useConfirmedAction` เองใน 6 ไฟล์ (`expense-form`, `income-form`, `bill-form`, `budget-form`, `goal-form`, `card-transaction-manager`) ส่วนที่เหลือที่ใช้ hook นี้เป็นการยืนยันการลบ/นำไปใช้ ไม่เกี่ยวกับข้อนี้ |
 | 1.8 | `Disclosure` | ใช่ | **ยังไม่ย้าย** ใช้ `<details>` + CSS เองใน 11 ไฟล์ และบล็อก `summary` ใน `globals.css` (ราวบรรทัด 117-147) |
 | 1.9 | `DataTableToolbar` | ใช่ | **ยังไม่ย้าย** (ดูหน้า รายจ่าย/รายรับ) |
@@ -165,7 +172,7 @@
 | N14 | P3 | **ตัวเลือกแบบการ์ดที่ใส่ preview ได้** | `card-appearance-controls.tsx` ทำปุ่มเลือกตัวละคร/สี/ลวดลายบัตรเอง (รูป + ชื่อ + เครื่องหมายถูก) เพราะ `RadioGroup variant="card"` รับแค่ข้อความ | `Radio` รับ `media` (ReactNode) หรือ component `ChoiceTile` ใน `RadioGroup` |
 | N15 | P3 | **`Chart` แยกตัวจัดรูปแบบแกนกับ tooltip** | `formatValue` ใช้ตัวเดียวทั้งแกน, tooltip, ตาราง; ทศนิยมสองตำแหน่งทำให้ป้ายแกน Y ถูกตัด จึงต้องปัดเป็นบาทเต็ม (`DailyExpenseTrendChart.tsx`) ทำให้ tooltip/ตารางเสียความละเอียด | เพิ่ม `formatAxis` แยกจาก `formatValue` และ `formatLabel` ให้ tooltip แสดงวันที่เต็ม (ตอนนี้ได้แค่ค่า `xKey`) |
 | N16 | P3 | **`Tag onRemove` ใส่คำว่า "ลบ" นำหน้าให้เอง** | `ActiveFilterChips` เคยส่ง `removeLabel="ลบตัวกรอง …"` ได้ผลเป็น "ลบ ลบตัวกรอง …" ต้องถอด `removeLabel` และแก้ test | ระบุใน doc ของ `Tag` ว่า `removeLabel` ถูกต่อท้ายคำว่า "ลบ" หรือให้ `removeLabel` แทนที่ทั้งข้อความ |
-| N17 | P3 | **`Drawer` เรียก callback ตอนเปลี่ยนเนื้อหาข้างใน** | `dirty`/`onDiscard` ของ `DrawerContent` คุมเฉพาะการปิด แต่ `card-transaction-manager.tsx` ต้องเตือนตอนสลับแท็บ (รายละเอียด/แก้ไข/จัดหมวด) ด้วย จึงเก็บ guard เดิมด้วย `useConfirmedAction` + ref ไว้ | export hook เช่น `useDiscardGuard({ dirty, onDiscard })` ที่ครอบทั้งการปิดและการสลับแท็บ หรือให้ `Tabs` รับ `onBeforeChange` |
+| N17 | P3 | **`Drawer` เรียก callback ตอนเปลี่ยนเนื้อหาข้างใน** | `dirty`/`onDiscard` ของ `DrawerContent` คุมเฉพาะการปิด แต่ `transaction-drawer.tsx` ต้องเตือนตอนสลับแท็บ (รายละเอียด/แก้ไข/จัดหมวด) ด้วย จึงเก็บ guard เดิมด้วย `useConfirmedAction` + ref ไว้ | export hook เช่น `useDiscardGuard({ dirty, onDiscard })` ที่ครอบทั้งการปิดและการสลับแท็บ หรือให้ `Tabs` รับ `onBeforeChange` |
 
 | N18 | P1 | **`ModalForm`** (form ที่ header/footer ตรึง เลื่อนเฉพาะฟิลด์) | `DialogContent` + `DialogForm` ใน `src/components/ui/dialog.tsx`: แยก header ด้วย `child.type === DialogHeader`, ห่อ `ModalBody` เอง, ใส่ `<form><fieldset className="contents">` เพื่อให้ `disabled` ส่งถึงทุกช่อง และให้ footer อยู่นอกพื้นที่เลื่อนแต่ยังอยู่ในฟอร์ม; ฟอร์มใน dialog ~16 ไฟล์พึ่งตัวนี้ | `<ModalForm onSubmit disabled footer={…}>` ใน `Modal`/`Drawer` จัดวางเป็น header → พื้นที่เลื่อน → footer ให้เอง, รับ `disabled` ส่งต่อทุกช่อง, `noValidate` เป็นค่าเริ่มต้น, ไม่ต้องแยก header ด้วย type |
 | N19 | P2 | **`ConfirmDialog`** (ยืนยัน/ยืนยันการลบ, async มี busy, ปิดหลังสำเร็จ) | `confirm-action-dialog.tsx`, `confirm-delete-dialog.tsx`, `ui/alert-dialog.tsx`, `hooks/use-confirmed-action.tsx` | `<ConfirmDialog tone="danger" title description confirmLabel onConfirm={async}>` + hook `useConfirm()`; ใช้ `dismissible={false}` ของ `Modal` ที่มีอยู่ |
@@ -175,6 +182,8 @@
 | N23 | P3 | **พื้นที่จับ scrollbar ของ dialog** | แถบ 4px จับด้วยเมาส์ยาก ตอนนี้ใช้ `::-webkit-scrollbar { width: 10px }` + thumb มี `border-left: 6px solid transparent` + `background-clip: padding-box` ให้เห็นแค่ 4px แต่จับได้ 10px (ต่อจาก N10) | ทำในสไตล์ scrollbar ของ DS เลย |
 | N24 | P3 | **`Alert` รองรับ `description`** | `Alert` มีแค่ `title` (และ `action`) ข้อความอธิบายยาวต้องยัดใน `title` เช่น แถบเตือนรายการซ้ำในฟอร์มรายจ่าย | prop `description` แยกบรรทัด น้ำหนักตัวอักษรเบากว่า title |
 | N25 | P3 | **`InfoTip`** (ปุ่มไอคอน i ที่แตะได้ทั้งมือถือและเมาส์ เปิดข้อความสั้น) | `Tooltip` ของ DS เปิดด้วย hover/focus เท่านั้น มือถือแตะไม่ได้ จึงยังไม่ใช้กับข้อความอธิบายการทำงาน | `InfoTip` ที่ห่อ `Popover` (แตะ) + `Tooltip` (hover) พร้อม `aria-label` ในตัว |
+
+| N26 | P2 | **ขอปิดผ่านตัวถาม "ทิ้งข้อมูล?" จากปุ่มของเราเอง** | ปุ่ม "ยกเลิก" ในฟอร์ม (`goal-form`, `budget-form`, `bill-form`, `expense-form`, `income-form`) เรียกปิดเอง ตัวถามของ DS (`dirty`) ไม่ทำงานกับปุ่มนี้ จึงเขียน `useConfirmedAction` ซ้ำ | export `useDiscardGuard` หรือ `ModalCancel` ที่เรียกตัวถามเดียวกับปุ่มปิดมุม |
 
 N11 ตรวจแค่ผิวเผิน ควรเทียบกับ `Select` ของ DS (รองรับ `options`, `native`, `invalid`) ก่อนส่งเป็นคำขอ
 
@@ -207,7 +216,7 @@ N11 ตรวจแค่ผิวเผิน ควรเทียบกับ
 | N13 `Checkbox labelHidden` | ย้ายช่องเลือกแถวใน `expenses/expense-table.tsx`, `incomes/income-table.tsx` |
 | N14 ตัวเลือกการ์ด | ย้าย `settings/card-appearance-controls.tsx` (+ `.module.css`) |
 | N16 `Tag` | ปรับ test `shared/active-filter-chips.test.ts` ตามข้อความที่ DS กำหนด |
-| N17 `Drawer` guard | ลบ `useConfirmedAction` + ref ใน `wallet/card-transaction-manager.tsx` |
+| N17 `Drawer` guard | ลบ `useConfirmedAction` + ref ใน `shared/transaction-drawer.tsx` |
 | N18 `ModalForm` | ลบ `DialogForm`, ตัวแยก header (`child.type`), `DialogScrollArea` ใน `ui/dialog.tsx`; ฟอร์มใน dialog ~16 ไฟล์เปลี่ยนชื่อ import |
 | N19 `ConfirmDialog` | ลบ `shared/confirm-action-dialog.tsx`, `confirm-delete-dialog.tsx`, `ui/alert-dialog.tsx`; ลดโค้ดใน `hooks/use-confirmed-action.tsx` |
 | N20 การ์ดตาราง | ลบ `shared/data-table-card.tsx`, `shared/table-pagination.tsx` |
