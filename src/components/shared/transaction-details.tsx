@@ -2,8 +2,7 @@
 
 import { EditIcon, SettingsIcon, TrashIcon } from "@pongpakbn/icons";
 import { SignedAmount } from "@pongpakbn/ui";
-import { useRef } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { AnalysisBadges } from "@/components/shared/analysis-badges";
@@ -77,23 +76,4 @@ export function TransactionDetails({ row, actions }: {
       </DialogFooter>
     </div>
   </div>;
-}
-
-export function TransactionDetailDialog({ row, open, onClose, actions }: {
-  row: Transaction;
-  open: boolean;
-  onClose: () => void;
-  actions: TransactionActions;
-}) {
-  const heading = useRef<HTMLHeadingElement>(null);
-  const opener = useRef<HTMLElement | null>(null);
-  return <Dialog open={open} onOpenChange={next => { if (!next) onClose(); }}>
-    <DialogContent className="sm:max-w-2xl" initialFocus={() => {
-      if (!opener.current && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
-      return heading.current ?? true;
-    }} finalFocus={() => open ? opener.current : false}>
-      <DialogHeader className="pr-8"><DialogTitle ref={heading} tabIndex={-1}>รายละเอียด{ "expenseDate" in row ? "รายจ่าย" : "รายรับ"}</DialogTitle><DialogDescription>ตรวจข้อมูลเต็มก่อนแก้ไข จัดหมวด หรือลบรายการ</DialogDescription></DialogHeader>
-      <TransactionDetails row={row} actions={actions} />
-    </DialogContent>
-  </Dialog>;
 }

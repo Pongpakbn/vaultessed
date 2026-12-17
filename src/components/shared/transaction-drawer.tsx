@@ -6,8 +6,8 @@ import { useCallback, useRef, useState } from "react";
 import { ExpenseForm } from "@/components/expenses/expense-form";
 import { IncomeForm } from "@/components/incomes/income-form";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
-import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
-import { TransactionDetails } from "@/components/shared/transaction-detail-dialog";
+import { TransactionAnalysisPanel } from "@/components/shared/transaction-analysis-panel";
+import { TransactionDetails } from "@/components/shared/transaction-details";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { isStatementRecord } from "@/lib/statement-record";
 import { expensesErrorMessage } from "@/hooks/use-expenses-source";
@@ -24,14 +24,15 @@ import type { Expense, ExpenseInput, Income, IncomeInput } from "@/types/finance
 type Tab = "details" | "edit" | "analyze";
 
 /**
- * A transaction opened from the card page: a drawer with tabs for its details, editing and its category / transfer /
- * refund, so nothing opens on top of anything else. Delete stays a button with its own confirmation, since it cannot
+ * One way to open a transaction, on every page that lists them (a card, /expenses, /incomes, /calendar): a drawer from
+ * the right with tabs for its details, editing (typed entries only: a Statement row keeps its original) and its
+ * category / transfer / refund, so nothing opens on top of anything else. Delete stays a button with its own confirmation, since it cannot
  * be undone. The forms are the same ones /expenses and /incomes use, drawn without their dialog.
  * Switching tabs (or closing) while something is half-filled asks first, because the other tab starts fresh.
  * The write steps mirror those pages' handlers (edit and delete only; adding stays there).
  * Real data is not patched locally: `onChanged` reloads it. The demo ledger is shared, so it updates by itself.
  */
-export function CardTransactionManager({ row, demo, onClose, onChanged }: { row: Expense | Income; demo: boolean; onClose: () => void; onChanged: () => void }) {
+export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses }: { row: Expense | Income; demo: boolean; onClose: () => void; onChanged: () => void; /** Lets the edit form warn about a duplicate of an expense already in the list. */ knownExpenses?: Expense[] }) {
   const [tab, setTab] = useState<Tab>("details");
   const [deleting, setDeleting] = useState(false);
   // A ref, not state: a save sets this to false and closes in the same tick, and the close must see the new value.
@@ -59,8 +60,13 @@ export function CardTransactionManager({ row, demo, onClose, onChanged }: { row:
       const { accountId: nextAccountId, ...changes } = values;
       if (isExpense) await updateExpense(row.id, changes as Omit<ExpenseInput, "accountId">);
       else await updateIncome(row.id, changes as Omit<IncomeInput, "accountId">);
-      // The account lives in the analysis block, so it is saved there, keeping the row's category and cut-off treatment.
-      if (nextAccountId !== undefined) await saveTransactionAnalysis(isExpense ? "expense" : "income", row.id, row.analysis?.category ?? null, nextAccountId, row.analysis?.balanceTreatment ?? null);
+      // The saved analysis can override the category column. When it does, keep it in step with the form, otherwise the
+      // list (which shows the override) would not change after the user edits the category.
+      const formCategory = isExpense ? (values as ExpenseInput).category : (values as IncomeInput).incomeType;
+      const nextCategory = row.analysis?.category != null ? formCategory : row.analysis?.category ?? null;
+      const categoryChanged = nextCategory !== (row.analysis?.category ?? null);
+      // The account lives in the analysis block, so it is saved there, keeping the row's cut-off treatment.
+      if (nextAccountId !== undefined || categoryChanged) await saveTransactionAnalysis(isExpense ? "expense" : "income", row.id, nextCategory, nextAccountId !== undefined ? nextAccountId : row.analysis?.accountId ?? null, row.analysis?.balanceTreatment ?? null);
       onChanged();
       notify.success("บันทึกการแก้ไขเรียบร้อย");
     } catch (error) {
@@ -91,22 +97,22 @@ export function CardTransactionManager({ row, demo, onClose, onChanged }: { row:
   return <>
     <Drawer open={!deleting} onOpenChange={next => { if (!next) guarded(onClose); }}>
       <DrawerContent side="right" size="lg">
-        <DrawerHeader><DrawerTitle>รายละเอียด{isExpense ? "รายจ่าย" : "รายรับ"}</DrawerTitle><DrawerDescription>ดู แก้ไข หรือจัดหมวดรายการนี้โดยไม่ต้องออกจากหน้าบัตร</DrawerDescription></DrawerHeader>
+        <DrawerHeader><DrawerTitle>รายละเอียด{isExpense ? "รายจ่าย" : "รายรับ"}</DrawerTitle><DrawerDescription>ดู แก้ไข หรือจัดหมวดรายการนี้โดยไม่ต้องออกจากหน้านี้</DrawerDescription></DrawerHeader>
         <DrawerBody>
           <Tabs value={tab} onValueChange={value => { if (value !== tab) guarded(() => showTab(value as Tab)); }}>
             <TabsList aria-label="ส่วนของรายการนี้">
               <TabsTrigger value="details">รายละเอียด</TabsTrigger>
               {editable ? <TabsTrigger value="edit">แก้ไข</TabsTrigger> : null}
-              <TabsTrigger value="analyze">หมวดหมู่ / โอน / คืนเงิน</TabsTrigger>
+              <TabsTrigger value="analyze">จัดหมวด</TabsTrigger>
             </TabsList>
             <TabsContent value="details" className="mt-4"><TransactionDetails row={row} actions={{ onDelete: () => setDeleting(true) }} /></TabsContent>
             {editable ? <TabsContent value="edit" className="mt-4">
               {isExpense
-                ? <ExpenseForm key={row.id} panel open onOpenChange={next => { if (!next) showTab("details"); }} onDirtyChange={markDirty} expense={row} onSubmit={saveEdit} />
+                ? <ExpenseForm key={row.id} panel open knownExpenses={knownExpenses} onOpenChange={next => { if (!next) showTab("details"); }} onDirtyChange={markDirty} expense={row} onSubmit={saveEdit} />
                 : <IncomeForm key={row.id} panel open onOpenChange={next => { if (!next) showTab("details"); }} onDirtyChange={markDirty} income={row} onSubmit={saveEdit} />}
             </TabsContent> : null}
             <TabsContent value="analyze" className="mt-4">
-              <TransactionAnalysisDialog key={row.id} panel row={row} direction={isExpense ? "expense" : "income"} demo={demo} onDirtyChange={markDirty}
+              <TransactionAnalysisPanel key={row.id} row={row} direction={isExpense ? "expense" : "income"} demo={demo} onDirtyChange={markDirty}
                 onClose={() => guarded(() => showTab("details"))} onSaved={message => { markDirty(false); notify.success(message); onChanged(); }} />
             </TabsContent>
           </Tabs>
