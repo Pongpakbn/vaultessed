@@ -67,6 +67,7 @@ export default function TodayPage() {
   // Bills plus installment terms due by today + 14 days, and anything already overdue (was the Plans page summary).
   const obligations = useMemo(() => data ? planPaymentsFromTerms(data.bills ?? [], data.installmentDues ?? [], now) : null, [data, now]);
   const hour = Number(now.toLocaleString("en-US", { timeZone: "Asia/Bangkok", hour: "numeric", hourCycle: "h23" }));
+  const leftThisCycle = Math.round(((data?.monthlyIncome ?? 0) - (data?.monthlyExpense ?? 0)) * 100) / 100;
   const greeting = hour < 12 ? "สวัสดีตอนเช้า" : hour < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น";
   const name = profile.displayName.trim();
   // First load, with nothing to show yet: the same skeleton the route's loading.tsx drew, with the real greeting.
@@ -84,15 +85,16 @@ export default function TodayPage() {
 <>
       <MonthStat wide={wide} label="รายรับรอบนี้" cycle={cycle} icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={data?.monthlyIncome ?? 0} loading={loading} />
       <MonthStat wide={wide} label="รายจ่ายรอบนี้" cycle={cycle} icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={data?.monthlyExpense ?? 0} loading={loading} />
+      {/* What this cycle left on its own (income minus spending). Never carried over and not the bank balance. */}
+      <Link href="/reports" className={`col-span-2 block rounded-container-md transition-colors sm:col-span-1 ${wide ? 'lg:col-span-4' : 'lg:col-span-3'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
+        <StatCard className="h-full" label="เหลือรอบนี้" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${leftThisCycle < 0 ? "−" : ""}${formatCurrency(Math.abs(leftThisCycle))}`} hint="รายรับลบรายจ่ายของรอบนี้ ไม่ยกยอด" loading={loading} />
+      </Link>
+      {/* The real bank balance is an extra: it appears only once balances have been entered. */}
       {accountTotal.status === "ready" ? (
         <Link href="/wallet?view=manage" className={`col-span-2 block rounded-container-md transition-colors sm:col-span-1 ${wide ? 'lg:col-span-4' : 'lg:col-span-3'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
           <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${accountTotal.total < 0 ? "−" : ""}${formatCurrency(Math.abs(accountTotal.total))}`} hint={`${accountTotal.accounts} บัญชี · ดูบัญชีและเงินโอน`} />
         </Link>
-      ) : (
-        <Link href="/wallet?view=manage" className={`col-span-2 block rounded-container-md transition-colors sm:col-span-1 ${wide ? 'lg:col-span-4' : 'lg:col-span-3'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
-          <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value="—" hint={accountTotal.status === "partial" ? `ตั้งยอดตั้งต้นอีก ${accountTotal.missing} บัญชีเพื่อดูเงินรวม` : "ตั้งยอดตั้งต้นของบัญชีเพื่อดูเงินรวม"} />
-        </Link>
-      )}
+      ) : null}
     </>
 } result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} canSignIn={authConfigured} accountsMissing={data?.accountsTotal?.status === "missing" ? data.accountsTotal.missing.map(a => a.name) : null} />
 

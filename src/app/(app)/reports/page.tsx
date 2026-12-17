@@ -14,6 +14,7 @@ import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
+import { MonthlyLeftoverTable } from "@/components/charts/monthly-leftover-table";
 import Link from "next/link";
 import { EmptyState } from "@/components/shared/empty-state";
 
@@ -341,6 +342,7 @@ export default function DashboardPage() {
                 className="lg:col-span-6"
               />
             )}
+            {!loading && monthlyData.length >= 2 ? <MonthlyLeftoverTable data={monthlyData} className="lg:col-span-12" /> : null}
           </div>
         </div>
       ) : null}
