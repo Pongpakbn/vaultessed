@@ -8,7 +8,7 @@ describe("sidebar navigation", () => {
     ["/", "/"], ["/expenses", "/expenses"], ["/incomes", "/expenses"],
     ["/bills", "/bills"], ["/budgets", "/budgets"], ["/reports", "/reports"],
     ["/balance-review", "/settings"], ["/goals", "/goals"],
-    ["/statements", "/expenses"], ["/accounts", "/wallet"], ["/accounts/transfers-review", "/wallet"], ["/wallet", "/wallet"],
+    ["/statements", "/expenses"], ["/calendar", "/expenses"], ["/accounts", "/wallet"], ["/accounts/transfers-review", "/wallet"], ["/wallet", "/wallet"],
     ["/settings", "/settings"], ["/settings/finance", "/settings"],
   ])("%s highlights only %s", (pathname, parent) => {
     expect(SIDEBAR.filter(item => isActivePath(pathname, item.href)).map(item => item.href)).toEqual([parent]);
@@ -32,15 +32,16 @@ describe("sidebar navigation", () => {
 
 describe("mobile add button", () => {
   it.each([
-    ["/expenses", "/expenses?add=1"], ["/incomes", "/incomes?add=1"], ["/bills", "/bills?add=1"], ["/budgets", "/budgets?add=1"],
+    ["/expenses", "/statements"], ["/incomes", "/statements"], ["/calendar", "/statements"], ["/bills", "/bills?add=1"], ["/budgets", "/budgets?add=1"],
     ["/goals", "/goals?add=1"], ["/wallet", "/wallet?view=manage&add=1"],
-    ["/wallet/acc-1", "/wallet?view=manage&add=1"], ["/", "/#quick-entry"], ["/reports", "/#quick-entry"], ["/statements", "/#quick-entry"], ["/accounts/transfers-review", "/#quick-entry"],
+    ["/wallet/acc-1", "/wallet?view=manage&add=1"], ["/", "/statements"], ["/reports", "/statements"], ["/statements", "/statements"], ["/accounts/transfers-review", "/statements"],
   ])("%s adds via %s", (pathname, href) => {
     expect(addAction(pathname).href).toBe(href);
   });
   it("names what it adds", () => {
-    expect(addAction("/incomes").label).toBe("เพิ่มรายรับ");
-    expect(addAction("/reports").label).toBe("เพิ่มรายการ");
+    expect(addAction("/incomes").label).toBe("นำเข้า Statement");
+    expect(addAction("/bills").label).toBe("เพิ่มบิลประจำ");
+    expect(addAction("/reports").label).toBe("นำเข้า Statement");
   });
 });
 

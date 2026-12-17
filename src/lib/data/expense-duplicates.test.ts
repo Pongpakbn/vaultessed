@@ -1,3 +1,4 @@
+import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { failure, reply } from "./api-mock";
 import { findExpenseDuplicates } from "./expense-duplicates";
@@ -16,7 +17,7 @@ describe("expense duplicate review", () => {
   });
   it("does not present a failure as a completed duplicate check", async () => {
     get.mockResolvedValue(failure(500, "INTERNAL", "offline"));
-    await expect(findExpenseDuplicates({ amount: 42, expenseDate: "2026-11-07" })).rejects.toThrow("offline");
+    await expect(findExpenseDuplicates({ amount: 42, expenseDate: "2026-11-07" })).rejects.toThrow(SERVER_ERROR_MESSAGE);
   });
   it("rejects invalid input without a request, and maps a missing session", async () => {
     await expect(findExpenseDuplicates({ amount: NaN, expenseDate: "2026-11-07" })).rejects.toThrow();

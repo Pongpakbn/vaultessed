@@ -42,7 +42,7 @@ import {
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { getStatusLabel } from "@/lib/format";
 import { AccountSelect } from "@/components/shared/account-select";
-import { useEntryAccounts } from "@/hooks/use-accounts";
+import { useEntryAccountChoice } from "@/hooks/use-entry-account-choice";
 import { paymentMethodForKind } from "@/lib/account-kinds";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
 
@@ -62,6 +62,8 @@ export function ExpenseForm({
   expense,
   onSubmit,
   knownExpenses = [],
+  cashOnly,
+  defaultDate,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -73,30 +75,32 @@ export function ExpenseForm({
   expense: Expense | null;
   /** Rows already loaded on the page; a same-date, same-amount match shows a warning (never blocks saving). */
   knownExpenses?: Expense[];
+  /** New entries are typed for cash only (bank rows come from statements): bank accounts are not offered. Default: on for a new entry, off when editing. */
+  cashOnly?: boolean;
+  /** Date a new entry starts on (YYYY-MM-DD), e.g. the day picked on the calendar. Default: today. */
+  defaultDate?: string;
   /** May be async (database write) — the dialog closes only on success. */
   onSubmit: (values: ExpenseInput) => void | Promise<void>;
 }) {
   const [amount, setAmount] = useState(expense ? String(expense.amount) : "");
   const [expenseDate, setExpenseDate] = useState(
-    expense?.expenseDate ?? toBangkokISODate(new Date())
+    expense?.expenseDate ?? defaultDate ?? toBangkokISODate(new Date())
   );
   const [merchantName, setMerchantName] = useState(expense?.merchantName ?? "");
   // Edit starts from the category the list shows (a saved analysis can override the base column), so the form never disagrees with the row.
   // No preselected category (it was อาหาร, so an unchanged form filed everything as food): the field is required.
   const [category, setCategory] = useState(expense ? expenseCategory(expense) : "");
+  const cash = cashOnly ?? !expense;
   const [paymentMethod, setPaymentMethod] = useState(
-    expense?.paymentMethod ?? "none"
+    expense?.paymentMethod ?? (cash ? paymentMethodForKind("cash") : null) ?? "none"
   );
   const [status, setStatus] = useState<ExpenseStatus>(
     expense?.status ?? "confirmed"
   );
   const [note, setNote] = useState(expense?.note ?? "");
   const [time, setTime] = useState(() => expense?.occurredAt ? new Date(Date.parse(expense.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : "");
-  const { accounts, defaultId } = useEntryAccounts();
-  // "" = untouched (the row's own account when editing, else the default account), "none" = no account.
   const currentAccountId = expense?.analysis?.accountId ?? "";
-  const [accountChoice, setAccountChoice] = useState("");
-  const accountId = accountChoice === "none" ? "" : accountChoice || (expense ? currentAccountId : defaultId);
+  const { accounts, accountId, choice: accountChoice, choose: chooseAccount, showSelect: showAccountSelect, accountIdForSave } = useEntryAccountChoice({ cashOnly: cash, editing: !!expense, currentAccountId });
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
@@ -144,6 +148,10 @@ export function ExpenseForm({
       return;
     }
 
+    submitLock.current = true;
+    setSubmitting(true);
+    try {
+    const savedAccountId = await accountIdForSave();
     const values: ExpenseInput = {
         amount: amountNumber,
         merchantName: merchantName.trim() || null,
@@ -157,11 +165,8 @@ export function ExpenseForm({
         status,
         note: note.trim() || null,
         // Create tags the new row; edit sends the account only when it changed.
-        ...(expense ? (accountId !== currentAccountId ? { accountId: accountId || null } : {}) : accountId ? { accountId } : {}),
+        ...(expense ? (savedAccountId !== currentAccountId ? { accountId: savedAccountId || null } : {}) : savedAccountId ? { accountId: savedAccountId } : {}),
     };
-    submitLock.current = true;
-    setSubmitting(true);
-    try {
       await onSubmit(values);
       onOpenChange(false);
     } catch (error) {
@@ -225,8 +230,8 @@ export function ExpenseForm({
           </Select>
         </Field>
 
-        <AccountSelect id="expense-account" controlClassName="w-full" accounts={accounts} value={accountId}
-          onChange={id => { setAccountChoice(id || "none"); const implied = paymentMethodForKind(accounts.find(a => a.id === id)?.kind); if (implied && paymentMethod === "none") setPaymentMethod(implied); }} />
+        {showAccountSelect ? <AccountSelect id="expense-account" controlClassName="w-full" accounts={accounts} value={accountId}
+          onChange={id => { chooseAccount(id); const implied = paymentMethodForKind(accounts.find(a => a.id === id)?.kind); if (implied && paymentMethod === "none") setPaymentMethod(implied); }} /> : null}
       </div>
       <Disclosure
         summary="รายละเอียดเพิ่มเติม"
@@ -242,6 +247,8 @@ export function ExpenseForm({
             <TimeField id="expense-time" value={time} onChange={setTime} />
           </Field>
 
+          {/* A new cash entry is paid in cash and already happened, so these two are not asked. */}
+          {cash && !expense ? null : <>
           <Field label="วิธีชำระเงิน" id="expense-payment">
             <Select
               value={paymentMethod}
@@ -284,6 +291,8 @@ export function ExpenseForm({
             </Select>
           </Field>
 
+          </>}
+
           <Field label="หมายเหตุ" id="expense-note" className="sm:col-span-2">
             <Textarea
               rows={2}
@@ -312,7 +321,7 @@ export function ExpenseForm({
                 ? "กำลังบันทึก…"
                 : expense
                   ? "บันทึกการแก้ไข"
-                  : "เพิ่มรายจ่าย"}
+                  : cash ? "บันทึกรายจ่ายเงินสด" : "เพิ่มรายจ่าย"}
             </Button>
           </DialogFooter>
   );
@@ -336,11 +345,11 @@ export function ExpenseForm({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-lg" showCloseButton={!submitting}>
         <DialogHeader>
-          <DialogTitle>{expense ? "แก้ไขรายจ่าย" : "เพิ่มรายจ่าย"}</DialogTitle>
+          <DialogTitle>{expense ? "แก้ไขรายจ่าย" : cash ? "บันทึกรายจ่ายเงินสด" : "เพิ่มรายจ่าย"}</DialogTitle>
           <DialogDescription>
             {expense
               ? "แก้ไขข้อมูลรายจ่ายแล้วกดบันทึก"
-              : "กรอกข้อมูลรายจ่ายรายการใหม่"}
+              : cash ? "รายจ่ายที่จ่ายเป็นเงินสด รายการธนาคารนำเข้าจาก Statement" : "กรอกข้อมูลรายจ่ายรายการใหม่"}
           </DialogDescription>
         </DialogHeader>
 

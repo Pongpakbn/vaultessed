@@ -38,3 +38,23 @@ describe("accountsTotal", () => {
     expect(accountsTotal([acc("a", 0.1)], [], [income(0.2, "2026-10-05", "a")], [], today)).toMatchObject({ total: 0.3 });
   });
 });
+
+describe("accountsTotal with a bank statement", () => {
+  const statementRow = (balance: number, date: string, accountId: string, rowKey: string, occurredAt?: string): Expense =>
+    expense(10, date, accountId, { source: "import_scb", statementOrigin: { version: 1, bank: "SCB", date, description: "x", amount: 10, direction: "expense", balance, row_key: rowKey, ...(occurredAt ? { occurred_at: occurredAt } : {}) } });
+
+  it("counts the bank at the balance of its newest statement row and the wallet from its opening balance", () => {
+    const rows = [statementRow(900, "2026-10-05", "scb", "1:3"), statementRow(850, "2026-10-12", "scb", "1:9"), statementRow(870, "2026-10-12", "scb", "2:1")];
+    const result = accountsTotal([acc("scb", null, "2026-10-01", { kind: "bank" }), acc("cash", 1500, "2026-10-01", { kind: "cash" })], rows, [], [], today);
+    expect(result).toMatchObject({ status: "ready", total: 870 + 1500, latestStatementDate: "2026-10-12" });
+  });
+
+  it("breaks a same-day tie by the time, then by the row order in the PDF", () => {
+    const rows = [statementRow(700, "2026-10-12", "scb", "1:1", "2026-10-12T08:00:00.000Z"), statementRow(650, "2026-10-12", "scb", "1:0", "2026-10-12T09:00:00.000Z")];
+    expect(accountsTotal([acc("scb", null, "2026-10-01", { kind: "bank" })], rows, [], [], today)).toMatchObject({ status: "ready", total: 650 });
+  });
+
+  it("has no statement date when no balance comes from a statement", () => {
+    expect(accountsTotal([acc("a", 100)], [], [], [], today)).toMatchObject({ status: "ready", latestStatementDate: null });
+  });
+});

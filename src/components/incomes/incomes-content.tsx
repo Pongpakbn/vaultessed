@@ -12,7 +12,8 @@
 import { applyDemoEdit, withDemoAccount } from "@/lib/demo-accounts";
 import { saveTransactionAnalysis } from "@/lib/data/transaction-analysis";
 import { useDemoMode } from "@/components/layout/demo-mode";
-import { DownloadIcon, PlusIcon } from "@pongpakbn/icons";
+import Link from "next/link";
+import { DownloadIcon, PlusIcon, UploadIcon } from "@pongpakbn/icons";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
 import { ArrowDownLeftIcon } from "@/components/shared/app-icons";
 import { useEffect, useMemo, useState } from "react";
@@ -294,9 +295,13 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
               <DownloadIcon className="size-4" />
               ส่งออก CSV
             </Button>
-            <Button onClick={openAddForm}>
+            <Button variant="outline" onClick={openAddForm}>
               <PlusIcon className="size-4" />
-              เพิ่มรายรับ
+              บันทึกเงินสด
+            </Button>
+            <Button render={<Link href="/statements" />}>
+              <UploadIcon className="size-4" />
+              นำเข้า Statement
             </Button>
           </div>
         }
@@ -317,7 +322,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setSelection({ key: "", ids: [] }); setAccountFilter(value); }} />}
       />
       {/* Row checkboxes are hidden in sample mode, so the bulk panels would have nothing to act on. */}
-      {status === "ready" && mode === "real" && <div className="mb-4 grid items-start gap-3 md:grid-cols-2">
+      {status === "ready" && mode === "real" && <div className="mb-4">
         <BulkAccountPanel direction="income" rows={filtered} selected={selectedIds} onSelect={selectIds} accounts={sortAccounts(pickableAccounts)} demo={false} onSaved={retryLoad} />
         <BulkCategoryPanel direction="income" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={false} onSaved={retryLoad} />
       </div>}

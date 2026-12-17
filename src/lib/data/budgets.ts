@@ -13,8 +13,9 @@
 // getBudgetSummaries computes usage from the signed-in user's
 // CONFIRMED expenses of the same month (pending/cancelled excluded).
 
-import { getExpenses } from "./expenses";
-import { getIncomes } from "./incomes";
+import { getExpenses, getExpensesBetween } from "./expenses";
+import { getIncomes, getIncomesBetween } from "./incomes";
+import { getPaydayCycleRange, isDateInCycle } from "../payday-cycle";
 import { expenseCategory, isInternalTransfer, isRefund } from "../transaction-analysis";
 
 import { api, ApiError, toApiError } from "@/lib/api-client";
@@ -182,15 +183,17 @@ export function computeBudgetSummaries(
   budgets: Budget[],
   expenses: SpendRow[],
   monthStart: string,
-  incomes: Income[] = []
+  incomes: Income[] = [],
+  /** Payday of the month (Settings): spending is counted over the payday cycle instead of the calendar month. */
+  incomeDay: number | null = null
 ): BudgetSummary[] {
-  const monthKey = monthStart.slice(0, 7);
+  const cycle = getPaydayCycleRange(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), incomeDay);
   const spentByCategory = new Map<string, number>();
   for (const expense of expenses) {
     if (
       expense.status === "confirmed" &&
       !isInternalTransfer(expense) &&
-      expense.expenseDate.slice(0, 7) === monthKey
+      isDateInCycle(expense.expenseDate, cycle)
     ) {
       spentByCategory.set(
         expenseCategory(expense),
@@ -198,7 +201,7 @@ export function computeBudgetSummaries(
       );
     }
   }
-  for (const refund of incomes.filter(i => isRefund(i) && i.incomeDate.slice(0, 7) === monthKey)) {
+  for (const refund of incomes.filter(i => isRefund(i) && isDateInCycle(i.incomeDate, cycle))) {
     const category = refund.analysis?.refundCategory ?? "อื่น ๆ";
     spentByCategory.set(category, (spentByCategory.get(category) ?? 0) - Math.round(refund.amount * 100));
   }
@@ -229,9 +232,10 @@ export function computeBudgetSummaries(
  * expenses fetch.
  */
 export async function getBudgetSummaries(
-  monthStart: string
+  monthStart: string,
+  incomeDay: number | null = null
 ): Promise<BudgetSummary[]> {
-  return (await getBudgetsWithSummaries(monthStart)).summaries;
+  return (await getBudgetsWithSummaries(monthStart, incomeDay)).summaries;
 }
 
 /**
@@ -240,13 +244,18 @@ export async function getBudgetSummaries(
  * getBudgets + getBudgetSummaries pair read the table twice).
  */
 export async function getBudgetsWithSummaries(
-  monthStart: string
+  monthStart: string,
+  incomeDay: number | null = null
 ): Promise<{ budgets: Budget[]; summaries: BudgetSummary[] }> {
   const budgets = await getBudgets(monthStart);
   let summaries: BudgetSummary[] = [];
   if (budgets.length) {
-    const [expenses, incomes] = await Promise.all([getExpenses(monthStart as `${number}-${number}-01`), getIncomes(monthStart)]);
-    summaries = computeBudgetSummaries(budgets, expenses, monthStart, incomes);
+    // One request per table for the cycle's own dates; the calendar month keeps the month-scoped reads.
+    const cycle = getPaydayCycleRange(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), incomeDay);
+    const [expenses, incomes] = incomeDay && incomeDay > 1
+      ? await Promise.all([getExpensesBetween(cycle.start, cycle.end), getIncomesBetween(cycle.start, cycle.end)])
+      : await Promise.all([getExpenses(monthStart as `${number}-${number}-01`), getIncomes(monthStart)]);
+    summaries = computeBudgetSummaries(budgets, expenses, monthStart, incomes, incomeDay);
   }
   return { budgets, summaries };
 }

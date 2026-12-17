@@ -12,7 +12,8 @@
 import { applyDemoEdit, withDemoAccount } from "@/lib/demo-accounts";
 import { saveTransactionAnalysis } from "@/lib/data/transaction-analysis";
 import { useDemoMode } from "@/components/layout/demo-mode";
-import { DownloadIcon, ListIcon, PlusIcon } from "@pongpakbn/icons";
+import Link from "next/link";
+import { DownloadIcon, ListIcon, PlusIcon, UploadIcon } from "@pongpakbn/icons";
 import { ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
 import { useEffect, useMemo, useState } from "react";
@@ -331,9 +332,13 @@ export function ExpensesContent({
               <DownloadIcon className="size-4" />
               ส่งออก CSV
             </Button>
-            <Button onClick={openAddForm}>
+            <Button variant="outline" onClick={openAddForm}>
               <PlusIcon className="size-4" />
-              เพิ่มรายจ่าย
+              บันทึกเงินสด
+            </Button>
+            <Button render={<Link href="/statements" />}>
+              <UploadIcon className="size-4" />
+              นำเข้า Statement
             </Button>
           </div>
         }
@@ -357,7 +362,7 @@ export function ExpensesContent({
       />
 
       {/* Row checkboxes are hidden in sample mode, so the bulk panels would have nothing to act on. */}
-      {status === "ready" && mode === "real" && <div className="mb-4 grid items-start gap-3 md:grid-cols-2">
+      {status === "ready" && mode === "real" && <div className="mb-4">
         <BulkAccountPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} accounts={sortAccounts(pickableAccounts)} demo={false} onSaved={retryLoad} />
         <BulkCategoryPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={false} onSaved={retryLoad} />
       </div>}

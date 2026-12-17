@@ -8,9 +8,11 @@
 //     signed-in user; RLS scopes rows to the owner)
 //   • mock — the demo dataset, always shown with a "ตัวอย่างข้อมูล" label
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getDemoLedger, setDemoMonthBudgets, subscribeDemoLedger } from "@/lib/demo-ledger";
-import { demoBudgetSummaries } from "@/lib/demo-finance";
+import { DEMO_INCOME_DAY, demoBudgetSummaries } from "@/lib/demo-finance";
+import { getFinancialSettings } from "@/lib/data/financial-settings";
+import { currentCycleMonthStart, getPaydayCycleRange } from "@/lib/payday-cycle";
 import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
 
 import {
@@ -19,8 +21,9 @@ import {
 } from "@/lib/data/budgets";
 import { useAuth } from "@/components/providers/auth-provider";
 import { describeError } from "@/lib/supabase/client";
-import { monthKeyOf } from "@/lib/finance-calc";
+import { monthKeyOf, toBangkokISODate } from "@/lib/finance-calc";
 import type { Budget, BudgetSummary } from "@/types/finance";
+import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 
 export type BudgetsMode = "real" | "mock";
 export type BudgetsStatus = "loading" | "error" | "ready";
@@ -44,15 +47,15 @@ export function budgetsErrorMessage(error: unknown): string {
       case "duplicate":
         return error.message; // already a friendly Thai message
       case "database":
-        return "เชื่อมต่อฐานข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง"; // raw driver messages stay out of the UI
+        return SERVER_ERROR_MESSAGE; // raw driver messages stay out of the UI
     }
   }
   return describeError(error);
 }
 
 /** Current month as "YYYY-MM-01". */
-export function currentMonthStart(now: Date = new Date()): string {
-  return `${monthKeyOf(now)}-01`;
+export function currentMonthStart(now: Date = new Date(), incomeDay: number | null = null): string {
+  return incomeDay ? currentCycleMonthStart(toBangkokISODate(now), incomeDay) : `${monthKeyOf(now)}-01`;
 }
 
 /** Mock-mode summaries — the same computation as the real data layer,
@@ -72,7 +75,11 @@ export function useBudgetsSource() {
   const [mode, setMode] = useState<BudgetsMode>(initialMode);
   const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
   const [loaded, setLoaded] = useState<{ month: string; revision: number } | null>(null);
-  const [monthStart, setMonthStart] = useState(() => currentMonthStart());
+  const [monthStart, setMonthStart] = useState(() => currentMonthStart(new Date(), initialMode === "mock" ? DEMO_INCOME_DAY : null));
+  // Payday from Settings (null until read, or when not set): budgets are counted over the payday cycle.
+  const [incomeDay, setIncomeDay] = useState<number | null>(initialMode === "mock" ? DEMO_INCOME_DAY : null);
+  // Once the user picks a month, a later load must not move them back to the current cycle.
+  const monthPicked = useRef(false);
   const [budgets, setBudgets] = useState<Budget[]>(() =>
     initialMode === "mock"
       ? demo.budgets.filter((b) => b.monthStart === monthStart)
@@ -92,9 +99,19 @@ export function useBudgetsSource() {
   useEffect(() => {
     if (mode !== "real") return;
     let cancelled = false;
-    getBudgetsWithSummaries(monthStart)
-      .then(({ budgets: rows, summaries: sums }) => {
+    // Settings are optional here: without them (not set up, or unreadable) the calendar month is used.
+    getFinancialSettings()
+      .then(settings => settings?.incomeDay ?? null, () => null)
+      .then(async day => {
+        const currentMonth = currentMonthStart(new Date(), day);
+        if (!monthPicked.current && currentMonth !== monthStart) return { kind: "move" as const, month: currentMonth, day };
+        return { kind: "loaded" as const, ...(await getBudgetsWithSummaries(monthStart, day)), day };
+      })
+      .then(result => {
         if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
+        setIncomeDay(result.day);
+        if (result.kind === "move") { setMonthStart(result.month); return; }
+        const { budgets: rows, summaries: sums } = result;
         setBudgets(rows);
         setSummaries(sums);
         setLoaded({ month: monthStart, revision: writeRevision });
@@ -127,6 +144,7 @@ export function useBudgetsSource() {
   }
 
   function switchMonth(next: string) {
+    monthPicked.current = true;
     setMonthStart(next);
     if (mode === "mock") {
       return;
@@ -155,6 +173,8 @@ export function useBudgetsSource() {
     budgets: mode === "mock" ? demo.budgets.filter(row => row.monthStart === monthStart) : budgets,
     setBudgets: mode === "mock" ? (update: Budget[] | ((rows: Budget[]) => Budget[])) => setDemoMonthBudgets(monthStart, update) : setBudgets,
     summaries: mode === "mock" ? demoBudgetSummaries(monthStart) : summaries,
+    /** The dates the summaries count (the payday cycle, or the calendar month). */
+    cycle: getPaydayCycleRange(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), incomeDay),
     loadError,
     reload,
     retryLoad,

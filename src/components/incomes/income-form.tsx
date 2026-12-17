@@ -32,7 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { INCOME_TYPES, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { AccountSelect } from "@/components/shared/account-select";
-import { useEntryAccounts } from "@/hooks/use-accounts";
+import { useEntryAccountChoice } from "@/hooks/use-entry-account-choice";
 import type { Income, IncomeInput } from "@/types/finance";
 
 type FormErrors = {
@@ -48,6 +48,8 @@ export function IncomeForm({
   onDirtyChange,
   income,
   onSubmit,
+  cashOnly,
+  defaultDate,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -57,12 +59,16 @@ export function IncomeForm({
   onDirtyChange?: (dirty: boolean) => void;
   /** When set, the form edits this income; otherwise it creates a new one. */
   income: Income | null;
+  /** New entries are typed for cash only (bank rows come from statements): bank accounts are not offered. Default: on for a new entry, off when editing. */
+  cashOnly?: boolean;
+  /** Date a new entry starts on (YYYY-MM-DD), e.g. the day picked on the calendar. Default: today. */
+  defaultDate?: string;
   /** May be async (database write) — the dialog closes only on success. */
   onSubmit: (values: IncomeInput) => void | Promise<void>;
 }) {
   const [amount, setAmount] = useState(income ? String(income.amount) : "");
   const [incomeDate, setIncomeDate] = useState(
-    income?.incomeDate ?? toBangkokISODate(new Date())
+    income?.incomeDate ?? defaultDate ?? toBangkokISODate(new Date())
   );
   // No preselected type (it was เงินเดือน, which feeds Safe-to-Spend): the field is required.
   const [incomeType, setIncomeType] = useState(income ? incomeCategory(income) : "");
@@ -73,11 +79,10 @@ export function IncomeForm({
   const submitLock = useRef(false);
   const [saveError, setSaveError] = useState("");
   const confirmation = useConfirmedAction();
-  const { accounts, defaultId } = useEntryAccounts();
+  const cash = cashOnly ?? !income;
   // "" = untouched (the row's own account when editing, else the default account), "none" = no account.
   const currentAccountId = income?.analysis?.accountId ?? "";
-  const [accountChoice, setAccountChoice] = useState("");
-  const accountId = accountChoice === "none" ? "" : accountChoice || (income ? currentAccountId : defaultId);
+  const { accounts, accountId, choice: accountChoice, choose: chooseAccount, showSelect: showAccountSelect, accountIdForSave } = useEntryAccountChoice({ cashOnly: cash, editing: !!income, currentAccountId });
   const draft = JSON.stringify({ amount, incomeDate, incomeType, note, time, accountChoice });
   const [initialDraft] = useState(draft);
   const dirty = draft !== initialDraft;
@@ -119,6 +124,10 @@ export function IncomeForm({
       return;
     }
 
+    submitLock.current = true;
+    setSubmitting(true);
+    try {
+    const savedAccountId = await accountIdForSave();
     const values: IncomeInput = {
         amount: amountNumber,
         incomeDate,
@@ -126,11 +135,8 @@ export function IncomeForm({
         incomeType,
         note: note.trim() || null,
         // Create tags the new row; edit sends the account only when it changed.
-        ...(income ? (accountId !== currentAccountId ? { accountId: accountId || null } : {}) : accountId ? { accountId } : {}),
+        ...(income ? (savedAccountId !== currentAccountId ? { accountId: savedAccountId || null } : {}) : savedAccountId ? { accountId: savedAccountId } : {}),
     };
-    submitLock.current = true;
-    setSubmitting(true);
-    try {
       await onSubmit(values);
       onOpenChange(false);
     } catch (error) {
@@ -173,7 +179,7 @@ export function IncomeForm({
           </Select>
         </Field>
 
-        <AccountSelect id="income-account" controlClassName="w-full" accounts={accounts} value={accountId} onChange={id => setAccountChoice(id || "none")} />
+        {showAccountSelect ? <AccountSelect id="income-account" controlClassName="w-full" accounts={accounts} value={accountId} onChange={chooseAccount} /> : null}
       </div>
       <Disclosure summary="รายละเอียดเพิ่มเติม" defaultOpen={!!income && (!!income.occurredAt || !!income.note)}>
         <div className="mt-4 space-y-4">
@@ -202,7 +208,7 @@ export function IncomeForm({
         ยกเลิก
       </Button>
       <Button type="submit" disabled={submitting}>
-        {submitting ? "กำลังบันทึก…" : income ? "บันทึกการแก้ไข" : "เพิ่มรายรับ"}
+        {submitting ? "กำลังบันทึก…" : income ? "บันทึกการแก้ไข" : cash ? "บันทึกรายรับเงินสด" : "เพิ่มรายรับ"}
       </Button>
     </DialogFooter>
   );
@@ -226,11 +232,11 @@ export function IncomeForm({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-lg" showCloseButton={!submitting}>
         <DialogHeader>
-          <DialogTitle>{income ? "แก้ไขรายรับ" : "เพิ่มรายรับ"}</DialogTitle>
+          <DialogTitle>{income ? "แก้ไขรายรับ" : cash ? "บันทึกรายรับเงินสด" : "เพิ่มรายรับ"}</DialogTitle>
           <DialogDescription>
             {income
               ? "แก้ไขข้อมูลรายรับแล้วกดบันทึก"
-              : "กรอกข้อมูลรายรับรายการใหม่"}
+              : cash ? "รายรับที่ได้เป็นเงินสด รายการธนาคารนำเข้าจาก Statement" : "กรอกข้อมูลรายรับรายการใหม่"}
           </DialogDescription>
         </DialogHeader>
 

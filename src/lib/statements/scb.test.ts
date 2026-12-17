@@ -24,6 +24,18 @@ describe("SCB statement text tables", () => {
     // a time inside the merchant text is part of the name and stays
     expect(result.rows[1].description).toBe("Store open 10:00");
   });
+  it("joins a wrapped merchant name to the row above, but not a footer at the date column", () => {
+    const result = parseScbStatement([{ number: 1, items: [...header,
+      ...row("01/09/2026", "Transfer to", "100.00", "expense", "900.00", 700),
+      item("Somchai Jaidee", 90, 688, 140),
+      ...row("02/09/2026", "Coffee", "50.00", "expense", "850.00", 670),
+      item("Page 1 of 2", 10, 100, 60),
+    ] }]);
+    expect(result.rows.map(r => r.description)).toEqual(["Transfer to Somchai Jaidee", "Coffee"]);
+    expect(result.rows[0].rawText).toContain("Somchai Jaidee");
+    expect(result.validation.canImport).toBe(true);
+  });
+
   it("reconciles every balance and the independent opening/closing totals in cents", () => {
     const result = parseScbStatement([{ number: 1, items: [...header,
       item("Opening balance 1,000.00", 10, 730),

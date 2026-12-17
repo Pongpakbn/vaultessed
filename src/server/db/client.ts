@@ -2,7 +2,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import type { PgDatabase, PgQueryResultHKT } from "drizzle-orm/pg-core";
 import { Pool } from "pg";
 
-import { AppError } from "../../domain/errors";
+import { AppError, SERVER_ERROR_MESSAGE } from "../../domain/errors";
 import * as schema from "./schema";
 
 /** Any Drizzle Postgres database (node-postgres in production, PGlite in tests). */
@@ -19,7 +19,11 @@ const globalForDb = globalThis as unknown as { __vaultessedDb?: Db };
 export function getDb(): Db {
   if (!globalForDb.__vaultessedDb) {
     const connectionString = process.env.DATABASE_URL?.trim();
-    if (!connectionString) throw AppError.unavailable("ระบบยังไม่ได้เชื่อมต่อฐานข้อมูล (DATABASE_URL)");
+    if (!connectionString) {
+      // The env var name is for whoever runs the server (logs), not for the signed-in user who sees the response.
+      console.error("[api] DATABASE_URL is not set");
+      throw AppError.unavailable(SERVER_ERROR_MESSAGE);
+    }
     const pool = new Pool({ connectionString, max: Number(process.env.DATABASE_POOL_MAX ?? 3) });
     globalForDb.__vaultessedDb = drizzle({ client: pool, schema });
   }

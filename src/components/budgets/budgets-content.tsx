@@ -53,6 +53,7 @@ import { recentMonthOptions } from "@/lib/finance-calc";
 import { useAddIntent } from "@/hooks/use-add-intent";
 import { useAuth } from "@/components/providers/auth-provider";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
+import { formatCycleRangeLabel } from "@/lib/payday-cycle";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { getDemoLedger } from "@/lib/demo-ledger";
 import { notify } from "@/lib/notify";
@@ -67,6 +68,7 @@ export function BudgetsContent() {
     budgets,
     setBudgets,
     summaries,
+    cycle,
     loadError,
     reload,
     retryLoad,
@@ -258,7 +260,7 @@ export function BudgetsContent() {
           <section aria-label={`สรุปงบ${monthLabel}`} className="mb-5 rounded-container-md border bg-surface-card p-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-xs text-text-secondary">ใช้ไปแล้ว {monthLabel}</p>
+                <p className="text-xs text-text-secondary">ใช้ไปแล้ว {monthLabel} · รอบ {formatCycleRangeLabel(cycle)}</p>
                 <p className="mt-1 text-heading-md tabular-nums">
                   {formatCurrency(totalUsed)}
                   <span className="text-sm font-normal text-text-secondary"> จาก {formatCurrency(totalLimit)}</span>

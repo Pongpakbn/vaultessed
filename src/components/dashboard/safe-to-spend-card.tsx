@@ -187,10 +187,14 @@ function SafeToSpendCardBody({
   );
 }
 
+/** True when the amount tile and the donut column are drawn; the page widens its other tiles when they are not. */
+export function hasSafeToSpendHero(r: Parameters<typeof SafeToSpendCardBody>[0]["result"]): boolean {
+  return r !== null && !((r.balanceReviewCount ?? 0) > 0 && r.balanceSource !== "accounts");
+}
+
 /** Grid items for the home page's bento: hero tile, the stats it is given, the calculation donut. States without a hero take a full row, then the stats. */
 export function SafeToSpendCard(props: Parameters<typeof SafeToSpendCardBody>[0]) {
-  const r = props.result;
-  const hasHero = r !== null && !((r.balanceReviewCount ?? 0) > 0 && r.balanceSource !== "accounts");
+  const hasHero = hasSafeToSpendHero(props.result);
   if (hasHero) return <SafeToSpendCardBody {...props} />;
   const { stats, ...rest } = props;
   return <><div className="col-span-2 sm:col-span-2 lg:col-span-12"><SafeToSpendCardBody {...rest} /></div>{stats}</>;

@@ -98,6 +98,29 @@ export function sameDayUncounted(
   );
 }
 
+export type StatementBalance = { balance: number; /** YYYY-MM-DD of the statement row it was read from. */ date: string };
+
+/** Position of a row inside its statement ("page:index" row key), so rows of one day keep the PDF order. */
+function statementRowOrder(rowKey: string | undefined): number {
+  const [page, index] = (rowKey ?? "").split(":").map(Number);
+  return (Number.isFinite(page) ? page : 0) * 100_000 + (Number.isFinite(index) ? index : 0);
+}
+
+/**
+ * The balance a bank statement printed for this account on its newest row. A bank account is statement-only, so this
+ * is the real balance: nothing typed by hand can move it. Null when no row of the account carries a statement balance.
+ */
+export function latestStatementBalance(account: FinancialAccount, expenses: Expense[], incomes: Income[]): StatementBalance | null {
+  let best: { balance: number; date: string; at: string; order: number } | null = null;
+  for (const row of [...expenses, ...incomes]) {
+    const origin = row.statementOrigin;
+    if (row.analysis?.accountId !== account.id || origin?.balance == null) continue;
+    const candidate = { balance: origin.balance, date: origin.date, at: origin.occurred_at ?? "", order: statementRowOrder(origin.row_key) };
+    if (!best || candidate.date > best.date || (candidate.date === best.date && (candidate.at > best.at || (candidate.at === best.at && candidate.order > best.order)))) best = candidate;
+  }
+  return best ? { balance: best.balance, date: best.date } : null;
+}
+
 export type AccountsTotal =
   | { status: "none" }
   /** Some visible accounts have no opening balance, so a total would be partial. */
@@ -110,10 +133,13 @@ export type AccountsTotal =
       ambiguous: number;
       /** Entries with no account dated after every opening balance: counted in the total. */
       unassignedCounted: number;
+      /** Newest statement row behind a bank balance (YYYY-MM-DD), or null when no account is read from a statement. */
+      latestStatementDate: string | null;
     };
 
 /**
- * Money across all visible accounts as of `today`. Needs every visible account to have an opening balance.
+ * Money across all visible accounts as of `today`. A bank account with statement rows counts at the balance its newest
+ * statement row printed (a statement date stands in for its opening-balance date); every other account needs an opening balance.
  * Entries without an account dated after the newest opening balance certainly happened after every opening
  * balance, so they are counted; entries before that, but after the oldest one, cannot be placed and are only counted
  * in `ambiguous`. Hidden accounts are left out. Pending, cancelled and linked transfer legs never count.
@@ -121,12 +147,14 @@ export type AccountsTotal =
 export function accountsTotal(accounts: FinancialAccount[], expenses: Expense[], incomes: Income[], transfers: AccountTransfer[], today: string): AccountsTotal {
   const visible = accounts.filter(a => !a.archivedAt);
   if (!visible.length) return { status: "none" };
-  const missing = visible.filter(a => a.openingBalance == null || !a.openingBalanceDate);
+  const stated = new Map(visible.flatMap(a => { const s = latestStatementBalance(a, expenses, incomes); return s ? [[a.id, s] as const] : []; }));
+  const missing = visible.filter(a => !stated.has(a.id) && (a.openingBalance == null || !a.openingBalanceDate));
   if (missing.length) return { status: "missing", missing };
-  const dates = visible.map(a => a.openingBalanceDate!);
+  const dates = visible.map(a => stated.get(a.id)?.date ?? a.openingBalanceDate!);
   const oldest = dates.reduce((a, b) => (a < b ? a : b));
   const newest = dates.reduce((a, b) => (a > b ? a : b));
-  const cents = visible.reduce((total, a) => total + Math.round((accountBalance(a, expenses, incomes, transfers, today) ?? 0) * 100), 0);
+  const cents = visible.reduce((total, a) => total + Math.round((stated.get(a.id)?.balance ?? accountBalance(a, expenses, incomes, transfers, today) ?? 0) * 100), 0);
+  const statementDates = [...stated.values()].map(s => s.date).sort();
   let adjust = 0, ambiguous = 0, unassignedCounted = 0;
   for (const row of expenses) {
     if (row.status !== "confirmed" || isInternalTransfer(row) || row.analysis?.accountId || row.expenseDate > today) continue;
@@ -138,5 +166,5 @@ export function accountsTotal(accounts: FinancialAccount[], expenses: Expense[],
     if (row.incomeDate > newest) { adjust += Math.round(row.amount * 100); unassignedCounted++; }
     else if (row.incomeDate > oldest) ambiguous++;
   }
-  return { status: "ready", total: (cents + adjust) / 100, accounts: visible.length, ambiguous, unassignedCounted };
+  return { status: "ready", total: (cents + adjust) / 100, accounts: visible.length, ambiguous, unassignedCounted, latestStatementDate: statementDates.at(-1) ?? null };
 }

@@ -45,7 +45,9 @@ export function useAccountTotal(
     (async () => {
       const accounts = demo ? getDemoAccounts() : await getFinancialAccounts();
       const quick = totalAcrossAccounts(accounts, [], [], []);
-      if (quick.status !== "ready") return quick;
+      // A bank account needs no opening balance when it has statement rows, and only the ledger shows that.
+      const mayReadStatement = accounts.some(a => !a.archivedAt && (a.kind ?? "bank") === "bank" && a.openingBalance == null);
+      if (quick.status !== "ready" && !mayReadStatement) return quick;
       if (demo) return totalAcrossAccounts(accounts, getDemoLedger().expenses, getDemoLedger().incomes, getDemoTransfers());
       const { expenses, incomes, transfers } = await getFullLedger();
       return totalAcrossAccounts(accounts, expenses, incomes, transfers);

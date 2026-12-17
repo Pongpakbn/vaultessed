@@ -16,6 +16,7 @@ import {
   type UpcomingBill,
 } from "../../lib/finance-calc";
 import { calculateSafeToSpend } from "../../lib/finance/safe-to-spend";
+import { getPaydayCycleRange, isDateInCycle, type PaydayCycleRange } from "../../lib/payday-cycle";
 import { unpaidInstallments, type InstallmentState, type UnpaidInstallment } from "../../lib/installments";
 import { isInternalTransfer, isRefund } from "../../lib/transaction-analysis";
 import type { AccountTransfer, Expense, FinancialAccount, FinancialSettings, Income, RecurringBill, SafeToSpendResult } from "../../types/finance";
@@ -36,6 +37,8 @@ export type MonthFlow = {
 
 /** The selected month's totals, all derived from the same rows. */
 export type MonthSummary = {
+  /** The dates the totals cover: the payday cycle named after the month (the calendar month when no income day is set). */
+  cycle?: PaydayCycleRange;
   monthlyGrossExpense?: number;
   monthlyRefund?: number;
   /** Sum of the month's incomes. */
@@ -86,8 +89,9 @@ export function normalizeMonthStart(monthStart: string): string {
   return `${monthKey}-01`;
 }
 
-function isSameMonth(isoDate: string, monthStart: string): boolean {
-  return isoDate.slice(0, 7) === monthStart.slice(0, 7);
+/** The payday cycle named after a "YYYY-MM-01" month. */
+function cycleOfMonth(monthStart: string, incomeDay: number | null): PaydayCycleRange {
+  return getPaydayCycleRange(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), incomeDay);
 }
 
 /** "2026-01-01" → "2025-12-01". */
@@ -110,25 +114,30 @@ function monthFlow(total: number, entryCount: number, previousTotal: number): Mo
 /**
  * The month metrics shown on the dashboard, from rows that must cover
  * `monthStart` and the month before it. Expense figures count
- * confirmed rows only.
+ * confirmed rows only. With an `incomeDay` the month is the payday cycle
+ * that closes in it (25 Nov - 24 Dec for December), otherwise the calendar month.
  */
 export function summarizeMonth(
   expenses: Expense[],
   incomes: Income[],
-  monthStart: string
+  monthStart: string,
+  incomeDay: number | null = null
 ): MonthSummary {
   const month = normalizeMonthStart(monthStart);
-  const previous = previousMonthStart(month);
+  const cycle = cycleOfMonth(month, incomeDay);
+  const previousCycle = cycleOfMonth(previousMonthStart(month), incomeDay);
+  const isSameMonth = (isoDate: string, range: PaydayCycleRange) => isDateInCycle(isoDate, range);
   const confirmed = expenses.filter((e) => e.status === "confirmed" && !isInternalTransfer(e));
-  const monthExpenses = confirmed.filter((e) => isSameMonth(e.expenseDate, month));
-  const monthIncomes = incomes.filter((i) => isSameMonth(i.incomeDate, month));
+  const monthExpenses = confirmed.filter((e) => isSameMonth(e.expenseDate, cycle));
+  const monthIncomes = incomes.filter((i) => isSameMonth(i.incomeDate, cycle));
   const monthlyIncome = totalIncomes(monthIncomes);
   const monthlyGrossExpense = totalExpenses(monthExpenses);
   const monthlyRefund = monthIncomes.filter(isRefund).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100;
   const monthlyExpense = (Math.round(monthlyGrossExpense * 100) - Math.round(monthlyRefund * 100)) / 100;
-  const previousRefund = incomes.filter(i => isSameMonth(i.incomeDate, previous) && isRefund(i)).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100;
+  const previousRefund = incomes.filter(i => isSameMonth(i.incomeDate, previousCycle) && isRefund(i)).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100;
 
   return {
+    cycle,
     monthlyIncome,
     monthlyExpense,
     monthlyGrossExpense,
@@ -136,18 +145,18 @@ export function summarizeMonth(
     monthlyBalance: monthlyIncome - monthlyExpense,
     categoryExpense: categoryTotals(monthExpenses, monthIncomes.filter(isRefund)),
     previousCategoryExpense: categoryTotals(
-      confirmed.filter((e) => isSameMonth(e.expenseDate, previous)),
-      incomes.filter((i) => isSameMonth(i.incomeDate, previous) && isRefund(i))
+      confirmed.filter((e) => isSameMonth(e.expenseDate, previousCycle)),
+      incomes.filter((i) => isSameMonth(i.incomeDate, previousCycle) && isRefund(i))
     ),
     incomeFlow: monthFlow(
       monthlyIncome,
       monthIncomes.filter(i => !isInternalTransfer(i) && !isRefund(i)).length,
-      totalIncomes(incomes.filter((i) => isSameMonth(i.incomeDate, previous)))
+      totalIncomes(incomes.filter((i) => isSameMonth(i.incomeDate, previousCycle)))
     ),
     expenseFlow: monthFlow(
       monthlyExpense,
       monthExpenses.length,
-      totalExpenses(confirmed.filter((e) => isSameMonth(e.expenseDate, previous))) - previousRefund
+      totalExpenses(confirmed.filter((e) => isSameMonth(e.expenseDate, previousCycle))) - previousRefund
     ),
   };
 }
@@ -163,7 +172,7 @@ export const SNAPSHOT_HISTORY_MONTHS = 12;
 export function historyStart(
   month: string,
   now: Date,
-  settings: { balanceAsOf: string } | null,
+  settings: { balanceAsOf: string; incomeDay?: number | null } | null,
   /** Oldest account opening balance date, when the balance comes from accounts. */
   oldestOpening: string | null = null
 ): string {
@@ -175,7 +184,8 @@ export function historyStart(
   const statedDay = balanceAsOf
     ? toBangkokISODate(new Date(Date.parse(balanceAsOf)))
     : windowStart;
-  return [windowStart, previousMonthStart(month), statedDay, ...(oldestOpening ? [oldestOpening] : [])].sort()[0];
+  const previousCycleStart = cycleOfMonth(previousMonthStart(month), settings?.incomeDay ?? null).start;
+  return [windowStart, previousCycleStart, statedDay, ...(oldestOpening ? [oldestOpening] : [])].sort()[0];
 }
 
 
@@ -211,7 +221,7 @@ export function composeSnapshot(inputs: SnapshotInputs, monthStart: string, now:
   return {
     installmentDues,
     monthStart: month,
-    ...summarizeMonth(expenses, incomes, month),
+    ...summarizeMonth(expenses, incomes, month, financialSettings?.incomeDay ?? null),
     pendingExpenses,
     upcomingBills: upcomingBills(bills, now, 4),
     financialSettings,

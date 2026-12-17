@@ -20,6 +20,7 @@ import type { ExpenseScope } from "@/lib/finance-calc";
 import { useAuth } from "@/components/providers/auth-provider";
 import { describeError } from "@/lib/supabase/client";
 import type { Expense } from "@/types/finance";
+import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 
 export type ExpensesMode = "real" | "mock";
 export type ExpensesStatus = "loading" | "error" | "ready";
@@ -40,7 +41,7 @@ export function expensesErrorMessage(error: unknown): string {
       case "invalid_input":
         return `ข้อมูลไม่ถูกต้อง: ${error.message}`;
       case "database":
-        return "เชื่อมต่อฐานข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง"; // raw driver messages stay out of the UI
+        return SERVER_ERROR_MESSAGE; // raw driver messages stay out of the UI
     }
   }
   return describeError(error);

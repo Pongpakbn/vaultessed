@@ -15,6 +15,7 @@ describe("breadcrumbsFor", () => {
   it("puts expenses, income and statement import under รายการ, linked", () => {
     expect(breadcrumbsFor("/expenses")).toEqual([{ label: "รายการ", href: "/expenses" }, { label: "รายจ่าย" }]);
     expect(breadcrumbsFor("/incomes")).toEqual([{ label: "รายการ", href: "/expenses" }, { label: "รายรับ" }]);
+    expect(breadcrumbsFor("/calendar")).toEqual([{ label: "รายการ", href: "/expenses" }, { label: "ปฏิทิน" }]);
   });
 
   it("names a single card's page under the wallet list", () => {

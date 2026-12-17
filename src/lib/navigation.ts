@@ -1,4 +1,4 @@
-import { CalendarClockIcon, CardsIcon, FlagIcon, HomeIcon, ListIcon, MoreHorizontalIcon, SettingsIcon, SignalIcon, TagsIcon, UploadIcon, type IconProps } from "@pongpakbn/icons";
+import { CalendarClockIcon, CalendarIcon, CardsIcon, FlagIcon, HomeIcon, ListIcon, MoreHorizontalIcon, SettingsIcon, SignalIcon, TagsIcon, UploadIcon, type IconProps } from "@pongpakbn/icons";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import type { ComponentType } from "react";
 
@@ -50,7 +50,7 @@ export const MOBILE_TABS: NavItem[] = [
   { href: "/more", label: "เพิ่มเติม", icon: MoreHorizontalIcon },
 ];
 
-const RECORD_ROUTES = ["/expenses", "/incomes", "/statements"];
+const RECORD_ROUTES = ["/expenses", "/incomes", "/calendar", "/statements"];
 // /balance-review checks rows against the balance set in ตั้งค่า > ข้อมูลการเงิน, so it belongs to settings.
 const WALLET_ROUTES = ["/wallet", "/accounts"];
 const SETTINGS_ROUTES = ["/settings", "/balance-review"];
@@ -69,11 +69,12 @@ export function isActivePath(pathname: string, href: string): boolean {
   return under(pathname, href);
 }
 
-/** Tabs inside the "รายการ" section: expenses, income, and the Statement import. */
+/** Tabs inside the "รายการ" section: expenses, income, the cash flow calendar, and the Statement import. */
 export const RECORD_LINKS = [
-  // The same arrows as the dashboard's month cards and the quick-entry switch: out ↗, in ↙.
+  // The same arrows as the dashboard's month cards and the cash form: out ↗, in ↙.
   { href: "/expenses", label: "รายจ่าย", icon: ArrowUpRightIcon },
   { href: "/incomes", label: "รายรับ", icon: ArrowDownLeftIcon },
+  { href: "/calendar", label: "ปฏิทิน", icon: CalendarIcon },
   { href: "/statements", label: "นำเข้า Statement", icon: UploadIcon },
 ];
 
@@ -82,19 +83,22 @@ export const WALLET_TITLE = "บัญชีและบัตร";
 
 export type AddAction = { href: string; label: string };
 
-/** Where the mobile + button goes: the page's own add form (?add=1) where it has one, else quick entry on the dashboard. */
+/** Bank rows come from statements, so the record pages and the dashboard send the + button to the import. */
+export const IMPORT_STATEMENT_ACTION: AddAction = { href: "/statements", label: "นำเข้า Statement" };
+
+/** Where the mobile + button goes: the page's own add form (?add=1) where it has one, else the Statement import. */
 const ADD_ACTIONS: Record<string, AddAction> = {
-  "/expenses": { href: "/expenses?add=1", label: "เพิ่มรายจ่าย" },
-  "/incomes": { href: "/incomes?add=1", label: "เพิ่มรายรับ" },
+  "/expenses": IMPORT_STATEMENT_ACTION,
+  "/incomes": IMPORT_STATEMENT_ACTION,
+  "/calendar": IMPORT_STATEMENT_ACTION,
   "/bills": { href: "/bills?add=1", label: "เพิ่มบิลประจำ" },
   "/budgets": { href: "/budgets?add=1", label: "เพิ่มงบประมาณ" },
   "/goals": { href: "/goals?add=1", label: "เพิ่มเป้าหมายออม" },
   "/wallet": { href: "/wallet?view=manage&add=1", label: "เพิ่มบัญชี" },
 };
-export const QUICK_ENTRY_ACTION: AddAction = { href: "/#quick-entry", label: "เพิ่มรายการ" };
 
 export function addAction(pathname: string): AddAction {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
   // A single card's page (/wallet/[id]) adds an account like the list does.
-  return ADD_ACTIONS[path.startsWith("/wallet/") ? "/wallet" : path] ?? QUICK_ENTRY_ACTION;
+  return ADD_ACTIONS[path.startsWith("/wallet/") ? "/wallet" : path] ?? IMPORT_STATEMENT_ACTION;
 }

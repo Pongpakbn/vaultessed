@@ -12,7 +12,7 @@ export function createTransactionsService(scope: Scope) {
     deleteExpense: (u: string, id: string) => scope(u, (tx) => repo.deleteExpense(tx, u, id)),
     expenseDuplicates: (u: string, amount: number, date: string, excludeId?: string) => scope(u, (tx) => repo.expenseDuplicates(tx, u, amount, date, excludeId)),
 
-    listIncomes: (u: string, monthStart?: string) => scope(u, (tx) => repo.listIncomes(tx, u, monthStart)),
+    listIncomes: (u: string, monthStart?: string, range?: { from: string; to: string }) => scope(u, (tx) => repo.listIncomes(tx, u, monthStart, range?.from, range?.to)),
     createIncome: (u: string, input: IncomeCreate) => scope(u, (tx) => repo.createIncome(tx, u, input)),
     updateIncome: (u: string, id: string, patch: IncomeChange) => scope(u, (tx) => repo.updateIncome(tx, u, id, patch)),
     deleteIncome: (u: string, id: string) => scope(u, (tx) => repo.deleteIncome(tx, u, id)),
