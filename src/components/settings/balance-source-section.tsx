@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert } from "@pongpakbn/ui";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -47,7 +48,7 @@ export function BalanceSourceSection({ source, manualBalance, ledger, onChanged 
       </div> : null}
       {ready && ready.ambiguous > 0 ? <p className="text-feedback-warning-foreground">มี {ready.ambiguous} รายการที่ยังไม่ระบุบัญชีและวันที่อยู่ระหว่างวันตั้งยอดของบัญชี จึงยังไม่นับในยอดรวม <Link href="/expenses?account=none" className="underline">ระบุบัญชี</Link></p> : null}
       {blocked && source === "manual" ? <p className="text-text-secondary">{blocked} <Link href="/wallet?view=manage" className="text-text-link underline">ไปที่หน้าบัญชี</Link></p> : null}
-      {error ? <p role="alert" className="text-feedback-danger-foreground">{error}</p> : null}
+      {error ? <Alert role="alert" tone="danger" title={error} /> : null}
       {source === "manual"
         ? <Button type="button" variant="outline" disabled={busy || !ready} onClick={() => void choose("accounts")}>{busy ? "กำลังบันทึก…" : "ใช้ยอดรวมจากบัญชี"}</Button>
         : <Button type="button" variant="outline" disabled={busy} onClick={() => void choose("manual")}>{busy ? "กำลังบันทึก…" : "กลับไปใช้ยอดที่กรอกเอง"}</Button>}

@@ -7,10 +7,11 @@
 // While this source uses the demo dataset, the banner says so
 // — real and mock are never silently blended.
 
+import { Alert } from "@pongpakbn/ui";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { cn } from "@/lib/utils";
 import { useDemoMode } from "@/components/layout/demo-mode";
-import { AlertTriangleIcon, DownloadIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
+import { DownloadIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -233,14 +234,7 @@ export default function DashboardPage() {
       )}
 
       {status === "error" ? (
-        <div
-          role="alert"
-          className="mb-4 flex flex-col gap-2 rounded-container-sm border border-feedback-danger-border/40 bg-feedback-danger-background px-4 py-3 text-sm text-feedback-danger-foreground sm:flex-row sm:items-center sm:justify-between"
-        >
-          <p className="flex items-start gap-2">
-            <AlertTriangleIcon className="mt-0.5 size-4 shrink-0" />
-            <span>โหลดข้อมูลรายงานไม่สำเร็จ: {loadError}</span>
-          </p>
+        <Alert role="alert" tone="danger" className="mb-4" title={`โหลดข้อมูลรายงานไม่สำเร็จ: ${loadError}`} action={
           <div className="flex shrink-0 gap-2">
             <Button variant="outline" size="sm" onClick={retryLoad}>
               ลองใหม่
@@ -251,7 +245,7 @@ export default function DashboardPage() {
               </Button>
             ) : null}
           </div>
-        </div>
+        } />
       ) : null}
 
       {status !== "error" ? (

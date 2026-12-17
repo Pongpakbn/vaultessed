@@ -4,7 +4,7 @@ import { WalletViewSwitch } from "@/components/wallet/wallet-view-switch";
 import { AccountKindIcon } from "@/components/shared/account-kind-icon";
 import { PlusIcon, ShuffleIcon } from "@pongpakbn/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Disclosure, SignedAmount, ActionMenu, SectionCard } from "@pongpakbn/ui";
+import { Disclosure, SignedAmount, ActionMenu, SectionCard, Alert } from "@pongpakbn/ui";
 import Link from "next/link";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { ActionFeedback } from "@/components/shared/action-feedback";
@@ -129,7 +129,7 @@ export function AccountsContent() {
       <Button disabled={!loaded || busy} onClick={() => setEditing("new")}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มบัญชี</Button>
     </div> : undefined} />
     {!ready ? <p role="status">กำลังตรวจสอบบัญชี…</p> : !user && !demo ? <p>เข้าสู่ระบบและเชื่อมต่อฐานข้อมูลเพื่อจัดการบัญชี <Link href="/login?next=/wallet%3Fview%3Dmanage" className="text-text-brand underline">เข้าสู่ระบบ</Link></p> : <>
-      {error && <div role="alert" className="mb-4 text-sm text-feedback-danger-foreground">{error} <Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง")); }}>ลองอีกครั้ง</Button></div>}
+      {error && <Alert role="alert" tone="danger" className="mb-4" title={error} action={<Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง")); }}>ลองอีกครั้ง</Button>} />}
       {!loaded && !error && <p role="status">กำลังโหลด…</p>}
       <SectionCard title="บัญชีของฉัน" description={<>ตั้ง “ยอดตั้งต้น” จากเมนู … ของแต่ละบัญชี แล้วหน้านี้จะคำนวณยอดคงเหลือให้</>}><div className="space-y-4">
         <Disclosure summary="วิธีคำนวณยอด"><p className="mt-2">ยอดคงเหลือ = ยอดตั้งต้น + รายการที่ระบุบัญชีไว้ + เงินโอน บัญชีที่ยังไม่ตั้งยอดจะแสดงแค่เงินเข้า–ออกของเดือนนี้ ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี ถ้ารายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้น แล้วเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></p></Disclosure>

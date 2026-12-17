@@ -1,7 +1,7 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
-import { Checkbox, Disclosure } from "@pongpakbn/ui";
+import { Checkbox, Disclosure, Alert } from "@pongpakbn/ui";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/empty-state";
@@ -87,7 +87,7 @@ export function BulkCategoryPanel({ direction, rows, selected, onSelect, demo, o
     <Disclosure summary={`กฎจำ${noun}ของฉัน`} onOpenChange={open => { if (open && rules === null && !demo && !loading) void loadRules(); }}>
       <p className="mt-2 text-caption text-text-secondary">ใช้กับรายการใหม่จาก SCB ที่รายละเอียดตรงกันเท่านั้น การปิดกฎไม่เปลี่ยนรายการที่จัดไปแล้ว หากต้องการเปลี่ยนกฎ ให้เลือกชื่อเดิมและบันทึก{noun}ใหม่พร้อมจำกฎ</p>
       {loading && <p role="status">กำลังโหลดกฎ…</p>}
-      {error && <div role="alert"><p>{error}</p><Button variant="outline" onClick={() => void loadRules()}>ลองใหม่</Button></div>}
+      {error && <Alert role="alert" tone="danger" title={error} action={<Button variant="outline" onClick={() => void loadRules()}>ลองใหม่</Button>} />}
       {rules?.length === 0 && <EmptyState size="sm" title="ยังไม่มีกฎที่บันทึกไว้" />}
       <ul className="mt-2 divide-y">{rules?.map(rule => <li key={rule.id} className="flex items-center gap-3 py-2"><p className="min-w-0 flex-1 break-words text-sm">{rule.match_text} · {rule.category}</p><Button variant="outline" disabled={confirmation.busy} onClick={() => confirmation.request({ title: `ปิดกฎจำ${noun}นี้?`, description: `${rule.match_text} · ${rule.category}\nรายการที่จัดไว้แล้วจะยังคงเดิม`, confirmLabel: "ปิดกฎ", successMessage: "ปิดกฎแล้ว", action: async () => { await removeCategoryRule(rule.id); setRules(previous => previous?.filter(item => item.id !== rule.id) ?? null); } })}>ปิดกฎ</Button></li>)}</ul>
     </Disclosure>

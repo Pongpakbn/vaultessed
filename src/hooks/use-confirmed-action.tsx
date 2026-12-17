@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert } from "@pongpakbn/ui";
 import { useRef, useState } from "react";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { notify } from "@/lib/notify";
@@ -46,7 +47,7 @@ export function useConfirmedAction() {
         <AlertDialogTitle>{pending?.title}</AlertDialogTitle>
         <AlertDialogDescription className="whitespace-pre-line">{pending?.description}</AlertDialogDescription>
       </AlertDialogHeader>
-        {error && <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p>}
+        {error && <Alert role="alert" tone="danger" title={error} />}
         <AlertDialogFooter><AlertDialogCancel variant="ghost" disabled={busy}>ยกเลิก</AlertDialogCancel><AlertDialogAction variant={pending?.destructive ? "destructive" : "default"} disabled={busy} onClick={() => void confirm()}>{busy ? "กำลังดำเนินการ…" : pending?.confirmLabel ?? "ยืนยันบันทึก"}</AlertDialogAction></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>,

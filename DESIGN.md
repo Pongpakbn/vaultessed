@@ -17,8 +17,8 @@ release-age wait, everything else after a 3-day wait, majors one PR per package.
 with its own token through the same Actions access. Nothing merges itself: a push to master deploys to
 production, so a person merges after checking the Vercel preview.
 
-- **Tokens**: `@pongpakbn/tokens` (base, brand `mono`, Thai locale) imported in `src/app/globals.css`.
-  `<html>` carries `data-brand="mono"` and `data-theme="light|dark"`; `ThemeProvider` keeps it in step with
+- **Tokens**: `@pongpakbn/tokens` (base, brand `default`, Thai locale) imported in `src/app/globals.css`.
+  `<html>` carries `data-brand="default"` and `data-theme="light|dark"`; `ThemeProvider` keeps it in step with
   the saved choice (light, dark or system).
 - **Components**: `@pongpakbn/ui`. The files in `src/components/ui/` are thin adapters that keep the
   props the app already uses (Button variants, Select composition, Dialog) and render the design system's
@@ -43,7 +43,7 @@ production, so a person merges after checking the Vercel preview.
 - **Contrast in both themes.** Text is at least 4.5:1, and UI components and selected-state indicators at
   least 3:1 (WCAG 2.2, 1.4.3 and 1.4.11), in light **and** dark. A token pair that only looks right in
   light mode fails. `src/styles/contrast.test.ts` checks the pairs the app relies on, from the real
-  `mono` tokens, in both themes.
+  `default` brand tokens, in both themes.
 - **State is never shown by color alone.** A selected segment, tab or filter has to differ by more than
   a slightly lighter label. A shadow does not count in dark mode, because it is barely visible there.
   This is why `SegmentedControl` uses the design system's `solid` variant: in dark mode `subtle` puts

@@ -1,7 +1,7 @@
 "use client";
 
 import { CardsIcon, CheckIcon, CopyIcon, InfoIcon, LockIcon, UploadIcon } from "@pongpakbn/icons";
-import { Checkbox, Disclosure, SignedAmount, FileDropzone } from "@pongpakbn/ui";
+import { Checkbox, Disclosure, SignedAmount, FileDropzone, Alert } from "@pongpakbn/ui";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LockedLink as Link, useLockNavigation } from "@/components/layout/navigation-lock";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -300,7 +300,7 @@ export function StatementImport() {
           onResolved={id => { setPickedAccountId(id); setChangingAccount(false); }} /> : null}
         {/* Stays in the DOM so the result is announced; visually the compact file card shows it once read. */}
         <p role="status" className={preview && !reading ? "sr-only" : "text-sm text-text-secondary"}>{progress}</p>
-        {error ? <p id="statement-error" role="alert" className="rounded-container-sm bg-feedback-danger-background p-4 text-sm text-feedback-danger-foreground">{error}</p> : null}
+        {error ? <Alert id="statement-error" role="alert" tone="danger" title={error} /> : null}
         {preview ? (
           <>
             <div className="space-y-3">
