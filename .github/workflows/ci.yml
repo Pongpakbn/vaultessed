@@ -37,6 +37,9 @@ jobs:
 
       - run: npm run lint
 
+      # public/wds-workspace.json is generated (gitignored), so make it before the check reads it
+      - run: node scripts/wds-manifest.mjs
+
       - run: npm run check:workspace
 
       - run: npm run test
