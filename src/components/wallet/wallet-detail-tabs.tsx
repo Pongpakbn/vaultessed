@@ -12,7 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
-import { CardTransactionManager } from "@/components/wallet/card-transaction-manager";
+import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { usePagination } from "@/hooks/use-pagination";
 import { applyFeedView, feedType, monthOptions, FEED_TYPE_OPTIONS, type FeedColumn, type FeedFilters, type FeedSort, type FeedTypeFilter } from "@/lib/wallet-feed-table";
 import { Card, CardContent } from "@/components/ui/card";
@@ -102,7 +102,7 @@ export function CardTransactionsTab({ accountId, expenses, incomes, transfers, a
       </ul>
       <TablePagination pagination={pagination} />
     </> : <div className="p-4"><EmptyState size="sm" icon={<ListIcon className="size-6" aria-hidden="true" />} title={feed.length ? "ไม่พบรายการที่ตรงกับตัวกรอง" : "ยังไม่มีรายการที่ระบุบัญชีนี้"} description={feed.length ? undefined : "รายการที่ระบุบัญชีนี้ไว้จะขึ้นที่นี่"} /></div>}
-    {detail ? <CardTransactionManager key={detail.id} row={detail} demo={demo} onClose={() => setDetailId(null)} onChanged={onChanged} /> : null}
+    {detail ? <TransactionDrawer key={detail.id} row={detail} demo={demo} onClose={() => setDetailId(null)} onChanged={onChanged} /> : null}
   </DataTableCard>;
 }
 

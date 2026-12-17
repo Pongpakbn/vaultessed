@@ -9,8 +9,7 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
-import { applyDemoEdit, withDemoAccount } from "@/lib/demo-accounts";
-import { saveTransactionAnalysis } from "@/lib/data/transaction-analysis";
+import { withDemoAccount } from "@/lib/demo-accounts";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import Link from "next/link";
 import { DownloadIcon, PlusIcon, UploadIcon } from "@pongpakbn/icons";
@@ -25,21 +24,17 @@ import { AccountFilter } from "@/components/shared/account-filter";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
-import { TransactionDetailDialog } from "@/components/shared/transaction-detail-dialog";
-import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
+import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { analysisForNewEntry, incomeCategory } from "@/lib/transaction-analysis";
-import { isStatementRecord } from "@/lib/statement-record";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { IncomeFilters } from "@/components/incomes/income-filters";
 import { IncomeForm } from "@/components/incomes/income-form";
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { IncomeTable, incomeDetail, type IncomeSortColumn } from "@/components/incomes/income-table";
-import { focusListHeadingAfterDelete } from "@/lib/focus";
 import { nextSort, sortRows, type SortState } from "@/lib/table-sort";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionNavigation } from "@/components/layout/section-navigation";
-import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
   ListErrorCard,
   ListLoadingCard,
@@ -57,8 +52,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   createIncome,
-  deleteIncome,
-  updateIncome,
 } from "@/lib/data/incomes";
 import { downloadCsv, incomesCsv } from "@/lib/csv-export";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -118,9 +111,6 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
   const [formOpen, setFormOpen] = useState(initialAddOpen);
-  const [editing, setEditing] = useState<Income | null>(null);
-  const [analyzing, setAnalyzing] = useState<Income | null>(null);
-  const [deleting, setDeleting] = useState<Income | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortState<IncomeSortColumn>>({ column: "date", direction: "desc" });
   const detail = incomes.find(row => row.id === detailId);
@@ -128,7 +118,6 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
     if (!initialAddOpen) return;
     // Consume a quick-add navigation, including another visit to this same page.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setEditing(null);
     setFormOpen(true);
     const query = new URLSearchParams(window.location.search);
     query.delete("add");
@@ -171,13 +160,6 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   // ---------- CRUD (state changes only AFTER a successful request) ----------
 
   function openAddForm() {
-    setEditing(null);
-    setFormOpen(true);
-  }
-
-  function openEditForm(income: Income) {
-    if (isStatementRecord(income)) return;
-    setEditing(income);
     setFormOpen(true);
   }
 
@@ -194,81 +176,23 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
     setSavedId(id); setSavedRevision(n => n + 1);
   }
 
+  /** Adding only: an existing row is opened in the drawer, which edits, deletes and categorises it. */
   async function handleSubmit(values: IncomeInput) {
     if (mode === "mock") {
-      const mockId = editing?.id ?? newId("inc");
-      setIncomes((prev) =>
-        editing
-          ? prev.map((i) => (i.id === editing.id ? applyDemoEdit(i, values) : i))
-          : [
-              {
-                ...withDemoAccount(values),
-                source: "web",
-                id: mockId,
-                userId: MOCK_USER_ID,
-                createdAt: new Date().toISOString(),
-              },
-              ...prev,
-            ]
-      );
-      revealSaved(mockId, values.incomeDate, editing ? applyDemoEdit(editing, values) : undefined);
-      notify.success(editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
+      const mockId = newId("inc");
+      setIncomes((prev) => [{ ...withDemoAccount(values), source: "web", id: mockId, userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...prev]);
+      revealSaved(mockId, values.incomeDate);
+      notify.success("เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
-
     try {
-      if (editing) {
-        const { accountId: nextAccountId, ...changes } = values;
-        const updated = await updateIncome(editing.id, changes);
-        if (updated) {
-          setIncomes((prev) =>
-            prev.map((i) => (i.id === updated.id ? { ...updated, analysis: i.analysis } : i))
-          );
-        }
-        // The saved analysis can override the category column. When it does, keep it in step with the form, otherwise the
-        // list (which shows the override) would not change after the user edits the category.
-        const nextCategory = editing.analysis?.category != null ? values.incomeType : editing.analysis?.category ?? null;
-        const categoryChanged = nextCategory !== (editing.analysis?.category ?? null);
-        if (nextAccountId !== undefined || categoryChanged) {
-          // The account lives in the analysis block, so it is saved there, keeping the row's cut-off treatment.
-          await saveTransactionAnalysis("income", editing.id, nextCategory, nextAccountId !== undefined ? nextAccountId : editing.analysis?.accountId ?? null, editing.analysis?.balanceTreatment ?? null);
-          retryLoad();
-        }
-        const editedAnalysis = editing.analysis ? { ...editing.analysis, category: nextCategory, accountId: nextAccountId !== undefined ? nextAccountId : editing.analysis.accountId } : undefined;
-        revealSaved(editing.id, values.incomeDate, { ...editing, ...changes, analysis: editedAnalysis });
-        notify.success("บันทึกการแก้ไขเรียบร้อย");
-      } else {
-        const createdRow = await createIncome(values);
-        const created = { ...createdRow, analysis: createdRow.analysis ?? analysisForNewEntry(allAccounts.find(a => a.id === values.accountId)) };
-        setIncomes((prev) => [created, ...prev]);
-        revealSaved(created.id, created.incomeDate);
-        notify.success("เพิ่มรายรับเรียบร้อย");
-      }
+      const createdRow = await createIncome(values);
+      const created = { ...createdRow, analysis: createdRow.analysis ?? analysisForNewEntry(allAccounts.find(a => a.id === values.accountId)) };
+      setIncomes((prev) => [created, ...prev]);
+      revealSaved(created.id, created.incomeDate);
+      notify.success("เพิ่มรายรับเรียบร้อย");
     } catch (error) {
-      throw new Error(incomesErrorMessage(error)); // confirmation keeps values and shows inline error
-    }
-  }
-
-  async function confirmDelete() {
-    if (!deleting) return;
-
-    if (mode === "mock") {
-      setIncomes((prev) => prev.filter((i) => i.id !== deleting.id));
-      setDeleting(null);
-      focusListHeadingAfterDelete();
-      notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
-      return;
-    }
-
-    try {
-      await deleteIncome(deleting.id);
-      setIncomes((prev) => prev.filter((i) => i.id !== deleting.id));
-      setDeleting(null);
-      focusListHeadingAfterDelete();
-      notify.success("ลบรายรับเรียบร้อย");
-    } catch (error) {
-      notify.error(incomesErrorMessage(error));
-      throw error; // dialog stays open on failure
+      throw new Error(incomesErrorMessage(error)); // form keeps values and shows inline error
     }
   }
 
@@ -383,37 +307,20 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
       )}
 
       {formOpen && <IncomeForm
-        key={editing?.id ?? "new"}
+        key="new"
         open={formOpen}
         onOpenChange={setFormOpen}
-        income={editing}
+        income={null}
         onSubmit={handleSubmit}
       />}
 
-      {detail && <TransactionDetailDialog
+      {detail && <TransactionDrawer
+        key={detail.id}
         row={detail}
-        open={!formOpen && !analyzing && !deleting}
+        demo={mode === "mock"}
         onClose={() => setDetailId(null)}
-        actions={{ onEdit: () => openEditForm(detail), onAnalyze: () => setAnalyzing(detail), onDelete: () => setDeleting(detail) }}
+        onChanged={() => { setSavedId(detail.id); setSavedRevision(n => n + 1); retryLoad(); }}
       />}
-
-      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="income" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { setSavedId(analyzing.id); setSavedRevision(n => n + 1); notify.success(message); retryLoad(); }} />}
-
-      <ConfirmDeleteDialog
-        open={deleting !== null}
-        onOpenChange={(next) => {
-          if (!next) setDeleting(null);
-        }}
-        title="ลบรายรับ"
-        description={
-          deleting
-            ? `ต้องการลบรายการ "${deleting.incomeType}" จำนวน ${formatCurrency(
-                deleting.amount
-              )} หรือไม่? การลบไม่สามารถย้อนกลับได้`
-            : ""
-        }
-        onConfirm={confirmDelete}
-      />
     </>
   );
 }

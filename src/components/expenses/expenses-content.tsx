@@ -9,8 +9,7 @@
 // confirms a mutation. Failures keep the previous list and surface a
 // readable Thai error; successes show a brief confirmation toast.
 
-import { applyDemoEdit, withDemoAccount } from "@/lib/demo-accounts";
-import { saveTransactionAnalysis } from "@/lib/data/transaction-analysis";
+import { withDemoAccount } from "@/lib/demo-accounts";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import Link from "next/link";
 import { DownloadIcon, ListIcon, PlusIcon, UploadIcon } from "@pongpakbn/icons";
@@ -25,21 +24,17 @@ import { AccountFilter } from "@/components/shared/account-filter";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
-import { TransactionDetailDialog } from "@/components/shared/transaction-detail-dialog";
-import { TransactionAnalysisDialog } from "@/components/shared/transaction-analysis-dialog";
+import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { analysisForNewEntry, expenseCategory } from "@/lib/transaction-analysis";
-import { isStatementRecord } from "@/lib/statement-record";
 
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { ExpenseFilters } from "@/components/expenses/expense-filters";
 import { ExpenseForm } from "@/components/expenses/expense-form";
 import { ExpenseTable, type ExpenseSortColumn } from "@/components/expenses/expense-table";
-import { focusListHeadingAfterDelete } from "@/lib/focus";
 import { nextSort, sortRows, type SortState } from "@/lib/table-sort";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionNavigation } from "@/components/layout/section-navigation";
 import { EmptyState } from "@/components/shared/empty-state";
-import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
   ListErrorCard,
   ListLoadingCard,
@@ -55,11 +50,7 @@ import {
 import { usePagination } from "@/hooks/use-pagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  createExpense,
-  deleteExpense,
-  updateExpense,
-} from "@/lib/data/expenses";
+import { createExpense } from "@/lib/data/expenses";
 import { downloadCsv, expensesCsv } from "@/lib/csv-export";
 import { useAuth } from "@/components/providers/auth-provider";
 import {
@@ -136,9 +127,6 @@ export function ExpensesContent({
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
   const [formOpen, setFormOpen] = useState(initialAddOpen);
-  const [editing, setEditing] = useState<Expense | null>(null);
-  const [analyzing, setAnalyzing] = useState<Expense | null>(null);
-  const [deleting, setDeleting] = useState<Expense | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
   const [sort, setSort] = useState<SortState<ExpenseSortColumn>>({ column: "date", direction: "desc" });
   const detail = expenses.find(row => row.id === detailId);
@@ -148,7 +136,6 @@ export function ExpensesContent({
   useEffect(() => {
     if (!initialAddOpen) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setEditing(null);
     setFormOpen(true);
     const query = new URLSearchParams(window.location.search);
     query.delete("add");
@@ -212,13 +199,6 @@ export function ExpensesContent({
   }
 
   function openAddForm() {
-    setEditing(null);
-    setFormOpen(true);
-  }
-
-  function openEditForm(expense: Expense) {
-    if (isStatementRecord(expense)) return;
-    setEditing(expense);
     setFormOpen(true);
   }
 
@@ -235,82 +215,23 @@ export function ExpensesContent({
     setSavedId(id); setSavedRevision(n => n + 1);
   }
 
+  /** Adding only: an existing row is opened in the drawer, which edits, deletes and categorises it. */
   async function handleSubmit(values: ExpenseInput) {
     if (mode === "mock") {
-      const mockId = editing?.id ?? newId("exp");
-      setExpenses((prev) =>
-        editing
-          ? prev.map((e) => (e.id === editing.id ? applyDemoEdit(e, values) : e))
-          : [
-              {
-                ...withDemoAccount(values),
-                id: mockId,
-                userId: MOCK_USER_ID,
-                createdAt: new Date().toISOString(),
-              },
-              ...prev,
-            ]
-      );
-      revealSaved(mockId, values.expenseDate, editing ? applyDemoEdit(editing, values) : undefined);
-      notify.success(
-        editing ? "แก้ไขรายการแล้ว (โหมดตัวอย่าง)" : "เพิ่มรายการแล้ว (โหมดตัวอย่าง)"
-      );
+      const mockId = newId("exp");
+      setExpenses((prev) => [{ ...withDemoAccount(values), id: mockId, userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...prev]);
+      revealSaved(mockId, values.expenseDate);
+      notify.success("เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
       return;
     }
-
     try {
-      if (editing) {
-        const { accountId: nextAccountId, ...changes } = values;
-        const updated = await updateExpense(editing.id, changes);
-        if (updated) {
-          setExpenses((prev) =>
-            prev.map((e) => (e.id === updated.id ? { ...updated, analysis: e.analysis } : e))
-          );
-        }
-        // The saved analysis can override the category column. When it does, keep it in step with the form, otherwise the
-        // list (which shows the override) would not change after the user edits the category.
-        const nextCategory = editing.analysis?.category != null ? values.category : editing.analysis?.category ?? null;
-        const categoryChanged = nextCategory !== (editing.analysis?.category ?? null);
-        if (nextAccountId !== undefined || categoryChanged) {
-          // The account lives in the analysis block, so it is saved there, keeping the row's cut-off treatment.
-          await saveTransactionAnalysis("expense", editing.id, nextCategory, nextAccountId !== undefined ? nextAccountId : editing.analysis?.accountId ?? null, editing.analysis?.balanceTreatment ?? null);
-          retryLoad();
-        }
-        const editedAnalysis = editing.analysis ? { ...editing.analysis, category: nextCategory, accountId: nextAccountId !== undefined ? nextAccountId : editing.analysis.accountId } : undefined;
-        revealSaved(editing.id, values.expenseDate, { ...editing, ...changes, analysis: editedAnalysis });
-        notify.success("บันทึกการแก้ไขเรียบร้อย");
-      } else {
-        const createdRow = await createExpense(values);
-        const created = { ...createdRow, analysis: createdRow.analysis ?? analysisForNewEntry(allAccounts.find(a => a.id === values.accountId)) };
-        setExpenses((prev) => [created, ...prev]);
-        revealSaved(created.id, created.expenseDate);
-        notify.success("เพิ่มรายจ่ายเรียบร้อย");
-      }
+      const createdRow = await createExpense(values);
+      const created = { ...createdRow, analysis: createdRow.analysis ?? analysisForNewEntry(allAccounts.find(a => a.id === values.accountId)) };
+      setExpenses((prev) => [created, ...prev]);
+      revealSaved(created.id, created.expenseDate);
+      notify.success("เพิ่มรายจ่ายเรียบร้อย");
     } catch (error) {
       throw new Error(expensesErrorMessage(error)); // form keeps values and shows inline error
-    }
-  }
-
-  async function confirmDelete() {
-    if (!deleting) return;
-
-    if (mode === "mock") {
-      setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
-      setDeleting(null);
-      focusListHeadingAfterDelete();
-      notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
-      return;
-    }
-
-    try {
-      await deleteExpense(deleting.id);
-      setExpenses((prev) => prev.filter((e) => e.id !== deleting.id));
-      setDeleting(null);
-      focusListHeadingAfterDelete();
-      notify.success("ลบรายจ่ายเรียบร้อย");
-    } catch (error) {
-      notify.error(expensesErrorMessage(error));
-      throw error; // dialog stays open on failure
     }
   }
 
@@ -424,40 +345,22 @@ export function ExpensesContent({
       )}
 
       {formOpen && <ExpenseForm
-        key={editing?.id ?? "new"}
+        key="new"
         open={formOpen}
         onOpenChange={setFormOpen}
-        expense={editing}
+        expense={null}
         knownExpenses={expenses}
         onSubmit={handleSubmit}
       />}
 
-      {detail && <TransactionDetailDialog
+      {detail && <TransactionDrawer
+        key={detail.id}
         row={detail}
-        open={!formOpen && !analyzing && !deleting}
+        demo={mode === "mock"}
+        knownExpenses={expenses}
         onClose={() => setDetailId(null)}
-        actions={{ onEdit: () => openEditForm(detail), onAnalyze: () => setAnalyzing(detail), onDelete: () => setDeleting(detail) }}
+        onChanged={() => { setSavedId(detail.id); setSavedRevision(n => n + 1); retryLoad(); }}
       />}
-
-      {analyzing && <TransactionAnalysisDialog key={analyzing.id} row={analyzing} direction="expense" demo={mode === "mock"} onClose={() => setAnalyzing(null)} onSaved={message => { setSavedId(analyzing.id); setSavedRevision(n => n + 1); notify.success(message); retryLoad(); }} />}
-
-      <ConfirmDeleteDialog
-        open={deleting !== null}
-        onOpenChange={(next) => {
-          if (!next) setDeleting(null);
-        }}
-        title="ลบรายจ่าย"
-        description={
-          deleting
-            ? `ต้องการลบรายการ "${
-                deleting.merchantName ?? "ไม่ระบุ"
-              }" จำนวน ${formatCurrency(
-                deleting.amount
-              )} หรือไม่? การลบไม่สามารถย้อนกลับได้`
-            : ""
-        }
-        onConfirm={confirmDelete}
-      />
     </>
   );
 }

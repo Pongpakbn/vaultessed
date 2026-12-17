@@ -23,16 +23,15 @@ import { useDemoMode } from "@/components/layout/demo-mode";
 import { useAuth } from "@/components/providers/auth-provider";
 import { ExpenseForm } from "@/components/expenses/expense-form";
 import { IncomeForm } from "@/components/incomes/income-form";
-import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import { ListErrorCard, ListLoadingCard, newId } from "@/components/shared/list-page";
-import { TransactionDetailDialog } from "@/components/shared/transaction-detail-dialog";
+import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { Button } from "@/components/ui/button";
 import { useBillsSource } from "@/hooks/use-bills-source";
 import { CAN_FALLBACK_TO_MOCK, expensesErrorMessage, useExpensesSource } from "@/hooks/use-expenses-source";
 import { incomesErrorMessage, useIncomesSource } from "@/hooks/use-incomes-source";
 import { availableCalendarYears, buildCycleCalendar, type CalendarFilter, type CalendarSourceFilter } from "@/lib/calendar";
-import { createExpense, deleteExpense } from "@/lib/data/expenses";
-import { createIncome, deleteIncome } from "@/lib/data/incomes";
+import { createExpense } from "@/lib/data/expenses";
+import { createIncome } from "@/lib/data/incomes";
 import { getFinancialSettings } from "@/lib/data/financial-settings";
 import { getInstallments } from "@/lib/data/installments";
 import { withDemoAccount } from "@/lib/demo-accounts";
@@ -44,8 +43,6 @@ import { currentPaydayCycle, getPaydayCycleRange } from "@/lib/payday-cycle";
 import { analysisForNewEntry } from "@/lib/transaction-analysis";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import type { ExpenseInput, IncomeInput } from "@/types/finance";
-import { focusListHeadingAfterDelete } from "@/lib/focus";
-import { formatCurrency } from "@/lib/format";
 import { notify } from "@/lib/notify";
 
 type Detail = { kind: "expense" | "income"; id: string };
@@ -103,7 +100,6 @@ export function CalendarContent({
   const [filter, setFilter] = useState<CalendarFilter>("all");
   const [source, setSource] = useState<CalendarSourceFilter>("all");
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [deleting, setDeleting] = useState<Detail | null>(null);
   const [cashForm, setCashForm] = useState<CashForm | null>(null);
   const { accounts: allAccounts } = useEntryAccounts(true);
 
@@ -162,37 +158,6 @@ export function CalendarContent({
       notify.success("เพิ่มรายรับเงินสดเรียบร้อย");
     } catch (error) {
       throw new Error(incomesErrorMessage(error));
-    }
-  }
-
-  // ---------- Delete (state changes only AFTER a successful request) ----------
-
-  async function confirmDelete() {
-    if (!deleting) return;
-    const { kind, id } = deleting;
-    if (mode === "mock") {
-      if (kind === "expense") setExpenses(prev => prev.filter(row => row.id !== id)); else setIncomes(prev => prev.filter(row => row.id !== id));
-      setDeleting(null);
-      setDetail(null);
-      focusListHeadingAfterDelete();
-      notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
-      return;
-    }
-    try {
-      if (kind === "expense") {
-        await deleteExpense(id);
-        setExpenses(prev => prev.filter(row => row.id !== id));
-      } else {
-        await deleteIncome(id);
-        setIncomes(prev => prev.filter(row => row.id !== id));
-      }
-      setDeleting(null);
-      setDetail(null);
-      focusListHeadingAfterDelete();
-      notify.success(kind === "expense" ? "ลบรายจ่ายเรียบร้อย" : "ลบรายรับเรียบร้อย");
-    } catch (error) {
-      notify.error(kind === "expense" ? expensesErrorMessage(error) : incomesErrorMessage(error));
-      throw error; // the dialog stays open on failure
     }
   }
 
@@ -255,7 +220,7 @@ export function CalendarContent({
           </CalendarFrame>
           <CalendarDayPanel
             // Hidden while a dialog or form from the drawer is on top, and back when it closes.
-            open={drawerOpen && !detail && !deleting && !cashForm}
+            open={drawerOpen && !detail && !cashForm}
             onOpenChange={setDrawerOpen}
             day={selectedDay}
             filter={filter}
@@ -274,21 +239,15 @@ export function CalendarContent({
       )}
 
       {detail && detailRow && (
-        <TransactionDetailDialog
+        <TransactionDrawer
+          key={detail.id}
           row={detailRow}
-          open={!deleting}
+          demo={mode === "mock"}
+          knownExpenses={expenses}
           onClose={() => setDetail(null)}
-          actions={{ onDelete: () => setDeleting(detail) }}
+          onChanged={() => { retryExpenses(); retryIncomes(); }}
         />
       )}
-
-      <ConfirmDeleteDialog
-        open={deleting !== null}
-        onOpenChange={next => { if (!next) setDeleting(null); }}
-        title={deleting?.kind === "income" ? "ลบรายรับ" : "ลบรายจ่าย"}
-        description={detailRow ? `ต้องการลบรายการจำนวน ${formatCurrency(detailRow.amount)} หรือไม่? การลบไม่สามารถย้อนกลับได้` : ""}
-        onConfirm={confirmDelete}
-      />
     </>
   );
 }

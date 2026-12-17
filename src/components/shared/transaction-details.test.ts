@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { TransactionDetails } from "./transaction-detail-dialog";
+import { TransactionDetails } from "./transaction-details";
 import { ExpenseTable } from "@/components/expenses/expense-table";
 import { IncomeTable } from "@/components/incomes/income-table";
 import { demoSeed } from "@/lib/mock-data";
