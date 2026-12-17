@@ -352,7 +352,7 @@ export function ExpensesContent({
         onSubmit={handleSubmit}
       />}
 
-      {detail && <TransactionDrawer
+      {detail && <TransactionDrawer layout="sections"
         key={detail.id}
         row={detail}
         demo={mode === "mock"}

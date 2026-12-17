@@ -1,8 +1,10 @@
 "use client";
 
-import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, Tabs, TabsContent, TabsList, TabsTrigger } from "@pongpakbn/ui";
+import { Disclosure, Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, Tabs, TabsContent, TabsList, TabsTrigger } from "@pongpakbn/ui";
+import { TrashIcon } from "@pongpakbn/icons";
 import { useCallback, useRef, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { ExpenseForm } from "@/components/expenses/expense-form";
 import { IncomeForm } from "@/components/incomes/income-form";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
@@ -32,7 +34,7 @@ type Tab = "details" | "edit" | "analyze";
  * The write steps mirror those pages' handlers (edit and delete only; adding stays there).
  * Real data is not patched locally: `onChanged` reloads it. The demo ledger is shared, so it updates by itself.
  */
-export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses }: { row: Expense | Income; demo: boolean; onClose: () => void; onChanged: () => void; /** Lets the edit form warn about a duplicate of an expense already in the list. */ knownExpenses?: Expense[] }) {
+export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses, layout = "tabs" }: { row: Expense | Income; demo: boolean; /** "sections": details on top, edit and category as folding sections below (a trial, on /expenses only). Default "tabs". */ layout?: "tabs" | "sections"; onClose: () => void; onChanged: () => void; /** Lets the edit form warn about a duplicate of an expense already in the list. */ knownExpenses?: Expense[] }) {
   const [tab, setTab] = useState<Tab>("details");
   const [deleting, setDeleting] = useState(false);
   // A ref, not state: a save sets this to false and closes in the same tick, and the close must see the new value.
@@ -45,7 +47,7 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
   /** Runs `proceed` now, or after the user agrees to drop what they typed. */
   function guarded(proceed: () => void) {
     if (!dirtyRef.current) { proceed(); return; }
-    discard.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "สิ่งที่แก้ไว้ในแท็บนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => { markDirty(false); proceed(); } });
+    discard.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "สิ่งที่แก้ไว้ในส่วนนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => { markDirty(false); proceed(); } });
   }
   const showTab = (next: Tab) => { markDirty(false); setTab(next); };
 
@@ -96,8 +98,29 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
   const name = isExpense ? row.merchantName ?? "ไม่ระบุ" : row.source ?? "ไม่ระบุ";
   return <>
     <Drawer open={!deleting} onOpenChange={next => { if (!next) guarded(onClose); }}>
-      <DrawerContent side="right" size="lg">
-        <DrawerHeader><DrawerTitle>รายละเอียด{isExpense ? "รายจ่าย" : "รายรับ"}</DrawerTitle><DrawerDescription>ดู แก้ไข หรือจัดหมวดรายการนี้โดยไม่ต้องออกจากหน้านี้</DrawerDescription></DrawerHeader>
+      <DrawerContent side="right" size={layout === "sections" ? "md" : "lg"}>
+        <DrawerHeader><DrawerTitle>รายละเอียด{isExpense ? "รายจ่าย" : "รายรับ"}</DrawerTitle><DrawerDescription>{layout === "sections" ? "ดูรายการนี้ แล้วกางส่วนที่ต้องการแก้ไขหรือจัดหมวด" : "ดู แก้ไข หรือจัดหมวดรายการนี้โดยไม่ต้องออกจากหน้านี้"}</DrawerDescription></DrawerHeader>
+        {layout === "sections" ? (<DrawerBody>
+          <div className="flex flex-col gap-4">
+            <TransactionDetails row={row} />
+            <div className="flex flex-col gap-2">
+              {editable ? <Disclosure summary="แก้ไขรายการ" open={tab === "edit"} onOpenChange={open => guarded(() => showTab(open ? "edit" : "details"))}>
+                <div className="pt-3">
+              {isExpense
+                ? <ExpenseForm key={row.id} panel open knownExpenses={knownExpenses} onOpenChange={next => { if (!next) showTab("details"); }} onDirtyChange={markDirty} expense={row} onSubmit={saveEdit} />
+                : <IncomeForm key={row.id} panel open onOpenChange={next => { if (!next) showTab("details"); }} onDirtyChange={markDirty} income={row} onSubmit={saveEdit} />}
+                </div>
+              </Disclosure> : null}
+              <Disclosure summary="จัดหมวด เงินโอน หรือเงินคืน" open={tab === "analyze"} onOpenChange={open => guarded(() => showTab(open ? "analyze" : "details"))}>
+                <div className="pt-3">
+                  <TransactionAnalysisPanel key={row.id} row={row} direction={isExpense ? "expense" : "income"} demo={demo} onDirtyChange={markDirty}
+                    onClose={() => guarded(() => showTab("details"))} onSaved={message => { markDirty(false); notify.success(message); onChanged(); }} />
+                </div>
+              </Disclosure>
+            </div>
+            <div className="border-t pt-4"><Button variant="ghost" className="text-feedback-danger-foreground" onClick={() => setDeleting(true)}><TrashIcon className="size-4" aria-hidden="true" />ลบรายการ…</Button></div>
+          </div>
+        </DrawerBody>) : (
         <DrawerBody>
           <Tabs value={tab} onValueChange={value => { if (value !== tab) guarded(() => showTab(value as Tab)); }}>
             <TabsList aria-label="ส่วนของรายการนี้">
@@ -117,6 +140,7 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
             </TabsContent>
           </Tabs>
         </DrawerBody>
+        )}
       </DrawerContent>
     </Drawer>
     <ConfirmDeleteDialog open={deleting} onOpenChange={next => { if (!next) setDeleting(false); }} title={isExpense ? "ลบรายจ่าย" : "ลบรายรับ"}

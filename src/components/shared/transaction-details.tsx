@@ -22,7 +22,8 @@ export type TransactionActions = { onEdit?: () => void; onAnalyze?: () => void; 
 
 export function TransactionDetails({ row, actions }: {
   row: Transaction;
-  actions: TransactionActions;
+  /** Omit to draw the details alone (a host that places its own actions). */
+  actions?: TransactionActions;
 }) {
   const expense = "expenseDate" in row;
   const statement = isStatementRecord(row);
@@ -67,13 +68,13 @@ export function TransactionDetails({ row, actions }: {
       </section>
     </div>
     {statement && <div className="rounded-container-sm border p-3"><p className="text-sm text-text-secondary">รายการจาก Statement เก็บข้อมูลต้นฉบับไว้ แก้ได้เฉพาะหมวดสำหรับรายงานและการเชื่อมรายการ</p><StatementOriginDetails record={row} /></div>}
-    <div className="space-y-3 border-t pt-4">
+    {actions ? <div className="space-y-3 border-t pt-4">
       <p className="text-caption text-text-secondary">การเปลี่ยนหมวดและการเชื่อมเงินโอนหรือเงินคืนมีผลต่อการคำนวณในรายงาน</p>
       <DialogFooter>
         <Button variant="ghost" className="text-feedback-danger-foreground sm:mr-auto" onClick={actions.onDelete}><TrashIcon className="size-4" aria-hidden="true" />ลบรายการ…</Button>
         {actions.onAnalyze && <Button variant="outline" onClick={actions.onAnalyze}><SettingsIcon className="size-4" aria-hidden="true" />หมวดหมู่ / เงินโอน / เงินคืน</Button>}
         {!statement && actions.onEdit && <Button onClick={actions.onEdit}><EditIcon className="size-4" aria-hidden="true" />แก้ไขรายการ</Button>}
       </DialogFooter>
-    </div>
+    </div> : null}
   </div>;
 }
