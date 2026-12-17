@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountsMatchingStatement, defaultAccount, hasStatementAccount, sortAccounts } from "./account-kinds";
+import { accountOptionLabel, accountsMatchingStatement, defaultAccount, hasStatementAccount, sortAccounts } from "./account-kinds";
 import type { FinancialAccount } from "@/types/finance";
 
 const acc = (name: string, extra: Partial<FinancialAccount> = {}): FinancialAccount => ({ id: name, name, ...extra });
@@ -52,5 +52,14 @@ describe("defaultAccount", () => {
     expect(defaultAccount([acc("A"), acc("B", { isDefault: true })])?.name).toBe("B");
     expect(defaultAccount([acc("A")])).toBeNull();
     expect(defaultAccount([acc("A", { isDefault: true, archivedAt: "2026-12-01T00:00:00Z" })])).toBeNull();
+  });
+});
+
+describe("accountOptionLabel", () => {
+  const base = { id: "a", name: "SCB ออมทรัพย์", numberLast4: "7426" } as Parameters<typeof accountOptionLabel>[0];
+  it("adds the digits once, never twice", () => {
+    expect(accountOptionLabel(base)).toBe("SCB ออมทรัพย์ ••7426");
+    expect(accountOptionLabel({ ...base, name: "SCB ••7426" })).toBe("SCB ••7426");
+    expect(accountOptionLabel({ ...base, numberLast4: null })).toBe("SCB ออมทรัพย์");
   });
 });

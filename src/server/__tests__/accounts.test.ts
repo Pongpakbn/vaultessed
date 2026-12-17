@@ -154,3 +154,12 @@ describe("refunds", () => {
     expect((await res.json()).error.message).toMatch(/refund_exceeds_expense|invalid_refund/);
   });
 });
+
+describe("bank and card accounts need their last 4 digits", () => {
+  it("rejects a bank account without digits and accepts cash without them", async () => {
+    const bank = await call(ALICE, "POST", "/accounts", { name: "SCB", kind: "bank", institution: "SCB", numberLast4: null, statementDay: null, dueDay: null });
+    expect(bank.status).toBe(400);
+    const cash = await call(ALICE, "POST", "/accounts", { name: "เงินสด", kind: "cash", institution: null, numberLast4: null, statementDay: null, dueDay: null });
+    expect(cash.status).toBe(201);
+  });
+});

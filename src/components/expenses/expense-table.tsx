@@ -25,6 +25,7 @@ import { cn } from "@/lib/utils";
 import { ColumnHeader } from "@/components/shared/column-header";
 import type { SortState } from "@/lib/table-sort";
 import type { Expense } from "@/types/finance";
+import { displayMerchantName } from "@/lib/merchant-name";
 
 export type ExpenseSortColumn = "date" | "merchant" | "category" | "amount" | "status";
 
@@ -81,7 +82,7 @@ export function ExpenseTable({
                   {formatDate(expense.expenseDate)}
                 </TableCell>
                 <TableCell className="max-w-50 truncate font-medium">
-                  {expense.merchantName ?? (
+                  {displayMerchantName(expense.merchantName) ?? (
                     <span className="text-text-secondary">ไม่ระบุ</span>
                   )}
                   <AnalysisBadges analysis={expense.analysis} />
@@ -100,7 +101,7 @@ export function ExpenseTable({
                   <ExpenseStatusBadge status={expense.status} />
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(expense); }} aria-label={`ดูรายละเอียดรายจ่าย ${expense.merchantName ?? "ไม่ระบุ"} วันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
+                  <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(expense); }} aria-label={`ดูรายละเอียดรายจ่าย ${displayMerchantName(expense.merchantName) ?? "ไม่ระบุ"} วันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
                 </TableCell>
               </TableRow>
             ))}

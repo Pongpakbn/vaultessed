@@ -19,6 +19,8 @@ type Props = {
   last4: string | null;
   /** Bank accounts that can take the number. */
   candidates: FinancialAccount[];
+  /** False when an account already matches this bank and number: a second one would only duplicate it. */
+  canCreate?: boolean;
   onClose: () => void;
   /** Creates the account and resolves to its id. */
   onCreate: (name: string) => Promise<string>;
@@ -32,11 +34,12 @@ type Props = {
  * Shown on the statement page when no account matches the file, so the user fixes it here instead of leaving the page
  * (which would drop the rows that were read): create "SCB ••1234", or put the number on an account they already have.
  */
-export function StatementAccountDialog({ bank, last4, candidates, onClose, onCreate, onAttach, onResolved }: Props) {
+export function StatementAccountDialog({ bank, last4, candidates, canCreate = true, onClose, onCreate, onAttach, onResolved }: Props) {
   const tail = last4 ? ` ••${last4}` : "";
-  const [mode, setMode] = useState<Mode>("create");
+  // An account of the same bank that has no number yet is most likely this one: offer it first, never a duplicate.
+  const [mode, setMode] = useState<Mode>(candidates.length > 0 || !canCreate ? "attach" : "create");
   const [name, setName] = useState(`${bank}${tail}`);
-  const [target, setTarget] = useState("");
+  const [target, setTarget] = useState(candidates.length === 1 ? candidates[0].id : "");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
@@ -62,7 +65,7 @@ export function StatementAccountDialog({ bank, last4, candidates, onClose, onCre
             <DialogTitle>Statement นี้เป็นของบัญชีไหน</DialogTitle>
             <DialogDescription>{last4 ? `ไฟล์นี้เป็นบัญชี ${bank} ลงท้าย ${last4} แต่ยังไม่มีบัญชีที่ตรงกัน` : `ไม่พบเลขบัญชีในไฟล์ ${bank}`} ต้องระบุบัญชีก่อนบันทึก รายการที่อ่านไว้ยังอยู่ครบ</DialogDescription>
           </DialogHeader>
-          <SegmentedControl<Mode> label="วิธีระบุบัญชี" disabled={busy} value={mode} onChange={setMode} options={[["create", `สร้างบัญชี ${bank}${tail}`], ["attach", "ผูกกับบัญชีที่มีอยู่"]]} />
+          <SegmentedControl<Mode> label="วิธีระบุบัญชี" disabled={busy} value={mode} onChange={setMode} options={canCreate ? [["attach", "ผูกกับบัญชีที่มีอยู่"], ["create", `สร้างบัญชี ${bank}${tail}`]] : [["attach", "ผูกกับบัญชีที่มีอยู่"]]} />
           {mode === "create" ? (
             <Field label="ชื่อบัญชี" id="statement-new-account" hint={<>สร้างเป็นบัญชีธนาคาร {bank}{last4 ? ` เลข 4 ตัวท้าย ${last4}` : ""} แล้วเลือกให้ Statement นี้ทันที</>}>
               <Input value={name} maxLength={60} disabled={busy} onChange={e => setName(e.target.value)} />
