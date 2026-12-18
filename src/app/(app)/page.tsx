@@ -78,7 +78,7 @@ export default function TodayPage() {
     {/* The bank figures are read from statements; this says up to which day, so a stale balance is never mistaken for today's. */}
     {status === "error" ? null : <div className="mb-4"><StatementFreshness statementDate={statementLatest} today={today} /></div>}
 
-    {/* One bento grid. Row 1: four StatCards (what you can spend, income, spending, accounts). Row 2: the calculation donut, today's spending, what is due. Row 3: budgets. On a phone: two columns, tiles in reading order. */}
+    {/* One bento grid. Row 1: four StatCards (what you can spend, income, spending, left this cycle). Row 2: the calculation donut (two rows tall), today's spending, what is due. Row 3: the bank balance beside the donut. Row 4: budgets. On a phone: two columns, tiles in reading order. */}
     {/* A failed load fills the page with one message; the grid below would otherwise show a half-empty card. */}
     {status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-12">
     <SafeToSpendCard stats={
@@ -89,12 +89,6 @@ export default function TodayPage() {
       <Link href="/reports" className={`col-span-2 block rounded-container-md transition-colors sm:col-span-1 ${wide ? 'lg:col-span-4' : 'lg:col-span-3'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
         <StatCard className="h-full" label="เหลือรอบนี้" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${leftThisCycle < 0 ? "−" : ""}${formatCurrency(Math.abs(leftThisCycle))}`} hint="รายรับลบรายจ่ายของรอบนี้ ไม่ยกยอด" loading={loading} />
       </Link>
-      {/* The real bank balance is an extra: it appears only once balances have been entered. */}
-      {accountTotal.status === "ready" ? (
-        <Link href="/wallet?view=manage" className={`col-span-2 block rounded-container-md transition-colors sm:col-span-1 ${wide ? 'lg:col-span-4' : 'lg:col-span-3'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
-          <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${accountTotal.total < 0 ? "−" : ""}${formatCurrency(Math.abs(accountTotal.total))}`} hint={`${accountTotal.accounts} บัญชี · ดูบัญชีและเงินโอน`} />
-        </Link>
-      ) : null}
     </>
 } result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} canSignIn={authConfigured} accountsMissing={data?.accountsTotal?.status === "missing" ? data.accountsTotal.missing.map(a => a.name) : null} />
 
@@ -110,8 +104,14 @@ export default function TodayPage() {
           loading ? <Skeleton className="h-40 w-full" /> : <UpcomingBills onPay={setPayingBill} bills={(data?.upcomingBills ?? []).slice(0, 3)} cardRows={cardRows.slice(0, 3)} description={obligations ? <>ต้องจ่ายใน 14 วัน <span className="font-medium text-text-primary tabular-nums">{formatCurrency(paymentTotal(obligations.soon))}</span>{obligations.overdue.length ? <> · <span className="font-medium text-feedback-danger-foreground tabular-nums">เกินกำหนด {formatCurrency(paymentTotal(obligations.overdue))}</span></> : null} · รวมงวดผ่อน</> : undefined} />
         }
       </div>
+      {/* The real bank balance is an extra: it appears only once balances have been entered. It sits beside the donut's second row, so the grid has no gaps. */}
+      {accountTotal.status === "ready" ? (
+        <Link href="/wallet?view=manage" className={`col-span-2 block max-lg:order-5 rounded-container-md transition-colors ${wide ? 'lg:col-span-12' : 'lg:col-span-9'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
+          <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${accountTotal.total < 0 ? "−" : ""}${formatCurrency(Math.abs(accountTotal.total))}`} hint={`${accountTotal.accounts} บัญชี · ดูบัญชีและเงินโอน`} />
+        </Link>
+      ) : null}
       {/* Row 3 — budgets across the full width */}
-      <div className={`col-span-2 min-w-0 max-lg:order-6 ${wide ? 'lg:col-span-12' : 'lg:col-span-9'}`}>{loading ? <Skeleton className="h-40 w-full" /> : <BudgetOverview summaries={data?.budgetSummary ?? []} />}</div>
+      <div className={`col-span-2 min-w-0 max-lg:order-6 lg:col-span-12`}>{loading ? <Skeleton className="h-40 w-full" /> : <BudgetOverview summaries={data?.budgetSummary ?? []} />}</div>
     </div>}
         {payingBill ? <BillPaymentDialog key={payingBill.id + payingBill.nextDueDate} bill={payingBill} dueDate={payingBill.nextDueDate} demo={mode === "mock"}
       onClose={() => setPayingBill(null)}
