@@ -7,6 +7,7 @@ import { AppShell } from "@/components/layout/app-shell";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { proxyPolicy } from "@pongpakbn/auth/next";
 
+import { isLocalDevAuth } from "@/lib/local-dev-auth";
 import { getAuthConfig, getServerSession } from "@/lib/workspace-auth";
 
 /**
@@ -29,8 +30,9 @@ export default async function AppGroupLayout({
 }) {
   const config = isSupabaseConfigured ? getAuthConfig() : null;
   // Production never resolves to "open" (fail closed); only local dev without WDS_AUTH_* runs on demo data.
-  const authConfigured = isSupabaseConfigured && proxyPolicy(config, process.env.NODE_ENV) !== "open";
-  if (authConfigured) {
+  const localDevAuth = isLocalDevAuth();
+  const authConfigured = isSupabaseConfigured && (localDevAuth || proxyPolicy(config, process.env.NODE_ENV) !== "open");
+  if (authConfigured && !localDevAuth) {
     const session = config ? await getServerSession(config) : null;
     if (!session) redirect("/auth/login");
   }

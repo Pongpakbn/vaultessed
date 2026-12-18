@@ -12,6 +12,7 @@ import type { ProjectAuthConfig } from "@pongpakbn/auth/config";
 
 import { buildCsp, createNonce } from "@/lib/csp";
 import { getSupabaseEnv } from "@/lib/supabase/env";
+import { isLocalDevAuth } from "@/lib/local-dev-auth";
 import { getAuthConfig } from "@/lib/workspace-auth";
 
 export async function proxy(request: NextRequest) {
@@ -34,6 +35,9 @@ export async function proxy(request: NextRequest) {
   };
   const unavailable = () =>
     withCsp(new NextResponse("Sign-in is unavailable. Try again in a moment.", { status: 503, headers: { "Cache-Control": "no-store" } }));
+
+  // Local testing switch (see local-dev-auth.ts): no hub sign-in, only ever against a Supabase on this machine.
+  if (isLocalDevAuth()) return pass();
 
   let config: ProjectAuthConfig | null = null;
   try {

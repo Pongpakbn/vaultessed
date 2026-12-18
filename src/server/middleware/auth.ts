@@ -3,6 +3,7 @@ import { getSession } from "@pongpakbn/auth/next";
 import type { AuthUser } from "@pongpakbn/auth";
 
 import { AppError } from "../../domain/errors";
+import { getLocalDevToken, isLocalDevAuth } from "../../lib/local-dev-auth";
 import { getAuthConfig } from "../../lib/workspace-auth-config";
 
 /** Resolves the signed-in user from request headers, or throws an AppError (401 / 503). Framework-agnostic. */
@@ -10,6 +11,7 @@ export type VerifyAuth = (headers: Headers) => Promise<AuthUser>;
 
 /** Verifies the Workspace session cookie (same session the pages use). Production never runs unauthenticated. */
 export const verifyAuth: VerifyAuth = async (headers) => {
+  if (isLocalDevAuth()) return (await getLocalDevToken()).user; // local testing switch, never in production
   let config;
   try {
     config = getAuthConfig();
