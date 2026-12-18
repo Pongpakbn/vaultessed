@@ -157,11 +157,25 @@ describe("statement import", () => {
     expect(bob.results[0].outcome).toBe("saved");
   });
 
-  it("lists possible duplicates, skipping rows this file already imported", async () => {
+  it("lists the rows already in the records, including ones this file imported", async () => {
     await call(ALICE, "POST", "/expenses", { ...expense, amount: 101, expenseDate: "2026-09-01" });
     await call(ALICE, "POST", "/statements/import", { fingerprint, rows: [row(2)] });
     const found = await (await call(ALICE, "POST", "/statements/duplicates", { fingerprint, rows: [{ key: "1:1", date: "2026-09-01", amount: 101, direction: "expense" }, { key: "1:2", date: "2026-09-01", amount: 102, direction: "expense" }] })).json();
-    expect(Object.keys(found)).toEqual(["1:1"]);
+    expect(Object.keys(found)).toEqual(["1:1", "1:2"]);
     expect(found["1:1"][0]).toMatchObject({ amount: 101, description: "กาแฟ" });
+  });
+
+  it("counts each existing record once, so a second identical row stays new", async () => {
+    await call(ALICE, "POST", "/expenses", { ...expense, amount: 25, expenseDate: "2026-09-01" });
+    const rows = [{ key: "1:1", date: "2026-09-01", amount: 25, direction: "expense" }, { key: "1:2", date: "2026-09-01", amount: 25, direction: "expense" }];
+    const found = await (await call(ALICE, "POST", "/statements/duplicates", { fingerprint, rows })).json();
+    expect(Object.keys(found)).toEqual(["1:1"]);
+  });
+
+  it("does not match a record whose time differs by more than a minute", async () => {
+    await call(ALICE, "POST", "/expenses", { ...expense, amount: 40, expenseDate: "2026-09-01", occurredAt: "2026-09-01T09:00:00+07:00" });
+    const at = (occurredAt: string) => [{ key: "1:1", date: "2026-09-01", amount: 40, direction: "expense", occurredAt }];
+    expect(Object.keys(await (await call(ALICE, "POST", "/statements/duplicates", { fingerprint, rows: at("2026-09-01T09:00:30+07:00") })).json())).toEqual(["1:1"]);
+    expect(await (await call(ALICE, "POST", "/statements/duplicates", { fingerprint, rows: at("2026-09-01T14:00:00+07:00") })).json()).toEqual({});
   });
 });
