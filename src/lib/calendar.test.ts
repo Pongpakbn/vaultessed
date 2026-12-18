@@ -165,4 +165,9 @@ describe("buildCycleCalendar payday cycle", () => {
     expect(data.byDate["2026-12-05"].installmentDues.map(item => item.amount)).toEqual([1200]);
     expect(data.totalExpense).toBe(0);
   });
+
+  it("shows no bill reminder for days before the bill was saved", () => {
+    const data = buildMonthCalendar(2026, 3, [], [], [bill({ createdAt: "2026-03-20T05:00:00.000Z" })], "2026-03-01");
+    expect(data.byDate["2026-03-15"].billDues).toEqual([]);
+  });
 });
