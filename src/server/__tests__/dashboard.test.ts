@@ -66,7 +66,7 @@ describe("GET /dashboard/snapshot", () => {
     expect(ids(snap.expenses)).toEqual([u(1)]);
   });
   it("reaches back to the oldest opening balance of a visible account when the balance comes from accounts", async () => {
-    await call(ALICE, "POST", "/accounts", { name: "SCB", kind: "bank", institution: null, numberLast4: null, statementDay: null, dueDay: null });
+    await call(ALICE, "POST", "/accounts", { name: "SCB", kind: "bank", institution: null, numberLast4: "1234", statementDay: null, dueDay: null });
     const acc = (await (await call(ALICE, "GET", "/accounts")).json())[0].id;
     await call(ALICE, "PUT", `/accounts/${acc}/opening-balance`, { balance: 100, date: "2019-05-05" });
     expect((await snapshot(thisMonth)).from).toBe("2019-05-05");
