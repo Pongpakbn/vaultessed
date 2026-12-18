@@ -15,8 +15,8 @@ import Link from "next/link";
 import { DownloadIcon, ListIcon, PlusIcon, UploadIcon } from "@pongpakbn/icons";
 import { ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryFilter } from "@/hooks/use-query-filter";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { BulkAccountPanel } from "@/components/shared/bulk-account-panel";
@@ -50,7 +50,7 @@ import {
 import { usePagination } from "@/hooks/use-pagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { createExpense } from "@/lib/data/expenses";
+import { createExpense, getExpenses } from "@/lib/data/expenses";
 import { downloadCsv, expensesCsv } from "@/lib/csv-export";
 import { useAuth } from "@/components/providers/auth-provider";
 import {
@@ -100,6 +100,10 @@ export function ExpensesContent({
   // Same default as the dashboard and reports: this month. "ทุกเดือน" stays one pick away (?month=all).
   const currentMonth = months[0];
   const [month, setMonth] = useQueryFilter<string>("month", currentMonth);
+  // The month the page opened on when this month had nothing, so the page can say why it moved.
+  const hasMonthParam = !!useSearchParams().get("month");
+  const [movedTo, setMovedTo] = useState<string | null>(null);
+  const triedFallback = useRef(false);
   const [search, setSearch] = useQueryFilter<string>("q", "");
   const [category, setCategory] = useQueryFilter<string>("category", "all");
   const [statusFilter, setStatusFilter] = useQueryFilter<ExpenseStatus | "all">("status", "all");
@@ -119,6 +123,19 @@ export function ExpensesContent({
     switchToMock,
     switchToReal,
   } = useExpensesSource(scope);
+  // Imported older months and left this one empty: open the newest month that has rows (once, and only when no month was chosen).
+  useEffect(() => {
+    if (hasMonthParam || mode !== "real" || status !== "ready" || expenses.length > 0 || triedFallback.current) return;
+    triedFallback.current = true;
+    getExpenses("all").then(all => {
+      const latest = all.map(row => row.expenseDate).sort().at(-1);
+      if (!latest || latest.slice(0, 7) === currentMonth.slice(0, 7)) return;
+      const key = `${latest.slice(0, 7)}-01`;
+      setMonth(months.includes(key) ? key : "all");
+      setMovedTo(months.includes(key) ? formatMonthLabel(latest.slice(0, 7)) : "ทุกเดือน");
+    }).catch(() => { /* staying on the empty month is harmless */ });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- setMonth only rewrites the URL; it is not a dependency of the check
+  }, [hasMonthParam, mode, status, expenses.length, currentMonth, months]);
   // sample data → the shell shows the demo banner (one place, every page)
   const { authConfigured } = useAuth();
   useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
@@ -245,6 +262,8 @@ export function ExpensesContent({
         tabs={<SectionNavigation />}
         action={
           <div className="flex flex-wrap gap-2">
+            {/* On a phone the "+" in the bottom bar adds cash and export is a desktop job, so only import stays above the list. */}
+            <div className="hidden gap-2 sm:flex">
             <Button
               variant="outline"
               onClick={exportCsv}
@@ -257,6 +276,7 @@ export function ExpensesContent({
               <PlusIcon className="size-4" />
               บันทึกเงินสด
             </Button>
+            </div>
             <Button render={<Link href="/statements" />}>
               <UploadIcon className="size-4" />
               นำเข้า Statement
@@ -266,6 +286,7 @@ export function ExpensesContent({
       />
 
 
+      {movedTo ? <p role="status" className="text-sm text-text-secondary">เดือนนี้ยังไม่มีรายการ จึงเปิดที่ {movedTo} ซึ่งมีรายการล่าสุด เลือกเดือนอื่นได้จากตัวกรอง</p> : null}
       <ExpenseFilters
         search={search}
         onSearchChange={value => { setSelection({ key: "", ids: [] }); setSearch(value); }}
