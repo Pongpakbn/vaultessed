@@ -1,6 +1,7 @@
 // /auth/login, /auth/callback, /auth/logout, /auth/token — the Workspace sign-in routes from @pongpakbn/auth.
 import { createAuthRoutes } from "@pongpakbn/auth/next";
 
+import { forgiveReusedCallback } from "@/lib/auth-callback";
 import { getLocalDevToken, isLocalDevAuth } from "@/lib/local-dev-auth";
 import { getAuthConfig } from "@/lib/workspace-auth";
 
@@ -27,7 +28,8 @@ async function handle(request: Request, { params }: { params: Promise<{ action: 
     if (request.method === "GET") return Response.redirect(new URL("/auth/error?reason=unconfigured", request.url), 303);
     return new Response("Sign-in is not configured", { status: 503 });
   }
-  return createAuthRoutes(config)[action as Action](request);
+  const response = await createAuthRoutes(config)[action as Action](request);
+  return action === "callback" ? forgiveReusedCallback(request, response) : response;
 }
 
 export { handle as GET, handle as POST };
