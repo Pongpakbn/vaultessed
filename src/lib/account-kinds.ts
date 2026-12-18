@@ -61,7 +61,8 @@ export const defaultAccount = (accounts: FinancialAccount[]): FinancialAccount |
   accounts.find(a => a.isDefault && !a.archivedAt) ?? null;
 
 /** "SCB ออมทรัพย์ ••4821" - the name, plus the last 4 digits when set. */
-export const accountOptionLabel = (a: FinancialAccount) => a.numberLast4 ? `${a.name} ••${a.numberLast4}` : a.name;
+export const accountOptionLabel = (a: FinancialAccount) =>
+  a.numberLast4 && !a.name.includes(a.numberLast4) ? `${a.name} ••${a.numberLast4}` : a.name;
 
 /** Payment method a kind of account implies for a new expense; null when it implies none. */
 export const paymentMethodForKind = (kind: AccountKind | undefined): string | null =>

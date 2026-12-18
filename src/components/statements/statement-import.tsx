@@ -294,7 +294,7 @@ export function StatementImport() {
         <BlockingProgressDialog open={reading && !unlockOpen} title="กำลังอ่าน Statement" message={progress || "กำลังเปิด PDF…"} onCancel={() => controller.current?.abort()} />
         <BlockingProgressDialog open={saving} title="กำลังบันทึก Statement" message={saveProgress ? `กำลังบันทึก ${saveProgress.done} / ${saveProgress.total} รายการ` : "กำลังตรวจรายการซ้ำก่อนบันทึก…"} value={saveProgress ? Math.round(saveProgress.done / saveProgress.total * 100) : null} />
         {leave.confirmation}
-        {(accountDialogOpen || promptForAccount) && preview ? <StatementAccountDialog bank={bankLabel} last4={preview.accountLast4}
+        {(accountDialogOpen || promptForAccount) && preview ? <StatementAccountDialog bank={bankLabel} last4={preview.accountLast4} canCreate={matches.length === 0}
           candidates={accounts.filter(a => (a.kind ?? "bank") === "bank" && (!preview.accountLast4 || !a.numberLast4))}
           onClose={() => { setAccountDialogOpen(false); setDismissedPrompt(preview.fingerprint); }} onCreate={createStatementAccount} onAttach={attachStatementNumber}
           onResolved={id => { setPickedAccountId(id); setChangingAccount(false); }} /> : null}

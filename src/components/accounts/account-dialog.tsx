@@ -70,14 +70,14 @@ export function AccountDialog({ account, onClose, onSave }: {
             <Field label="ธนาคารหรือผู้ให้บริการ" id="account-institution">
               <Input maxLength={40} placeholder="เช่น SCB" value={institution} onChange={e => setInstitution(e.target.value)} />
             </Field>
-            <Field label="เลข 4 ตัวท้าย" id="account-last4">
+            <Field label={kind === "bank" || kind === "credit_card" ? "เลข 4 ตัวท้าย (จำเป็น)" : "เลข 4 ตัวท้าย"} id="account-last4">
               <Input inputMode="numeric" autoComplete="off" placeholder="1234" className="tabular-nums" value={last4}
                 onChange={e => setLast4(e.target.value.replace(/\D/g, "").slice(0, 4))}
                 // A pasted full number ("123-4-56789-0") keeps its last 4 digits, not its first.
                 onPaste={e => { const digits = e.clipboardData.getData("text").replace(/\D/g, ""); if (digits.length > 4) { e.preventDefault(); setLast4(digits.slice(-4)); } }}
                 describedBy="account-last4-help" />
             </Field>
-            <p id="account-last4-help" className="text-xs text-text-secondary sm:col-span-2">ไม่บังคับ ใส่ 4 ตัวท้ายของเลขบัญชีหรือเลขบัตร หรือวางเลขเต็มก็ได้ ระบบเก็บแค่ 4 ตัวท้าย</p>
+            <p id="account-last4-help" className="text-xs text-text-secondary sm:col-span-2">ใส่ 4 ตัวท้ายของเลขบัญชีหรือเลขบัตร (บัญชีธนาคารและบัตรต้องใส่ เพื่อให้จับคู่ Statement ได้ถูกบัญชี) หรือวางเลขเต็มก็ได้ ระบบเก็บแค่ 4 ตัวท้าย</p>
           </div> : null}
           {kind === "credit_card" ? <div className="grid gap-4 sm:grid-cols-2">
             <Field label="วันตัดรอบ" id="account-statement-day">

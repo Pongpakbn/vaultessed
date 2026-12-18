@@ -29,6 +29,11 @@ export const accountDetailsSchema = z.object({
   /** Credit cards only (migration 047); any other kind clears them. */
   statementDay: day("วันตัดรอบ"),
   dueDay: day("วันครบกำหนดชำระ"),
+}).superRefine((v, ctx) => {
+  // Bank and card accounts are matched to statements by their last 4 digits, so they cannot go without.
+  if ((v.kind === "bank" || v.kind === "credit_card") && !/^\d{4}$/.test(v.numberLast4 ?? "")) {
+    ctx.addIssue({ code: "custom", path: ["numberLast4"], message: "บัญชีธนาคารและบัตรต้องใส่เลข 4 ตัวท้าย" });
+  }
 });
 
 export const openingBalanceSchema = z.object({
