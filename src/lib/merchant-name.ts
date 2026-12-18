@@ -6,6 +6,8 @@
 export function displayMerchantName(raw: string | null | undefined): string | null {
   if (raw == null) return null;
   const short = raw
+    // the page footer an older import glued onto the last row of a page
+    .replace(/\s*เอกสารฉบับนี้ออกโดยระบบอัตโนมัติ.*$/, "")
     .replace(/^\s*(?:x\d+\s+)?(?:enet\s+)?desc\s*:\s*/i, "")
     .replace(/\s*note\s*:\s*-?\s*$/i, "")
     .replace(/^จ่ายบิล\s+/, "")
