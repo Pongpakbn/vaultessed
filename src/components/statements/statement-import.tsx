@@ -24,7 +24,7 @@ import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
 import { transferSuggestionCount } from "@/lib/transfer-matching";
 import { importStatementRows, type ImportableStatementRow } from "@/lib/data/statement-import";
 import { findStatementDuplicates, type StatementDuplicates } from "@/lib/data/statement-duplicates";
-import { formatCurrency, formatDate, formatSourceLabel } from "@/lib/format";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { MAX_STATEMENT_BYTES, readStatementPdf, StatementPasswordError } from "@/lib/statements/read-pdf";
 import type { StatementPreview } from "@/lib/statements/scb";
 import { createFinancialAccount, getFinancialAccounts, updateFinancialAccount } from "@/lib/data/transaction-analysis";
@@ -50,9 +50,8 @@ export function StatementImport() {
   const [rows, setRows] = useState<ReviewRow[]>([]);
   const [confirmed, setConfirmed] = useState(false);
   const [possibleDuplicates, setPossibleDuplicates] = useState<StatementDuplicates>({});
-  const [keptDuplicates, setKeptDuplicates] = useState<Record<string, string>>({});
   const [checkedOwner, setCheckedOwner] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "possible" | "unselected" | "saved">("all");
+  const [filter, setFilter] = useState<"all" | "unselected" | "saved">("all");
   const [focusRowKey, setFocusRowKey] = useState("");
   // null until read; a failed read stays null so it is never reported as "you have no account".
   const [loadedAccounts, setLoadedAccounts] = useState<FinancialAccount[] | null>(null);
@@ -96,9 +95,13 @@ export function StatementImport() {
   const bankLabel = preview?.bank ?? "SCB";
   const checkingAccounts = !ready || (hasAccounts && !loadedAccounts && !accountsFailed);
   const needsBankAccount = ready && hasAccounts && !!loadedAccounts && !hasStatementAccount(loadedAccounts);
-  const visibleRows = rows.filter(row => filter === "all" || (filter === "possible" ? !row.outcome && !!possibleDuplicates[row.key]?.length : filter === "unselected" ? !row.outcome && !row.selected : !!row.outcome));
+  // Rows already in the records are left out of the review: the user only ever sees what is new.
+  const isExisting = (key: string) => !!possibleDuplicates[key]?.length;
+  const newRows = rows.filter(row => row.outcome || !isExisting(row.key));
+  const existingCount = rows.length - newRows.length;
+  const visibleRows = newRows.filter(row => filter === "all" || (filter === "unselected" ? !row.outcome && !row.selected : !!row.outcome));
   const pagination = usePagination(visibleRows, `${preview?.fingerprint ?? ""}:${filter}:${focusRowKey}`, visibleRows.findIndex(row => row.key === focusRowKey));
-  const selected = rows.filter(r => r.selected && !r.outcome);
+  const selected = rows.filter(r => r.selected && !r.outcome && !isExisting(r.key));
   const saved = rows.filter(r => r.outcome === "saved").length;
   // Counted again each time more rows are saved, so the link says how many guesses are waiting.
   const transferHints = useTransferSuggestions();
@@ -110,23 +113,10 @@ export function StatementImport() {
   const savedMonth = `${rows.filter(r => r.outcome === "saved").map(r => r.date).sort().at(-1)?.slice(0, 7) ?? ""}-01`;
   const canImport = preview?.validation?.canImport ?? false;
   // Reading or writing: nothing may navigate away. Reviewing rows that are not yet handled: leaving asks first.
-  const unsavedRows = !!preview && rows.some(r => !r.outcome);
+  const unsavedRows = !!preview && newRows.some(r => !r.outcome);
   useLockNavigation(reading || saving ? "hard" : unsavedRows ? "confirm" : "none");
   const leave = useConfirmedAction();
-  const eligible = canImport ? rows.filter(r => r.direction !== "unknown" && !r.outcome) : [];
-  const duplicateSignature = (matches: StatementDuplicates, key: string) =>
-    (matches[key] ?? []).map(item => item.id).sort().join(",");
-  const selectedPossibleDuplicates = rows.filter(row => !row.outcome && row.selected && possibleDuplicates[row.key]?.length).length;
-  const unresolvedDuplicates = selected.some(row => possibleDuplicates[row.key]?.length && keptDuplicates[row.key] !== duplicateSignature(possibleDuplicates, row.key));
-  function showUnresolved(matches: StatementDuplicates) {
-    const index = rows.findIndex(row => row.selected && !row.outcome && matches[row.key]?.length && keptDuplicates[row.key] !== duplicateSignature(matches, row.key));
-    if (index >= 0) {
-      setFilter("all"); setFocusRowKey(rows[index].key);
-      pagination.setPage(Math.floor(index / pagination.pageSize) + 1);
-      requestAnimationFrame(() => { reviewRef.current?.focus(); reviewRef.current?.scrollIntoView({ block: "start" }); });
-    }
-  }
-
+  const eligible = canImport ? rows.filter(r => r.direction !== "unknown" && !r.outcome && !isExisting(r.key)) : [];
   async function checkDuplicates() {
     if (!preview || !user || busyRef.current) return;
     busyRef.current = true; setSaving(true); setError(""); setConfirmed(false);
@@ -142,16 +132,11 @@ export function StatementImport() {
     setRows(current => current.map(r => r.key === key && !r.outcome && r.direction !== "unknown" ? { ...r, selected } : r));
   }
 
-  // One click for the common case: the file overlaps what is already saved, so leave out every row flagged as a possible duplicate.
-  function skipAllPossibleDuplicates() {
-    setConfirmed(false);
-    setRows(current => current.map(r => !r.outcome && possibleDuplicates[r.key]?.length ? { ...r, selected: false } : r));
-  }
 
   function resetAll() {
     setFile(null); setUnlockError(""); setUnlockOpen(false); setFailureCount(0);
     setPreview(null); setRows([]); setError(""); setProgress(""); setConfirmed(false);
-    setPossibleDuplicates({}); setKeptDuplicates({}); setCheckedOwner(null);
+    setPossibleDuplicates({}); setCheckedOwner(null);
     setPickedAccountId(null); setChangingAccount(false); setSaveProgress(null);
   }
   /** Throwing away rows that were read but not saved asks first. */
@@ -165,7 +150,7 @@ export function StatementImport() {
     if (target.size > MAX_STATEMENT_BYTES) { setUnlockOpen(false); setError("ไฟล์ใหญ่เกิน 20 MB"); return; }
     busyRef.current = true;
     setReading(true); setError(""); setUnlockError(""); setPreview(null); setRows([]); setConfirmed(false);
-    setPossibleDuplicates({}); setKeptDuplicates({}); setCheckedOwner(null);
+    setPossibleDuplicates({}); setCheckedOwner(null);
     setFilter("all"); setFocusRowKey(""); setPickedAccountId(null); setChangingAccount(false);
     setProgress("กำลังเปิด PDF…");
     const abort = new AbortController();
@@ -205,16 +190,15 @@ export function StatementImport() {
   }
 
   async function save() {
-    if (!preview || !canImport || !user || !accountId || checkedOwner !== user.id || !confirmed || unresolvedDuplicates || busyRef.current || selected.length === 0) return;
+    if (!preview || !canImport || !user || !accountId || checkedOwner !== user.id || !confirmed || busyRef.current || selected.length === 0) return;
     busyRef.current = true; setSaving(true); setError(""); setSaveProgress(null);
     try {
       // Refresh before writing: another channel may have recorded a transaction since preview.
       const latest = await findStatementDuplicates(preview.fingerprint, selected, preview.bank);
       setPossibleDuplicates(current => ({ ...current, ...latest }));
-      if (selected.some(row => latest[row.key]?.length && keptDuplicates[row.key] !== duplicateSignature(latest, row.key))) {
+      if (selected.some(row => latest[row.key]?.length)) {
         setConfirmed(false);
-        showUnresolved(latest);
-        setError("พบรายการที่อาจซ้ำ กรุณาเลือกข้ามหรือยืนยันเก็บทั้งคู่ก่อนบันทึก");
+        setError("มีรายการที่เพิ่งถูกบันทึกจากช่องทางอื่น ระบบตัดออกจากรายการให้แล้ว กรุณาตรวจอีกครั้งแล้วกดบันทึก");
         return;
       }
       await importStatementRows(preview.fingerprint, selected, (key, outcome) => {
@@ -277,7 +261,7 @@ export function StatementImport() {
                 <FileDropzone id="statement-file" accept=".pdf,application/pdf" file={file} hint="PDF ไม่เกิน 20 MB / 100 หน้า" disabled={checkingAccounts || reading || saving} onFileChange={picked => {
                   setFile(picked); setUnlockError("");
                   setPreview(null); setRows([]); setError(""); setProgress(""); setConfirmed(false);
-                  setPossibleDuplicates({}); setKeptDuplicates({}); setCheckedOwner(null);
+                  setPossibleDuplicates({}); setCheckedOwner(null);
                   // Try it without a password first; the password dialog opens only if the file asks for one.
                   if (picked) void runRead("", picked);
                 }} />
@@ -306,7 +290,7 @@ export function StatementImport() {
           <>
             <div className="space-y-3">
               {/* wds-allow: focused only by script after reading, never reachable by Tab, so it needs no ring */}
-              <h2 ref={reviewRef} tabIndex={-1} className="text-heading-sm outline-none">ตรวจสอบรายการ ({rows.length})</h2>
+              <h2 ref={reviewRef} tabIndex={-1} className="text-heading-sm outline-none">ตรวจสอบรายการ ({newRows.length})</h2>
               <p className="text-sm text-text-secondary">รายการแสดงตามข้อมูลจาก Statement และแก้ไขไม่ได้ เลือกเฉพาะรายการที่ต้องการนำเข้า เงินโอนระหว่างบัญชีของคุณอาจไม่ใช่รายรับหรือรายจ่าย</p>
               {preview.warnings.map(w => <p key={w} className="rounded-container-sm bg-feedback-warning-background p-3 text-sm text-feedback-warning-foreground">{w}</p>)}
             </div>
@@ -349,15 +333,14 @@ export function StatementImport() {
                 <p className="text-xs text-text-secondary">ผลตรวจครอบคลุมข้อความและรูปแบบตารางที่ตัวอ่านรองรับ ยังต้องตรวจเทียบกับ PDF ต้นฉบับ โดยเฉพาะเมื่อไม่พบยอดยกมาหรือยอดยกไป</p>
               </div>
             </Disclosure></div> : null}
-            {rows.length ? <Card className="gap-0 py-0">
+            {existingCount > 0 ? <p role="status" className="text-sm text-text-secondary">{newRows.length === 0 ? `รายการทั้ง ${existingCount} รายการในไฟล์นี้มีอยู่ในระบบแล้ว ไม่มีรายการใหม่ให้นำเข้า` : `ข้ามอัตโนมัติ ${existingCount} รายการที่มีอยู่ในระบบแล้ว เหลือรายการใหม่ ${newRows.length} รายการ`}</p> : null}
+            {newRows.length ? <Card className="gap-0 py-0">
               <div className="border-b p-4">
                 <SegmentedControl<typeof filter> label="แสดงรายการ" className="mb-3" scrollable disabled={saving || reading} value={filter} onChange={value => { setFilter(value); setFocusRowKey(""); }} options={[
-                  ["all", "ทั้งหมด", { count: rows.length }],
-                  ["possible", "อาจซ้ำ", { count: rows.filter(row => !row.outcome && possibleDuplicates[row.key]?.length).length }],
-                  ["unselected", "ยังไม่เลือก", { count: rows.filter(row => !row.outcome && !row.selected).length }],
+                  ["all", "ทั้งหมด", { count: newRows.filter(row => !row.outcome).length }],
+                  ["unselected", "ยังไม่เลือก", { count: newRows.filter(row => !row.outcome && !row.selected).length }],
                   ["saved", "ดำเนินการแล้ว", { count: saved + duplicates }],
                 ]} />
-                {selectedPossibleDuplicates ? <Button type="button" variant="outline" className="mb-3" disabled={saving || reading} onClick={skipAllPossibleDuplicates}>ข้ามรายการที่อาจซ้ำทั้งหมด ({selectedPossibleDuplicates})</Button> : null}
                 <Checkbox className="min-h-11" label={<>เลือกทั้งหมดที่แยกเงินเข้า–ออกได้ ({eligible.length})</>} disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected) ? true : eligible.some(r => r.selected) ? "indeterminate" : false} onCheckedChange={value => {
                   const checked = value === true;
                   setConfirmed(false); setRows(current => current.map(r => !r.outcome && r.direction !== "unknown" ? { ...r, selected: checked } : r));
@@ -375,19 +358,6 @@ export function StatementImport() {
                     {row.balance !== null ? <p className="text-xs text-text-secondary tabular-nums">ยอดคงเหลือ {formatCurrency(row.balance)}</p> : null}
                   </div>
                   {row.outcome ? <p className="text-sm text-feedback-success-foreground">{row.outcome === "saved" ? "บันทึกสำเร็จ" : "ข้ามรายการที่เคยนำเข้าจากไฟล์นี้แล้ว"}</p> : null}
-                  {!row.outcome && possibleDuplicates[row.key]?.length ? <div className="space-y-2 rounded-container-sm bg-feedback-warning-background p-3 text-sm text-feedback-warning-foreground">
-                    <p className="font-medium">อาจซ้ำกับรายการเดิม: วันที่ ทิศทางเงิน และยอดตรงกัน</p>
-                    <ul className="space-y-1">{possibleDuplicates[row.key].map(item => <li key={item.id} className="break-words">{formatDate(item.date)} · {formatCurrency(item.amount)} · {item.description} · {formatSourceLabel(item.source)}</li>)}</ul>
-                    <p>อาจเป็นคนละธุรกรรม ตรวจรายละเอียดก่อนเลือก</p>
-                    <div className="flex flex-wrap gap-2">
-                      <Button type="button" variant="outline" disabled={saving || reading} onClick={() => selectRow(row.key, false)}>ข้ามรายการนี้</Button>
-                      <Button type="button" variant="outline" disabled={saving || reading} onClick={() => {
-                        setKeptDuplicates(current => ({ ...current, [row.key]: duplicateSignature(possibleDuplicates, row.key) }));
-                        selectRow(row.key, true);
-                      }}>เป็นคนละรายการ เก็บทั้งคู่</Button>
-                    </div>
-                    <p role="status">{!row.selected ? "ยังไม่เลือกรายการนี้นำเข้า" : keptDuplicates[row.key] === duplicateSignature(possibleDuplicates, row.key) ? "ยืนยันเก็บทั้งคู่แล้ว" : "กรุณาตัดสินใจเกี่ยวกับรายการที่อาจซ้ำ"}</p>
-                  </div> : null}
                 </li>
               ))}</ul>
               {visibleRows.length === 0 ? <EmptyState size="sm" variant="no-results" title="ไม่มีรายการในตัวกรองนี้" description="ลองเลือกการแสดงรายการแบบอื่น" /> : null}
@@ -398,16 +368,15 @@ export function StatementImport() {
         ) : null}
       </div>
       <aside aria-label="สรุปการนำเข้า" className="space-y-4 lg:sticky lg:top-6">
-        {preview && rows.length ? <>
-              {rows.length ? <Card><CardContent className="space-y-3">
+        {preview && newRows.length ? <>
+              {newRows.length ? <Card><CardContent className="space-y-3">
                 {!user && ready ? <p className="text-sm text-text-secondary">อ่านตัวอย่างได้โดยไม่เข้าสู่ระบบ หากต้องการบันทึกให้ <Link href="/login?next=/statements" className="text-text-link underline">เข้าสู่ระบบ</Link> แล้วเลือกไฟล์อีกครั้ง</p> : null}
                 <p role="status" className="text-sm">บันทึกสำเร็จ {saved} รายการ · ข้ามรายการเดิม {duplicates} รายการ · เลือกไว้ {selected.length} รายการ</p>
                 <p className="text-sm tabular-nums">รายรับที่เลือก {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · รายจ่ายที่เลือก {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
                 <Checkbox className="min-h-11" label="ตรวจสอบวันที่ จำนวนเงิน และเงินเข้า–ออกเทียบกับ PDF แล้ว" checked={confirmed} disabled={saving || !selected.length} onCheckedChange={value => setConfirmed(value === true)} />
-                <p className="text-xs text-text-secondary">ไฟล์เดิมจะข้ามรายการที่เคยนำเข้าโดยอัตโนมัติ ส่วนรายการจากช่องทางอื่นจะแจ้งเมื่อวันที่ ทิศทางเงิน และยอดตรงกัน การตรวจนี้อาจไม่พบรายการที่ลงวันที่ต่างกัน และไม่รวมรายการที่ยกเลิก หากบันทึกสะดุดสามารถลองรายการที่เหลือต่อได้</p>
+                <p className="text-xs text-text-secondary">รายการที่มีอยู่ในระบบแล้วจะถูกตัดออกให้เอง (วันที่ ทิศทางเงิน ยอด และเวลาตรงกัน) ระบบตรวจนี้อาจไม่พบรายการที่ลงวันที่ต่างจาก Statement</p>
                 {user && checkedOwner !== user.id ? <div className="space-y-2"><p className="text-sm text-feedback-warning-foreground">ต้องตรวจรายการซ้ำก่อนบันทึก</p><Button variant="outline" disabled={saving || reading} onClick={() => void checkDuplicates()}>ตรวจรายการซ้ำ</Button></div> : null}
-                {unresolvedDuplicates ? <div className="space-y-2"><p role="status" className="text-sm text-feedback-warning-foreground">มีรายการที่อาจซ้ำในชุดที่เลือก กรุณาเลือกข้ามหรือเก็บทั้งคู่ที่รายการนั้น</p><Button variant="outline" disabled={saving || reading} onClick={() => showUnresolved(possibleDuplicates)}>ไปยังรายการที่ต้องตรวจ</Button></div> : null}
-                <div className="grid gap-2"><Button className="w-full" disabled={!canImport || !user || !accountId || checkedOwner !== user.id || unresolvedDuplicates || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} onClick={save}>{saving ? "กำลังตรวจและบันทึก…" : `บันทึก ${selected.length} รายการ`}</Button>{user && !accountId ? <p role="status" className="text-xs text-feedback-warning-foreground">เลือกหรือสร้างบัญชีของ Statement นี้ก่อนจึงจะบันทึกได้</p> : null}</div>
+                <div className="grid gap-2"><Button className="w-full" disabled={!canImport || !user || !accountId || checkedOwner !== user.id || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} onClick={save}>{saving ? "กำลังตรวจและบันทึก…" : `บันทึก ${selected.length} รายการ`}</Button>{user && !accountId ? <p role="status" className="text-xs text-feedback-warning-foreground">เลือกหรือสร้างบัญชีของ Statement นี้ก่อนจึงจะบันทึกได้</p> : null}</div>
               </CardContent></Card> : null}
               {saved > 0 && !saving ? <Card>
                 <CardHeader><CardTitle>ขั้นตอนถัดไป</CardTitle></CardHeader>

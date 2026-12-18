@@ -11,15 +11,15 @@ export type DuplicateCandidate = {
 };
 export type StatementDuplicates = Record<string, DuplicateCandidate[]>;
 
-/** Same direction, calendar date and satang amount is a warning, never proof.
- * Exact identities from this PDF are handled separately by the importer. */
+/** Statement rows already in the records (same direction, date, satang amount and, when both have one, minute), each
+ * record counted once. The keys of the result are rows the import leaves out. */
 export async function findStatementDuplicates(
   fingerprint: string,
   rows: ImportableStatementRow[],
   bank: BankCode = "SCB",
 ): Promise<StatementDuplicates> {
   if (!rows.length) return {};
-  const res = await api.statements.duplicates.$post({ json: { fingerprint, bank, rows: rows.map(({ key, date, amount, direction }) => ({ key, date, amount, direction })) } });
+  const res = await api.statements.duplicates.$post({ json: { fingerprint, bank, rows: rows.map(({ key, date, amount, direction, occurredAt }) => ({ key, date, amount, direction, ...(occurredAt ? { occurredAt } : {}) })) } });
   if (!res.ok) {
     const error = await toApiError(res);
     throw new Error(error.status === 401 ? "กรุณาเข้าสู่ระบบก่อนตรวจรายการซ้ำ" : error.message);
