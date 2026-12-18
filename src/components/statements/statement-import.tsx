@@ -31,6 +31,7 @@ import { createFinancialAccount, getFinancialAccounts, updateFinancialAccount } 
 import { accountOptionLabel, accountsMatchingStatement, hasStatementAccount } from "@/lib/account-kinds";
 import { addDemoAccount, getDemoAccounts, updateDemoAccount } from "@/lib/demo-accounts";
 import type { FinancialAccount } from "@/types/finance";
+import { suggestCategory } from "@/lib/statements/suggest-category";
 
 type ReviewRow = Readonly<ImportableStatementRow> & { selected: boolean; outcome?: "saved" | "duplicate" };
 type Preview = StatementPreview & { fingerprint: string };
@@ -177,11 +178,11 @@ export function StatementImport() {
       // Rows with a known direction start selected when the statement's own totals check out; possible duplicates are
       // taken back out below, once they are known.
       const clean = result.validation?.status === "matched" && result.validation.canImport;
-      setRows(result.rows.map(r => ({ ...r, selected: clean && r.direction !== "unknown", category: "อื่น ๆ" })));
+      setRows(result.rows.map(r => ({ ...r, selected: clean && r.direction !== "unknown", category: suggestCategory(r) })));
       setProgress(`อ่านแล้ว ${result.pages} หน้า พบ ${result.rows.length} รายการ`);
       if (user) {
         try {
-          const found = await findStatementDuplicates(result.fingerprint, result.rows.map(row => ({ ...row, category: "อื่น ๆ" })), result.bank);
+          const found = await findStatementDuplicates(result.fingerprint, result.rows.map(row => ({ ...row, category: suggestCategory(row) })), result.bank);
           setPossibleDuplicates(found);
           setRows(current => current.map(r => found[r.key]?.length ? { ...r, selected: false } : r));
           setCheckedOwner(user.id);
@@ -366,7 +367,7 @@ export function StatementImport() {
                 <li key={row.key} className="space-y-3 p-4">
                   <div className="flex items-start gap-3">
                     <Checkbox className="min-h-11 min-w-11 pt-1" label={<span className="sr-only">{`เลือกรายการ ${formatDate(row.date)} ${row.description}`}</span>} checked={row.selected} disabled={!canImport || saving || !!row.outcome || row.direction === "unknown"} onCheckedChange={value => selectRow(row.key, value === true)} />
-                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{row.description}</p><p className="text-xs text-text-secondary">{formatDate(row.date)} · หน้า {row.page}</p></div>
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{row.description}</p><p className="text-xs text-text-secondary">{formatDate(row.date)} · หน้า {row.page} · หมวด {row.category}</p></div>
                     <p className={`shrink-0 text-sm font-bold tabular-nums ${row.direction === "income" ? "text-feedback-success-foreground" : row.direction === "expense" ? "text-feedback-danger-foreground" : "text-text-secondary"}`}><SignedAmount sign={row.direction === "income" ? "+" : row.direction === "expense" ? "-" : "auto"} amount={row.amount} /></p>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
