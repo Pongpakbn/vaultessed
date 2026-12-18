@@ -36,6 +36,15 @@ describe("SCB statement text tables", () => {
     expect(result.validation.canImport).toBe(true);
   });
 
+  it("keeps the page footer out of the last row's description even when it sits in the description column", () => {
+    const result = parseScbStatement([{ number: 1, items: [...header,
+      ...row("01/09/2026", "X2 ENET DESC : จ่ายบิล Kaprao Club NOTE : -", "100.00", "expense", "900.00", 700),
+      item("เอกสารฉบับนี้ออกโดยระบบอัตโนมัติ จึงไม่ต้องมีการลงลายมือ", 90, 120, 300),
+    ] }]);
+    expect(result.rows[0].description).toBe("X2 ENET DESC : จ่ายบิล Kaprao Club NOTE : -");
+    expect(result.rows[0].rawText).not.toContain("ออกโดยระบบ");
+  });
+
   it("reconciles every balance and the independent opening/closing totals in cents", () => {
     const result = parseScbStatement([{ number: 1, items: [...header,
       item("Opening balance 1,000.00", 10, 730),

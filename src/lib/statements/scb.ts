@@ -43,7 +43,7 @@ function descriptionColumnX(line: StatementText[], dateText: string): number | n
  * starts inside it. A page footer or a note that starts at the date column is not part of the row above.
  */
 function isContinuationLine(line: StatementText[], raw: string, descriptionX: number | null): boolean {
-  if (/withdraw|debit|deposit|credit|ถอนเงิน|ฝากเงิน|เงินออก|เงินเข้า|^(?:หน้า|page)\s*\d/i.test(raw)) return false;
+  if (/withdraw|debit|deposit|credit|ถอนเงิน|ฝากเงิน|เงินออก|เงินเข้า|^(?:หน้า|page)\s*\d|เอกสารฉบับนี้|ออกโดยระบบอัตโนมัติ|ไม่ต้องมีการลงลายมือ|auto-?generated/i.test(raw)) return false;
   return descriptionX === null || line[0].x >= descriptionX - 2;
 }
 

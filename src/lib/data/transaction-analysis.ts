@@ -27,6 +27,7 @@ export function cleanAccountDetails(input: AccountDetails): AccountDetails {
   if (!name || name.length > 60) throw new Error("ชื่อบัญชีต้องยาว 1–60 ตัวอักษร");
   if (institution && institution.length > 40) throw new Error("ชื่อธนาคารหรือผู้ให้บริการต้องไม่เกิน 40 ตัวอักษร");
   if (numberLast4 && !/^\d{4}$/.test(numberLast4)) throw new Error("เลขบัญชีใส่เฉพาะ 4 ตัวท้าย เป็นตัวเลข 4 หลัก");
+  if (!numberLast4 && (input.kind === "bank" || input.kind === "credit_card")) throw new Error("บัญชีธนาคารและบัตรต้องใส่เลข 4 ตัวท้าย");
   const day = (value: number | null | undefined, label: string) => {
     if (value == null) return null;
     if (!Number.isInteger(value) || value < 1 || value > 31) throw new Error(`${label}ต้องเป็นวันที่ 1–31`);
