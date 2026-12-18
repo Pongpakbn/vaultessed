@@ -2,6 +2,7 @@
 // day summaries. Pure TypeScript (no React, no I/O). Money is added in satang (Math.round(amount * 100)) so
 // 19.99 + 0.01 is exactly 20.00, then returned in baht.
 
+import { todayInBangkok } from "@/lib/dates";
 import { billDueDatesISO } from "@/lib/finance-calc";
 import type { UnpaidInstallment } from "@/lib/installments";
 import type { PaydayCycleRange } from "@/lib/payday-cycle";
@@ -146,7 +147,10 @@ export function buildCycleCalendar(
   // Bills and installment terms are reminders, not money that moved: they never touch a total.
   for (const bill of bills) {
     if (!bill.isActive) continue;
+    // A bill saved today has no reminders for days before it existed.
+    const since = bill.createdAt ? todayInBangkok(new Date(bill.createdAt)) : null;
     for (const dueISO of billDueDatesISO(bill, range.start, range.end)) {
+      if (since && dueISO < since) continue;
       accumulatorByDate.get(dueISO)?.summary.billDues.push({ bill, amount: bill.amount });
     }
   }
