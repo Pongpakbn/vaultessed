@@ -123,7 +123,7 @@ export function ExpenseTable({
                 >
                   {onToggleSelection && <span onClick={event => event.stopPropagation()}><Checkbox labelHidden label={`เลือกรายจ่ายวันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`} checked={selectedIds?.includes(expense.id) ?? false} disabled={!canBulkCategorize(expense)} onCheckedChange={() => onToggleSelection?.(expense.id)} /></span>}
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{expense.merchantName ?? "ไม่ระบุ"}</p>
+                    <p className="truncate text-sm font-semibold">{displayMerchantName(expense.merchantName) ?? "ไม่ระบุ"}</p>
                     <p className="truncate text-caption text-text-secondary">
                       {[formatDate(expense.expenseDate), formatCategory(expenseCategory(expense)), formatSourceIfNotWeb(expense.source), expense.paymentMethod, expense.analysis ? analysisSummary(expense.analysis) : null].filter(Boolean).join(" · ")}
                     </p>
