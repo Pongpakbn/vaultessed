@@ -155,6 +155,17 @@ describe("refunds", () => {
   });
 });
 
+describe("hiding the main account", () => {
+  it("promotes another account so there is still a main one", async () => {
+    const a = await addAccount("A"), b = await addAccount("B");
+    await call(ALICE, "POST", `/accounts/${a}/default`);
+    await call(ALICE, "POST", "/expenses", expense({ accountId: a }));
+    expect(await (await call(ALICE, "DELETE", `/accounts/${a}`)).json()).toEqual({ result: "archived" });
+    const left = await accounts();
+    expect(left.filter((x: { isDefault: boolean }) => x.isDefault).map((x: { id: string }) => x.id)).toEqual([b]);
+  });
+});
+
 describe("bank and card accounts need their last 4 digits", () => {
   it("rejects a bank account without digits and accepts cash without them", async () => {
     const bank = await call(ALICE, "POST", "/accounts", { name: "SCB", kind: "bank", institution: "SCB", numberLast4: null, statementDay: null, dueDay: null });
