@@ -290,7 +290,7 @@ export function StatementImport() {
           <>
             <div className="space-y-3">
               {/* wds-allow: focused only by script after reading, never reachable by Tab, so it needs no ring */}
-              <h2 ref={reviewRef} tabIndex={-1} className="text-heading-sm outline-none">ตรวจสอบรายการ ({newRows.length})</h2>
+              <h2 ref={reviewRef} tabIndex={-1} className="text-heading-sm outline-none">ตรวจสอบรายการ{newRows.length ? ` (${newRows.length})` : ""}</h2>
               <p className="text-sm text-text-secondary">รายการแสดงตามข้อมูลจาก Statement และแก้ไขไม่ได้ เลือกเฉพาะรายการที่ต้องการนำเข้า เงินโอนระหว่างบัญชีของคุณอาจไม่ใช่รายรับหรือรายจ่าย</p>
               {preview.warnings.map(w => <p key={w} className="rounded-container-sm bg-feedback-warning-background p-3 text-sm text-feedback-warning-foreground">{w}</p>)}
             </div>
@@ -333,7 +333,8 @@ export function StatementImport() {
                 <p className="text-xs text-text-secondary">ผลตรวจครอบคลุมข้อความและรูปแบบตารางที่ตัวอ่านรองรับ ยังต้องตรวจเทียบกับ PDF ต้นฉบับ โดยเฉพาะเมื่อไม่พบยอดยกมาหรือยอดยกไป</p>
               </div>
             </Disclosure></div> : null}
-            {existingCount > 0 ? <p role="status" className="text-sm text-text-secondary">{newRows.length === 0 ? `รายการทั้ง ${existingCount} รายการในไฟล์นี้มีอยู่ในระบบแล้ว ไม่มีรายการใหม่ให้นำเข้า` : `ข้ามอัตโนมัติ ${existingCount} รายการที่มีอยู่ในระบบแล้ว เหลือรายการใหม่ ${newRows.length} รายการ`}</p> : null}
+            {existingCount > 0 && newRows.length === 0 ? <EmptyState variant="cleared" title="ไม่มีรายการใหม่ในไฟล์นี้" description={`รายการทั้ง ${existingCount} รายการมีอยู่ในระบบแล้ว ไม่ต้องนำเข้าซ้ำ`} /> : null}
+            {existingCount > 0 && newRows.length > 0 ? <p role="status" className="text-sm text-text-secondary">{`ข้ามอัตโนมัติ ${existingCount} รายการที่มีอยู่ในระบบแล้ว เหลือรายการใหม่ ${newRows.length} รายการ`}</p> : null}
             {newRows.length ? <Card className="gap-0 py-0">
               <div className="border-b p-4">
                 <SegmentedControl<typeof filter> label="แสดงรายการ" className="mb-3" scrollable disabled={saving || reading} value={filter} onChange={value => { setFilter(value); setFocusRowKey(""); }} options={[
@@ -363,7 +364,6 @@ export function StatementImport() {
               {visibleRows.length === 0 ? <EmptyState size="sm" variant="no-results" title="ไม่มีรายการในตัวกรองนี้" description="ลองเลือกการแสดงรายการแบบอื่น" /> : null}
               <TablePagination pagination={pagination} />
             </Card> : null}
-            <div className="text-sm"><Disclosure summary={`ดูข้อความต้นฉบับที่อ่านได้ (${preview.pages} หน้า)`}><pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap break-words text-sm">{preview.text}</pre></Disclosure></div>
           </>
         ) : null}
       </div>
