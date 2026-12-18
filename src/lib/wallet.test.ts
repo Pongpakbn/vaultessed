@@ -47,7 +47,7 @@ describe("account detail", () => {
     expect(detail.lastActivity).toBe("2026-10-20");
   });
   it("is empty for an account with no entries", () => {
-    expect(accountDetail("none", [], [], "2026-10-01")).toEqual({ recent: [], topCategories: [], monthSpend: 0, monthCount: 0, lastActivity: null });
+    expect(accountDetail("none", [], [], "2026-10-01")).toEqual({ recent: [], topCategories: [], monthSpend: 0, monthCount: 0, lastActivity: null, statementBalance: null });
   });
 });
 
@@ -88,5 +88,15 @@ describe("plan progress", () => {
   });
   it("has no next term once everything is paid", () => {
     expect(planProgress(plan, plan.terms.map(term => ({ planId: "p", dueDate: term.dueDate }))).next).toBeNull();
+  });
+});
+
+describe("latestStatementBalance", () => {
+  const row = (date: string, key: string, balance: number | null) => ({ statementOrigin: { version: 1, bank: "SCB", date, description: "x", amount: 1, direction: "expense", balance, row_key: key } }) as never;
+  it("takes the balance of the newest row, breaking ties by position in the file", async () => {
+    const { latestStatementBalance } = await import("./wallet");
+    expect(latestStatementBalance([row("2026-10-01", "1:0", 900), row("2026-10-03", "1:2", 700), row("2026-10-03", "1:5", 650), row("2026-10-02", "9:9", 1)])).toEqual({ amount: 650, date: "2026-10-03" });
+    expect(latestStatementBalance([row("2026-10-01", "1:0", null)])).toBeNull();
+    expect(latestStatementBalance([])).toBeNull();
   });
 });
