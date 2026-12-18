@@ -50,6 +50,7 @@ export function CardInfoPanel({ account, summary, detail }: { account: Financial
             <Row label="วันตัดรอบ" value={account.statementDay ? `ทุกวันที่ ${account.statementDay}` : "ยังไม่ตั้ง"} />
             <Row label="วันครบกำหนดชำระ" value={account.dueDay ? `ทุกวันที่ ${account.dueDay}` : "ยังไม่ตั้ง"} />
           </> : null}
+          {detail.statementBalance ? <Row label="ยอดตาม Statement ล่าสุด" value={<>{formatCurrency(detail.statementBalance.amount)}<span className="block text-xs text-text-secondary">ณ {formatDate(detail.statementBalance.date)} · ตามที่ธนาคารพิมพ์ไว้</span></>} /> : null}
           <Row label="รายการเดือนนี้" value={`${detail.monthCount} รายการ`} />
           <Row label="ใช้ล่าสุด" value={detail.lastActivity ? formatDate(detail.lastActivity) : "ยังไม่มีรายการ"} />
         </dl>

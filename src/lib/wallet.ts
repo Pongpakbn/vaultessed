@@ -67,7 +67,22 @@ export type AccountDetail = {
   monthCount: number;
   /** Date of the newest tagged entry, or null when there is none. */
   lastActivity: string | null;
+  /** The running balance printed on the newest statement row of this account, with its date; null without one. A separate fact, never added to anything else. */
+  statementBalance: { amount: number; date: string } | null;
 };
+
+/** The balance on the newest statement row (latest date, then latest position in the file) among the account's rows. */
+export function latestStatementBalance(rows: readonly (Expense | Income)[]): { amount: number; date: string } | null {
+  let best: { amount: number; date: string; order: number } | null = null;
+  for (const row of rows) {
+    const origin = row.statementOrigin;
+    if (!origin || origin.balance == null) continue;
+    const [page = 0, index = 0] = (origin.row_key ?? "").split(":").map(Number);
+    const order = (Number.isFinite(page) ? page : 0) * 100000 + (Number.isFinite(index) ? index : 0);
+    if (!best || origin.date > best.date || (origin.date === best.date && order > best.order)) best = { amount: origin.balance, date: origin.date, order };
+  }
+  return best ? { amount: best.amount, date: best.date } : null;
+}
 
 type AccountEntry = WalletEntry & { createdAt: string; transfer: boolean };
 
@@ -93,6 +108,7 @@ export function accountDetail(accountId: string, expenses: Expense[], incomes: I
     monthSpend: categoryTotals(mineOut.filter(row => row.expenseDate.startsWith(month))).reduce((sum, row) => sum + Math.max(0, Math.round(row.total * 100)), 0) / 100,
     monthCount: [...mineOut, ...mineIn].filter(row => !isInternalTransfer(row) && ("expenseDate" in row ? row.expenseDate : row.incomeDate).startsWith(month)).length,
     lastActivity: entries[0]?.date ?? null,
+    statementBalance: latestStatementBalance([...mineOut, ...mineIn]),
   };
 }
 
