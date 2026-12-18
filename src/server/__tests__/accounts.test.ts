@@ -103,6 +103,16 @@ describe("analysis and bulk edits", () => {
   });
 });
 
+describe("category rules key on the merchant, not the bank's whole string", () => {
+  it("stores the merchant part so a different note or prefix still matches", async () => {
+    const ids = [(await (await call(ALICE, "POST", "/expenses", expense({ merchantName: "X2 ENET DESC : จ่ายบิล Kaprao Club NOTE : -" }))).json()).id];
+    await call(ALICE, "POST", "/transactions/expense/bulk-category", { ids, category: "อาหาร", remember: true });
+    const rules = await (await call(ALICE, "GET", "/category-rules")).json();
+    expect(rules).toHaveLength(1);
+    expect(rules[0].match_text).toBe("kaprao club");
+  });
+});
+
 describe("transfers", () => {
   it("records a transfer between two accounts and removes it", async () => {
     const a = await addAccount("A"), b = await addAccount("B");
