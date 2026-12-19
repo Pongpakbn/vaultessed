@@ -288,6 +288,7 @@ export function ExpensesContent({
         onStatusChange={value => { setStatusFilter(value); }}
         onReset={resetFilters}
         chips={filterChips}
+        showStatusFilter={statusFilter !== "all" || expenses.some((e) => e.status !== "confirmed")}
         accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setAccountFilter(value); }} />}
       />
 

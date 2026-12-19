@@ -1,6 +1,6 @@
 "use client";
 
-import { DataTableToolbar } from "@pongpakbn/ui";
+import { Button, DataTableToolbar } from "@pongpakbn/ui";
 import type { ReactNode } from "react";
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { CATEGORIES } from "@/lib/constants";
@@ -25,9 +25,12 @@ export function ExpenseFilters({
   onReset,
   accountFilter,
   chips = [],
+  showStatusFilter = false,
 }: {
   /** Filters in effect (non-default), shown as removable tags under the search bar. */
   chips?: ActiveFilterChip[];
+  /** Show the status dropdown. Off for normal data (everything is confirmed); on when a non-confirmed row exists or a status filter is already set. */
+  showStatusFilter?: boolean;
   /** Account select rendered at the end of the toolbar. */
   accountFilter?: ReactNode;
   search: string;
@@ -46,7 +49,7 @@ export function ExpenseFilters({
   const allMonthsOption = { value: "all", label: "ทุกเดือน" };
   return (
     <DataTableToolbar
-      className="mb-4"
+      className="mb-4 sm:[&_[data-slot=data-table-toolbar-active]]:hidden"
       label="ค้นหาและกรองรายจ่าย"
       foldFilters
       search={{ value: search, onChange: onSearchChange, label: "ค้นหาร้าน ผู้รับเงิน หรือหมายเหตุ", placeholder: "ค้นหาร้าน ผู้รับเงิน หรือหมายเหตุ…" }}
@@ -65,17 +68,20 @@ export function ExpenseFilters({
           onChange: onCategoryChange,
           options: [{ value: "all", label: "ทุกหมวดหมู่" }, ...CATEGORIES.map((c) => ({ value: c, label: c === "อื่น ๆ" ? "อื่น ๆ (ยังไม่จัดหมวด)" : c }))],
         },
-        {
+        ...(showStatusFilter ? [{
           id: "status",
           label: "สถานะ",
           value: status,
-          onChange: (value) => onStatusChange(value as ExpenseStatus | "all"),
+          onChange: (value: string) => onStatusChange(value as ExpenseStatus | "all"),
           options: [{ value: "all", label: "ทุกสถานะ" }, ...STATUS_OPTIONS.map((s) => ({ value: s, label: getStatusLabel(s) }))],
-        },
+        }] : []),
       ]}
       activeFilters={chips.map((chip) => ({ id: chip.key, label: chip.label, onRemove: chip.onRemove }))}
       onResetFilters={chips.length > 1 ? onReset : undefined}
-      actions={accountFilter}
+      actions={<>
+        {accountFilter}
+        {chips.length > 0 ? <Button type="button" variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={onReset}>ล้างตัวกรอง</Button> : null}
+      </>}
     />
   );
 }

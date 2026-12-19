@@ -66,7 +66,7 @@ export function TransactionDetails({ row, actions }: {
         </dl>
       </section>
     </div>
-    {statement && <div className="rounded-container-sm border p-3"><p className="text-sm text-text-secondary">รายการจาก Statement เก็บข้อมูลต้นฉบับไว้ แก้ได้เฉพาะหมวดสำหรับรายงานและการเชื่อมรายการ</p><StatementOriginDetails record={row} /></div>}
+    {statement && <StatementOriginDetails record={row} />}
     <div className="space-y-3 border-t pt-4">
       <p className="text-caption text-text-secondary">การเปลี่ยนหมวดและการเชื่อมเงินโอนหรือเงินคืนมีผลต่อการคำนวณในรายงาน</p>
       <DialogFooter>
