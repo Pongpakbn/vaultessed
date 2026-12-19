@@ -53,19 +53,14 @@ export function TransactionDetails({ row, actions }: {
         <p className="mt-1 text-caption text-text-secondary">{date} · {time}</p>
       </div>
     </div>
-    <div className="grid gap-5 sm:grid-cols-2">
-      <section aria-labelledby="tx-group-info" className="min-w-0 space-y-3">
-        <h3 id="tx-group-info" className="text-label-md text-text-secondary">ข้อมูลรายการ</h3>
-        <dl className="space-y-3">{transactionFields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-caption text-text-secondary">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}</dl>
-      </section>
-      <section aria-labelledby="tx-group-source" className="min-w-0 space-y-3">
-        <h3 id="tx-group-source" className="text-label-md text-text-secondary">แหล่งที่มาและการชำระ</h3>
-        <dl className="space-y-3">
-          {expense && <div className="min-w-0"><dt className="text-caption text-text-secondary">วิธีชำระเงิน</dt><dd className="mt-1 break-words text-sm">{row.paymentMethod ? <SourceTag variant="muted" label={row.paymentMethod} /> : "ไม่ได้ระบุ"}</dd></div>}
-          <div className="min-w-0"><dt className="text-caption text-text-secondary">หมายเหตุ</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm">{row.note || "ไม่มีหมายเหตุ"}</dd></div>
-        </dl>
-      </section>
-    </div>
+    <section aria-labelledby="tx-group-info" className="min-w-0 space-y-3">
+      <h3 id="tx-group-info" className="text-label-md text-text-secondary">ข้อมูลรายการ</h3>
+      <dl className="grid gap-4 sm:grid-cols-2">
+        {transactionFields.map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-caption text-text-secondary">{label}</dt><dd className="mt-1 break-words text-sm">{value}</dd></div>)}
+        {!statement && expense && row.paymentMethod && <div className="min-w-0"><dt className="text-caption text-text-secondary">วิธีชำระเงิน</dt><dd className="mt-1 break-words text-sm"><SourceTag variant="muted" label={row.paymentMethod} /></dd></div>}
+        <div className="min-w-0 sm:col-span-2"><dt className="text-caption text-text-secondary">หมายเหตุ</dt><dd className="mt-1 whitespace-pre-wrap break-words text-sm">{row.note || "ไม่มีหมายเหตุ"}</dd></div>
+      </dl>
+    </section>
     {statement && <StatementOriginDetails record={row} />}
     <div className="space-y-3 border-t pt-4">
       <p className="text-caption text-text-secondary">การเปลี่ยนหมวดและการเชื่อมเงินโอนหรือเงินคืนมีผลต่อการคำนวณในรายงาน</p>

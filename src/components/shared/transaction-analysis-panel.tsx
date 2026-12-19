@@ -112,7 +112,14 @@ export function TransactionAnalysisPanel({ row, direction, demo = false, onClose
         <DialogFooter className="pt-3"><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกการเปลี่ยนแปลง"}</Button></DialogFooter>
       </form>}
       {normal && !("status" in row && row.status !== "confirmed") && date <= toBangkokISODate(new Date()) && <>
-        {task === "transfer" && <section className="border-t pt-4"><h3 className="text-label-md">โอนระหว่างบัญชีของตัวเอง</h3><form noValidate className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); submitTransfer(); }}>
+        {task === "transfer" && matchingTransfers.length === 0 && accountOptions.length < 2 && <section className="border-t pt-4"><h3 className="text-label-md">โอนระหว่างบัญชีของตัวเอง</h3>
+          <div className="mt-3 space-y-3 rounded-container-sm border bg-background-subtle p-4">
+            <p className="text-sm">ต้องมีอย่างน้อย 2 บัญชีจึงจะเชื่อมเงินโอนระหว่างบัญชีได้ (ตอนนี้มี {accountOptions.length} บัญชี)</p>
+            <Button variant="outline" render={<Link href="/wallet?view=manage" />}>ไปเพิ่มบัญชี</Button>
+          </div>
+          <DialogFooter className="mt-3 border-t pt-3"><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button></DialogFooter>
+        </section>}
+        {task === "transfer" && !(matchingTransfers.length === 0 && accountOptions.length < 2) && <section className="border-t pt-4"><h3 className="text-label-md">โอนระหว่างบัญชีของตัวเอง</h3><form noValidate className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); submitTransfer(); }}>
           <p className="text-xs text-text-secondary">ไม่นับเป็นรายรับ–รายจ่าย และไม่เปลี่ยนเงินรวมทุกบัญชี เชื่อมทั้งขาออกและขาเข้าเข้ารายการโอนเดียวกัน</p>
           {matchingTransfers.length > 0 ? <Field label="เชื่อมกับรายการโอนที่มีอยู่" id="tx-transfer"><FieldSelect id="tx-transfer" className="w-full" value={transfer} onValueChange={setTransfer} emptyLabel="สร้างรายการโอนใหม่จากยอดนี้" options={matchingTransfers.map(t => ({ value: t.id, label: `${t.date} · ${accounts.find(a => a.id === t.fromAccountId)?.name} → ${accounts.find(a => a.id === t.toAccountId)?.name} · ${formatCurrency(t.amount)}` }))} /></Field> : null}
           {!transfer && <div className="grid gap-3 sm:grid-cols-2"><Field label={ownAccount && direction === "expense" ? "จากบัญชี (บัญชีของรายการนี้)" : "จากบัญชี"} id="tx-from"><FieldSelect id="tx-from" className="w-full" value={from} disabled={(!!ownAccount && direction === "expense") || lackAccounts} onValueChange={v => { setFrom(v); if (v === to) setTo(""); }} placeholder={lackAccounts ? "ยังไม่มีบัญชีอื่น" : "เลือกต้นทาง"} options={fromOptions} /></Field><Field label={ownAccount && direction === "income" ? "ไปบัญชี (บัญชีของรายการนี้)" : "ไปบัญชี"} id="tx-to"><FieldSelect id="tx-to" className="w-full" value={to} disabled={(!!ownAccount && direction === "income") || lackAccounts} onValueChange={setTo} placeholder={lackAccounts ? "ยังไม่มีบัญชีอื่น" : "เลือกปลายทาง"} options={toOptions} /></Field></div>}
