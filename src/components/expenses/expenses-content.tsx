@@ -19,11 +19,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryFilter } from "@/hooks/use-query-filter";
 import { useAccountScope } from "@/hooks/use-account-scope";
-import { BulkAccountPanel } from "@/components/shared/bulk-account-panel";
 import { AccountFilter } from "@/components/shared/account-filter";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
-import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { analysisForNewEntry, expenseCategory } from "@/lib/transaction-analysis";
 
@@ -109,7 +107,6 @@ export function ExpensesContent({
   const [statusFilter, setStatusFilter] = useQueryFilter<ExpenseStatus | "all">("status", "all");
   const { accounts: allAccounts } = useEntryAccounts(true);
   const [accountFilter, setAccountFilter] = useAccountScope();
-  const pickableAccounts = allAccounts.filter(a => !a.archivedAt);
   const scope: ExpenseScope =
     statusFilter === "pending" ? "pending" : (month as ExpenseScope);
 
@@ -140,7 +137,6 @@ export function ExpensesContent({
   const { authConfigured } = useAuth();
   useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
 
-  const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
   const [formOpen, setFormOpen] = useState(initialAddOpen);
@@ -182,21 +178,14 @@ export function ExpensesContent({
     filtered.findIndex(row => row.id === savedId)
   );
 
-  const selectionKey = [scope, search, category, statusFilter, accountFilter].join("|");
-  const selectedIds = selection.key === selectionKey ? selection.ids.filter(id => filtered.some(row => row.id === id && canBulkCategorize(row))) : [];
-  function selectIds(ids: string[]) { setSelection({ key: selectionKey, ids }); }
-  function toggleSelection(id: string) { selectIds(selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id].slice(0, 500)); }
-
   const filterChips: ActiveFilterChip[] = [
-    ...(month !== currentMonth ? [{ key: "month", label: `เดือน: ${month === "all" ? "ทุกเดือน" : formatMonthLabel(month.slice(0, 7))}`, onRemove: () => { setSelection({ key: "", ids: [] }); setMonth(currentMonth); } }] : []),
-    ...(category !== "all" ? [{ key: "category", label: `หมวด: ${category}`, onRemove: () => { setSelection({ key: "", ids: [] }); setCategory("all"); } }] : []),
-    ...(statusFilter !== "all" ? [{ key: "status", label: `สถานะ: ${getStatusLabel(statusFilter)}`, onRemove: () => { setSelection({ key: "", ids: [] }); setStatusFilter("all"); } }] : []),
-    ...(accountFilter !== "all" ? [{ key: "account", label: `บัญชี: ${accountFilter === ACCOUNT_FILTER_NONE ? "ยังไม่ระบุบัญชี" : allAccounts.find(a => a.id === accountFilter)?.name ?? "บัญชีนี้"}`, onRemove: () => { setSelection({ key: "", ids: [] }); setAccountFilter("all"); } }] : []),
-    ...(search.trim() !== "" ? [{ key: "search", label: `ค้นหา: ${search.trim()}`, onRemove: () => { setSelection({ key: "", ids: [] }); setSearch(""); } }] : []),
+    ...(category !== "all" ? [{ key: "category", label: `หมวด: ${category}`, onRemove: () => { setCategory("all"); } }] : []),
+    ...(statusFilter !== "all" ? [{ key: "status", label: `สถานะ: ${getStatusLabel(statusFilter)}`, onRemove: () => { setStatusFilter("all"); } }] : []),
+    ...(accountFilter !== "all" ? [{ key: "account", label: `บัญชี: ${accountFilter === ACCOUNT_FILTER_NONE ? "ยังไม่ระบุบัญชี" : allAccounts.find(a => a.id === accountFilter)?.name ?? "บัญชีนี้"}`, onRemove: () => { setAccountFilter("all"); } }] : []),
+    ...(search.trim() !== "" ? [{ key: "search", label: `ค้นหา: ${search.trim()}`, onRemove: () => { setSearch(""); } }] : []),
   ];
 
   function resetFilters() {
-    setSelection({ key: "", ids: [] });
     setSearch("");
     setCategory("all");
     setStatusFilter("all");
@@ -289,24 +278,18 @@ export function ExpensesContent({
       {movedTo ? <p role="status" className="text-sm text-text-secondary">เดือนนี้ยังไม่มีรายการ จึงเปิดที่ {movedTo} ซึ่งมีรายการล่าสุด เลือกเดือนอื่นได้จากตัวกรอง</p> : null}
       <ExpenseFilters
         search={search}
-        onSearchChange={value => { setSelection({ key: "", ids: [] }); setSearch(value); }}
+        onSearchChange={value => { setSearch(value); }}
         month={month}
-        onMonthChange={value => { setSelection({ key: "", ids: [] }); setMonth(value); }}
+        onMonthChange={value => { setMonth(value); }}
         monthOptions={months}
         category={category}
-        onCategoryChange={value => { setSelection({ key: "", ids: [] }); setCategory(value); }}
+        onCategoryChange={value => { setCategory(value); }}
         status={statusFilter}
-        onStatusChange={value => { setSelection({ key: "", ids: [] }); setStatusFilter(value); }}
+        onStatusChange={value => { setStatusFilter(value); }}
         onReset={resetFilters}
         chips={filterChips}
-        accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setSelection({ key: "", ids: [] }); setAccountFilter(value); }} />}
+        accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setAccountFilter(value); }} />}
       />
-
-      {/* Row checkboxes are hidden in sample mode, so the bulk panels would have nothing to act on. */}
-      {status === "ready" && mode === "real" && <div className="mb-4">
-        <BulkAccountPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} accounts={sortAccounts(pickableAccounts)} demo={false} onSaved={retryLoad} />
-        <BulkCategoryPanel direction="expense" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={false} onSaved={retryLoad} />
-      </div>}
 
       {status === "loading" ? (
         <ListLoadingCard rows={6} />
@@ -333,8 +316,6 @@ export function ExpensesContent({
         >
           <ExpenseTable
             expenses={pagination.rows}
-            selectedIds={selectedIds}
-            onToggleSelection={mode === "real" ? toggleSelection : undefined}
             onView={row => setDetailId(row.id)}
             sort={sort}
             onSort={column => setSort(current => nextSort(current, column))}

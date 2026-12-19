@@ -30,6 +30,7 @@ export function TransactionAnalysisPanel({ row, direction, demo = false, onClose
   const lock = useRef(false);
   const confirmation = useConfirmedAction();
   const [category, setCategory] = useState(row.analysis?.category ?? "");
+  const originalCategory = "expenseDate" in row ? row.category : row.incomeType;
   const [account, setAccount] = useState(row.analysis?.accountId ?? "");
   // The side of a transfer that is this row's own account is already known (money out leaves it, money in arrives at it).
   const ownAccount = row.analysis?.accountId ?? "";
@@ -76,7 +77,19 @@ export function TransactionAnalysisPanel({ row, direction, demo = false, onClose
       {normal && !("status" in row && row.status !== "confirmed") && date <= toBangkokISODate(new Date()) ? <SegmentedControl label="เลือกสิ่งที่ต้องการจัดการ" fullWidth value={task} onChange={setTask} options={[["category", "หมวดหมู่"], ["transfer", "เงินโอน"], ["refund", "เงินคืน"]] as const} /> : null}
       {task === "category" && <form className="space-y-3" onSubmit={e => { e.preventDefault(); void run("บันทึกหมวดวิเคราะห์", async () => { if (demo) saveDemoTransactionAnalysis(direction, row.id, category || null, account || null, null); else await saveTransactionAnalysis(direction, row.id, category || null, account || null, null); }, false); }}>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="หมวดหมู่สำหรับรายงาน" id="tx-category"><FieldSelect id="tx-category" className="w-full" value={category} onValueChange={setCategory} emptyLabel="ใช้หมวดเดิม" options={(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(c => ({ value: c, label: c }))} /></Field>
+          <div className="space-y-2 sm:col-span-2">
+            <p id="tx-category-label" className="text-label-md">หมวดหมู่สำหรับรายงาน</p>
+            <div role="group" aria-labelledby="tx-category-label" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(c => {
+                const selected = category === c;
+                return <button key={c} type="button" aria-pressed={selected} onClick={() => setCategory(selected ? "" : c)} className={`wds-focus-ring flex min-h-11 items-center justify-between gap-2 rounded-container-md border px-3 py-2 text-left text-sm transition-colors ${selected ? "border-border-strong bg-background-subtle font-medium text-text-primary" : "border-border-subtle bg-surface-card text-text-secondary hover:border-border-strong"}`}>
+                  <span className="min-w-0 break-words">{c}</span>
+                  {!category && c === originalCategory ? <span className="shrink-0 rounded-full bg-background-subtle px-2 text-caption text-text-secondary">เดิม</span> : null}
+                </button>;
+              })}
+            </div>
+            <p className="text-xs text-text-secondary">หมวดเดิม: {originalCategory} (ไม่เลือก = ใช้หมวดเดิม)</p>
+          </div>
           {!ownAccount && row.analysis?.kind !== "transfer" ? <Field label="บัญชี" id="tx-account" hint="รายการนี้ยังไม่มีบัญชี เลือกได้ครั้งเดียว หลังจากนั้นผูกกับบัญชีนั้นและเปลี่ยนไม่ได้"><FieldSelect id="tx-account" className="w-full" value={account} onValueChange={setAccount} emptyLabel="ยังไม่ระบุ" options={accountOptions} /></Field> : null}
         </div>
         <DialogFooter className="pt-3"><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกการเปลี่ยนแปลง"}</Button></DialogFooter>

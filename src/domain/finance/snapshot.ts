@@ -180,12 +180,17 @@ export function historyStart(
     back: SNAPSHOT_HISTORY_MONTHS - 1,
     ahead: 0,
   }).at(-1)!;
+  // The selected month is the end of its own 12-month trend window, so an older month is not truncated.
+  const monthWindowStart = recentMonthOptions(new Date(`${month.slice(0, 7)}-15T12:00:00+07:00`), {
+    back: SNAPSHOT_HISTORY_MONTHS - 1,
+    ahead: 0,
+  }).at(-1)!;
   const balanceAsOf = settings ? settings.balanceAsOf : null;
   const statedDay = balanceAsOf
     ? toBangkokISODate(new Date(Date.parse(balanceAsOf)))
     : windowStart;
   const previousCycleStart = cycleOfMonth(previousMonthStart(month), settings?.incomeDay ?? null).start;
-  return [windowStart, previousCycleStart, statedDay, ...(oldestOpening ? [oldestOpening] : [])].sort()[0];
+  return [windowStart, monthWindowStart, previousCycleStart, statedDay, ...(oldestOpening ? [oldestOpening] : [])].sort()[0];
 }
 
 

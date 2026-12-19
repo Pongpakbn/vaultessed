@@ -211,7 +211,7 @@ export function ExpenseForm({
           />
         </Field>
 
-        <Field label="หมวดหมู่" id="expense-category" required error={errors.category}>
+        <Field label="หมวดหมู่" id="expense-category" required error={errors.category} className={!showAccountSelect ? "sm:col-span-2" : undefined}>
           <Select
             value={category || null}
             onValueChange={(value) => { setCategory(String(value)); setErrors(prev => ({ ...prev, category: undefined })); }}

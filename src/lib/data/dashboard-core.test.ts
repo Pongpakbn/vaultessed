@@ -14,7 +14,8 @@ describe("historyStart", () => {
   it("reads 12 months back, or the month before an older selection", () => {
     expect(SNAPSHOT_HISTORY_MONTHS).toBe(12);
     expect(historyStart("2026-10-01", NOW, null)).toBe("2025-11-01");
-    expect(historyStart("2025-11-01", NOW, null)).toBe("2025-10-01"); // the month before the oldest selectable month, so its comparison is real
+    expect(historyStart("2025-11-01", NOW, null)).toBe("2024-12-01"); // the selected month ends its own 12-month window
+    expect(historyStart("2025-03-01", NOW, null)).toBe("2024-04-01"); // an older month + 12 months is not cut at now's window
   });
   it("reaches back to the stated balance day and the oldest opening balance", () => {
     expect(historyStart("2026-10-01", NOW, { balanceAsOf: "2025-03-10T05:00:00.000Z" })).toBe("2025-03-10");

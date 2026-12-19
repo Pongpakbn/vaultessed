@@ -19,11 +19,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useQueryFilter } from "@/hooks/use-query-filter";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { useRouter } from "next/navigation";
-import { BulkAccountPanel } from "@/components/shared/bulk-account-panel";
 import { AccountFilter } from "@/components/shared/account-filter";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
-import { BulkCategoryPanel, canBulkCategorize } from "@/components/shared/bulk-category-panel";
 import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { analysisForNewEntry, incomeCategory } from "@/lib/transaction-analysis";
 
@@ -56,7 +54,7 @@ import {
 import { downloadCsv, incomesCsv } from "@/lib/csv-export";
 import { useAuth } from "@/components/providers/auth-provider";
 import { recentMonthOptions, sortIncomesByDateDesc } from "@/lib/finance-calc";
-import { formatCurrency, formatMonthLabel } from "@/lib/format";
+import { formatCurrency } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { Income, IncomeInput } from "@/types/finance";
@@ -100,14 +98,12 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   const [search, setSearch] = useQueryFilter<string>("q", "");
   const { accounts: allAccounts } = useEntryAccounts(true);
   const [accountFilter, setAccountFilter] = useAccountScope();
-  const pickableAccounts = allAccounts.filter(a => !a.archivedAt);
   // The same month list and "YYYY-MM-01" format as /expenses. Default: this month; "ทุกเดือน" is ?month=all.
   const monthOptions = useMemo(() => recentMonthOptions(new Date(), { back: 11, ahead: 0 }), []);
   const currentMonth = monthOptions[0];
   const [rawMonth, setMonthFilter] = useQueryFilter<string>("month", currentMonth);
   // An older link may carry "YYYY-MM"; read it as that month's first day.
   const monthFilter = /^\d{4}-\d{2}$/.test(rawMonth) ? `${rawMonth}-01` : rawMonth;
-  const [selection, setSelection] = useState<{ key: string; ids: string[] }>({ key: "", ids: [] });
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
   const [formOpen, setFormOpen] = useState(initialAddOpen);
@@ -137,21 +133,14 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   const filteredTotal = filtered.reduce((sum, income) => sum + income.amount, 0);
   const pagination = usePagination(filtered, `${typeFilter}|${monthFilter}|${search}|${accountFilter}|${sort.column}${sort.direction}|${savedId}|${savedRevision}`, filtered.findIndex(row => row.id === savedId));
 
-  const selectionKey = [typeFilter, monthFilter, search, accountFilter].join("|");
-  const selectedIds = selection.key === selectionKey ? selection.ids.filter(id => filtered.some(row => row.id === id && canBulkCategorize(row))) : [];
-  function selectIds(ids: string[]) { setSelection({ key: selectionKey, ids }); }
-  function toggleSelection(id: string) { selectIds(selectedIds.includes(id) ? selectedIds.filter(value => value !== id) : [...selectedIds, id].slice(0, 500)); }
-
   const filterChips: ActiveFilterChip[] = [
-    ...(monthFilter !== currentMonth ? [{ key: "month", label: `เดือน: ${monthFilter === "all" ? "ทุกเดือน" : formatMonthLabel(monthFilter.slice(0, 7))}`, onRemove: () => { setSelection({ key: "", ids: [] }); setMonthFilter(currentMonth); } }] : []),
-    ...(typeFilter !== "all" ? [{ key: "type", label: `ประเภท: ${typeFilter}`, onRemove: () => { setSelection({ key: "", ids: [] }); setTypeFilter("all"); } }] : []),
-    ...(accountFilter !== "all" ? [{ key: "account", label: `บัญชี: ${accountFilter === ACCOUNT_FILTER_NONE ? "ยังไม่ระบุบัญชี" : allAccounts.find(a => a.id === accountFilter)?.name ?? "บัญชีนี้"}`, onRemove: () => { setSelection({ key: "", ids: [] }); setAccountFilter("all"); } }] : []),
-    ...(search.trim() !== "" ? [{ key: "search", label: `ค้นหา: ${search.trim()}`, onRemove: () => { setSelection({ key: "", ids: [] }); setSearch(""); } }] : []),
+    ...(typeFilter !== "all" ? [{ key: "type", label: `ประเภท: ${typeFilter}`, onRemove: () => { setTypeFilter("all"); } }] : []),
+    ...(accountFilter !== "all" ? [{ key: "account", label: `บัญชี: ${accountFilter === ACCOUNT_FILTER_NONE ? "ยังไม่ระบุบัญชี" : allAccounts.find(a => a.id === accountFilter)?.name ?? "บัญชีนี้"}`, onRemove: () => { setAccountFilter("all"); } }] : []),
+    ...(search.trim() !== "" ? [{ key: "search", label: `ค้นหา: ${search.trim()}`, onRemove: () => { setSearch(""); } }] : []),
   ];
 
   function resetFilters() {
     setSearch("");
-    setSelection({ key: "", ids: [] });
     setTypeFilter("all");
     setAccountFilter("all");
     setMonthFilter(currentMonth);
@@ -234,22 +223,16 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
 
       <IncomeFilters
         search={search}
-        onSearchChange={value => { setSelection({ key: "", ids: [] }); setSearch(value); }}
+        onSearchChange={value => { setSearch(value); }}
         incomeType={typeFilter}
-        onTypeChange={value => { setSelection({ key: "", ids: [] }); setTypeFilter(value); }}
+        onTypeChange={value => { setTypeFilter(value); }}
         month={monthFilter}
-        onMonthChange={value => { setSelection({ key: "", ids: [] }); setMonthFilter(value); }}
+        onMonthChange={value => { setMonthFilter(value); }}
         monthOptions={monthOptions}
         onReset={resetFilters}
         chips={filterChips}
-        accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setSelection({ key: "", ids: [] }); setAccountFilter(value); }} />}
+        accountFilter={<AccountFilter className="w-full sm:w-44" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={value => { setAccountFilter(value); }} />}
       />
-      {/* Row checkboxes are hidden in sample mode, so the bulk panels would have nothing to act on. */}
-      {status === "ready" && mode === "real" && <div className="mb-4">
-        <BulkAccountPanel direction="income" rows={filtered} selected={selectedIds} onSelect={selectIds} accounts={sortAccounts(pickableAccounts)} demo={false} onSaved={retryLoad} />
-        <BulkCategoryPanel direction="income" rows={filtered} selected={selectedIds} onSelect={selectIds} demo={false} onSaved={retryLoad} />
-      </div>}
-
       {status === "loading" ? (
         <ListLoadingCard rows={6} />
       ) : status === "error" ? (
@@ -274,8 +257,6 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         >
           <IncomeTable
             incomes={pagination.rows}
-            selectedIds={selectedIds}
-            onToggleSelection={mode === "real" ? toggleSelection : undefined}
             onView={row => setDetailId(row.id)}
             sort={sort}
             onSort={column => setSort(current => nextSort(current, column))}

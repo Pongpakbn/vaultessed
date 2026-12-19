@@ -26,7 +26,7 @@ import {
 } from "@/hooks/use-dashboard-source";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { downloadCsv, expensesCsv, incomesCsv } from "@/lib/csv-export";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
   SelectContent,
@@ -199,10 +199,14 @@ export default function DashboardPage() {
     return cashFlowSeries(opening, scopedIncomes, scopedExpenses, reportDate, transferMoves);
   }, [scopedIncomes, scopedExpenses, liveBalance, reportDate, filtering, accountOpening, filterAccount, data?.transfers]);
   const [rangeMonths, setRangeMonths] = useState<"3" | "6" | "12">("12");
+  // The selected month ends the trend window; later months are not shown.
+  const selectedMonthKey = monthStart.slice(0, 7);
   const monthlyData = useMemo(
-    () => monthlySeries(scopedIncomes, scopedExpenses).slice(-Number(rangeMonths)),
-    [scopedIncomes, scopedExpenses, rangeMonths]
+    () => monthlySeries(scopedIncomes, scopedExpenses).filter(point => point.monthKey <= selectedMonthKey).slice(-Number(rangeMonths)),
+    [scopedIncomes, scopedExpenses, rangeMonths, selectedMonthKey]
   );
+  const rangeLabel = monthlyData.length ? `${monthlyData[0].monthLabel} – ${monthlyData[monthlyData.length - 1].monthLabel}` : undefined;
+  const trendRangeControl = <SegmentedControl label="ช่วงของกราฟแนวโน้ม" value={rangeMonths} onChange={setRangeMonths} options={[["3", "3 เดือน"], ["6", "6 เดือน"], ["12", "12 เดือน"]] as const} />;
 
   // First load, with nothing to show yet: draw the same skeleton the route's loading.tsx did, so the
   // page does not change shape. A reload (month change, refresh, save) keeps the data and the page.
@@ -238,7 +242,6 @@ export default function DashboardPage() {
             ))}
           </SelectContent>
         </Select>
-        <SegmentedControl label="ช่วงของกราฟรายเดือน" value={rangeMonths} onChange={setRangeMonths} options={[["3", "3 เดือน"], ["6", "6 เดือน"], ["12", "12 เดือน"]] as const} />
         {allAccounts.some(a => !a.archivedAt) ? <AccountFilter className="w-40 sm:w-52" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={setAccountFilter} /> : null}
         <Button variant="outline" disabled={loading || !data} onClick={exportMonthCsv}><DownloadIcon className="size-4" aria-hidden="true" />ส่งออก CSV</Button>
         {!isDemoMode ? <Button variant="outline" disabled={loading} onClick={retryLoad} aria-label="โหลดข้อมูลล่าสุด"><RefreshCwIcon className="size-4" aria-hidden="true" /><span className="hidden sm:inline">โหลดล่าสุด</span></Button> : null}
@@ -289,14 +292,21 @@ export default function DashboardPage() {
             {loading ? (
               <WidgetSkeleton className="lg:col-span-7" />
             ) : monthlyData.length < 2 ? (
-              <SparseChartNote
-                className="lg:col-span-7"
-                title="ยังไม่มีข้อมูลเปรียบเทียบรายเดือน"
-                description="กราฟจะเริ่มแสดงเมื่อมีข้อมูลตั้งแต่ 2 เดือนขึ้นไป"
-              />
+              <Card className="flex h-full flex-col lg:col-span-7">
+                <CardHeader>
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <CardTitle>รายรับ–รายจ่ายรายเดือน</CardTitle>
+                    {trendRangeControl}
+                  </div>
+                </CardHeader>
+                <CardContent className="flex flex-1 items-center justify-center py-8">
+                  <EmptyState size="sm" icon={<SignalIcon className="size-6" />} title="ยังไม่มีข้อมูลเปรียบเทียบรายเดือน" description="กราฟจะเริ่มแสดงเมื่อมีข้อมูลตั้งแต่ 2 เดือนขึ้นไปในช่วงที่เลือก ลองเลือกช่วงที่ยาวขึ้น" />
+                </CardContent>
+              </Card>
             ) : (
               <MonthlyIncomeExpenseChart
                 data={monthlyData}
+                headerAction={trendRangeControl}
                 className="lg:col-span-7"
               />
             )}
@@ -361,7 +371,7 @@ export default function DashboardPage() {
                 className="lg:col-span-6"
               />
             )}
-            {!loading && monthlyData.length >= 2 ? <MonthlyLeftoverTable data={monthlyData} className="lg:col-span-12" /> : null}
+            {!loading && monthlyData.length >= 2 ? <MonthlyLeftoverTable data={monthlyData} rangeLabel={rangeLabel} className="lg:col-span-12" /> : null}
           </div>
         </div>
       ) : null}

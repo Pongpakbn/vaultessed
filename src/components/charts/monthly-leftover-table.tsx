@@ -8,13 +8,13 @@ import { cn } from "@/lib/utils";
  * What was left of each month on its own: income minus expense. There is deliberately no running total and nothing
  * is carried into the next month, so it is not the money in the bank (that needs a balance the owner enters).
  */
-export function MonthlyLeftoverTable({ data, className }: { data: MonthlyFinancePoint[]; className?: string }) {
+export function MonthlyLeftoverTable({ data, className, rangeLabel }: { data: MonthlyFinancePoint[]; className?: string; /** The window the rows cover, e.g. "ก.ค. 2026 – ธ.ค. 2026 (6 เดือน)"; the same window as the trend chart. */ rangeLabel?: string }) {
   const rows = [...data].reverse();
   return (
     <Card className={cn("flex h-full flex-col", className)}>
       <CardHeader>
         <CardTitle>เหลือแต่ละเดือน</CardTitle>
-        <CardDescription>รายรับลบรายจ่ายของเดือนนั้นเท่านั้น ไม่ยกยอดไปเดือนถัดไป และไม่ใช่เงินคงเหลือในบัญชี</CardDescription>
+        <CardDescription>รายรับลบรายจ่ายของเดือนนั้นเท่านั้น ไม่ยกยอดไปเดือนถัดไป และไม่ใช่เงินคงเหลือในบัญชี{rangeLabel ? ` · ช่วงเดียวกับกราฟแนวโน้ม: ${rangeLabel}` : ""}</CardDescription>
       </CardHeader>
       <CardContent>
         {rows.length === 0 ? <EmptyState title="ยังไม่มีข้อมูลรายเดือน" description="จะแสดงเมื่อมีรายรับหรือรายจ่าย" /> : (
