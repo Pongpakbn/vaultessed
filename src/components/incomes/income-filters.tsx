@@ -1,6 +1,6 @@
 "use client";
 
-import { DataTableToolbar } from "@pongpakbn/ui";
+import { Button, DataTableToolbar } from "@pongpakbn/ui";
 import type { ReactNode } from "react";
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { INCOME_TYPES } from "@/lib/constants";
@@ -36,7 +36,7 @@ export function IncomeFilters({
 }) {
   return (
     <DataTableToolbar
-      className="mb-4"
+      className="mb-4 sm:[&_[data-slot=data-table-toolbar-active]]:hidden"
       label="ค้นหาและกรองรายรับ"
       foldFilters
       search={{ value: search, onChange: onSearchChange, label: "ค้นหารายรับ", placeholder: "ค้นหาผู้จ่าย รายละเอียด หรือหมายเหตุ…" }}
@@ -58,7 +58,10 @@ export function IncomeFilters({
       ]}
       activeFilters={chips.map((chip) => ({ id: chip.key, label: chip.label, onRemove: chip.onRemove }))}
       onResetFilters={chips.length > 1 ? onReset : undefined}
-      actions={accountFilter}
+      actions={<>
+        {accountFilter}
+        {chips.length > 0 ? <Button type="button" variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={onReset}>ล้างตัวกรอง</Button> : null}
+      </>}
     />
   );
 }

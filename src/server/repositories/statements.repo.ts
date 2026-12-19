@@ -42,7 +42,7 @@ export async function importStatement(tx: Db, userId: string, input: StatementIm
     const expenses = group.filter((i) => i.row.direction === "expense");
     const incomes = group.filter((i) => i.row.direction === "income");
     if (expenses.length) {
-      const values = sql.join(expenses.map((i) => sql`(${i.id}::uuid, ${userId}::uuid, ${i.row.amount}, ${source}, ${note(i)}, ${originOf(i, fingerprint, bank)}::jsonb, ${i.row.date}::date, ${i.row.description.slice(0, MAX_MERCHANT_LENGTH)}, ${i.row.category}, 'confirmed', null)`), sql`, `);
+      const values = sql.join(expenses.map((i) => sql`(${i.id}::uuid, ${userId}::uuid, ${i.row.amount}, ${source}, ${note(i)}, ${originOf(i, fingerprint, bank)}::jsonb, ${i.row.date}::date, ${i.row.description.slice(0, MAX_MERCHANT_LENGTH)}, ${i.row.category}, 'confirmed', 'โอนเงิน')`), sql`, `);
       for (const r of await rows<{ id: string }>(tx, sql`insert into public.expenses (id, user_id, amount, source, note, statement_origin, expense_date, merchant_name, category, status, payment_method) values ${values} on conflict (id) do nothing returning id`)) saved.add(r.id);
     }
     if (incomes.length) {

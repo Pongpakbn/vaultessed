@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { CheckIcon } from "@pongpakbn/icons";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,21 @@ export function TransactionAnalysisPanel({ row, direction, demo = false, onClose
   // The refund amount is plain text now, so the 0.01 .. original amount range is checked here instead of by the input.
   const refundAmountValue = Number(refundAmount);
   const refundAmountError = direction === "expense" && refundAmount !== "" && !(refundAmountValue >= 0.01 && refundAmountValue <= row.amount) ? `ใส่ยอดตั้งแต่ 0.01 ถึง ${formatCurrency(row.amount)}` : undefined;
+  const matchingTransfers = transfers.filter(t => !(direction === "expense" ? t.expenseId : t.incomeId) && Math.round(t.amount * 100) === Math.round(row.amount * 100) && Math.abs(Date.parse(t.date) - Date.parse(date)) <= 3 * 86400000);
+  // The row's own account is fixed on its side; the other side must be a different account (same rule as TransferDialog).
+  const fromOptions = ownAccount && direction === "income" ? accountOptions.filter(o => o.value !== ownAccount) : accountOptions;
+  const toOptions = (ownAccount && direction === "expense" ? accountOptions.filter(o => o.value !== ownAccount) : accountOptions).filter(o => o.value !== from);
+  const lackAccounts = !transfer && accountOptions.length < 2;
+  function submitTransfer() {
+    if (!transfer && (!from || !to)) return setError("เลือกบัญชีต้นทางและปลายทางก่อน");
+    if (!transfer && from === to) return setError("บัญชีต้นทางและปลายทางต้องไม่ใช่บัญชีเดียวกัน");
+    setError("");
+    void run("เชื่อมเป็นเงินโอน", async () => {
+      const expenseId = direction === "expense" ? row.id : null, incomeId = direction === "income" ? row.id : null;
+      if (demo) { if (transfer) linkDemoTransferLeg(transfer, direction, row.id); else recordDemoTransferLink(from, to, row.amount, date, expenseId, incomeId); }
+      else if (transfer) await linkTransferLeg(transfer, direction, row.id); else await recordAccountTransfer(from, to, row.amount, date, expenseId, incomeId);
+    });
+  }
   const content = <>
     {demo && <p className="text-sm text-text-secondary">โหมดตัวอย่าง: จัดหมวด และเชื่อมเงินโอน/เงินคืนได้ทันที (บันทึกชั่วคราวในเครื่องและรีเซ็ตเมื่อรีโหลดหน้า)</p>}
     {loading && <p role="status">กำลังโหลดบัญชีและรายการ…</p>}
@@ -82,9 +98,10 @@ export function TransactionAnalysisPanel({ row, direction, demo = false, onClose
             <div role="group" aria-labelledby="tx-category-label" className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(direction === "expense" ? CATEGORIES : INCOME_TYPES).map(c => {
                 const selected = category === c;
-                return <button key={c} type="button" aria-pressed={selected} onClick={() => setCategory(selected ? "" : c)} className={`wds-focus-ring flex min-h-11 items-center justify-between gap-2 rounded-container-md border px-3 py-2 text-left text-sm transition-colors ${selected ? "border-border-strong bg-background-subtle font-medium text-text-primary" : "border-border-subtle bg-surface-card text-text-secondary hover:border-border-strong"}`}>
+                return <button key={c} type="button" aria-pressed={selected} onClick={() => setCategory(selected ? "" : c)} className={`wds-focus-ring flex min-h-11 items-center justify-between gap-2 rounded-container-md border px-3 py-2 text-left text-sm transition-colors ${selected ? "relative border-text-brand bg-gradient-to-br from-background-brand-subtle to-surface-card pr-7 font-medium text-text-primary" : "border-border-subtle bg-surface-card text-text-secondary hover:border-border-strong"}`}>
                   <span className="min-w-0 break-words">{c}</span>
-                  {!category && c === originalCategory ? <span className="shrink-0 rounded-full bg-background-subtle px-2 text-caption text-text-secondary">เดิม</span> : null}
+                  {selected ? <span className="absolute right-1.5 top-1.5 flex size-4 items-center justify-center rounded-full bg-text-brand text-text-inverse"><CheckIcon className="size-3" aria-hidden="true" /></span> : null}
+                  {!category && c === originalCategory ? <span className="shrink-0 rounded-full border border-dashed border-border-default bg-background-subtle px-2 text-caption text-text-secondary">เดิม</span> : null}
                 </button>;
               })}
             </div>
@@ -95,23 +112,19 @@ export function TransactionAnalysisPanel({ row, direction, demo = false, onClose
         <DialogFooter className="pt-3"><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกการเปลี่ยนแปลง"}</Button></DialogFooter>
       </form>}
       {normal && !("status" in row && row.status !== "confirmed") && date <= toBangkokISODate(new Date()) && <>
-        {task === "transfer" && <section className="border-t pt-4"><h3 className="text-label-md">โอนระหว่างบัญชีของตัวเอง</h3><form className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); void run("เชื่อมเป็นเงินโอน", async () => {
-            const expenseId = direction === "expense" ? row.id : null, incomeId = direction === "income" ? row.id : null;
-            if (demo) { if (transfer) linkDemoTransferLeg(transfer, direction, row.id); else recordDemoTransferLink(from, to, row.amount, date, expenseId, incomeId); }
-            else if (transfer) await linkTransferLeg(transfer, direction, row.id); else await recordAccountTransfer(from, to, row.amount, date, expenseId, incomeId);
-          }); }}>
+        {task === "transfer" && <section className="border-t pt-4"><h3 className="text-label-md">โอนระหว่างบัญชีของตัวเอง</h3><form noValidate className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); submitTransfer(); }}>
           <p className="text-xs text-text-secondary">ไม่นับเป็นรายรับ–รายจ่าย และไม่เปลี่ยนเงินรวมทุกบัญชี เชื่อมทั้งขาออกและขาเข้าเข้ารายการโอนเดียวกัน</p>
-          <Field label="รายการโอน" id="tx-transfer"><FieldSelect id="tx-transfer" className="w-full" value={transfer} onValueChange={setTransfer} emptyLabel="สร้างรายการโอนจากยอดนี้" options={transfers.filter(t => !(direction === "expense" ? t.expenseId : t.incomeId) && Math.round(t.amount * 100) === Math.round(row.amount * 100) && Math.abs(Date.parse(t.date) - Date.parse(date)) <= 3 * 86400000).map(t => ({ value: t.id, label: `${t.date} · ${accounts.find(a => a.id === t.fromAccountId)?.name} → ${accounts.find(a => a.id === t.toAccountId)?.name} · ${formatCurrency(t.amount)}` }))} /></Field>
-          {!transfer && <div className="grid gap-3 sm:grid-cols-2"><Field label="จากบัญชี" id="tx-from"><FieldSelect id="tx-from" required className="w-full" value={from} disabled={!!ownAccount && direction === "expense"} onValueChange={setFrom} placeholder="เลือกต้นทาง" options={ownAccount && direction === "income" ? accountOptions.filter(o => o.value !== ownAccount) : accountOptions} /></Field><Field label="ไปบัญชี" id="tx-to"><FieldSelect id="tx-to" required className="w-full" value={to} disabled={!!ownAccount && direction === "income"} onValueChange={setTo} placeholder="เลือกปลายทาง" options={ownAccount && direction === "expense" ? accountOptions.filter(o => o.value !== ownAccount) : accountOptions} /></Field></div>}
-          <DialogFooter className="border-t pt-3"><Link href="/wallet?view=manage" className="text-xs text-text-brand underline sm:mr-auto">เพิ่มหรือดูบัญชีของฉัน</Link><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit">เชื่อมเป็นเงินโอน</Button></DialogFooter>
+          {matchingTransfers.length > 0 ? <Field label="เชื่อมกับรายการโอนที่มีอยู่" id="tx-transfer"><FieldSelect id="tx-transfer" className="w-full" value={transfer} onValueChange={setTransfer} emptyLabel="สร้างรายการโอนใหม่จากยอดนี้" options={matchingTransfers.map(t => ({ value: t.id, label: `${t.date} · ${accounts.find(a => a.id === t.fromAccountId)?.name} → ${accounts.find(a => a.id === t.toAccountId)?.name} · ${formatCurrency(t.amount)}` }))} /></Field> : null}
+          {!transfer && <div className="grid gap-3 sm:grid-cols-2"><Field label={ownAccount && direction === "expense" ? "จากบัญชี (บัญชีของรายการนี้)" : "จากบัญชี"} id="tx-from"><FieldSelect id="tx-from" className="w-full" value={from} disabled={(!!ownAccount && direction === "expense") || lackAccounts} onValueChange={v => { setFrom(v); if (v === to) setTo(""); }} placeholder={lackAccounts ? "ยังไม่มีบัญชีอื่น" : "เลือกต้นทาง"} options={fromOptions} /></Field><Field label={ownAccount && direction === "income" ? "ไปบัญชี (บัญชีของรายการนี้)" : "ไปบัญชี"} id="tx-to"><FieldSelect id="tx-to" className="w-full" value={to} disabled={(!!ownAccount && direction === "income") || lackAccounts} onValueChange={setTo} placeholder={lackAccounts ? "ยังไม่มีบัญชีอื่น" : "เลือกปลายทาง"} options={toOptions} /></Field></div>}
+          <DialogFooter className="border-t pt-3"><div className="flex flex-wrap items-center gap-x-3 gap-y-1 sm:mr-auto"><Link href="/wallet?view=manage" className="text-xs text-text-brand underline">เพิ่มหรือดูบัญชีของฉัน</Link>{lackAccounts ? <span className="text-xs text-text-secondary">ต้องมีอย่างน้อย 2 บัญชีจึงจะเชื่อมเงินโอนได้</span> : null}</div><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit" disabled={!transfer && (lackAccounts || !from || !to || from === to)}>เชื่อมเป็นเงินโอน</Button></DialogFooter>
         </form></section>}
-        {task === "refund" && <section className="border-t pt-4"><h3 className="text-label-md">{direction === "income" ? "เงินรับนี้คือเงินคืนจากรายจ่าย" : "เพิ่มเงินคืนจากรายจ่ายนี้"}</h3><form className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); void run("เชื่อมเงินคืน", async () => {
+        {task === "refund" && <section className="border-t pt-4"><h3 className="text-label-md">{direction === "income" ? "เงินรับนี้คือเงินคืนจากรายจ่าย" : "เพิ่มเงินคืนจากรายจ่ายนี้"}</h3><form noValidate className="mt-3 space-y-3" onSubmit={e => { e.preventDefault(); if (direction === "income" && !expense) return setError("เลือกรายจ่ายต้นฉบับก่อน"); setError(""); void run("เชื่อมเงินคืน", async () => {
             const input = direction === "income" ? { incomeId: row.id } : { amount: Number(refundAmount), date: refundDate };
             const expenseId = direction === "income" ? expense : row.id;
             if (demo) recordDemoRefund(expenseId, input); else await recordRefund(expenseId, input);
           }); }}>
           <p className="text-xs text-text-secondary">เงินคืนลดรายจ่ายสุทธิในเดือนที่ได้รับคืน หากมีเงินรับอยู่แล้ว ให้เปิดจัดหมวดที่รายการรายรับนั้นเพื่อเชื่อมโดยไม่เพิ่มรายการซ้ำ</p>
-          {direction === "income" ? <Field label="รายจ่ายต้นฉบับ" id="tx-expense"><FieldSelect id="tx-expense" required className="w-full" value={expense} onValueChange={setExpense} placeholder="เลือกรายจ่าย" options={expenses.filter(e => e.status === "confirmed" && !isInternalTransfer(e) && e.expenseDate <= date && e.amount >= row.amount).map(e => ({ value: e.id, label: `${e.expenseDate} · ${e.merchantName || e.category} · ${formatCurrency(e.amount)}` }))} /></Field> : <div className="grid gap-3 sm:grid-cols-2"><Field label="ยอดที่ได้รับคืน" id="tx-refund-amount" required error={refundAmountError}><AmountInput value={refundAmount} onValueChange={({ value }) => setRefundAmount(value)} /></Field><Field label="วันที่ได้รับคืน" id="tx-refund-date"><DatePicker id="tx-refund-date" value={refundDate} onChange={setRefundDate} /></Field></div>}
+          {direction === "income" ? <Field label="รายจ่ายต้นฉบับ" id="tx-expense"><FieldSelect id="tx-expense" className="w-full" value={expense} onValueChange={setExpense} placeholder="เลือกรายจ่าย" options={expenses.filter(e => e.status === "confirmed" && !isInternalTransfer(e) && e.expenseDate <= date && e.amount >= row.amount).map(e => ({ value: e.id, label: `${e.expenseDate} · ${e.merchantName || e.category} · ${formatCurrency(e.amount)}` }))} /></Field> : <div className="grid gap-3 sm:grid-cols-2"><Field label="ยอดที่ได้รับคืน" id="tx-refund-amount" required error={refundAmountError}><AmountInput value={refundAmount} onValueChange={({ value }) => setRefundAmount(value)} /></Field><Field label="วันที่ได้รับคืน" id="tx-refund-date"><DatePicker id="tx-refund-date" value={refundDate} onChange={setRefundDate} /></Field></div>}
           <DialogFooter className="border-t pt-3"><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit" disabled={direction === "expense" && (!refundAmount.trim() || !!refundAmountError)}>{direction === "income" ? "เชื่อมเงินคืน" : "บันทึกเงินคืนที่ได้รับจริง"}</Button></DialogFooter>
         </form></section>}
       </>}
