@@ -160,7 +160,7 @@ export function IncomeForm({
           <DatePicker id="income-date" value={incomeDate} onChange={setIncomeDate} />
         </Field>
 
-        <Field label="ประเภทรายรับ" id="income-type" required error={errors.incomeType}>
+        <Field label="ประเภทรายรับ" id="income-type" required error={errors.incomeType} className={!showAccountSelect ? "sm:col-span-2" : undefined}>
           <Select
             value={incomeType || null}
             onValueChange={(value) => { setIncomeType(String(value)); setErrors(prev => ({ ...prev, incomeType: undefined })); }}

@@ -14,7 +14,6 @@ import { StatCard } from "@/components/shared/stat-card";
 import { SafeToSpendCard, hasSafeToSpendHero } from "@/components/dashboard/safe-to-spend-card";
 import { BillPaymentDialog } from "@/components/bills/bill-payment-dialog";
 import { UpcomingBills } from "@/components/dashboard/upcoming-bills";
-import { SegmentedControl } from "@/components/shared/segmented-control";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/skeletons/page-skeleton";
 import { Button } from "@/components/ui/button";
@@ -45,20 +44,19 @@ export default function TodayPage() {
   const now = useMemo(() => new Date(), []);
   const today = toBangkokISODate(now);
   const cardRows = data ? cardDueRows(data.accounts ?? [], data.bills ?? [], data.expenses, data.incomes, data.transfers ?? [], today) : [];
-  // Always opens on "today" and never flips by itself: a card that changes its own meaning is how a month total gets read as today's.
   const [payingBill, setPayingBill] = useState<UpcomingBill | null>(null);
-  const [period, setPeriod] = useState<"today" | "month">("today");
-  const periodLabel = period === "today" ? "วันนี้" : "รอบนี้";
   // The payday cycle named after the month on screen (the calendar month when no income day is set).
   const cycle = data?.cycle ?? null;
-  const inPeriod = (isoDate: string) => period === "today" ? isoDate === today : cycle ? isDateInCycle(isoDate, cycle) : isoDate.startsWith((data?.monthStart ?? today).slice(0, 7));
+  const inPeriod = (isoDate: string) => cycle ? isDateInCycle(isoDate, cycle) : isoDate.startsWith((data?.monthStart ?? today).slice(0, 7));
   const entries = (data?.expenses ?? []).filter(row => inPeriod(row.expenseDate) && row.status !== "cancelled")
     .sort((a, b) => b.expenseDate.localeCompare(a.expenseDate) || b.createdAt.localeCompare(a.createdAt));
   const total = entries.filter(row => row.status === "confirmed" && !isInternalTransfer(row))
     .reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
   // Pending rows are listed too, so the header names them instead of letting them look counted in the confirmed total.
   const pendingCount = entries.filter(row => row.status === "pending").length;
-  const periodSummary = `${periodLabel} ยืนยันแล้ว ${formatCurrency(total)}${pendingCount ? ` · รอตรวจสอบ ${pendingCount} รายการ (ยังไม่นับ)` : ""}`;
+  // Refunds are netted out of the KPI card above, so say so here instead of showing a gross figure that contradicts it.
+  const refund = data?.monthlyRefund ?? 0;
+  const periodSummary = `รอบนี้ ยืนยันแล้ว ${formatCurrency(total)}${refund > 0 ? ` · คืนเงิน ${formatCurrency(refund)} · สุทธิ ${formatCurrency(data?.monthlyExpense ?? 0)}` : ""}${pendingCount ? ` · รอตรวจสอบ ${pendingCount} รายการ (ยังไม่นับ)` : ""}`;
   // The bank figures are read from statements: up to the newest row behind the account balances, else the newest statement row loaded.
   const statementLatest = (data?.accountsTotal?.status === "ready" ? data.accountsTotal.latestStatementDate : null) ?? latestStatementDate([...(data?.expenses ?? []), ...(data?.incomes ?? [])].filter(isStatementRecord).map(row => row.statementOrigin?.date ?? ("expenseDate" in row ? row.expenseDate : row.incomeDate)));
   const loading = status === "loading";
@@ -78,7 +76,7 @@ export default function TodayPage() {
     {/* The bank figures are read from statements; this says up to which day, so a stale balance is never mistaken for today's. */}
     {status === "error" ? null : <div className="mb-4"><StatementFreshness statementDate={statementLatest} today={today} /></div>}
 
-    {/* One bento grid. Row 1: four StatCards (what you can spend, income, spending, left this cycle). Row 2: the calculation donut (two rows tall), today's spending, what is due. Row 3: the bank balance beside the donut. Row 4: budgets. On a phone: two columns, tiles in reading order. */}
+    {/* One bento grid. Row 1: four StatCards (what you can spend, income, spending, left this cycle). Row 2: the calculation donut (two rows tall), this cycle's spending, what is due. Row 3: the bank balance beside the donut. Row 4: budgets. On a phone: two columns, tiles in reading order. */}
     {/* A failed load fills the page with one message; the grid below would otherwise show a half-empty card. */}
     {status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-12">
     <SafeToSpendCard stats={
@@ -92,13 +90,13 @@ export default function TodayPage() {
     </>
 } result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} canSignIn={authConfigured} accountsMissing={data?.accountsTotal?.status === "missing" ? data.accountsTotal.missing.map(a => a.name) : null} />
 
-      {/* today's spending: tile 5 of 12; after the bills on a phone */}
+      {/* this cycle's spending: tile 5 of 12; after the bills on a phone */}
       <div className={`col-span-2 flex min-w-0 flex-col gap-3 max-lg:order-5 ${wide ? 'lg:col-span-7' : 'lg:col-span-5'}`}>
-        <SectionCard className="flex-1" title={`รายจ่าย${periodLabel}`} description={status === "ready" ? periodSummary : undefined} action={<div className="flex items-center gap-3"><SegmentedControl label="ช่วงเวลาของรายการ" value={period} onChange={setPeriod} options={[["today", "วันนี้"], ["month", "รอบนี้"]] as const} /><SectionCardLink as={Link} href="/expenses" /></div>}>
-          <div>{loading ? <Skeleton className="h-28 w-full" /> : entries.length ? <><ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || "ไม่ระบุ"}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="-" /></span></li>)}</ul>{entries.length > 5 ? <p className="pt-2 text-xs text-text-secondary">และอีก {entries.length - 5} รายการ</p> : null}</> : <EmptyState size="sm" icon={<ListIcon className="size-6" aria-hidden="true" />} title={period === "today" ? "เริ่มจากรายการแรกของวันนี้" : "รอบนี้ยังไม่มีรายจ่าย"} description="กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากปุ่มเพิ่มรายการ" />}</div>
+        <SectionCard className="flex-1" title="รายการรายจ่ายรอบนี้" description={status === "ready" ? periodSummary : undefined} action={<SectionCardLink as={Link} href="/expenses" />}>
+          <div>{loading ? <Skeleton className="h-28 w-full" /> : entries.length ? <><ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || "ไม่ระบุ"}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="-" /></span></li>)}</ul>{entries.length > 5 ? <p className="pt-2 text-xs text-text-secondary">และอีก {entries.length - 5} รายการ</p> : null}</> : <EmptyState size="sm" icon={<ListIcon className="size-6" aria-hidden="true" />} title="รอบนี้ยังไม่มีรายจ่าย" description="กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากปุ่มเพิ่มรายการ" />}</div>
         </SectionCard>
       </div>
-      {/* what is coming due: tile 4 of 12; above today's spending on a phone */}
+      {/* what is coming due: tile 4 of 12; above this cycle's spending on a phone */}
       <div className={`col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)] ${wide ? 'lg:col-span-5' : 'lg:col-span-4'}`}>
         {
           loading ? <Skeleton className="h-40 w-full" /> : <UpcomingBills onPay={setPayingBill} bills={(data?.upcomingBills ?? []).slice(0, 3)} cardRows={cardRows.slice(0, 3)} description={obligations ? <>ต้องจ่ายใน 14 วัน <span className="font-medium text-text-primary tabular-nums">{formatCurrency(paymentTotal(obligations.soon))}</span>{obligations.overdue.length ? <> · <span className="font-medium text-feedback-danger-foreground tabular-nums">เกินกำหนด {formatCurrency(paymentTotal(obligations.overdue))}</span></> : null} · รวมงวดผ่อน</> : undefined} />

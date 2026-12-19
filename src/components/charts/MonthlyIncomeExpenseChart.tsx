@@ -39,9 +39,12 @@ import { cn } from "@/lib/utils";
 export function MonthlyIncomeExpenseChart({
   data,
   className,
+  headerAction,
 }: {
   data: MonthlyFinancePoint[];
   className?: string;
+  /** Range control shown in the card header. */
+  headerAction?: React.ReactNode;
 }) {
   const hasData = data.length > 0;
   const first = data[0]?.monthLabel ?? "";
@@ -50,10 +53,15 @@ export function MonthlyIncomeExpenseChart({
   return (
     <Card className={cn("flex h-full flex-col", className)}>
       <CardHeader>
-        <CardTitle>รายรับ–รายจ่ายรายเดือน</CardTitle>
-        <CardDescription>
-          เปรียบเทียบรายรับกับรายจ่ายสุทธิหลังหักเงินคืน ไม่รวมเงินโอนระหว่างบัญชี (บาท)
-        </CardDescription>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <CardTitle>รายรับ–รายจ่ายรายเดือน</CardTitle>
+            <CardDescription>
+              เปรียบเทียบรายรับกับรายจ่ายสุทธิหลังหักเงินคืน ไม่รวมเงินโอนระหว่างบัญชี (บาท)
+            </CardDescription>
+          </div>
+          {headerAction}
+        </div>
       </CardHeader>
       <CardContent className="relative flex flex-1 flex-col">
         {hasData ? (
