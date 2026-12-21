@@ -87,6 +87,11 @@ export function useBillsSource() {
   }, [mode, reloadKey]);
 
   function retryLoad() {
+    if (mode !== "real") {
+      setStatus("ready");
+      setLoadError(null);
+      return;
+    }
     setStatus("loading");
     setLoadError(null);
     setReloadKey((key) => key + 1);

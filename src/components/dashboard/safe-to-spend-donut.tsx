@@ -33,7 +33,7 @@ export function SafeToSpendDonut({ parts, centerLabel, centerValue, footer }: { 
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-xs text-text-secondary">{centerLabel}</span>
+          <span className="text-xs text-chart-label">{centerLabel}</span>
           <span className="text-heading-sm font-semibold tabular-nums">{centerValue}</span>
         </div>
       </div>

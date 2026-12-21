@@ -17,8 +17,8 @@ export function CardAppearanceControls({ design, onDesign }: {
 }) {
   const [category, setCategory] = useState<Category>("character");
   const slot = SLOTS[toneSlot(design.tone) - 1];
-  const choiceClass = (selected: boolean) => cn(styles.choice, "wds-focus-ring", selected ? "border-border-strong bg-background-subtle text-text-primary" : "border-border-subtle bg-surface-card text-text-secondary hover:border-border-strong");
-  const check = (selected: boolean) => selected ? <CheckIcon aria-hidden="true" className={cn("size-3.5", styles.check)} /> : null;
+  const choiceClass = (selected: boolean) => cn(styles.choice, "wds-focus-ring", selected ? "border-control-checked bg-interactive-selected font-medium text-text-primary" : "border-border-subtle bg-surface-card text-text-secondary hover:border-border-strong dark:border-disabled-border");
+  const check = (selected: boolean) => selected ? <span className={cn("flex size-4 items-center justify-center rounded-full bg-control-checked text-control-checked-foreground", styles.check)}><CheckIcon size="inherit" strokeWidth={2.5} className="text-xs" aria-hidden="true" /></span> : null;
   return <div className="space-y-4">
     <SegmentedControl<Category> label="หมวดปรับแต่งบัตร" value={category} onChange={setCategory} scrollable options={[["character", "ตัวละคร"], ["tone", "สีบัตร"], ["pattern", "ลวดลาย"]]} />
     {category === "character" ? <div role="group" aria-label="ตัวละคร" className="grid grid-cols-3 gap-2 sm:grid-cols-5">

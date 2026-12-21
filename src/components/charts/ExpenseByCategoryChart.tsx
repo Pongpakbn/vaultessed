@@ -68,7 +68,7 @@ export function ExpenseByCategoryChart({ data, className, monthStart }: { data: 
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-xs text-text-secondary">รวมรายจ่าย</span>
+          <span className="text-xs text-chart-label">รวมรายจ่าย</span>
           <span className="text-heading-sm font-semibold tabular-nums">{formatCurrency(sliceTotal)}</span>
         </div>
       </div>

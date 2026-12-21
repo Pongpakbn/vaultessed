@@ -16,7 +16,7 @@ import {
   type UpcomingBill,
 } from "../../lib/finance-calc";
 import { calculateSafeToSpend } from "../../lib/finance/safe-to-spend";
-import { getPaydayCycleRange, isDateInCycle, type PaydayCycleRange } from "../../lib/payday-cycle";
+import { effectiveCycleDateForIncome, getPaydayCycleRange, isDateInCycle, type PaydayCycleRange } from "../../lib/payday-cycle";
 import { unpaidInstallments, type InstallmentState, type UnpaidInstallment } from "../../lib/installments";
 import { isInternalTransfer, isRefund } from "../../lib/transaction-analysis";
 import type { AccountTransfer, Expense, FinancialAccount, FinancialSettings, Income, RecurringBill, SafeToSpendResult } from "../../types/finance";
@@ -107,7 +107,7 @@ function monthFlow(total: number, entryCount: number, previousTotal: number): Mo
   return {
     entryCount,
     previousTotal,
-    changeRatio: previousTotal === 0 ? null : (total - previousTotal) / previousTotal,
+    changeRatio: previousTotal <= 0 ? null : (total - previousTotal) / previousTotal,
   };
 }
 
@@ -127,9 +127,10 @@ export function summarizeMonth(
   const cycle = cycleOfMonth(month, incomeDay);
   const previousCycle = cycleOfMonth(previousMonthStart(month), incomeDay);
   const isSameMonth = (isoDate: string, range: PaydayCycleRange) => isDateInCycle(isoDate, range);
+  const incomeCycleDate = (i: Income) => (isRefund(i) ? i.incomeDate : effectiveCycleDateForIncome(i, incomeDay));
   const confirmed = expenses.filter((e) => e.status === "confirmed" && !isInternalTransfer(e));
   const monthExpenses = confirmed.filter((e) => isSameMonth(e.expenseDate, cycle));
-  const monthIncomes = incomes.filter((i) => isSameMonth(i.incomeDate, cycle));
+  const monthIncomes = incomes.filter((i) => isSameMonth(incomeCycleDate(i), cycle));
   const monthlyIncome = totalIncomes(monthIncomes);
   const monthlyGrossExpense = totalExpenses(monthExpenses);
   const monthlyRefund = monthIncomes.filter(isRefund).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100;
@@ -151,7 +152,7 @@ export function summarizeMonth(
     incomeFlow: monthFlow(
       monthlyIncome,
       monthIncomes.filter(i => !isInternalTransfer(i) && !isRefund(i)).length,
-      totalIncomes(incomes.filter((i) => isSameMonth(i.incomeDate, previousCycle)))
+      totalIncomes(incomes.filter((i) => isSameMonth(incomeCycleDate(i), previousCycle)))
     ),
     expenseFlow: monthFlow(
       monthlyExpense,
@@ -214,7 +215,10 @@ export function composeSnapshot(inputs: SnapshotInputs, monthStart: string, now:
   const usesAccounts = financialSettings?.balanceSource === "accounts";
   const installmentDues = unpaidInstallments(inputs.installments);
 
-  const total: AccountsTotal | null = usesAccounts ? accountsTotal(accounts, expenses, incomes, transfers, toBangkokISODate(now)) : null;
+  const total: AccountsTotal | null = usesAccounts
+    ? accountsTotal(accounts, expenses, incomes, transfers, toBangkokISODate(now), { excludeOffBudget: true })
+    : null;
+  const cardAccountIds = new Set(accounts.filter(a => a.kind === "credit_card").map(a => a.id));
   const pendingExpenses = [...expenses]
     .filter((e) => e.status === "pending")
     .sort(
@@ -247,6 +251,7 @@ export function composeSnapshot(inputs: SnapshotInputs, monthStart: string, now:
           nextIncomeAmount: financialSettings.nextIncomeAmount,
           bills,
           installments: installmentDues,
+          cardAccountIds,
           expenses,
           incomes,
           now,

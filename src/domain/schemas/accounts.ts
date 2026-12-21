@@ -3,7 +3,7 @@ import { z } from "zod";
 import { isoDateSchema, isSatangSafe } from "./common";
 import { transactionAmountSchema } from "./transactions";
 
-export const ACCOUNT_KINDS = ["bank", "cash", "credit_card", "ewallet", "other"] as const;
+export const ACCOUNT_KINDS = ["bank", "cash", "credit_card", "ewallet", "savings", "investment", "other"] as const;
 const idSchema = z.uuid();
 const day = (label: string) => z.number().int(`${label}ต้องเป็นวันที่ 1–31`).min(1, `${label}ต้องเป็นวันที่ 1–31`).max(31, `${label}ต้องเป็นวันที่ 1–31`).nullable().optional();
 

@@ -12,7 +12,7 @@ import type { Expense, Income } from "@/types/finance";
 
 function Figure({ label, value, tone }: { label: string; value: string; tone?: string }) {
   return (
-    <div className="min-w-0 rounded-container-md border border-border-subtle p-2">
+    <div className="min-w-0 rounded-container-md border border-border-strong/40 bg-surface-card p-2">
       <p className="text-xs text-text-secondary">{label}</p>
       <p className={`text-xs font-semibold tabular-nums sm:text-sm ${tone ?? "text-text-primary"}`}>{value}</p>
     </div>
@@ -72,7 +72,7 @@ export function CalendarDayPanel({
           <DrawerTitle>{formatDate(day.date)}{day.isToday ? " (วันนี้)" : ""}</DrawerTitle>
           <DrawerDescription>รายรับ รายจ่าย และบิลครบกำหนดของวันนี้</DrawerDescription>
         </DrawerHeader>
-        <DrawerBody className="space-y-4">
+        <DrawerBody className="space-y-4 overflow-x-hidden">
         <div className="grid grid-cols-3 gap-2">
           <Figure label="รายรับ" value={formatCurrency(day.income)} tone="text-feedback-success-foreground" />
           <Figure label="รายจ่าย" value={formatCurrency(day.expense)} tone="text-feedback-danger-foreground" />
@@ -100,12 +100,12 @@ export function CalendarDayPanel({
                 </li>
               ))}
             </ul>
-            <Link href="/bills" className="mt-2 inline-block text-sm font-medium text-brand underline-offset-2 hover:underline">ไปที่หน้าบิล</Link>
+            <Link href="/bills" className="mt-2 inline-block text-sm font-medium text-text-link underline-offset-2 hover:underline">ไปที่หน้าบิล</Link>
           </section>
         )}
 
         {hasRows ? (
-          <ul className="-mx-2 divide-y divide-border-subtle" aria-label="รายการของวัน">
+          <ul className="divide-y divide-border-strong/30" aria-label="รายการของวัน">
             {incomes.map(income => (
               <EntryRow key={income.id} title={income.source === "web" ? formatCategory(incomeCategory(income)) : income.source} category={formatCategory(incomeCategory(income))} amount={income.amount} direction="in" onClick={() => onOpenIncome(income)} />
             ))}

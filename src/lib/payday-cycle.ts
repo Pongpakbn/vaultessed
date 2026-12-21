@@ -83,3 +83,22 @@ export function formatCycleRangeLabel(range: PaydayCycleRange): string {
   const startLabel = startYear === endYear ? dayMonth(range.start) : `${dayMonth(range.start)} ${buddhistYear(range.start)}`;
   return `${startLabel} – ${dayMonth(range.end)} ${buddhistYear(range.end)}`;
 }
+
+/**
+ * Effective cycle date for an income row: when a monthly salary ("เงินเดือน") arrives 1–5 days early
+ * before that month's clamped payday (e.g. Dec 23 when incomeDay = 25 due to a Thai weekend/holiday),
+ * attribute it to the upcoming cycle starting on `incomeDay` instead of doubling the prior cycle.
+ */
+export function effectiveCycleDateForIncome(
+  income: { incomeDate: string; incomeType: string; analysis?: { category?: string | null } },
+  incomeDay: number | null | undefined,
+): string {
+  if (usesCalendarMonth(incomeDay)) return income.incomeDate;
+  const category = income.analysis?.category ?? income.incomeType;
+  if (category !== "เงินเดือน") return income.incomeDate;
+  const year = Number(income.incomeDate.slice(0, 4));
+  const month = Number(income.incomeDate.slice(5, 7));
+  const payday = isoOf(paydayOf(year, month, incomeDay!));
+  const diffDays = Math.round((Date.parse(`${payday}T00:00:00Z`) - Date.parse(`${income.incomeDate}T00:00:00Z`)) / DAY_MS);
+  return diffDays >= 1 && diffDays <= 5 ? payday : income.incomeDate;
+}

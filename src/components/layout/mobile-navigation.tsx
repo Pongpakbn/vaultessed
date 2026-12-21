@@ -34,7 +34,7 @@ export function MobileNavigation() {
           <Link
             href={add.href}
             aria-label={add.label}
-            className="-mt-5 flex size-14 items-center justify-center rounded-container-md bg-action-primary-default text-action-primary-foreground shadow-lg"
+            className="-mt-5 flex size-14 items-center justify-center rounded-container-md bg-action-primary-default text-action-primary-foreground shadow-overlay"
           >
             <PlusIcon className="size-6" aria-hidden="true" />
           </Link>

@@ -37,23 +37,25 @@ import {
 import { PageSkeleton, WidgetSkeleton } from "@/components/skeletons/page-skeleton";
 import { useAuth } from "@/components/providers/auth-provider";
 import {
+  addDaysISO,
   cashFlowSeries,
   dailyExpenseSeries,
   monthlySeries,
-  monthKeyOf,
   reportDateForMonth,
   monthOpeningBalance,
   recentMonthOptions,
+  toBangkokISODate,
 } from "@/lib/finance-calc";
-import { formatMonthLabel } from "@/lib/format";
+import { formatCurrency, formatMonthLabel } from "@/lib/format";
+import { calculateNetWorth, calculateSavingsRate } from "@/lib/finance/net-worth";
 import { getExpenses } from "@/lib/data/expenses";
 import { getIncomes } from "@/lib/data/incomes";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
-import { formatCycleRangeLabel, isDateInCycle } from "@/lib/payday-cycle";
+import { currentCycleMonthStart, formatCycleRangeLabel, isDateInCycle } from "@/lib/payday-cycle";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { AccountFilter } from "@/components/shared/account-filter";
-import { accountBalance } from "@/lib/account-activity";
+import { effectiveAccountBalance } from "@/lib/account-activity";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 
 // recharts is the heaviest dependency in the app — each chart loads in
@@ -128,23 +130,28 @@ export default function DashboardPage() {
   useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
   const now = useMemo(() => new Date(), []);
   const months = useMemo(() => recentMonthOptions(), []);
+  const incomeDay = data?.financialSettings?.incomeDay ?? null;
+  const currentCycleStart = useMemo(
+    () => currentCycleMonthStart(toBangkokISODate(now), incomeDay),
+    [now, incomeDay]
+  );
   const cycle = data?.cycle ?? null;
   // Older months were imported and this one is empty: open the newest month that has anything (once per visit).
   const triedFallback = useRef(false);
   const [movedTo, setMovedTo] = useState<string | null>(null);
   useEffect(() => {
     if (mode !== "real" || status !== "ready" || !data || triedFallback.current) return;
-    if (data.monthlyIncome !== 0 || data.monthlyExpense !== 0 || monthStart.slice(0, 7) !== monthKeyOf(now)) return;
+    if (data.monthlyIncome !== 0 || data.monthlyExpense !== 0 || monthStart !== currentCycleStart) return;
     triedFallback.current = true;
     Promise.all([getExpenses("all"), getIncomes()]).then(([expenses, incomes]) => {
       const latest = [...expenses.map(e => e.expenseDate), ...incomes.map(i => i.incomeDate)].sort().at(-1);
-      if (!latest || latest.slice(0, 7) === monthKeyOf(now)) return;
-      const key = `${latest.slice(0, 7)}-01`;
-      if (!months.includes(key)) return;
+      if (!latest) return;
+      const key = currentCycleMonthStart(latest, incomeDay);
+      if (key === currentCycleStart || !months.includes(key)) return;
       switchMonth(key);
-      setMovedTo(formatMonthLabel(latest.slice(0, 7)));
+      setMovedTo(formatMonthLabel(key.slice(0, 7)));
     }).catch(() => { /* staying on the empty month is harmless */ });
-  }, [mode, status, data, monthStart, now, months, switchMonth]);
+  }, [mode, status, data, monthStart, currentCycleStart, incomeDay, months, switchMonth]);
 
   // Account scope (the account filter beside the month, ?account=): the month figures and charts below follow it; budgets are not on this page (see the dashboard and /budgets).
   const { accounts: allAccounts } = useEntryAccounts(true);
@@ -169,22 +176,28 @@ export default function DashboardPage() {
   // The page-level DemoBanner already says the whole page is sample data; no per-card badge.
   const mockTag = false;
 
-  // Historical reports include the whole month; current reports stop today.
-  const isCurrentMonth = monthStart.slice(0, 7) === monthKeyOf(now);
+  // Historical reports include the whole cycle/month; current reports stop today.
+  const isCurrentMonth = monthStart === currentCycleStart;
   const reportDate = useMemo(
-    () => reportDateForMonth(monthStart, now),
-    [monthStart, now]
+    () => reportDateForMonth(monthStart, now, incomeDay),
+    [monthStart, now, incomeDay]
   );
   const monthLabel = formatMonthLabel(monthStart.slice(0, 7));
   const dailyData = useMemo(
-    () => dailyExpenseSeries(scopedExpenses, reportDate),
-    [scopedExpenses, reportDate]
+    () => dailyExpenseSeries(scopedExpenses, reportDate, incomeDay, monthStart),
+    [scopedExpenses, reportDate, incomeDay, monthStart]
   );
   // Anchored to the live balance when Safe to Spend is set up, so the
-  // last point is the real balance; otherwise the month starts at 0.
-  // With one account chosen the walk starts from that account's own balance on the last day of the previous month.
-  const dayBeforeMonth = useMemo(() => new Date(Date.parse(`${monthStart.slice(0, 7)}-01T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10), [monthStart]);
-  const accountOpening = useMemo(() => filterAccount && data ? accountBalance(filterAccount, data.expenses, data.incomes, data.transfers ?? [], dayBeforeMonth) : null, [filterAccount, data, dayBeforeMonth]);
+  // last point is the real balance; otherwise the period starts at 0.
+  // With one account chosen the walk starts from that account's own balance on the day before the cycle/month begins.
+  const dayBeforePeriod = useMemo(
+    () => addDaysISO(cycle ? cycle.start : `${monthStart.slice(0, 7)}-01`, -1),
+    [cycle, monthStart]
+  );
+  const accountOpening = useMemo(
+    () => filterAccount && data ? effectiveAccountBalance(filterAccount, data.expenses, data.incomes, data.transfers ?? [], dayBeforePeriod) : null,
+    [filterAccount, data, dayBeforePeriod]
+  );
   const liveBalance = filtering ? null : isCurrentMonth && !data?.safeToSpend?.balanceReviewCount ? data?.safeToSpend?.liveBalance ?? null : null;
   const cashFlowData = useMemo(() => {
     const opening =
@@ -192,18 +205,23 @@ export default function DashboardPage() {
         ? accountOpening ?? 0
         : liveBalance === null
           ? 0
-          : monthOpeningBalance(liveBalance, scopedIncomes, scopedExpenses, reportDate);
+          : monthOpeningBalance(liveBalance, scopedIncomes, scopedExpenses, reportDate, incomeDay, monthStart);
     const transferMoves = filterAccount
       ? (data?.transfers ?? []).flatMap(t => t.toAccountId === filterAccount.id ? [{ date: t.date, amount: t.amount }] : t.fromAccountId === filterAccount.id ? [{ date: t.date, amount: -t.amount }] : [])
       : [];
-    return cashFlowSeries(opening, scopedIncomes, scopedExpenses, reportDate, transferMoves);
-  }, [scopedIncomes, scopedExpenses, liveBalance, reportDate, filtering, accountOpening, filterAccount, data?.transfers]);
+    return cashFlowSeries(opening, scopedIncomes, scopedExpenses, reportDate, transferMoves, incomeDay, monthStart);
+  }, [scopedIncomes, scopedExpenses, liveBalance, reportDate, filtering, accountOpening, filterAccount, data?.transfers, incomeDay, monthStart]);
+  const netWorth = useMemo(
+    () => (data?.accounts?.length ? calculateNetWorth(data.accounts, data.expenses, data.incomes, data.transfers ?? [], [], toBangkokISODate(now)) : null),
+    [data, now]
+  );
+  const savingsRate = calculateSavingsRate((summary ?? data)?.monthlyIncome ?? 0, (summary ?? data)?.monthlyExpense ?? 0);
   const [rangeMonths, setRangeMonths] = useState<"3" | "6" | "12">("12");
   // The selected month ends the trend window; later months are not shown.
   const selectedMonthKey = monthStart.slice(0, 7);
   const monthlyData = useMemo(
-    () => monthlySeries(scopedIncomes, scopedExpenses).filter(point => point.monthKey <= selectedMonthKey).slice(-Number(rangeMonths)),
-    [scopedIncomes, scopedExpenses, rangeMonths, selectedMonthKey]
+    () => monthlySeries(scopedIncomes, scopedExpenses, incomeDay).filter(point => point.monthKey <= selectedMonthKey).slice(-Number(rangeMonths)),
+    [scopedIncomes, scopedExpenses, incomeDay, rangeMonths, selectedMonthKey]
   );
   const rangeLabel = monthlyData.length ? `${monthlyData[0].monthLabel} – ${monthlyData[monthlyData.length - 1].monthLabel}` : undefined;
   const trendRangeControl = <SegmentedControl label="ช่วงของกราฟแนวโน้ม" value={rangeMonths} onChange={setRangeMonths} options={[["3", "3 เดือน"], ["6", "6 เดือน"], ["12", "12 เดือน"]] as const} />;
@@ -280,12 +298,43 @@ export default function DashboardPage() {
             monthGrossExpense={(summary ?? data)?.monthlyGrossExpense}
             monthRefund={(summary ?? data)?.monthlyRefund}
             monthBalance={(summary ?? data)?.monthlyBalance ?? 0}
+            savingsRate={savingsRate}
             incomeFlow={(summary ?? data)?.incomeFlow ?? null}
             expenseFlow={(summary ?? data)?.expenseFlow ?? null}
             periodLabel={monthLabel}
             mock={mockTag}
             loading={loading}
           />
+
+          {!loading && !filtering && netWorth && netWorth.accountCount > 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>ความมั่งคั่งสุทธิ (Net Worth)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <dl className="grid gap-4 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <dt className="text-xs text-text-secondary">สุทธิ (ทรัพย์สิน − หนี้สิน)</dt>
+                    <dd className="text-heading-sm font-semibold tabular-nums text-text-primary">{formatCurrency(netWorth.netWorth)}</dd>
+                    <p className="text-xs text-text-secondary">จาก {netWorth.accountCount} บัญชีที่ตั้งยอดแล้ว</p>
+                  </div>
+                  <div className="space-y-1">
+                    <dt className="text-xs text-text-secondary">ทรัพย์สินรวม</dt>
+                    <dd className="text-heading-sm font-semibold tabular-nums text-feedback-success-foreground">{formatCurrency(netWorth.assets)}</dd>
+                    <p className="text-xs tabular-nums text-text-secondary">
+                      สภาพคล่อง {formatCurrency(netWorth.liquidAssets)}
+                      {netWorth.savingsAndInvestments > 0 ? ` · ออม/ลงทุน ${formatCurrency(netWorth.savingsAndInvestments)}` : ""}
+                    </p>
+                  </div>
+                  <div className="space-y-1">
+                    <dt className="text-xs text-text-secondary">หนี้สินรวม</dt>
+                    <dd className={cn("text-heading-sm font-semibold tabular-nums", netWorth.liabilities > 0 ? "text-feedback-danger-foreground" : "text-text-primary")}>{formatCurrency(netWorth.liabilities)}</dd>
+                    <p className="text-xs tabular-nums text-text-secondary">หนี้บัตรเครดิต {formatCurrency(netWorth.creditCardDebt)}</p>
+                  </div>
+                </dl>
+              </CardContent>
+            </Card>
+          ) : null}
 
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* 12-column bento: income/expense 7 + categories 5, daily 6 + cash flow 6, budgets 12 */}

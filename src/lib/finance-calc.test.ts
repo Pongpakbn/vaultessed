@@ -16,10 +16,12 @@ import {
   isSameMonth,
   cashFlowSeries,
   dailyExpenseSeries,
+  monthlySeries,
   monthKeyOf,
   monthOpeningBalance,
   nextDueDateISO,
   nextMonthStart,
+  paydayReceived,
   reportDateForMonth,
   recentMonthOptions,
   sortExpensesByDateDesc,
@@ -386,5 +388,60 @@ describe("sorting", () => {
     expect(sorted.map((r) => r.id)).toEqual(["latest", "first", "second"]);
     // pure — the caller's array keeps its order
     expect(rows[0].id).toBe("first");
+  });
+});
+
+describe("payday cycle chart series", () => {
+  it("groups monthlySeries by payday cycle when incomeDay is set", () => {
+    const incs = [income({ id: "i1", incomeDate: "2026-11-25", amount: 30000 })];
+    const exps = [
+      expense({ id: "e1", expenseDate: "2026-11-28", amount: 800 }),
+      expense({ id: "e2", expenseDate: "2026-12-05", amount: 200 }),
+    ];
+    // With incomeDay=25, Nov 25–Dec 24 all belong to the 2026-12 cycle.
+    const byCycle = monthlySeries(incs, exps, 25);
+    expect(byCycle).toHaveLength(1);
+    expect(byCycle[0]).toMatchObject({ monthKey: "2026-12", income: 30000, expense: 1000 });
+    // Without incomeDay, Nov and Dec remain separate calendar months.
+    expect(monthlySeries(incs, exps).map(p => p.monthKey)).toEqual(["2026-11", "2026-12"]);
+  });
+
+  it("slices dailyExpenseSeries and cashFlowSeries by payday cycle when incomeDay is set", () => {
+    const now = new Date("2026-12-05T10:00:00+07:00");
+    const incs = [income({ id: "i1", incomeDate: "2026-11-25", amount: 10000 })];
+    const exps = [
+      expense({ id: "e1", expenseDate: "2026-11-28", amount: 800 }),
+      expense({ id: "e2", expenseDate: "2026-12-02", amount: 200 }),
+    ];
+    const daily = dailyExpenseSeries(exps, now, 25, "2026-12-01");
+    expect(daily[0].date).toBe("2026-11-25");
+    expect(daily.at(-1)!.date).toBe("2026-12-05");
+    expect(daily.reduce((s, p) => s + p.amount, 0)).toBe(1000);
+
+    const opening = monthOpeningBalance(15000, incs, exps, now, 25, "2026-12-01");
+    expect(opening).toBe(6000); // 15000 - (10000 - 1000)
+    const walk = cashFlowSeries(opening, incs, exps, now, [], 25, "2026-12-01");
+    expect(walk.map(p => p.date)).toEqual(["2026-11-25", "2026-11-28", "2026-12-02"]);
+    expect(walk.at(-1)!.endBalance).toBe(15000);
+  });
+
+  it("attributes early Thai holiday salary to the next cycle in monthlySeries and accepts freelance/sales in paydayReceived", () => {
+    const incs = [
+      income({ id: "nov", incomeDate: "2026-11-25", amount: 45000, incomeType: "เงินเดือน" }),
+      income({ id: "dec-early", incomeDate: "2026-12-23", amount: 45000, incomeType: "เงินเดือน" }),
+    ];
+    const series = monthlySeries(incs, [], 25);
+    expect(series.map(p => [p.monthKey, p.income])).toEqual([
+      ["2026-12", 45000],
+      ["2027-01", 45000],
+    ]);
+
+    expect(
+      paydayReceived("2026-12-25", 30000, [income({ incomeDate: "2026-12-24", amount: 30000, incomeType: "ฟรีแลนซ์" })], "2026-12-25")
+    ).toBe(true);
+    // One-off windfalls ("อื่น ๆ") must NOT prematurely cancel expected salary.
+    expect(
+      paydayReceived("2026-12-25", 30000, [income({ incomeDate: "2026-12-24", amount: 30000, incomeType: "อื่น ๆ" })], "2026-12-25")
+    ).toBe(false);
   });
 });

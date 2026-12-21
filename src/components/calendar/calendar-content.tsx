@@ -9,8 +9,6 @@
 // until the database confirms the delete.
 
 import { Alert } from "@pongpakbn/ui";
-import { UploadIcon } from "@pongpakbn/icons";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { CalendarDayPanel } from "@/components/calendar/calendar-day-panel";
@@ -34,7 +32,9 @@ import { createExpense } from "@/lib/data/expenses";
 import { createIncome } from "@/lib/data/incomes";
 import { getFinancialSettings } from "@/lib/data/financial-settings";
 import { getInstallments } from "@/lib/data/installments";
-import { withDemoAccount } from "@/lib/demo-accounts";
+import { getAccountTransfers } from "@/lib/data/transaction-analysis";
+import { cardDueRows } from "@/lib/card-statement";
+import { getDemoTransfers, withDemoAccount } from "@/lib/demo-accounts";
 import { DEMO_INCOME_DAY } from "@/lib/demo-finance";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { unpaidInstallments, type UnpaidInstallment } from "@/lib/installments";
@@ -42,7 +42,7 @@ import { MOCK_USER_ID } from "@/lib/mock-data";
 import { currentPaydayCycle, getPaydayCycleRange } from "@/lib/payday-cycle";
 import { analysisForNewEntry } from "@/lib/transaction-analysis";
 import { useEntryAccounts } from "@/hooks/use-accounts";
-import type { ExpenseInput, IncomeInput } from "@/types/finance";
+import type { AccountTransfer, ExpenseInput, IncomeInput } from "@/types/finance";
 import { notify } from "@/lib/notify";
 
 type Detail = { kind: "expense" | "income"; id: string };
@@ -76,11 +76,13 @@ export function CalendarContent({
   const [incomeDay, setIncomeDay] = useState<number | null>(mode === "mock" ? DEMO_INCOME_DAY : null);
   const [settingsLoaded, setSettingsLoaded] = useState(mode === "mock");
   const [installmentDues, setInstallmentDues] = useState<UnpaidInstallment[]>([]);
+  const [transfers, setTransfers] = useState<AccountTransfer[]>(() => (mode === "mock" ? getDemoTransfers() : []));
   useEffect(() => {
     if (mode === "mock") return;
     let cancelled = false;
     getFinancialSettings().then(settings => settings?.incomeDay ?? null, () => null).then(day => { if (!cancelled) { setIncomeDay(day); setSettingsLoaded(true); } });
     getInstallments().then(state => unpaidInstallments(state), () => []).then(dues => { if (!cancelled) setInstallmentDues(dues); });
+    getAccountTransfers().then(rows => { if (!cancelled) setTransfers(rows); }, () => undefined);
     return () => { cancelled = true; };
   }, [mode]);
   const effectiveIncomeDay = mode === "mock" ? DEMO_INCOME_DAY : incomeDay;
@@ -103,7 +105,11 @@ export function CalendarContent({
   const [cashForm, setCashForm] = useState<CashForm | null>(null);
   const { accounts: allAccounts } = useEntryAccounts(true);
 
-  const data = useMemo(() => buildCycleCalendar(range, expenses, incomes, bills, installmentDues, todayISO, source), [range, expenses, incomes, bills, installmentDues, todayISO, source]);
+  const cardDues = useMemo(
+    () => cardDueRows(allAccounts, bills, expenses, incomes, mode === "mock" ? getDemoTransfers() : transfers, todayISO),
+    [allAccounts, bills, expenses, incomes, mode, transfers, todayISO]
+  );
+  const data = useMemo(() => buildCycleCalendar(range, expenses, incomes, bills, installmentDues, todayISO, source, cardDues), [range, expenses, incomes, bills, installmentDues, todayISO, source, cardDues]);
   const years = useMemo(() => {
     const known = availableCalendarYears(expenses, incomes, current.year);
     return known.includes(year) ? known : [...known, year].sort((a, b) => b - a);
@@ -174,10 +180,7 @@ export function CalendarContent({
         description="ดูรายรับ รายจ่าย บิล และงวดผ่อนของแต่ละวันตามรอบเงินเดือน"
         tabs={<SectionNavigation />}
         action={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" onClick={() => setCashForm({ kind: "expense", date: selectedDate })}>บันทึกเงินสด</Button>
-            <Button render={<Link href="/statements" />}><UploadIcon className="size-4" aria-hidden="true" />นำเข้า Statement</Button>
-          </div>
+          <Button variant="outline" onClick={() => setCashForm({ kind: "expense", date: selectedDate })}>บันทึกเงินสด</Button>
         }
       />
 

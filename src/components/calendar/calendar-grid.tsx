@@ -42,13 +42,14 @@ function DayCell({ day, selected, filter, onSelect }: { day: CalendarDaySummary;
       onClick={() => onSelect(day.date)}
       className={cn(
         // Each day is its own card (rounded, bordered, gap around it), not a cell of a ruled table.
-        "flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-container-sm border border-border-subtle bg-surface-card p-0.5 text-left transition-colors hover:border-border-strong hover:bg-interactive-hover wds-focus-ring sm:min-h-28 sm:gap-1 sm:rounded-container-md sm:p-3",
+        "flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-container-sm border border-border-subtle bg-surface-card p-0.5 text-left transition-colors hover:border-border-strong wds-focus-ring sm:min-h-28 sm:gap-1 sm:rounded-container-md sm:p-3",
+        tone === "none" && dueCount === 0 && !selected && "hover:bg-interactive-hover",
         !hasFigures && !selected && !day.isToday && "bg-transparent",
         // Colour follows what the card shows: income-led days green, spend-led days red. The signed amounts carry the same
-        // meaning in text, so colour is never the only signal.
-        tone === "income" && "border-feedback-success-border bg-feedback-success-background",
-        tone === "expense" && "border-feedback-danger-border bg-feedback-danger-background",
-        dueCount > 0 && tone === "none" && "border-feedback-warning-border bg-feedback-warning-background",
+        // meaning in text, so colour is never the only signal. Dark mode softens the fill so mixed income/expense figures stay crisp.
+        tone === "income" && "border-feedback-success-border bg-feedback-success-background dark:bg-feedback-success-background/60",
+        tone === "expense" && "border-feedback-danger-border bg-feedback-danger-background dark:bg-feedback-danger-background/60",
+        dueCount > 0 && tone === "none" && "border-feedback-warning-border bg-feedback-warning-background dark:bg-feedback-warning-background/60",
         selected && "border-border-strong bg-interactive-selected"
       )}
     >

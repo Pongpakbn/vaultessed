@@ -42,7 +42,7 @@ export function TransactionDetails({ row, actions }: {
   ];
   const amountTone = expense ? "text-feedback-danger-foreground" : "text-feedback-success-foreground";
   return <div className="space-y-5">
-    <div className="flex flex-wrap items-start justify-between gap-4 rounded-container-sm border bg-background-subtle p-4">
+    <div className="flex flex-wrap items-start justify-between gap-4 rounded-container-sm border bg-background-subtle p-4 dark:border-disabled-border dark:bg-surface-card">
       <div className="min-w-0 flex-1 space-y-1.5">
         <div className="flex flex-wrap items-center gap-2"><span className="text-caption text-text-secondary">{expense ? "เงินออก" : "เงินเข้า"}</span>{expense && <ExpenseStatusBadge status={row.status} />}</div>
         <p className="break-words text-heading-sm font-semibold">{expense ? row.merchantName || row.statementOrigin?.description || "ไม่ระบุผู้รับเงิน" : row.incomeType}</p>
@@ -62,7 +62,7 @@ export function TransactionDetails({ row, actions }: {
       </dl>
     </section>
     {statement && <StatementOriginDetails record={row} />}
-    <div className="space-y-3 border-t pt-4">
+    <div className="space-y-3 border-t pt-4 dark:border-disabled-border">
       <p className="text-caption text-text-secondary">การเปลี่ยนหมวดและการเชื่อมเงินโอนหรือเงินคืนมีผลต่อการคำนวณในรายงาน</p>
       <DialogFooter>
         <Button variant="ghost" className="text-feedback-danger-foreground sm:mr-auto" onClick={actions.onDelete}><TrashIcon className="size-4" aria-hidden="true" />ลบรายการ…</Button>

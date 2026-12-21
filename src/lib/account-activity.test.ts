@@ -33,7 +33,49 @@ describe("accountActivity", () => {
   });
 });
 
-import { accountBalance, sameDayUncounted } from "@/lib/account-activity";
+import { accountBalance, accountsTotal, effectiveAccountBalance, sameDayUncounted } from "@/lib/account-activity";
+
+describe("effectiveAccountBalance", () => {
+  it("prefers the newest statement-printed balance over opening-balance math, respecting through", () => {
+    const bank = { id: "a", name: "SCB", kind: "bank" as const };
+    const rows = [
+      expense(100, "2026-11-02", "a", { statementOrigin: { version: 1, bank: "SCB", date: "2026-11-02", description: "x", amount: 100, direction: "expense", balance: 12000, row_key: "1:1" } }),
+      expense(200, "2026-11-05", "a", { statementOrigin: { version: 1, bank: "SCB", date: "2026-11-05", description: "y", amount: 200, direction: "expense", balance: 11800, row_key: "1:2" } }),
+    ];
+    expect(effectiveAccountBalance(bank, rows, [], [], "2026-11-10")).toBe(11800);
+    expect(effectiveAccountBalance(bank, rows, [], [], "2026-11-03")).toBe(12000);
+  });
+
+  it("applies post-statement transfers and tagged entries on top of the statement anchor (no phantom money)", () => {
+    const bank = { id: "a", name: "SCB", kind: "bank" as const };
+    const cash = { id: "c", name: "เงินสด", kind: "cash" as const, openingBalance: 1000, openingBalanceDate: "2026-11-01" };
+    const stmtRow = expense(200, "2026-11-05", "a", {
+      statementOrigin: { version: 1, bank: "SCB", date: "2026-11-05", description: "y", amount: 200, direction: "expense", balance: 25000, row_key: "1:1" },
+    });
+    const postExpense = expense(500, "2026-11-06", "a");
+    const atmWithdraw: AccountTransfer[] = [
+      { id: "t1", fromAccountId: "a", toAccountId: "c", amount: 5000, date: "2026-11-06", expenseId: null, incomeId: null },
+    ];
+    // SCB: 25,000 - 500 (post-statement expense) - 5,000 (ATM out) = 19,500
+    expect(effectiveAccountBalance(bank, [stmtRow, postExpense], [], atmWithdraw, "2026-11-10")).toBe(19500);
+    // Cash: 1,000 + 5,000 = 6,000; Total = 25,500 (not 30,500 phantom money!)
+    const total = accountsTotal([bank, cash], [stmtRow, postExpense], [], atmWithdraw, "2026-11-10");
+    expect(total).toMatchObject({ status: "ready", total: 25500 });
+  });
+
+  it("excludes off-budget savings and investment accounts when excludeOffBudget is true", () => {
+    const checking = { id: "a", name: "SCB", kind: "bank" as const, openingBalance: 10000, openingBalanceDate: "2026-11-01" };
+    const emergency = { id: "s", name: "ฉุกเฉิน", kind: "savings" as never, openingBalance: 60000, openingBalanceDate: "2026-11-01" };
+    const portfolio = { id: "v", name: "ลงทุน", kind: "investment" as never, openingBalance: 40000, openingBalanceDate: "2026-11-01" };
+    expect(accountsTotal([checking, emergency, portfolio], [], [], [], "2026-11-10")).toMatchObject({ status: "ready", total: 110000, accounts: 3 });
+    expect(accountsTotal([checking, emergency, portfolio], [], [], [], "2026-11-10", { excludeOffBudget: true })).toMatchObject({ status: "ready", total: 10000, accounts: 1 });
+  });
+
+  it("falls back to accountBalance when no statement balance exists", () => {
+    const cash = { id: "c", name: "เงินสด", kind: "cash" as const, openingBalance: 1000, openingBalanceDate: "2026-10-31" };
+    expect(effectiveAccountBalance(cash, [expense(250, "2026-11-02", "c")], [], [], "2026-11-10")).toBe(750);
+  });
+});
 
 describe("accountBalance", () => {
   const transfers: AccountTransfer[] = [

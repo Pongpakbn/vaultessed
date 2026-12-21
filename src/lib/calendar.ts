@@ -3,11 +3,12 @@
 // 19.99 + 0.01 is exactly 20.00, then returned in baht.
 
 import { todayInBangkok } from "@/lib/dates";
+import type { CardDueRow } from "@/lib/card-statement";
 import { billDueDatesISO } from "@/lib/finance-calc";
 import type { UnpaidInstallment } from "@/lib/installments";
 import type { PaydayCycleRange } from "@/lib/payday-cycle";
 import { isStatementRecord } from "@/lib/statement-record";
-import { isInternalTransfer } from "@/lib/transaction-analysis";
+import { isInternalTransfer, isRefund } from "@/lib/transaction-analysis";
 import type { Expense, Income, RecurringBill } from "@/types/finance";
 
 export type CalendarFilter = "all" | "expense" | "income";
@@ -81,7 +82,8 @@ export function buildCycleCalendar(
   bills: RecurringBill[],
   installmentDues: UnpaidInstallment[],
   todayISO: string,
-  source: CalendarSourceFilter = "all"
+  source: CalendarSourceFilter = "all",
+  cardDues: CardDueRow[] = []
 ): CycleCalendarData {
   const first = utcDate(range.start);
   const last = utcDate(range.end);
@@ -139,12 +141,18 @@ export function buildCycleCalendar(
     const day = accumulatorByDate.get(income.incomeDate);
     if (!day || isInternalTransfer(income) || !matchesSource(income, source)) continue;
     day.summary.incomes.push(income);
+    // Refunds reduce net spending instead of inflating income (matches Dashboard and Reports).
+    if (isRefund(income)) {
+      day.expenseSatang -= toSatang(income.amount);
+      totalExpenseSatang -= toSatang(income.amount);
+      continue;
+    }
     day.incomeSatang += toSatang(income.amount);
     totalIncomeSatang += toSatang(income.amount);
     incomeCount++;
   }
 
-  // Bills and installment terms are reminders, not money that moved: they never touch a total.
+  // Bills, credit card statements and installment terms are reminders, not money that moved: they never touch a total.
   for (const bill of bills) {
     if (!bill.isActive) continue;
     // A bill saved today has no reminders for days before it existed.
@@ -153,6 +161,26 @@ export function buildCycleCalendar(
       if (since && dueISO < since) continue;
       accumulatorByDate.get(dueISO)?.summary.billDues.push({ bill, amount: bill.amount });
     }
+  }
+  for (const card of cardDues) {
+    const day = accumulatorByDate.get(card.dueDate);
+    if (!day) continue;
+    const dueDay = Number(card.dueDate.slice(8, 10));
+    day.summary.billDues.push({
+      bill: {
+        id: `card-due:${card.id}`,
+        userId: "",
+        name: `ยอดบัตร ${card.name}`,
+        amount: card.amount,
+        frequency: "monthly",
+        dueDay,
+        dueMonth: null,
+        category: "บัตรเครดิต",
+        isActive: true,
+        cardAccountId: card.id,
+      },
+      amount: card.amount,
+    });
   }
   for (const term of installmentDues) {
     accumulatorByDate.get(term.dueDate)?.summary.installmentDues.push({ term, amount: term.amount });

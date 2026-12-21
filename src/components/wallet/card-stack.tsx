@@ -130,8 +130,8 @@ export function CardStack({ items, selectedId, onSelect }: { items: StackItem[];
         const active = item.id === selectedId;
         return <button key={item.id} type="button" aria-pressed={active} onClick={() => onSelect(item.id)}
           className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium wds-focus-ring",
-            active ? "border-border-strong bg-surface-inverse text-text-inverse" : "border-border-subtle bg-surface-card text-text-secondary hover:bg-background-subtle hover:text-text-primary")}>
-          <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", SLOT_CLASS[item.accentSlot ?? 6], "wallet-accent-dot")} />
+            active ? "border-border-strong bg-interactive-selected font-semibold text-interactive-selected-foreground" : "border-border-subtle bg-surface-card text-text-secondary hover:bg-background-subtle hover:text-text-primary")}>
+          <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", SLOT_CLASS[item.accentSlot ?? 6], "wallet-accent-dot")} />
           {item.label}
         </button>;
       })}

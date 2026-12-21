@@ -5,8 +5,14 @@ export const ACCOUNT_KINDS: readonly { value: AccountKind; label: string }[] = [
   { value: "credit_card", label: "บัตรเครดิต" },
   { value: "ewallet", label: "e-wallet" },
   { value: "cash", label: "เงินสด" },
+  { value: "savings", label: "บัญชีออม/เงินฉุกเฉิน" },
+  { value: "investment", label: "บัญชีลงทุน" },
   { value: "other", label: "อื่น ๆ" },
 ];
+
+/** Savings and investment accounts count toward Net Worth but are excluded from Safe-to-Spend liquid cash. */
+export const isOffBudgetKind = (kind: AccountKind | undefined): boolean =>
+  kind === "savings" || kind === "investment";
 
 export const accountKindLabel = (kind: AccountKind | undefined) => ACCOUNT_KINDS.find(k => k.value === kind)?.label ?? "";
 
@@ -47,7 +53,7 @@ export function accountsMatchingStatement(accounts: FinancialAccount[], statemen
 export const hasStatementAccount = (accounts: FinancialAccount[]) =>
   accounts.some(a => !a.archivedAt && (a.kind ?? "bank") === "bank");
 
-const KIND_ORDER: Record<AccountKind, number> = { bank: 0, credit_card: 1, ewallet: 2, cash: 3, other: 4 };
+const KIND_ORDER: Record<AccountKind, number> = { bank: 0, credit_card: 1, ewallet: 2, cash: 3, savings: 4, investment: 5, other: 6 };
 
 /** Order used wherever accounts are listed or picked: default first, then by kind, then by name. */
 export const sortAccounts = (accounts: FinancialAccount[]): FinancialAccount[] =>

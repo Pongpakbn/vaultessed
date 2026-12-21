@@ -44,7 +44,7 @@ function AlertDialogMedia({ className, ...props }: ComponentProps<"div">) {
     <div
       data-slot="alert-dialog-media"
       className={cn(
-        "mb-2 inline-flex size-10 items-center justify-center rounded-control-md bg-background-subtle *:[svg:not([class*='size-'])]:size-6",
+        "mb-2 inline-flex size-10 items-center justify-center rounded-control-md border border-transparent bg-background-subtle dark:border-disabled-border dark:bg-surface-card *:[svg:not([class*='size-'])]:size-6",
         className
       )}
       {...props}

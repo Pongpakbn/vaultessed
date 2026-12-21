@@ -15,11 +15,6 @@
 @import "@pongpakbn/auth/styles.css";
 @import "@pongpakbn/fonts/styles.css";
 
-/* Dark mode follows the theme attribute: "dark" is set on <html> for an
-   explicit choice, and resolved from the OS for "system" (see ThemeProvider
-   and the no-flash script in layout.tsx). */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
-
 @theme inline {
   /* UI fonts come from the design system (Inter + Noto Sans Thai). */
   --font-sans: var(--wds-typography-family-body);
@@ -102,14 +97,15 @@
    bg-text-inverse/NN drew nothing). */
 :root:not([data-theme="dark"]) [data-hero-card] {
   --wds-color-text-primary: var(--wds-color-text-inverse);
-  --wds-color-text-secondary: var(--wds-color-text-inverse);
+  --wds-color-text-secondary: var(--wds-color-control-border-soft);
+  --wds-color-text-muted: var(--wds-color-control-border-soft);
 }
 
 [data-theme="dark"] [data-hero-card] {
   --wds-color-surface-inverse: var(--wds-color-surface-raised);
   --wds-color-text-inverse: var(--wds-color-text-primary);
-  border: 1px solid var(--wds-color-border-default);
-  box-shadow: var(--wds-elevation-raised);
+  border: 1px solid var(--wds-color-control-border);
+  box-shadow: var(--wds-elevation-overlay);
 }
 
 /* The design-system Select is a Radix button, and its disabled colours only match native inputs, so a
@@ -209,10 +205,15 @@ button[data-slot="control"][data-disabled] {
 
 /* A soft diagonal sheen across the face, like polished metal; it sits under the text and never touches legibility. */
 .wallet-sheen {
+  --wallet-sheen-color: var(--wds-color-surface-card);
   background-image:
-    linear-gradient(115deg, transparent 30%, var(--wds-color-surface-card) 48%, transparent 66%),
-    radial-gradient(circle at 12% 0%, var(--wds-color-surface-card), transparent 55%);
+    linear-gradient(115deg, transparent 30%, var(--wallet-sheen-color) 48%, transparent 66%),
+    radial-gradient(circle at 12% 0%, var(--wallet-sheen-color), transparent 55%);
   opacity: 0.1;
+}
+
+[data-theme="dark"] .wallet-sheen {
+  --wallet-sheen-color: var(--wds-color-surface-inverse);
 }
 
 /* The active sidebar item: the design system only brightens its label, which barely separates it from the others on the

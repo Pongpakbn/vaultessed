@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 const VARIANT_CLASS = {
-  default: "border-border-subtle bg-background-subtle",
+  default: "border-border-subtle bg-background-subtle dark:border-disabled-border",
   muted: "border-border-subtle bg-transparent",
 } as const;
 

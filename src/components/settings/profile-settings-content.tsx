@@ -5,7 +5,6 @@
 
 import { displayEmail } from "@/lib/user-email";
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 
 import { ProfileAvatar } from "@/components/layout/profile-avatar";
 import { ProfileManager } from "@/components/layout/profile-manager";
@@ -96,8 +95,11 @@ function ProfileSettingsForm() {
           ) : (
             <p className="text-sm text-text-secondary">
               สมัครสมาชิกหรือเข้าสู่ระบบเพื่อบันทึกข้อมูลจริง
-              <Link href="/login?next=/settings" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">เข้าสู่ระบบ</Link>
-              <Link href="/register" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">สมัครสมาชิก</Link>
+              {/* Route handlers that redirect off-site: they need a full navigation, not <Link>. */}
+              {/* eslint-disable @next/next/no-html-link-for-pages */}
+              <a href="/auth/login?next=/settings" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">เข้าสู่ระบบ</a>
+              <a href="/auth/login" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">สมัครสมาชิก</a>
+              {/* eslint-enable @next/next/no-html-link-for-pages */}
             </p>
           )}
         </div>

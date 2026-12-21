@@ -7,6 +7,7 @@ import { DatePicker } from "@/components/shared/date-picker";
 import { Alert, AmountInput, Field } from "@pongpakbn/ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { todayInBangkok } from "@/lib/dates";
 import type { FinancialAccount } from "@/types/finance";
 
@@ -24,6 +25,16 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const confirmation = useConfirmedAction();
+  const draft = JSON.stringify({ amount, date });
+  const [initialDraft] = useState(draft);
+
+  function requestClose() {
+    if (lock.current || confirmation.busy) return;
+    if (draft !== initialDraft) {
+      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: onClose });
+    } else onClose();
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -42,7 +53,8 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
   }
 
   return (
-    <Dialog open onOpenChange={next => { if (!next && !busy) onClose(); }}>
+    <>
+    <Dialog open onOpenChange={next => { if (!next) requestClose(); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>ยอดตั้งต้นของ {account.name}</DialogTitle>
@@ -54,7 +66,7 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
           disabled={busy}
           footer={
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button>
+              <Button type="button" variant="ghost" onClick={requestClose}>ยกเลิก</Button>
               <Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกยอด"}</Button>
             </DialogFooter>
           }
@@ -69,5 +81,7 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
         </DialogForm>
       </DialogContent>
     </Dialog>
+    {confirmation.confirmation}
+    </>
   );
 }

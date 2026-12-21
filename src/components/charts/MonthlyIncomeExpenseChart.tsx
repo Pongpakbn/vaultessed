@@ -22,13 +22,13 @@ import {
 } from "@/components/ui/card";
 import {
   CHART_AXIS_INK,
+  CHART_BAR_CURSOR,
   CHART_EXPENSE,
-  CHART_GRID,
+  CHART_GRID_STROKE,
   CHART_INCOME,
   CHART_TOOLTIP_ITEM,
   CHART_TOOLTIP_LABEL,
   CHART_TOOLTIP_STYLE,
-  CHART_TRACK,
   formatAxisTick,
 } from "@/lib/chart-theme";
 import { formatCurrency } from "@/lib/format";
@@ -80,7 +80,8 @@ export function MonthlyIncomeExpenseChart({
                 >
                   <CartesianGrid
                     vertical={false}
-                    stroke={CHART_GRID}
+                    stroke={CHART_GRID_STROKE}
+                    strokeOpacity={0.35}
                     strokeDasharray="3 3"
                   />
                   <XAxis
@@ -98,7 +99,7 @@ export function MonthlyIncomeExpenseChart({
                     tickFormatter={formatAxisTick}
                   />
                   <Tooltip
-                    cursor={{ fill: CHART_TRACK }}
+                    cursor={{ fill: CHART_BAR_CURSOR, stroke: "none" }}
                     contentStyle={CHART_TOOLTIP_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL}
                     itemStyle={CHART_TOOLTIP_ITEM}

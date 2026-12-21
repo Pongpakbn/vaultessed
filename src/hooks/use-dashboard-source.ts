@@ -97,7 +97,9 @@ function mockDashboardData(monthStart: string, expenses: Expense[] = getDemoLedg
   const now = new Date();
   const accounts = getDemoAccounts();
   const transfers = getDemoTransfers();
-  const total = accountsTotal(accounts, expenses, incomes, transfers, toBangkokISODate(now));
+  const today = toBangkokISODate(now);
+  const total = accountsTotal(accounts, expenses, incomes, transfers, today, { excludeOffBudget: true });
+  const cardAccountIds = new Set(accounts.filter(a => a.kind === "credit_card").map(a => a.id));
 
   return {
     monthStart,
@@ -115,6 +117,7 @@ function mockDashboardData(monthStart: string, expenses: Expense[] = getDemoLedg
     safeToSpend: total.status === "ready"
       ? calculateSafeToSpend({
           accountsBalance: { liveBalance: total.total, unplaced: total.ambiguous },
+          cardAccountIds,
           currentBalance: DEMO_FINANCIAL_SETTINGS.currentBalance,
           balanceAsOf: DEMO_FINANCIAL_SETTINGS.balanceAsOf,
           safetyBuffer: DEMO_FINANCIAL_SETTINGS.safetyBuffer,
@@ -186,6 +189,12 @@ export function useDashboardSource() {
   }, [mode, monthStart, reloadKey, writeStore, writeRevision]);
 
   function retryLoad() {
+    if (mode !== "real") {
+      setData(mockDashboardData(monthStart));
+      setStatus("ready");
+      setLoadError(null);
+      return;
+    }
     setStatus("loading");
     setLoadError(null);
     setReloadKey((key) => key + 1);
@@ -220,6 +229,7 @@ export function useDashboardSource() {
     } else {
       try { await createExpense(input); } catch (error) { throw new Error(expensesErrorMessage(error)); }
       setStatus("loading");
+      setReloadKey((key) => key + 1);
     }
   }
   async function recordIncome(input: IncomeInput) {
@@ -228,6 +238,7 @@ export function useDashboardSource() {
     } else {
       try { await createIncome(input); } catch (error) { throw new Error(incomesErrorMessage(error)); }
       setStatus("loading");
+      setReloadKey((key) => key + 1);
     }
   }
   return {

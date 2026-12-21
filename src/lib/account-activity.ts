@@ -55,6 +55,23 @@ export function accountActivity(
   return { rows, unassigned };
 }
 
+function balanceFromAnchor(
+  accountId: string,
+  anchorBalance: number,
+  anchorDate: string,
+  expenses: Expense[],
+  incomes: Income[],
+  transfers: AccountTransfer[],
+  through?: string,
+): number {
+  const upTo = (date: string) => date > anchorDate && (!through || date <= through);
+  const out = expenses.filter(row => row.status === "confirmed" && !isInternalTransfer(row) && row.analysis?.accountId === accountId && upTo(row.expenseDate));
+  const into = incomes.filter(row => !isInternalTransfer(row) && row.analysis?.accountId === accountId && upTo(row.incomeDate));
+  const tIn = transfers.filter(row => row.toAccountId === accountId && upTo(row.date));
+  const tOut = transfers.filter(row => row.fromAccountId === accountId && upTo(row.date));
+  return sum([anchorBalance, ...into.map(r => r.amount), ...out.map(r => -r.amount), ...tIn.map(r => r.amount), ...tOut.map(r => -r.amount)]);
+}
+
 /**
  * Current balance of one account: its opening balance (end of openingBalanceDate) plus tagged incomes,
  * minus tagged confirmed expenses, plus transfers in and minus transfers out, all dated after that day.
@@ -69,13 +86,7 @@ export function accountBalance(
   through?: string,
 ): number | null {
   if (account.openingBalance == null || !account.openingBalanceDate) return null;
-  const since = account.openingBalanceDate;
-  const upTo = (date: string) => date > since && (!through || date <= through);
-  const out = expenses.filter(row => row.status === "confirmed" && !isInternalTransfer(row) && row.analysis?.accountId === account.id && upTo(row.expenseDate));
-  const into = incomes.filter(row => !isInternalTransfer(row) && row.analysis?.accountId === account.id && upTo(row.incomeDate));
-  const tIn = transfers.filter(row => row.toAccountId === account.id && upTo(row.date));
-  const tOut = transfers.filter(row => row.fromAccountId === account.id && upTo(row.date));
-  return sum([account.openingBalance, ...into.map(r => r.amount), ...out.map(r => -r.amount), ...tIn.map(r => r.amount), ...tOut.map(r => -r.amount)]);
+  return balanceFromAnchor(account.id, account.openingBalance, account.openingBalanceDate, expenses, incomes, transfers, through);
 }
 
 /**
@@ -107,18 +118,43 @@ function statementRowOrder(rowKey: string | undefined): number {
 }
 
 /**
- * The balance a bank statement printed for this account on its newest row. A bank account is statement-only, so this
- * is the real balance: nothing typed by hand can move it. Null when no row of the account carries a statement balance.
+ * The balance a bank statement printed for this account on its newest row (on or before `through` when given).
+ * A bank account is statement-only, so this is the real balance: nothing typed by hand can move it.
+ * Null when no row of the account carries a statement balance.
  */
-export function latestStatementBalance(account: FinancialAccount, expenses: Expense[], incomes: Income[]): StatementBalance | null {
+export function latestStatementBalance(
+  account: FinancialAccount,
+  expenses: Expense[],
+  incomes: Income[],
+  through?: string,
+): StatementBalance | null {
   let best: { balance: number; date: string; at: string; order: number } | null = null;
   for (const row of [...expenses, ...incomes]) {
     const origin = row.statementOrigin;
     if (row.analysis?.accountId !== account.id || origin?.balance == null) continue;
+    if (through && origin.date > through) continue;
     const candidate = { balance: origin.balance, date: origin.date, at: origin.occurred_at ?? "", order: statementRowOrder(origin.row_key) };
     if (!best || candidate.date > best.date || (candidate.date === best.date && (candidate.at > best.at || (candidate.at === best.at && candidate.order > best.order)))) best = candidate;
   }
   return best ? { balance: best.balance, date: best.date } : null;
+}
+
+/**
+ * The balance of one account across every screen (Dashboard, Wallet, Accounts, Reports):
+ * uses the newest statement-printed balance (on or before `through`) as an anchor checkpoint and
+ * applies any post-statement tagged confirmed expenses, incomes, and transfers dated after `stated.date`;
+ * otherwise falls back to `accountBalance` (opening balance + tagged rows + transfers).
+ */
+export function effectiveAccountBalance(
+  account: FinancialAccount,
+  expenses: Expense[],
+  incomes: Income[],
+  transfers: AccountTransfer[],
+  through?: string,
+): number | null {
+  const stated = latestStatementBalance(account, expenses, incomes, through);
+  if (stated) return balanceFromAnchor(account.id, stated.balance, stated.date, expenses, incomes, transfers, through);
+  return accountBalance(account, expenses, incomes, transfers, through);
 }
 
 export type AccountsTotal =
@@ -144,16 +180,30 @@ export type AccountsTotal =
  * balance, so they are counted; entries before that, but after the oldest one, cannot be placed and are only counted
  * in `ambiguous`. Hidden accounts are left out. Pending, cancelled and linked transfer legs never count.
  */
-export function accountsTotal(accounts: FinancialAccount[], expenses: Expense[], incomes: Income[], transfers: AccountTransfer[], today: string): AccountsTotal {
-  const visible = accounts.filter(a => !a.archivedAt);
+export function accountsTotal(
+  accounts: FinancialAccount[],
+  expenses: Expense[],
+  incomes: Income[],
+  transfers: AccountTransfer[],
+  today: string,
+  options?: { excludeOffBudget?: boolean },
+): AccountsTotal {
+  const visible = accounts.filter(a => {
+    if (a.archivedAt) return false;
+    if (options?.excludeOffBudget) {
+      const kind = a.kind as string | undefined;
+      if (kind === "savings" || kind === "investment") return false;
+    }
+    return true;
+  });
   if (!visible.length) return { status: "none" };
-  const stated = new Map(visible.flatMap(a => { const s = latestStatementBalance(a, expenses, incomes); return s ? [[a.id, s] as const] : []; }));
+  const stated = new Map(visible.flatMap(a => { const s = latestStatementBalance(a, expenses, incomes, today); return s ? [[a.id, s] as const] : []; }));
   const missing = visible.filter(a => !stated.has(a.id) && (a.openingBalance == null || !a.openingBalanceDate));
   if (missing.length) return { status: "missing", missing };
   const dates = visible.map(a => stated.get(a.id)?.date ?? a.openingBalanceDate!);
   const oldest = dates.reduce((a, b) => (a < b ? a : b));
   const newest = dates.reduce((a, b) => (a > b ? a : b));
-  const cents = visible.reduce((total, a) => total + Math.round((stated.get(a.id)?.balance ?? accountBalance(a, expenses, incomes, transfers, today) ?? 0) * 100), 0);
+  const cents = visible.reduce((total, a) => total + Math.round((effectiveAccountBalance(a, expenses, incomes, transfers, today) ?? 0) * 100), 0);
   const statementDates = [...stated.values()].map(s => s.date).sort();
   let adjust = 0, ambiguous = 0, unassignedCounted = 0;
   for (const row of expenses) {

@@ -6,13 +6,13 @@
   background-color: var(--wds-color-surface-card);
 }
 
-/* The chosen colour, laid over the dark surface. */
+/* The chosen colour, laid over the dark surface. Kept restrained so primary and muted text stay >= 4.5:1 on every tone. */
 .face::before {
   content: "";
   position: absolute;
   inset: 0;
   background-color: var(--wallet-accent);
-  opacity: 0.38;
+  opacity: 0.24;
   pointer-events: none;
 }
 
@@ -28,7 +28,7 @@
   width: 100%;
   height: 100%;
   color: var(--wallet-accent);
-  opacity: 0.65;
+  opacity: 0.24;
 }
 
 /* The character stands in the right part of the card and leaves the left to the labels. */
@@ -128,11 +128,15 @@
   }
 }
 
-/* Labels run the full width, over the character; a scrim keeps the bottom row readable. */
-.face:not([data-card-character="none"]) .decoration::after {
+/* Labels run the full width, over the pattern and character; a scrim keeps the bottom figures readable on every face. */
+.face .decoration::after {
   content: "";
   position: absolute;
   inset: 0;
+  background-image: linear-gradient(to top, var(--wds-color-surface-card), transparent 50%);
+}
+
+.face:not([data-card-character="none"]) .decoration::after {
   /* The corner layer darkens where the balance sits, so it stays readable over the lightest part of any character. */
   background-image:
     radial-gradient(ellipse at 100% 100%, var(--wds-color-surface-card) 0%, transparent 60%),

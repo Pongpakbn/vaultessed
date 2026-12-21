@@ -228,7 +228,7 @@ export function StatementImport() {
 
   return (
     <>
-      <PageHeader title="นำเข้า Statement" tabs={<SectionNavigation />} description="อ่านรายการจาก PDF ของ SCB EASY แล้วเลือกบันทึกเฉพาะที่ต้องการ" />
+      <PageHeader title="รายการ" tabs={<SectionNavigation />} description="อ่านรายการจาก PDF ของ SCB EASY แล้วเลือกบันทึกเฉพาะที่ต้องการ" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="min-w-0 space-y-6">
         {needsBankAccount ? (
@@ -280,7 +280,7 @@ export function StatementImport() {
         <BlockingProgressDialog open={saving} title="กำลังบันทึก Statement" message={saveProgress ? `กำลังบันทึก ${saveProgress.done} / ${saveProgress.total} รายการ` : "กำลังตรวจรายการซ้ำก่อนบันทึก…"} value={saveProgress ? Math.round(saveProgress.done / saveProgress.total * 100) : null} />
         {leave.confirmation}
         {(accountDialogOpen || promptForAccount) && preview ? <StatementAccountDialog bank={bankLabel} last4={preview.accountLast4} canCreate={matches.length === 0}
-          candidates={accounts.filter(a => (a.kind ?? "bank") === "bank" && (!preview.accountLast4 || !a.numberLast4))}
+          candidates={accounts.filter(a => ((a.kind ?? "bank") === "bank" || a.kind === "credit_card") && (!preview.accountLast4 || !a.numberLast4))}
           onClose={() => { setAccountDialogOpen(false); setDismissedPrompt(preview.fingerprint); }} onCreate={createStatementAccount} onAttach={attachStatementNumber}
           onResolved={id => { setPickedAccountId(id); setChangingAccount(false); }} /> : null}
         {/* Stays in the DOM so the result is announced; visually the compact file card shows it once read. */}
@@ -370,7 +370,8 @@ export function StatementImport() {
       <aside aria-label="สรุปการนำเข้า" className="space-y-4 lg:sticky lg:top-6">
         {preview && newRows.length ? <>
               {newRows.length ? <Card><CardContent className="space-y-3">
-                {!user && ready ? <p className="text-sm text-text-secondary">อ่านตัวอย่างได้โดยไม่เข้าสู่ระบบ หากต้องการบันทึกให้ <Link href="/login?next=/statements" className="text-text-link underline">เข้าสู่ระบบ</Link> แล้วเลือกไฟล์อีกครั้ง</p> : null}
+                {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /auth/login is a route handler that redirects off-site */}
+                {!user && ready ? <p className="text-sm text-text-secondary">อ่านตัวอย่างได้โดยไม่เข้าสู่ระบบ หากต้องการบันทึกให้ <a href="/auth/login?next=/statements" className="text-text-link underline">เข้าสู่ระบบ</a> แล้วเลือกไฟล์อีกครั้ง</p> : null}
                 <p role="status" className="text-sm">บันทึกสำเร็จ {saved} รายการ · ข้ามรายการเดิม {duplicates} รายการ · เลือกไว้ {selected.length} รายการ</p>
                 <p className="text-sm tabular-nums">รายรับที่เลือก {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · รายจ่ายที่เลือก {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
                 <Checkbox className="min-h-11" label="ตรวจสอบวันที่ จำนวนเงิน และเงินเข้า–ออกเทียบกับ PDF แล้ว" checked={confirmed} disabled={saving || !selected.length} onCheckedChange={value => setConfirmed(value === true)} />

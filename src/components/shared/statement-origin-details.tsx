@@ -6,7 +6,7 @@ import type { Expense, Income } from "@/types/finance";
 export function StatementOriginDetails({ record }: { record: Expense | Income }) {
   if (!isStatementRecord(record)) return null;
   const origin = record.statementOrigin;
-  return <details className="group whitespace-normal rounded-container-sm border bg-background-subtle px-4 py-3 text-xs font-normal">
+  return <details className="group whitespace-normal rounded-container-sm border bg-background-subtle px-4 py-3 text-xs font-normal dark:border-disabled-border dark:bg-surface-card">
     <summary className="wds-focus-ring flex cursor-pointer list-none items-center justify-between gap-2 text-label-md text-text-primary [&::-webkit-details-marker]:hidden"><span className="min-w-0">ข้อมูลต้นฉบับจาก SCB Statement</span><ChevronDownIcon className="size-4 shrink-0 text-text-secondary transition-transform group-open:rotate-180" aria-hidden="true" /></summary>
     <div className="mt-3 space-y-1 break-words text-text-secondary">
       {!origin || origin.legacy ? <p>รายการนำเข้ารุ่นก่อน เก็บข้อมูลต้นฉบับไว้ไม่ครบถ้วน</p> : <>

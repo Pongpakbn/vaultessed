@@ -170,4 +170,29 @@ describe("buildCycleCalendar payday cycle", () => {
     const data = buildMonthCalendar(2026, 3, [], [], [bill({ createdAt: "2026-03-20T05:00:00.000Z" })], "2026-03-01");
     expect(data.byDate["2026-03-15"].billDues).toEqual([]);
   });
+
+  it("nets refunds against expenses instead of counting them as income", () => {
+    const refund = income({
+      id: "ref-1",
+      amount: 200,
+      incomeDate: "2026-12-02",
+      analysis: { category: null, kind: "refund", accountId: null, accountName: null, transferId: null, refundExpenseId: "a", refundCategory: "อาหาร", balanceTreatment: "auto", balanceAnchor: null },
+    });
+    const data = build([expense({ id: "a", expenseDate: "2026-12-02", amount: 500 })], [income({ id: "sal", amount: 1000, incomeDate: "2026-11-25" }), refund]);
+    expect(data.totalIncome).toBe(1000);
+    expect(data.incomeCount).toBe(1);
+    expect(data.totalExpense).toBe(300);
+    expect(data.byDate["2026-12-02"].income).toBe(0);
+    expect(data.byDate["2026-12-02"].expense).toBe(300);
+    expect(data.byDate["2026-12-02"].incomes.map(r => r.id)).toEqual(["ref-1"]);
+  });
+
+  it("includes credit card statement due rows on their due day without touching totals", () => {
+    const data = buildCycleCalendar(cycle, [], [], [], [], "2026-12-10", "all", [
+      { id: "card-1", name: "SCB Card", dueDate: "2026-12-15", amount: 4200, daysUntil: 5 },
+    ]);
+    expect(data.byDate["2026-12-15"].billDues).toHaveLength(1);
+    expect(data.byDate["2026-12-15"].billDues[0]).toMatchObject({ amount: 4200, bill: { name: "ยอดบัตร SCB Card", cardAccountId: "card-1" } });
+    expect(data.totalExpense).toBe(0);
+  });
 });

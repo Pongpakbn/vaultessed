@@ -100,6 +100,12 @@ export function useExpensesSource(scope: ExpenseScope) {
   }, [mode, reloadKey, scope, writeStore, writeRevision]);
 
   function retryLoad() {
+    if (mode !== "real") {
+      setExpenses(getDemoLedger().expenses);
+      setStatus("ready");
+      setLoadError(null);
+      return;
+    }
     setStatus("loading");
     setLoadError(null);
     setReloadKey((key) => key + 1);

@@ -77,7 +77,8 @@ function SafeToSpendCardBody({
         <p className="text-sm text-text-secondary">ระบุยอดเงินจริงและเงินที่ต้องกันไว้ แล้วดูได้ทันทีว่าเหลือใช้ได้ประมาณเท่าไร</p>
         {demo ? (
           canSignIn
-            ? <p className="text-sm text-text-secondary">โหมดตัวอย่างตั้งยอดเงินจริงไม่ได้ <Link href="/login?next=/settings/finance" className="text-text-link underline">เข้าสู่ระบบ</Link> แล้วตั้งยอดเงิน การ์ดนี้จะคำนวณเงินที่ใช้ได้ให้</p>
+            // eslint-disable-next-line @next/next/no-html-link-for-pages -- /auth/login is a route handler that redirects off-site
+            ? <p className="text-sm text-text-secondary">โหมดตัวอย่างตั้งยอดเงินจริงไม่ได้ <a href="/auth/login?next=/settings/finance" className="text-text-link underline">เข้าสู่ระบบ</a> แล้วตั้งยอดเงิน การ์ดนี้จะคำนวณเงินที่ใช้ได้ให้</p>
             : <p className="text-sm text-text-secondary">โหมดตัวอย่างตั้งยอดเงินจริงไม่ได้ (ยังไม่ได้ตั้งค่าการเข้าสู่ระบบในสภาพแวดล้อมนี้)</p>
         ) : (
           <Link
@@ -125,9 +126,14 @@ function SafeToSpendCardBody({
         icon={r ? <StatusIcon className="size-4" aria-hidden="true" /> : undefined}
         value={r ? formatCurrency(r.safeToSpend) : "—"}
         hint={r ? (
-          r.safeToSpend < 0 ? `ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))} เมื่อรวมบิลและเงินที่กันไว้`
-            : pace !== null ? `เฉลี่ยวันละ ${formatCurrency(pace)}${until ? ` ถึง ${until}` : ""}`
-            : until ? `คิดถึง ${until}` : undefined
+          <>
+            {r.safeToSpend < 0 ? `ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))} เมื่อรวมบิลและเงินที่กันไว้`
+              : pace !== null ? `เฉลี่ยวันละ ${formatCurrency(pace)}${until ? ` ถึง ${until}` : ""}`
+              : until ? `คิดถึง ${until}` : null}
+            {(r.pendingExpenseCount ?? 0) > 0 ? (
+              <span className="mt-1 block">มีรายการรอยืนยัน {r.pendingExpenseCount} รายการ ({formatCurrency(r.pendingExpenseTotal ?? 0)}) ยังไม่หักจากยอดนี้</span>
+            ) : null}
+          </>
         ) : undefined}
       />
       {stats}
@@ -154,6 +160,7 @@ function SafeToSpendCardBody({
                       <p className="mb-2 text-xs text-text-secondary">ค่าประมาณจากข้อมูลที่บันทึก ไม่ใช่ยอดจากบัญชีธนาคาร</p>
                   <div className="space-y-2 text-sm text-text-secondary">
                     {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-text-primary">รวมบิลและงวดผ่อนค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
+                    {(r.pendingExpenseCount ?? 0) > 0 ? <p className="text-sm text-feedback-warning-foreground">มีรายการรอยืนยัน {r.pendingExpenseCount} รายการ ({formatCurrency(r.pendingExpenseTotal ?? 0)}) ยังไม่หักจากยอดนี้</p> : null}
                     {r.expectedIncome > 0 ? <p className="rounded-container-sm bg-background-subtle p-3 text-sm text-text-primary">คาดการณ์หลังรายรับเข้า{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · รายรับที่คาดไว้ {formatCurrency(r.expectedIncome)} ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
                     {r.balanceSource === "accounts" ? <p>
                       ยอดเงินโดยประมาณ = ยอดรวมทุกบัญชีของคุณ (ยอดตั้งต้น + รายการที่ระบุบัญชี + เงินโอน) บัตรเครดิตที่ติดลบทำให้ยอดนี้ลดลง

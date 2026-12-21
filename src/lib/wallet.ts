@@ -1,4 +1,4 @@
-import { accountBalance } from "@/lib/account-activity";
+import { effectiveAccountBalance } from "@/lib/account-activity";
 import { categoryTotals } from "@/lib/finance-calc";
 import { expenseCategory, incomeCategory, isInternalTransfer } from "@/lib/transaction-analysis";
 import { cardStatementDue, type CardStatementDue } from "@/lib/card-statement";
@@ -29,7 +29,7 @@ export type WalletCardSummary = {
 /** The numbers printed on one card. */
 export function walletCardSummary(account: FinancialAccount, expenses: Expense[], incomes: Income[], transfers: AccountTransfer[], today: string): WalletCardSummary {
   const variant = cardVariant(account.kind);
-  const balance = accountBalance(account, expenses, incomes, transfers, today);
+  const balance = effectiveAccountBalance(account, expenses, incomes, transfers, today);
   return {
     variant,
     balance,

@@ -49,7 +49,7 @@
   height: 2.5rem;
   overflow: hidden;
   border-radius: var(--wds-radius-container-sm);
-  background-color: var(--wds-color-background-subtle);
+  background-color: var(--wds-color-background-canvas);
   color: var(--wallet-accent);
 }
 

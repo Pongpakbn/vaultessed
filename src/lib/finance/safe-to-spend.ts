@@ -24,7 +24,9 @@ import type { InstallmentTerm } from "../installments";
 
 export type SafeToSpendInput = {
   /** Only unpaid terms from active, finite installment plans. */
-  installments?: InstallmentTerm[];
+  installments?: (InstallmentTerm & { accountId?: string | null })[];
+  /** Credit card account IDs: in accounts balance mode, card-linked installment terms are skipped to avoid double-counting. */
+  cardAccountIds?: ReadonlySet<string>;
   /** When set, the balance is the total of the user's accounts and currentBalance/balanceAsOf are not used. */
   accountsBalance?: { liveBalance: number; unplaced: number };
   currentBalance: number;
@@ -44,11 +46,16 @@ export type SafeToSpendInput = {
   now: Date;
 };
 
+const toSatang = (value: number) => Math.round(value * 100);
+const toBaht = (satang: number) => satang / 100;
+
 /**
  * Computes the safe-to-spend breakdown. Pure: same inputs → same
  * outputs, no side effects.
  */
-export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult {
+export function calculateSafeToSpend(
+  input: SafeToSpendInput
+): SafeToSpendResult & { pendingExpenseCount: number; pendingExpenseTotal: number } {
   const {
     currentBalance,
     balanceAsOf,
@@ -67,8 +74,17 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
   const statedDay = toBangkokISODate(new Date(statedAt));
   let balanceReviewCount = 0;
 
+  let pendingExpenseCount = 0;
+  let pendingExpenseTotalSatang = 0;
+  for (const expense of expenses) {
+    if (expense.status === "pending" && expense.expenseDate <= today && !isInternalTransfer(expense)) {
+      pendingExpenseCount++;
+      pendingExpenseTotalSatang += toSatang(expense.amount);
+    }
+  }
+
   const fromAccounts = input.accountsBalance;
-  let spentSinceBalance = 0;
+  let spentSinceBalanceSatang = 0;
   for (const expense of fromAccounts ? [] : expenses) {
     if (
       expense.status === "confirmed" &&
@@ -76,75 +92,87 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     ) {
       const relation = relationToBalance(expense, expense.expenseDate, balanceAsOf, statedDay);
       if (relation === "review") balanceReviewCount++;
-      if (relation === "after") spentSinceBalance += expense.amount;
+      if (relation === "after") spentSinceBalanceSatang += toSatang(expense.amount);
     }
   }
-  let receivedSinceBalance = 0;
+  let receivedSinceBalanceSatang = 0;
   for (const income of fromAccounts ? [] : incomes) {
     if (income.incomeDate <= today && !isInternalTransfer(income)) {
       const relation = relationToBalance(income, income.incomeDate, balanceAsOf, statedDay);
       if (relation === "review") balanceReviewCount++;
-      if (relation === "after") receivedSinceBalance += income.amount;
+      if (relation === "after") receivedSinceBalanceSatang += toSatang(income.amount);
     }
   }
   if (fromAccounts) balanceReviewCount = fromAccounts.unplaced;
-  const liveBalance = fromAccounts ? fromAccounts.liveBalance : currentBalance - spentSinceBalance + receivedSinceBalance;
+  const liveBalanceSatang = fromAccounts
+    ? toSatang(fromAccounts.liveBalance)
+    : toSatang(currentBalance) - spentSinceBalanceSatang + receivedSinceBalanceSatang;
 
   const nextIncomeDate =
     incomeDay != null
       ? nextPaydayISO(incomeDay, nextIncomeAmount, incomes, now)
       : input.nextIncomeDate;
 
-  const incomeAhead =
+  const paydayAhead =
     nextIncomeDate != null &&
-    nextIncomeAmount != null &&
     nextIncomeDate >= today &&
     !paydayReceived(nextIncomeDate, nextIncomeAmount, incomes, today);
-  const expectedIncome = incomeAhead && nextIncomeDate
-    ? Math.max(0, nextIncomeAmount! - receivedSalaryForPayday(nextIncomeDate, incomes, today))
-    : 0;
+  const incomeAhead = paydayAhead && nextIncomeAmount != null;
+  const expectedIncomeSatang =
+    incomeAhead && nextIncomeDate
+      ? Math.max(0, toSatang(nextIncomeAmount!) - toSatang(receivedSalaryForPayday(nextIncomeDate, incomes, today)))
+      : 0;
 
+  // Decouple windowEnd from nextIncomeAmount so incomeDay alone still reserves bills up to the next payday.
   const windowEnd =
-    incomeAhead && nextIncomeDate != null
+    paydayAhead && nextIncomeDate != null
       ? nextIncomeDate
       : bangkokEndOfMonthISO(now);
 
-  let upcomingBills = 0;
-  let overdueBills = 0;
+  let upcomingBillsSatang = 0;
+  let overdueBillsSatang = 0;
   for (const bill of bills) {
     if (!bill.isActive) continue;
     // With the balance from accounts, a credit card's debt has already lowered it: its bill is not set aside again.
     if (fromAccounts && bill.cardAccountId) continue;
     const dates = billDueDatesISO(bill, unpaidBillStartISO(bill, today), windowEnd);
-    upcomingBills += dates.length * bill.amount;
-    overdueBills += dates.filter(date => date < today).length * bill.amount;
+    const amountSatang = toSatang(bill.amount);
+    upcomingBillsSatang += dates.length * amountSatang;
+    overdueBillsSatang += dates.filter(date => date < today).length * amountSatang;
   }
   for (const term of input.installments ?? []) {
+    if (fromAccounts && term.accountId && input.cardAccountIds?.has(term.accountId)) continue;
     if (term.dueDate <= windowEnd) {
-      upcomingBills += term.amount;
-      if (term.dueDate < today) overdueBills += term.amount;
+      const amountSatang = toSatang(term.amount);
+      upcomingBillsSatang += amountSatang;
+      if (term.dueDate < today) overdueBillsSatang += amountSatang;
     }
   }
 
-  const safeToSpend =
-    liveBalance - upcomingBills - safetyBuffer - plannedSavings;
+  const safeToSpendSatang =
+    liveBalanceSatang - upcomingBillsSatang - toSatang(safetyBuffer) - toSatang(plannedSavings);
+  const safeToSpend = toBaht(safeToSpendSatang);
+  const liveBalance = toBaht(liveBalanceSatang);
+  const expectedIncome = toBaht(expectedIncomeSatang);
+  const upcomingBills = toBaht(upcomingBillsSatang);
+  const overdueBills = toBaht(overdueBillsSatang);
 
   // Negative wins over "needs review": an overdrawn plan must never read as merely "caution".
   // The caution zone up to safetyBuffer is deliberate (tests 5-8), so the buffer is NOT dropped from this comparison.
   const status: SafeToSpendResult["status"] =
-    safeToSpend < 0
+    safeToSpendSatang < 0
       ? "at_risk"
-      : balanceReviewCount > 0 || safeToSpend <= safetyBuffer
+      : balanceReviewCount > 0 || safeToSpendSatang <= toSatang(safetyBuffer)
         ? "caution"
         : "safe";
 
   return {
     balanceSource: fromAccounts ? "accounts" : "manual",
     ...(fromAccounts ? { unplacedEntries: fromAccounts.unplaced } : {}),
-    currentBalance: fromAccounts ? fromAccounts.liveBalance : currentBalance,
+    currentBalance: fromAccounts ? liveBalance : currentBalance,
     balanceAsOf: fromAccounts ? now.toISOString() : balanceAsOf,
-    spentSinceBalance,
-    receivedSinceBalance,
+    spentSinceBalance: toBaht(spentSinceBalanceSatang),
+    receivedSinceBalance: toBaht(receivedSinceBalanceSatang),
     liveBalance,
     expectedIncome,
     upcomingBills,
@@ -153,9 +181,11 @@ export function calculateSafeToSpend(input: SafeToSpendInput): SafeToSpendResult
     nextIncomeDate,
     safeToSpend,
     status,
-    projectedAfterIncome: safeToSpend + expectedIncome,
+    projectedAfterIncome: toBaht(safeToSpendSatang + expectedIncomeSatang),
     overdueBills,
     windowEnd,
     balanceReviewCount,
+    pendingExpenseCount,
+    pendingExpenseTotal: toBaht(pendingExpenseTotalSatang),
   };
 }

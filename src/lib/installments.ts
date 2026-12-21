@@ -1,7 +1,7 @@
 export type InstallmentTerm = { dueDate: string; amount: number };
 export type InstallmentPlan = { id: string; name: string; isActive: boolean; terms: InstallmentTerm[]; /** Account or card the plan is paid with (migration 047). */ accountId?: string | null };
 export type InstallmentPayment = { id: string; planId: string; dueDate: string; expenseId: string };
-export type UnpaidInstallment = InstallmentTerm & { planId: string; name: string };
+export type UnpaidInstallment = InstallmentTerm & { planId: string; name: string; accountId?: string | null };
 export type InstallmentState = { plans: InstallmentPlan[]; payments: InstallmentPayment[] };
 
 export type InstallmentCalculation = {
@@ -69,6 +69,6 @@ export function unpaidInstallments(state: InstallmentState): UnpaidInstallment[]
   const paid = new Set(state.payments.map(payment => `${payment.planId}:${payment.dueDate}`));
   return state.plans.filter(plan => plan.isActive).flatMap(plan => plan.terms
     .filter(term => !paid.has(`${plan.id}:${term.dueDate}`))
-    .map(term => ({ ...term, planId: plan.id, name: plan.name })))
+    .map(term => ({ ...term, planId: plan.id, name: plan.name, accountId: plan.accountId ?? null })))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name, "th"));
 }

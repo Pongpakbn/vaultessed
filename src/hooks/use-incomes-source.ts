@@ -90,6 +90,12 @@ export function useIncomesSource() {
   }, [mode, reloadKey, writeStore, writeRevision]);
 
   function retryLoad() {
+    if (mode !== "real") {
+      setIncomes(getDemoLedger().incomes);
+      setStatus("ready");
+      setLoadError(null);
+      return;
+    }
     setStatus("loading");
     setLoadError(null);
     setReloadKey((key) => key + 1);

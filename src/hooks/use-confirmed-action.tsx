@@ -2,7 +2,8 @@
 
 import { Alert } from "@pongpakbn/ui";
 import { useRef, useState } from "react";
-import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { notify } from "@/lib/notify";
 
 type Action = {
@@ -48,7 +49,7 @@ export function useConfirmedAction() {
         <AlertDialogDescription className="whitespace-pre-line">{pending?.description}</AlertDialogDescription>
       </AlertDialogHeader>
         {error && <Alert role="alert" tone="danger" title={error} />}
-        <AlertDialogFooter><AlertDialogCancel variant="ghost" disabled={busy}>ยกเลิก</AlertDialogCancel><AlertDialogAction variant={pending?.destructive ? "destructive" : "default"} disabled={busy} onClick={() => void confirm()}>{busy ? "กำลังดำเนินการ…" : pending?.confirmLabel ?? "ยืนยันบันทึก"}</AlertDialogAction></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel variant="ghost" disabled={busy}>ยกเลิก</AlertDialogCancel><Button type="button" variant={pending?.destructive ? "destructive" : "default"} disabled={busy} onClick={() => void confirm()}>{busy ? "กำลังดำเนินการ…" : pending?.confirmLabel ?? "ยืนยันบันทึก"}</Button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>,
   };

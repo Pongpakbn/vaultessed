@@ -86,6 +86,7 @@ export function SummaryCards({
   monthGrossExpense,
   monthRefund = 0,
   monthBalance,
+  savingsRate,
   incomeFlow,
   expenseFlow,
   periodLabel,
@@ -97,6 +98,7 @@ export function SummaryCards({
   monthGrossExpense?: number;
   monthRefund?: number;
   monthBalance: number;
+  savingsRate?: number | null;
   incomeFlow: MonthFlow | null;
   expenseFlow: MonthFlow | null;
   periodLabel?: string;
@@ -110,7 +112,7 @@ export function SummaryCards({
         className="sm:col-span-2 xl:col-span-1"
         label={periodLabel ? `สุทธิ · ${periodLabel}` : "สุทธิเดือนนี้"}
         amount={monthBalance}
-        subtitle="รายรับ − รายจ่าย · ไม่ใช่ยอดในบัญชีจริง"
+        subtitle={savingsRate != null ? `ออมได้ ${savingsRate.toFixed(1)}% ของรายรับ · รายรับ − รายจ่าย` : "รายรับ − รายจ่าย · ไม่ใช่ยอดในบัญชีจริง"}
         icon={<CardsIcon />}
         mock={mock}
         loading={loading}

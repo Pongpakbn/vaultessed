@@ -75,13 +75,15 @@ export function ExpenseTable({
                   {formatDate(expense.expenseDate)}
                 </TableCell>
                 <TableCell className="max-w-50 truncate font-medium">
-                  {displayMerchantName(expense.merchantName) ?? (
-                    <span className="text-text-secondary">ไม่ระบุ</span>
-                  )}
+                  <span className={cn(expense.status === "cancelled" && "line-through")}>
+                    {displayMerchantName(expense.merchantName) ?? (
+                      <span className="text-text-secondary">ไม่ระบุ</span>
+                    )}
+                  </span>
                   <AnalysisBadges analysis={expense.analysis} />
                 </TableCell>
                 <TableCell>{formatCategory(expenseCategory(expense))}</TableCell>
-                <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-feedback-danger-foreground">
+                <TableCell className={cn("whitespace-nowrap text-right font-bold tabular-nums", expense.status === "cancelled" ? "text-text-secondary" : "text-feedback-danger-foreground")}>
                   <span
                     className={cn(
                       expense.status === "cancelled" && "line-through"
@@ -115,13 +117,13 @@ export function ExpenseTable({
                   )}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{displayMerchantName(expense.merchantName) ?? "ไม่ระบุ"}</p>
+                    <p className={cn("truncate text-sm font-semibold", expense.status === "cancelled" && "line-through")}>{displayMerchantName(expense.merchantName) ?? "ไม่ระบุ"}</p>
                     <p className="truncate text-caption text-text-secondary">
                       {[formatDate(expense.expenseDate), formatCategory(expenseCategory(expense)), formatSourceIfNotWeb(expense.source), expense.paymentMethod, expense.analysis ? analysisSummary(expense.analysis) : null].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className={cn("text-sm font-bold tabular-nums text-feedback-danger-foreground", expense.status === "cancelled" && "line-through")}>
+                    <span className={cn("text-sm font-bold tabular-nums", expense.status === "cancelled" ? "text-text-secondary line-through" : "text-feedback-danger-foreground")}>
                       <SignedAmount sign="-" amount={expense.amount} />
                     </span>
                     <ExpenseStatusBadge status={expense.status} />

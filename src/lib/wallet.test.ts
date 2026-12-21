@@ -9,7 +9,7 @@ const transfers: AccountTransfer[] = [{ id: "t", fromAccountId: "scb", toAccount
 
 describe("wallet cards", () => {
   it("shows a bank account as a debit card", () => {
-    expect(["credit_card", "bank", "cash", "ewallet", "other", undefined].map(k => cardVariant(k as never))).toEqual(["credit", "debit", "cash", "ewallet", "other", "other"]);
+    expect(["credit_card", "bank", "cash", "ewallet", "savings", "investment", "other", undefined].map(k => cardVariant(k as never))).toEqual(["credit", "debit", "cash", "ewallet", "other", "other", "other", "other"]);
   });
   it("masks the number and invents nothing when there is none", () => {
     expect(maskedNumber(card)).toBe("•••• 9012");
@@ -22,6 +22,13 @@ describe("wallet cards", () => {
   });
   it("shows no balance when no opening balance was set, and no cycle for a debit card", () => {
     expect(walletCardSummary({ id: "b", name: "B", kind: "bank" }, [], [], [], "2026-10-25")).toEqual({ variant: "debit", balance: null, owed: null, statement: null });
+  });
+  it("uses the latest statement-printed balance for a bank account without a manual opening balance", () => {
+    const stmtRow: Expense = {
+      ...spend(150, "2026-10-20", "b"),
+      statementOrigin: { version: 1, bank: "SCB", date: "2026-10-20", description: "SCB", amount: 150, direction: "expense", balance: 18500, row_key: "1:1" },
+    };
+    expect(walletCardSummary({ id: "b", name: "B", kind: "bank" }, [stmtRow], [], [], "2026-10-25")).toEqual({ variant: "debit", balance: 18500, owed: null, statement: null });
   });
 });
 

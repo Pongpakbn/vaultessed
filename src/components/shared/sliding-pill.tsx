@@ -81,7 +81,7 @@ export function SlidingPill({ children, fullWidth, className, groupKey }: { chil
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute top-1 bottom-1 left-0 rounded-control-sm border border-transparent bg-surface-card shadow-raised dark:bg-surface-overlay",
+            "pointer-events-none absolute top-1 bottom-1 left-0 rounded-control-sm border border-border-strong bg-surface-card shadow-raised",
             animate && "transition-all duration-moderate ease-standard motion-reduce:transition-none",
           )}
           style={{ transform: `translateX(${shown!.x}px)`, width: shown!.width }}

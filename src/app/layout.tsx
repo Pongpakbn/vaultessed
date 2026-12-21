@@ -41,14 +41,14 @@ export default async function RootLayout({
       suppressHydrationWarning
       className="h-full antialiased font-sans"
     >
+      <head>
+        <script
+          nonce={nonce}
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{ __html: SYSTEM_THEME_SCRIPT }}
+        />
+      </head>
       <body className="min-h-full flex flex-col">
-        {theme === "system" ? (
-          <script
-            nonce={nonce}
-            suppressHydrationWarning
-            dangerouslySetInnerHTML={{ __html: SYSTEM_THEME_SCRIPT }}
-          />
-        ) : null}
         <WdsProvider lang="th" currency="THB">
           <ThemeProvider initialPreference={theme}>{children}</ThemeProvider>
           <Toaster />

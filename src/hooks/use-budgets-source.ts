@@ -132,14 +132,17 @@ export function useBudgetsSource() {
   }, [mode, monthStart, reloadKey, writeStore, writeRevision]);
 
   const reload = useCallback(() => {
+    if (mode !== "real") {
+      setStatus("ready");
+      setLoadError(null);
+      return;
+    }
     setStatus("loading");
     setLoadError(null);
     setReloadKey((key) => key + 1);
-  }, []);
+  }, [mode]);
 
   function retryLoad() {
-    setStatus("loading");
-    setLoadError(null);
     reload();
   }
 

@@ -6,7 +6,7 @@ import { SavingsIllustration } from "@pongpakbn/illustrations";
 import { ActionMenu, Alert, AmountInput, Field, UsageMeter } from "@pongpakbn/ui";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCallback, useRef, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 
 import { GoalForm } from "@/components/goals/goal-form";
 import { PageHeader } from "@/components/layout/page-header";
@@ -22,8 +22,11 @@ import { useDemoMode } from "@/components/layout/demo-mode";
 import { useAddIntent } from "@/hooks/use-add-intent";
 import { ListErrorCard } from "@/components/shared/list-page";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
+import { useExpensesSource } from "@/hooks/use-expenses-source";
 import { goalsKeys, useGoalsQuery } from "@/hooks/use-goals";
 import { todayInBangkok } from "@/lib/dates";
+import { monthlySeries } from "@/lib/finance-calc";
+import { calculateEmergencyRunway } from "@/lib/finance/net-worth";
 import {
   createSavingsGoal, deleteSavingsGoal, getSavingsGoals, GoalsMigrationMissingError, setSavingsGoalArchived, updateSavingsGoal, validateGoal, type SavingsGoalInput,
 } from "@/lib/data/savings-goals";
@@ -60,6 +63,12 @@ export function GoalsContent() {
   const [moving, setMoving] = useState<{ goal: SavingsGoal; direction: MoveDirection } | null>(null);
   const confirmation = useConfirmedAction();
   const today = todayInBangkok();
+  const { expenses: allExpenses } = useExpensesSource("all");
+  const avgMonthlyExpense = useMemo(() => {
+    const series = monthlySeries([], allExpenses).filter(m => m.expense > 0).slice(-3);
+    if (!series.length) return 0;
+    return Math.round((series.reduce((sum, m) => sum + m.expense, 0) / series.length) * 100) / 100;
+  }, [allExpenses]);
 
   // Cached by TanStack Query: leaving the page and coming back shows the last list at once and refreshes it quietly.
   const queryClient = useQueryClient();
@@ -115,6 +124,9 @@ export function GoalsContent() {
           <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {visible.map(goal => {
               const p = goalProgress(goal, today);
+              const runway = /ฉุกเฉิน|สำรอง|emergency/i.test(goal.name)
+                ? calculateEmergencyRunway(goal.savedAmount, avgMonthlyExpense)
+                : null;
               return (
                 <li key={goal.id} className="flex flex-col gap-4 rounded-container-md border bg-surface-card p-5">
                   <div className="flex items-start justify-between gap-3">
@@ -141,6 +153,11 @@ export function GoalsContent() {
                       {Math.round(p.percent)}% · {p.done ? "ถึงเป้าหมายแล้ว" : `เหลือ ${formatCurrency(p.remaining)}`}
                       {!p.done && p.perMonth !== null ? ` · ต้องเก็บเดือนละ ${formatCurrency(p.perMonth)}${p.monthsLeft && p.monthsLeft > 1 ? ` (${p.monthsLeft} เดือน)` : ""}` : ""}
                     </p>
+                    {runway !== null ? (
+                      <p className="text-xs tabular-nums text-text-secondary">
+                        อยู่ได้ ~{runway.toFixed(1)} เดือน (จากรายจ่ายเฉลี่ย {formatCurrency(avgMonthlyExpense)}/เดือน)
+                      </p>
+                    ) : null}
                   </div>
                   {!goal.isArchived ? (
                     <div className="mt-auto flex flex-wrap gap-2">

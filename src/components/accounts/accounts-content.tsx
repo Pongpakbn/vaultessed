@@ -18,7 +18,7 @@ import { createFinancialAccount, getFinancialAccounts, getAccountTransfers, reco
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { AccountDetails, AccountTransfer, FinancialAccount } from "@/types/finance";
 import { todayInBangkok } from "@/lib/dates";
-import { accountActivity, accountBalance, sameDayUncounted } from "@/lib/account-activity";
+import { accountActivity, accountsTotal, effectiveAccountBalance, sameDayUncounted } from "@/lib/account-activity";
 import { OpeningBalanceDialog } from "@/components/accounts/opening-balance-dialog";
 import { AccountDialog } from "@/components/accounts/account-dialog";
 import { TransferDialog } from "@/components/accounts/transfer-dialog";
@@ -99,11 +99,13 @@ export function AccountsContent() {
   const visibleAccounts = sortAccounts(accounts.filter(a => !a.archivedAt));
   const hasDefaultSupport = accounts.some(a => a.isDefault !== undefined);
   const hiddenAccounts = accounts.filter(a => a.archivedAt);
+  const today = todayInBangkok();
   const activity = monthRows ? accountActivity(accounts, monthRows.expenses, monthRows.incomes, transfers, thisMonth()) : null;
   const activityOf = (id: string) => activity?.rows.find(row => row.accountId === id);
-  const balanceOf = (account: FinancialAccount) => monthRows ? accountBalance(account, monthRows.expenses, monthRows.incomes, transfers) : null;
+  const balanceOf = (account: FinancialAccount) => monthRows ? effectiveAccountBalance(account, monthRows.expenses, monthRows.incomes, transfers, today) : null;
   const balances = visibleAccounts.map(balanceOf);
-  const knownTotal = balances.length && balances.every(b => b !== null) ? balances.reduce<number>((sum, b) => sum + Math.round(b! * 100), 0) / 100 : null;
+  const totalInfo = monthRows ? accountsTotal(accounts, monthRows.expenses, monthRows.incomes, transfers, today) : null;
+  const knownTotal = totalInfo?.status === "ready" ? totalInfo.total : null;
   const accountName = (id: string) => accounts.find(a => a.id === id)?.name ?? "บัญชี";
   const requestRemoveAccount = (a: FinancialAccount) => confirmation.request({
     title: `ลบบัญชี ${a.name}?`,
@@ -128,14 +130,15 @@ export function AccountsContent() {
       <Button variant="outline" disabled={!loaded || busy || visibleAccounts.length < 2} onClick={() => setTransferring(true)}><ShuffleIcon className="size-4" aria-hidden="true" />บันทึกเงินโอน</Button>
       <Button disabled={!loaded || busy} onClick={() => setEditing("new")}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มบัญชี</Button>
     </div> : undefined} />
-    {!ready ? <p role="status">กำลังตรวจสอบบัญชี…</p> : !user && !demo ? <p>เข้าสู่ระบบและเชื่อมต่อฐานข้อมูลเพื่อจัดการบัญชี <Link href="/login?next=/wallet%3Fview%3Dmanage" className="text-text-brand underline">เข้าสู่ระบบ</Link></p> : <>
+    {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /auth/login redirects off-site to Workspace SSO */}
+    {!ready ? <p role="status">กำลังตรวจสอบบัญชี…</p> : !user && !demo ? <p>เข้าสู่ระบบและเชื่อมต่อฐานข้อมูลเพื่อจัดการบัญชี <a href="/auth/login?next=/wallet%3Fview%3Dmanage" className="text-text-brand underline">เข้าสู่ระบบ</a></p> : <>
       {error && <Alert role="alert" tone="danger" className="mb-4" title={error} action={<Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("โหลดบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง")); }}>ลองอีกครั้ง</Button>} />}
       {!loaded && !error && <p role="status">กำลังโหลด…</p>}
       <SectionCard title="บัญชีของฉัน" description={<>ตั้ง “ยอดตั้งต้น” จากเมนู … ของแต่ละบัญชี แล้วหน้านี้จะคำนวณยอดคงเหลือให้</>}><div className="space-y-4">
         <Disclosure summary="วิธีคำนวณยอด"><p className="mt-2">ยอดคงเหลือ = ยอดตั้งต้น + รายการที่ระบุบัญชีไว้ + เงินโอน บัญชีที่ยังไม่ตั้งยอดจะแสดงแค่เงินเข้า–ออกของเดือนนี้ ยอดเงินจริงในตั้งค่าคือเงินรวมทุกบัญชี ถ้ารายการโอนอยู่ใน Statement แล้ว ให้กด “จัดหมวด/เชื่อม” ที่รายการนั้น แล้วเชื่อมทั้งสองขาเข้ารายการโอนเดียวกัน · <Link href="/settings/finance" className="text-text-link underline">อัปเดตยอดเงินจริง</Link></p></Disclosure>
         {hasDefaultSupport && visibleAccounts.length && !defaultAccount(accounts) ? <p className="text-xs text-text-secondary">ยังไม่มีบัญชีหลัก เลือกจากเมนู … ของบัญชี ระบบจะใช้บัญชีหลักเป็นค่าเริ่มต้นตอนบันทึกรายการ</p> : null}
         {activity && activity.unassigned > 0 && visibleAccounts.length ? <p className="text-xs text-text-secondary">เดือนนี้มี {activity.unassigned} รายการที่ยังไม่ระบุบัญชี <Link href="/expenses?account=none" className="text-text-link underline">ดูรายจ่าย</Link> · <Link href="/incomes?account=none" className="text-text-link underline">ดูรายรับ</Link> แล้วระบุบัญชีทีละหลายรายการได้</p> : null}
-        {knownTotal !== null ? <p className="text-sm">ยอดรวมทุกบัญชี <span className="font-semibold tabular-nums">{formatCurrency(knownTotal)}</span></p> : null}
+        {knownTotal !== null ? <p className="text-sm">ยอดรวมทุกบัญชี <span className="font-semibold tabular-nums">{knownTotal < 0 ? "−" : ""}{formatCurrency(Math.abs(knownTotal))}</span>{totalInfo?.status === "ready" && totalInfo.unassignedCounted > 0 ? <span className="text-xs text-text-secondary"> · รวมรายการที่ยังไม่ระบุบัญชี {totalInfo.unassignedCounted} รายการ</span> : null}</p> : null}
         {visibleAccounts.length ? <ul className="divide-y rounded-container-sm border">{visibleAccounts.map((a, index) => <AccountRow key={a.id} account={a} balance={balances[index]} sameDay={monthRows ? sameDayUncounted(a, monthRows.expenses, monthRows.incomes, transfers) : 0} activity={activityOf(a.id)}
           onEdit={() => setEditing(a)} onMakeDefault={() => makeDefault(a)} onRemove={() => requestRemoveAccount(a)} onSetBalance={() => setBalancing(a)}
           onClearBalance={() => confirmation.request({ title: `ล้างยอดตั้งต้นของ ${a.name}?`, description: "บัญชีนี้จะกลับไปแสดงแค่เงินเข้า–ออกของเดือนนี้ ตั้งยอดใหม่ได้ทุกเมื่อ", confirmLabel: "ล้างยอด", successMessage: "ล้างยอดตั้งต้นแล้ว", action: async () => { await api.setOpeningBalance(a.id, null, null); await load(); } })} />)}</ul>

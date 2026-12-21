@@ -23,7 +23,8 @@ import {
 import {
   CHART_ACCENT,
   CHART_AXIS_INK,
-  CHART_GRID,
+  CHART_CURSOR,
+  CHART_GRID_STROKE,
   CHART_TOOLTIP_ITEM,
   CHART_TOOLTIP_LABEL,
   CHART_TOOLTIP_STYLE,
@@ -90,7 +91,8 @@ export function CashFlowChart({
                   </defs>
                   <CartesianGrid
                     vertical={false}
-                    stroke={CHART_GRID}
+                    stroke={CHART_GRID_STROKE}
+                    strokeOpacity={0.35}
                     strokeDasharray="3 3"
                   />
                   <XAxis
@@ -109,7 +111,7 @@ export function CashFlowChart({
                     tickFormatter={formatAxisTick}
                   />
                   <Tooltip
-                    cursor={{ stroke: CHART_GRID }}
+                    cursor={{ stroke: CHART_CURSOR, strokeDasharray: "3 3" }}
                     contentStyle={CHART_TOOLTIP_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL}
                     itemStyle={CHART_TOOLTIP_ITEM}

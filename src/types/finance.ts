@@ -31,7 +31,7 @@ export type FinancialAccount = {
   /** The account new entries are tagged with by default (migration 042). At most one per user. */
   isDefault?: boolean;
 };
-export type AccountKind = "bank" | "cash" | "credit_card" | "ewallet" | "other";
+export type AccountKind = "bank" | "cash" | "credit_card" | "ewallet" | "savings" | "investment" | "other";
 export type AccountDetails = { name: string; kind: AccountKind; institution: string | null; numberLast4: string | null; /** Credit cards only (migration 047): day of month the statement closes and the payment is due. */ statementDay?: number | null; dueDay?: number | null };
 export type SavingsGoal = {
   id: string;
@@ -227,6 +227,9 @@ export type SafeToSpendResult = {
   /** May be negative — the shortfall explains itself (status at_risk). */
   safeToSpend: number;
   status: "safe" | "caution" | "at_risk";
+  /** Unconfirmed expenses dated on or before today (not deducted from liveBalance yet). */
+  pendingExpenseCount?: number;
+  pendingExpenseTotal?: number;
 };
 
 /** Payload for creating/updating an expense — id/userId/createdAt are generated. */

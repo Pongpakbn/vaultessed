@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Alert, Field } from "@pongpakbn/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { ACCOUNT_KINDS, kindHasNumber } from "@/lib/account-kinds";
 import { cleanAccountDetails } from "@/lib/data/transaction-analysis";
 import type { AccountDetails, AccountKind, FinancialAccount } from "@/types/finance";
@@ -26,7 +27,17 @@ export function AccountDialog({ account, onClose, onSave }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const confirmation = useConfirmedAction();
   const hasNumber = kindHasNumber(kind);
+  const draft = JSON.stringify({ name, kind, institution, last4, statementDay, dueDay });
+  const [initialDraft] = useState(draft);
+
+  function requestClose() {
+    if (lock.current || confirmation.busy) return;
+    if (draft !== initialDraft) {
+      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: onClose });
+    } else onClose();
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -42,7 +53,8 @@ export function AccountDialog({ account, onClose, onSave }: {
   }
 
   return (
-    <Dialog open onOpenChange={next => { if (!next && !busy) onClose(); }}>
+    <>
+    <Dialog open onOpenChange={next => { if (!next) requestClose(); }}>
       <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
         <DialogHeader>
           <DialogTitle>{account ? "แก้ไขบัญชี" : "เพิ่มบัญชี"}</DialogTitle>
@@ -54,7 +66,7 @@ export function AccountDialog({ account, onClose, onSave }: {
           disabled={busy}
           footer={
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button>
+              <Button type="button" variant="ghost" onClick={requestClose}>ยกเลิก</Button>
               <Button type="submit">{busy ? "กำลังบันทึก…" : account ? "บันทึกการแก้ไข" : "เพิ่มบัญชี"}</Button>
             </DialogFooter>
           }
@@ -91,5 +103,7 @@ export function AccountDialog({ account, onClose, onSave }: {
         </DialogForm>
       </DialogContent>
     </Dialog>
+    {confirmation.confirmation}
+    </>
   );
 }

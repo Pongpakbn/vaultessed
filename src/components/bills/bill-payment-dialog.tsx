@@ -12,7 +12,9 @@ import { SegmentedControl } from "@/components/shared/segmented-control";
 import { getBillPaymentCandidates, recordBillPayment } from "@/lib/data/recurring-bills";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
-import { getDemoLedger } from "@/lib/demo-ledger";
+import { getDemoLedger, setDemoExpenses } from "@/lib/demo-ledger";
+import { withDemoAccount } from "@/lib/demo-accounts";
+import { MOCK_USER_ID } from "@/lib/mock-data";
 import { findExpenseDuplicates } from "@/lib/data/expense-duplicates";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { AccountSelect } from "@/components/shared/account-select";
@@ -22,14 +24,15 @@ import type { Expense, RecurringBill } from "@/types/finance";
 
 /** Connecting a recorded expense never changes its statement-origin data. */
 export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
-  bill: Pick<RecurringBill, "id" | "name" | "amount"> & { accountId?: string | null; cardAccountId?: string | null }; dueDate: string; demo: boolean;
+  bill: Pick<RecurringBill, "id" | "name" | "amount"> & { category?: string; accountId?: string | null; cardAccountId?: string | null }; dueDate: string; demo: boolean;
   onClose: () => void; onSaved: () => void;
 }) {
   // A card bill is paid by a transfer into the card, never by a new expense.
   const isCardBill = !!bill.cardAccountId;
   const [kind, setKind] = useState<"existing" | "new">("existing");
   const [amount, setAmount] = useState(String(bill.amount));
-  const [paidOn, setPaidOn] = useState(toBangkokISODate(new Date()));
+  const [initialPaidOn] = useState(() => toBangkokISODate(new Date()));
+  const [paidOn, setPaidOn] = useState(initialPaidOn);
   const [expenseId, setExpenseId] = useState("");
   const [candidates, setCandidates] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
@@ -43,6 +46,13 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   const { accounts, defaultId } = useEntryAccounts();
   const [accountChoice, setAccountChoice] = useState("");
   const accountId = accountChoice === "none" ? "" : accountChoice || (accounts.some(a => a.id === bill.accountId) ? bill.accountId! : defaultId);
+  const dirty = kind !== "existing" || amount !== String(bill.amount) || paidOn !== initialPaidOn || expenseId !== suggestedId || search !== "" || accountChoice !== "";
+  function requestClose() {
+    if (busyRef.current || confirmation.busy) return;
+    if (dirty) {
+      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: onClose });
+    } else onClose();
+  }
   useEffect(() => {
     let active = true;
     const load = demo ? Promise.resolve(isCardBill ? [] : getDemoLedger().expenses.filter(e => e.status === "confirmed" && e.analysis?.kind !== "transfer")) : getBillPaymentCandidates(bill.id, dueDate, { accountId: bill.accountId, cardAccountId: bill.cardAccountId });
@@ -66,6 +76,24 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
       busyRef.current = true; setBusy(true); setError("");
       try {
         if (!demo) await recordBillPayment(bill.id, dueDate, kind === "existing" ? { kind: "existing", expenseId } : { kind: "new", amount: value, paidOn, accountId: accountId || null });
+        else if (kind === "new") {
+          setDemoExpenses(prev => [{
+            ...withDemoAccount({
+              amount: value,
+              expenseDate: paidOn,
+              category: bill.category ?? "สาธารณูปโภค",
+              merchantName: bill.name,
+              paymentMethod: null,
+              source: "web" as const,
+              status: "confirmed" as const,
+              note: null,
+              accountId: accountId || null,
+            }),
+            id: `exp-bill-${crypto.randomUUID().slice(0, 8)}`,
+            userId: MOCK_USER_ID,
+            createdAt: new Date().toISOString(),
+          }, ...prev]);
+        }
         onSaved(); onClose();
       } finally { busyRef.current = false; setBusy(false); }
     };
@@ -81,9 +109,9 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   const items = [...candidates].sort((a, b) => fromBillAccount(a) - fromBillAccount(b) || Math.abs(a.amount - bill.amount) - Math.abs(b.amount - bill.amount) || Math.abs(Date.parse(a.expenseDate) - Date.parse(dueDate)) - Math.abs(Date.parse(b.expenseDate) - Date.parse(dueDate)))
     .filter(e => e.id === expenseId || `${e.merchantName ?? ""} ${e.note ?? ""} ${e.amount}`.toLowerCase().includes(search.trim().toLowerCase()))
     .map(e => ({ value: e.id, label: `${formatDate(e.expenseDate)} · ${e.merchantName ?? "ไม่ระบุ"} · ${formatCurrency(e.amount)}` }));
-  return <><Dialog open onOpenChange={open => { if (!open && !busyRef.current) onClose(); }}><DialogContent className="sm:max-w-lg">
+  return <><Dialog open onOpenChange={open => { if (!open) requestClose(); }}><DialogContent className="sm:max-w-lg">
     <DialogHeader><DialogTitle>บันทึกจ่าย {bill.name}</DialogTitle><DialogDescription>งวด {formatDate(dueDate)} · ยอดที่ตั้งไว้ {formatCurrency(bill.amount)}{demo ? " · โหมดตัวอย่าง ไม่บันทึกข้อมูลจริง" : ""}</DialogDescription></DialogHeader>
-    <DialogForm onSubmit={submit} disabled={busy} footer={<DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button><Button type="submit" disabled={busy || (kind === "existing" && (loading || !expenseId))}>{busy ? "กำลังบันทึก…" : "บันทึกว่าจ่ายแล้ว"}</Button></DialogFooter>}>
+    <DialogForm onSubmit={submit} disabled={busy} footer={<DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={requestClose}>ยกเลิก</Button><Button type="submit" disabled={busy || (kind === "existing" && (loading || !expenseId))}>{busy ? "กำลังบันทึก…" : "บันทึกว่าจ่ายแล้ว"}</Button></DialogFooter>}>
       {isCardBill ? <p className="text-sm text-text-secondary">บิลนี้คือค่าบัตรเครดิต การจ่ายบัตรเป็นเงินโอนเข้าบัตร ไม่ใช่รายจ่ายใหม่ เลือกรายการโอนเข้าบัตรที่บันทึกไว้แล้ว ถ้ายังไม่มี ให้ <LockedLink className="text-text-brand underline" href="/wallet?view=manage">บันทึกเงินโอนในหน้าบัญชี</LockedLink> หรือนำเข้า Statement แล้วจับคู่เงินโอนก่อน</p>
         : <div className="space-y-2"><p className="text-sm font-medium" aria-hidden="true">วิธีบันทึก</p><SegmentedControl<"existing" | "new"> label="วิธีบันทึก" fullWidth value={kind} onChange={setKind} options={[["existing", "เชื่อมรายจ่ายที่บันทึกแล้ว"], ["new", "สร้างรายจ่ายใหม่"]]} /></div>}
       {kind === "existing" || isCardBill ? <>
