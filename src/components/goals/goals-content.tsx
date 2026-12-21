@@ -12,6 +12,8 @@ import { GoalForm } from "@/components/goals/goal-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { useAuth } from "@/components/providers/auth-provider";
 import { EmptyState } from "@/components/shared/empty-state";
+import { RollingCounter } from "@/components/shared/rolling-counter";
+import { ContextMeter, type ContextMeterSegment } from "@/components/shared/context-meter";
 import { Card, CardContent } from "@/components/ui/card";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -88,6 +90,10 @@ export function GoalsContent() {
   const totalTarget = active.reduce((s, g) => s + Math.round(g.targetAmount * 100), 0) / 100;
   const totalSaved = active.reduce((s, g) => s + Math.round(g.savedAmount * 100), 0) / 100;
   const canAdd = state === "ready";
+  const GOAL_TONES: ContextMeterSegment["tone"][] = ["brand", "info", "success", "warning", "neutral"];
+  const goalSegments: ContextMeterSegment[] = active.filter(g => g.savedAmount > 0).map((g, i) => ({ id: g.id, label: g.name, value: g.savedAmount, tone: GOAL_TONES[i % GOAL_TONES.length] }));
+  const overallPercent = totalTarget > 0 ? Math.min(100, Math.round((totalSaved / totalTarget) * 100)) : 0;
+  const remaining = Math.max(0, Math.round((totalTarget - totalSaved) * 100) / 100);
   // The mobile + button arrives as /goals?add=1.
   useAddIntent(() => { if (canAdd) { setEditing(null); setFormOpen(true); } });
 
@@ -108,6 +114,15 @@ export function GoalsContent() {
         {/* Shown as soon as there is any goal, not only once one is archived: the archive is discoverable, and archiving the
             first goal doesn't make the switch appear and push the page down. */}
         {goals.length ? <SegmentedControl label="แสดงเป้าหมาย" className="mb-4" value={view} onChange={setView} options={[["active", "กำลังเก็บ", { count: goals.filter(g => !g.isArchived).length }], ["archived", "ปิดแล้ว", { count: goals.filter(g => g.isArchived).length }]] as const} /> : null}
+        {state === "ready" && active.length > 0 && view === "active" ? <section aria-label="สรุปเป้าหมายออม" className="mb-4 rounded-container-md border bg-surface-card p-5">
+          <p className="text-xs text-text-secondary">เก็บแล้วรวม {active.length} เป้าหมาย</p>
+          <p className="mt-1 text-heading-md tabular-nums">
+            <RollingCounter value={totalSaved} />
+            <span className="text-sm font-normal text-text-secondary"> จาก {formatCurrency(totalTarget)}</span>
+          </p>
+          <p className="mt-1 text-sm text-text-secondary tabular-nums">ครบ {overallPercent}% · เหลืออีก {formatCurrency(remaining)}</p>
+          {goalSegments.length >= 2 ? <ContextMeter className="mt-4" label="สัดส่วนเงินที่เก็บแต่ละเป้าหมาย" segments={goalSegments} total={totalTarget > 0 ? totalTarget : undefined} /> : null}
+        </section> : null}
         {!visible.length ? (
           <Card>
             <CardContent>

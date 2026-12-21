@@ -19,11 +19,13 @@ import type { InstallmentState } from "@/lib/installments";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@pongpakbn/ui";
 import { useQueryFilter } from "@/hooks/use-query-filter";
 import { CardAppearanceDialog } from "@/components/wallet/card-appearance-dialog";
+import { ActivityRibbon } from "@/components/shared/activity-ribbon";
 import { TiltCard } from "@/components/wallet/tilt-card";
 import { WalletCard, WalletCardBack } from "@/components/wallet/wallet-card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error";
 import { useDashboardSource } from "@/hooks/use-dashboard-source";
+import { dailyBalanceSeries } from "@/lib/balance-ribbon";
 import { sortAccounts } from "@/lib/account-kinds";
 import { countableExpensesInMonth, dailyExpenseSeries, toBangkokISODate } from "@/lib/finance-calc";
 import { formatCurrency, formatDate } from "@/lib/format";
@@ -86,7 +88,10 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   // Keyed on the stored order, not the sorted one, so making a card the default does not repaint it.
   const design = cardDesign(designs, account.id, presetDesign((data.accounts ?? []).findIndex(other => other.id === account.id)));
   const hasBack = ["credit", "debit"].includes(cardVariant(account.kind));
-  const back = hasBack ? <WalletCardBack account={account} summary={summary} month={view} design={design} className="aspect-auto h-full" /> : undefined;
+  const planCount = installments ? plansForAccount(installments.plans, account.id).length : undefined;
+  const back = hasBack ? <WalletCardBack account={account} summary={summary} month={view} design={design} className="aspect-auto h-full" billCount={accountBills.length} planCount={planCount} /> : undefined;
+  // End-of-day balance for each day of this period (credit cards: what is owed), the same figure the card shows.
+  const ribbon = dailyBalanceSeries(account, expenses, incomes, transfers, data.monthStart, today, summary.variant === "credit");
 
   return <>
     <PageHeader title={account.name} description="รายละเอียดและความเคลื่อนไหวของบัตรใบนี้" back={{ href: "/wallet", label: "บัญชีและบัตร" }} />
@@ -115,7 +120,7 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
         <TabsList aria-label="ส่วนของบัตรนี้">
           {TAB_OPTIONS.map(([value, label]) => <TabsTrigger key={value} value={value}>{value === "bills" && billCount ? `${label} (${billCount})` : label}</TabsTrigger>)}
         </TabsList>
-        <TabsContent value="overview" className="mt-6"><CardSections accountId={account.id} summary={summary} detail={detail} bills={[]} parts={["statement", "categories", "recent"]} onShowAllTransactions={() => setTab("transactions")} />{showTrend ? <div className="mt-6"><DailyExpenseTrendChart data={dailyExpenseSeries(monthExpenses, trendNow)} /></div> : null}</TabsContent>
+        <TabsContent value="overview" className="mt-6">{ribbon.length >= 2 ? <section aria-label="ยอดคงเหลือรายวัน" className="mb-6 rounded-container-md border bg-surface-card p-4 sm:p-5"><h2 className="mb-3 text-heading-sm">{summary.variant === "credit" ? "ยอดค้างรายวัน" : "ยอดคงเหลือรายวัน"}</h2><ActivityRibbon data={ribbon} label={summary.variant === "credit" ? "แนวโน้มยอดค้างของบัตรเดือนนี้" : "แนวโน้มยอดคงเหลือของบัญชีเดือนนี้"} /></section> : null}<CardSections accountId={account.id} summary={summary} detail={detail} bills={[]} parts={["statement", "categories", "recent"]} onShowAllTransactions={() => setTab("transactions")} />{showTrend ? <div className="mt-6"><DailyExpenseTrendChart data={dailyExpenseSeries(monthExpenses, trendNow)} /></div> : null}</TabsContent>
         <TabsContent value="transactions" className="mt-6"><CardTransactionsTab accountId={account.id} expenses={expenses} incomes={incomes} transfers={transfers} accountName={accountName} demo={mode === "mock"} onChanged={retryLoad} /></TabsContent>
         <TabsContent value="bills" className="mt-6"><CardBillsTab accountId={account.id} bills={accountBills} plans={mode === "mock" ? { plans: [], payments: [] } : installments && { ...installments, plans: plansForAccount(installments.plans, account.id) }} /></TabsContent>
       </Tabs>

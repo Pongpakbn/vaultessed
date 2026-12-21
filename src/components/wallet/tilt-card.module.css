@@ -79,3 +79,36 @@
     opacity: 0;
   }
 }
+
+/* The corner flip button: always reachable by touch and keyboard, so the back is discoverable. */
+.hint {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: var(--wds-layer-sticky);
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: transform var(--wds-motion-duration-fast) var(--wds-motion-easing-standard);
+}
+
+.hint:hover {
+  transform: rotate(-30deg);
+}
+
+.hint[aria-pressed="true"] {
+  transform: rotate(-180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint,
+  .hint:hover,
+  .hint[aria-pressed="true"] {
+    transform: none;
+    transition: none;
+  }
+}

@@ -1,6 +1,7 @@
 
 import { CardsIcon, MinusIcon } from "@pongpakbn/icons";
 import { ArrowDownLeftIcon, ArrowUpRightIcon, TrendingDownIcon, TrendingUpIcon } from "@/components/shared/app-icons";
+import { RollingCounter } from "@/components/shared/rolling-counter";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { StatCard as SharedStatCard, StatGrid } from "@/components/shared/stat-card";
 import type { MonthFlow } from "@/lib/data/dashboard-core";
@@ -67,7 +68,7 @@ function StatCard({
       icon={icon}
       label={label}
       badge={mock && !loading ? <StatusBadge tone="warning">ตัวอย่าง</StatusBadge> : undefined}
-      value={formatCurrency(amount)}
+      value={<RollingCounter value={amount} />}
       hint={subtitle}
       loading={loading}
     />

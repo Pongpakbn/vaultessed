@@ -10,6 +10,7 @@ import { useMemo, useState } from "react";
 import { cardDueRows } from "@/lib/card-statement";
 import Link from "next/link";
 import { StatementFreshness } from "@/components/dashboard/statement-freshness";
+import { ActivityRibbon } from "@/components/shared/activity-ribbon";
 import { StatCard } from "@/components/shared/stat-card";
 import { SafeToSpendCard, hasSafeToSpendHero } from "@/components/dashboard/safe-to-spend-card";
 import { BillPaymentDialog } from "@/components/bills/bill-payment-dialog";
@@ -22,7 +23,7 @@ import { useDashboardSource } from "@/hooks/use-dashboard-source";
 import { useAccountTotal } from "@/hooks/use-account-total";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { formatCycleRangeLabel, isDateInCycle } from "@/lib/payday-cycle";
-import { toBangkokISODate, type UpcomingBill } from "@/lib/finance-calc";
+import { cashFlowSeries, monthOpeningBalance, toBangkokISODate, type UpcomingBill } from "@/lib/finance-calc";
 import { expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
 import { isStatementRecord } from "@/lib/statement-record";
 import { notify } from "@/lib/notify";
@@ -62,6 +63,14 @@ export default function TodayPage() {
   const loading = status === "loading";
   // Without the hero tile (not set up yet, or an empty account) the donut column is gone too, so the rest takes the full 12 columns.
   const wide = !hasSafeToSpendHero(data?.safeToSpend ?? null);
+  // This cycle's end-of-day balance, anchored to the live balance so the last point is the real figure. Without a trusted live balance there is no line to draw.
+  const cashFlowPoints = useMemo(() => {
+    const live = data?.safeToSpend?.liveBalance;
+    if (!data || live == null || (data.safeToSpend?.balanceReviewCount ?? 0) > 0) return [];
+    const incomeDay = data.financialSettings?.incomeDay ?? null;
+    const opening = monthOpeningBalance(live, data.incomes, data.expenses, now, incomeDay, data.monthStart);
+    return cashFlowSeries(opening, data.incomes, data.expenses, now, [], incomeDay, data.monthStart).map(point => ({ date: point.date, label: point.dayLabel, value: point.endBalance }));
+  }, [data, now]);
   // Bills plus installment terms due by today + 14 days, and anything already overdue (was the Plans page summary).
   const obligations = useMemo(() => data ? planPaymentsFromTerms(data.bills ?? [], data.installmentDues ?? [], now) : null, [data, now]);
   const hour = Number(now.toLocaleString("en-US", { timeZone: "Asia/Bangkok", hour: "numeric", hourCycle: "h23" }));
@@ -108,6 +117,12 @@ export default function TodayPage() {
           <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${accountTotal.total < 0 ? "−" : ""}${formatCurrency(Math.abs(accountTotal.total))}`} hint={`${accountTotal.accounts} บัญชี · ดูบัญชีและเงินโอน`} />
         </Link>
       ) : null}
+      {/* Cash flow preview under the safe-to-spend tiles: drag across the line to read any day of this cycle. */}
+      {!loading && cashFlowPoints.length >= 2 ? <div className="col-span-2 min-w-0 max-lg:order-5 lg:col-span-12">
+        <SectionCard title="กระแสเงินสดรอบนี้" description="ยอดเงินโดยประมาณปลายวัน ลากเพื่อดูย้อนหลัง" action={<SectionCardLink as={Link} href="/reports" />}>
+          <ActivityRibbon data={cashFlowPoints} label="แนวโน้มกระแสเงินสดรอบนี้" />
+        </SectionCard>
+      </div> : null}
       {/* Row 3 — budgets across the full width */}
       <div className={`col-span-2 min-w-0 max-lg:order-6 lg:col-span-12`}>{loading ? <Skeleton className="h-40 w-full" /> : <BudgetOverview summaries={data?.budgetSummary ?? []} />}</div>
     </div>}

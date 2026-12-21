@@ -14,6 +14,8 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 import { SafeToSpendDonut } from "@/components/dashboard/safe-to-spend-donut";
+import { ContextMeter } from "@/components/shared/context-meter";
+import { RollingCounter } from "@/components/shared/rolling-counter";
 import { StatCard } from "@/components/shared/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
@@ -124,7 +126,7 @@ function SafeToSpendCardBody({
         className="col-span-2 h-full sm:col-span-1 lg:col-span-3"
         label="เงินที่ใช้ได้ตอนนี้"
         icon={r ? <StatusIcon className="size-4" aria-hidden="true" /> : undefined}
-        value={r ? formatCurrency(r.safeToSpend) : "—"}
+        value={r ? <RollingCounter value={r.safeToSpend} /> : "—"}
         hint={r ? (
           <>
             {r.safeToSpend < 0 ? `ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))} เมื่อรวมบิลและเงินที่กันไว้`
@@ -142,6 +144,13 @@ function SafeToSpendCardBody({
       {r ? (
         <section aria-label="การคำนวณเงินที่ใช้ได้" className="flex min-w-0 flex-col rounded-container-md border bg-surface-card p-4 text-text-primary col-span-2 lg:col-span-3 lg:row-span-2 sm:p-5">
           <CardHeader className="p-0 pb-4"><CardTitle>การคำนวณ</CardTitle><CardDescription>เงินที่ใช้ได้เทียบกับที่กันไว้</CardDescription></CardHeader>
+          {/* On a phone the proportions read better as one bar; the donut below still carries the full breakdown. Tones follow the donut's slice colours in order, so the two read as one. */}
+          <ContextMeter className="mb-4 sm:hidden" label="สัดส่วนเงินที่ใช้ได้เทียบกับที่กันไว้" segments={[
+            { id: "spendable", label: "ใช้ได้", value: Math.max(r.safeToSpend, 0), tone: "brand" },
+            { id: "bills", label: "บิลและงวดผ่อน", value: r.upcomingBills, tone: "success" },
+            { id: "buffer", label: "เงินสำรอง", value: r.safetyBuffer, tone: "warning" },
+            ...(r.plannedSavings > 0 ? [{ id: "savings", label: "เงินออมตามแผน", value: r.plannedSavings, tone: "danger" as const }] : []),
+          ]} />
           <div className="min-h-0 flex-1">
           <SafeToSpendDonut
             parts={[{ label: "ใช้ได้", amount: Math.max(r.safeToSpend, 0) }, ...reserved]}

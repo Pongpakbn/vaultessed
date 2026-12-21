@@ -3,6 +3,7 @@
 import type { CSSProperties } from "react";
 
 import { cardSetupHint } from "@/lib/card-statement";
+import { RollingCounter } from "@/components/shared/rolling-counter";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { ALL_ACCOUNTS_DESIGN, characterImage, presetDesign, toneSlot, type WalletCardDesign } from "@/lib/wallet-card-design";
 import { CARD_TYPE_LABEL, type CardAccentSlot, type CardVariant, type WalletCardSummary } from "@/lib/wallet";
@@ -34,6 +35,7 @@ export function WalletCard({ account, summary, design = presetDesign(0), classNa
   const statement = summary.statement?.status === "ready" ? summary.statement : null;
   const credit = summary.variant === "credit";
   const amount = credit ? (summary.owed === null ? null : formatCurrency(summary.owed)) : summary.balance === null ? null : money(summary.balance);
+  const amountValue = credit ? summary.owed : summary.balance;
   const contactless = summary.variant === "credit" || summary.variant === "debit";
   if (contactless) return <Face design={design} variant={summary.variant} className={className} style={style}>
     <div className="flex min-w-0 items-center justify-between gap-3">
@@ -54,7 +56,7 @@ export function WalletCard({ account, summary, design = presetDesign(0), classNa
       </div>
       <div className={cn("min-w-0 text-right tabular-nums", styles.balance)}>
         <span className="mb-1 block text-caption wallet-text-muted">{credit ? "ยอดค้างชำระ" : "ยอดคงเหลือ"}</span>
-        <span className="block truncate text-heading-md font-semibold tracking-tight" title={amount ?? undefined}>{amount ?? "ยังไม่ระบุยอด"}</span>
+        <span className="block truncate text-heading-md font-semibold tracking-tight" title={amount ?? undefined}>{amountValue === null ? "ยังไม่ระบุยอด" : <RollingCounter value={amountValue} />}</span>
       </div>
     </div>
     {credit && statement && statement.outstanding > 0 ? <span className={cn("block truncate text-caption wallet-text-muted", styles.statement)} title={`รอบบิล ${formatCurrency(statement.outstanding)} · ครบกำหนด ${formatDate(statement.dueDate)}`}>รอบบิล {formatCurrency(statement.outstanding)} · ครบกำหนด {formatDate(statement.dueDate)}</span> : null}
@@ -75,7 +77,7 @@ export function WalletCard({ account, summary, design = presetDesign(0), classNa
       <span className="min-w-0 shrink-0 text-right">
         {amount === null ? <span className="block text-caption wallet-text-muted">ยังไม่ตั้งยอดตั้งต้น</span> : <>
           <span className="block text-caption wallet-text-muted">{credit ? "ยอดค้าง" : "ยอดคงเหลือ"}</span>
-          <span className="block truncate text-heading-md font-semibold leading-tight">{amount}</span></>}
+          <span className="block truncate text-heading-md font-semibold leading-tight"><RollingCounter value={amountValue!} /></span></>}
         {credit && statement && statement.outstanding > 0 ? <span className="block text-caption wallet-text-muted">จ่ายรอบนี้ {formatCurrency(statement.outstanding)} · ภายใน {formatDate(statement.dueDate)}</span> : null}
       </span>
     </span>
@@ -89,7 +91,7 @@ const Row = ({ label, value, strong }: { label: string; value: string; strong?: 
   </span>;
 
 /** The other side of a debit or credit card: what does not fit on the front. No full number, no security code. */
-export function WalletCardBack({ account, summary, month, design = presetDesign(0), className }: { account: FinancialAccount; summary: WalletCardSummary; month: { monthlyIncome: number; monthlyExpense: number }; design?: WalletCardDesign; className?: string }) {
+export function WalletCardBack({ account, summary, month, design = presetDesign(0), className, billCount, planCount }: { account: FinancialAccount; summary: WalletCardSummary; month: { monthlyIncome: number; monthlyExpense: number }; design?: WalletCardDesign; className?: string; /** Bills tied to this card, and installment plans paid with it; the line is left out when neither is known. */ billCount?: number; planCount?: number }) {
   const statement = summary.statement;
   return <Face design={{ ...design, character: "none" }} className={className}>
     <span aria-hidden="true" className={styles.magstripe} />
@@ -102,6 +104,7 @@ export function WalletCardBack({ account, summary, month, design = presetDesign(
         <Row label="วันตัดรอบ" value={formatDate(statement.statementDate)} />
         <Row label="ครบกำหนด" value={formatDate(statement.dueDate)} />
       </> : <span className="text-caption">{statement ? cardSetupHint(statement.missing) : null}</span>}
+      {billCount !== undefined || planCount !== undefined ? <Row label="บิลและงวดผ่อน" value={`${billCount ?? 0} บิล · ${planCount ?? 0} งวดผ่อน`} /> : null}
     </span>
     <span className={cn("flex items-end justify-between gap-3 text-caption wallet-text-muted", styles.backName)}>
       <span className="truncate">{account.name}</span>

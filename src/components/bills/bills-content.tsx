@@ -15,6 +15,7 @@ import { AlertCircleIcon, CalendarClockIcon, CheckCircleIcon, PlusIcon } from "@
 import { EmptyBoxIllustration } from "@pongpakbn/illustrations";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
+import { RollingCounter } from "@/components/shared/rolling-counter";
 import { useEffect, useMemo, useState } from "react";
 import { getBalanceSource } from "@/lib/data/financial-settings";
 import { unlinkedCardBills } from "@/lib/card-bill-hint";
@@ -232,9 +233,9 @@ export function BillsContent() {
       </div> : null}
       {status === "ready" && bills.length > 0 ? <div className="mb-5 space-y-4">
         <StatGrid>
-          <StatCard label="ค้างจากก่อนเดือนนี้" icon={<AlertCircleIcon />} value={formatCurrency(totals.overdueBeforeMonth)} hint={totals.overdueBeforeMonth > 0 ? "ควรบันทึกจ่ายก่อน" : "ไม่มีบิลค้าง"} />
-          <StatCard label="งวดเดือนนี้ที่ยังไม่จ่าย" icon={<CalendarClockIcon />} value={formatCurrency(totals.unpaidThisMonth)} hint={`เปิดติดตาม ${activeBills.length} จาก ${bills.length} บิล · ใช้ยอดประมาณการ`} />
-          <StatCard label="จ่ายแล้วเดือนนี้" icon={<CheckCircleIcon />} value={formatCurrency(totals.paidThisMonth)} hint={`เฉลี่ยต่อเดือน ${formatCurrency(totals.averageMonthly)} (รวมบิลรายปีและรายสัปดาห์)`} />
+          <StatCard label="ค้างจากก่อนเดือนนี้" icon={<AlertCircleIcon />} value={<RollingCounter value={totals.overdueBeforeMonth} />} hint={totals.overdueBeforeMonth > 0 ? "ควรบันทึกจ่ายก่อน" : "ไม่มีบิลค้าง"} />
+          <StatCard label="งวดเดือนนี้ที่ยังไม่จ่าย" icon={<CalendarClockIcon />} value={<RollingCounter value={totals.unpaidThisMonth} />} hint={`เปิดติดตาม ${activeBills.length} จาก ${bills.length} บิล · ใช้ยอดประมาณการ`} />
+          <StatCard label="จ่ายแล้วเดือนนี้" icon={<CheckCircleIcon />} value={<RollingCounter value={totals.paidThisMonth} />} hint={`เฉลี่ยต่อเดือน ${formatCurrency(totals.averageMonthly)} (รวมบิลรายปีและรายสัปดาห์)`} />
         </StatGrid>
       </div> : null}
       {/* One filter row under the summary: the account (when there are two or more) and the status switch. */}

@@ -17,7 +17,9 @@ import { UsageMeter } from "@pongpakbn/ui";
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { RollingCounter } from "@/components/shared/rolling-counter";
 import { BudgetCard } from "@/components/budgets/budget-card";
+import { ContextMeter, type ContextMeterSegment } from "@/components/shared/context-meter";
 import { BudgetForm } from "@/components/budgets/budget-form";
 import { PageHeader } from "@/components/layout/page-header";
 import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
@@ -92,6 +94,9 @@ export function BudgetsContent() {
   // the numbers always match the cards.
   const totalLimit = summaries.reduce((sum, s) => sum + s.budgetAmount, 0);
   const totalUsed = summaries.reduce((sum, s) => sum + s.spentAmount, 0);
+  // Each category's spending as a slice of the month's total budget; refunds (negative spend) have no width.
+  const CATEGORY_TONES: ContextMeterSegment["tone"][] = ["brand", "info", "success", "warning", "neutral"];
+  const categorySegments: ContextMeterSegment[] = summaries.filter(s => s.spentAmount > 0).map((s, i) => ({ id: s.category, label: s.category, value: s.spentAmount, tone: CATEGORY_TONES[i % CATEGORY_TONES.length] }));
 
   const takenCategories = budgets.map((b) => b.category);
   const allCategoriesTaken = takenCategories.length >= CATEGORIES.length;
@@ -262,7 +267,7 @@ export function BudgetsContent() {
               <div>
                 <p className="text-xs text-text-secondary">ใช้ไปแล้ว {monthLabel} · รอบ {formatCycleRangeLabel(cycle)}</p>
                 <p className="mt-1 text-heading-md tabular-nums">
-                  {formatCurrency(totalUsed)}
+                  <RollingCounter value={totalUsed} />
                   <span className="text-sm font-normal text-text-secondary"> จาก {formatCurrency(totalLimit)}</span>
                 </p>
               </div>
@@ -271,6 +276,7 @@ export function BudgetsContent() {
               </p>
             </div>
             <div className="mt-4"><UsageMeter label={totalPercent < 0 ? "เงินคืนสุทธิ" : "ใช้ไปแล้ว"} value={totalPercent} max={100} /></div>
+            {categorySegments.length ? <ContextMeter className="mt-4" label="สัดส่วนที่ใช้ไปแต่ละหมวดเทียบงบรวม" segments={categorySegments} total={totalLimit > 0 ? totalLimit : undefined} /> : null}
             <p className="mt-3 text-xs text-text-secondary">ครอบคลุมเฉพาะหมวดที่ตั้งงบ ไม่ใช่เงินคงเหลือในบัญชี และหักเงินคืนที่ได้รับในเดือนนี้แล้ว</p>
           </section>
 

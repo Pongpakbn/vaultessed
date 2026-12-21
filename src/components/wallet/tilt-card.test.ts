@@ -21,4 +21,16 @@ describe("tilting a card", () => {
     expect(html.split('aria-hidden="true"').length).toBe(4);
     expect(renderToStaticMarkup(createElement(TiltCard, { front: "front" }))).not.toContain("พลิกบัตร");
   });
+  it("shows a visible, pressable flip button when asked, and follows a controlled state", () => {
+    const html = renderToStaticMarkup(createElement(TiltCard, { front: "front", back: "back", flipped: true, showFlipHint: true }));
+    expect(html).toContain('aria-pressed="true"');
+    expect(html).toContain("data-hint");
+    expect(html).toContain("--flip:180deg");
+    expect(html).not.toContain("sr-only");
+  });
+  it("draws no visible button by default: the card is clicked, and keyboard users get a hidden one", () => {
+    const html = renderToStaticMarkup(createElement(TiltCard, { front: "front", back: "back" }));
+    expect(html).toContain("sr-only");
+    expect(html).not.toContain("data-hint");
+  });
 });

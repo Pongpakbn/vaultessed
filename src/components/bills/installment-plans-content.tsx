@@ -3,6 +3,7 @@
 import { demoInstallmentPlans } from "@/lib/mock-data";
 import { addDaysISO } from "@/lib/finance-calc";
 import { CalendarClockIcon, PlusIcon } from "@pongpakbn/icons";
+import { RollingCounter } from "@/components/shared/rolling-counter";
 import { Alert, AmountInput, Checkbox, Field, Radio, RadioGroup } from "@pongpakbn/ui";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -61,7 +62,7 @@ export function InstallmentPlansContent({ demo, accountId = null }: { demo: bool
     {state ? <>
       {/* Totals and the how-to only once there is a plan; an empty list says it in the empty state instead. */}
       {shownPlans.length > 0 ? <>
-        <p className="text-sm">เหลือจ่ายตามแผนที่เปิดติดตาม <span className="font-medium tabular-nums">{formatCurrency(unpaidTotal)}</span> · {dues.length} งวด</p>
+        <p className="text-sm">เหลือจ่ายตามแผนที่เปิดติดตาม <span className="font-medium tabular-nums"><RollingCounter value={unpaidTotal} /></span> · {dues.length} งวด</p>
         <p className="text-xs text-text-secondary">กรอกยอดเต็มเพื่อช่วยคำนวณงวด หรือใส่ยอดรายเดือนจาก Shopee หลายออเดอร์รวมเป็นแผนเดียวได้ การตั้งแผนยังไม่สร้างรายจ่าย</p>
       </> : <Card><CardContent><EmptyState size="sm" icon={<CalendarClockIcon className="size-6" aria-hidden="true" />} title={accountId && state.plans.length ? "ไม่มีแผนผ่อนของบัตรนี้" : "ยังไม่มีแผนผ่อน"} description={accountId && state.plans.length ? "แผนของบัญชีอื่นถูกซ่อนไว้ เลือก “ทุกบัญชี” ในตัวกรองด้านบนเพื่อดู" : "เช่น 800 บาท 2 เดือน แล้ว 500 บาทอีก 2 เดือน จากนั้นจบแผน การตั้งแผนยังไม่สร้างรายจ่าย"} /></CardContent></Card>}
       {shownPlans.map(plan => {

@@ -10,6 +10,7 @@ import { SectionNavigation } from "@/components/layout/section-navigation";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
 import { SegmentedControl } from "@/components/shared/segmented-control";
+import { SlideCommit } from "@/components/shared/slide-commit";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatementPinDialog } from "./statement-pin-dialog";
 import { BlockingProgressDialog } from "./blocking-progress-dialog";
@@ -377,7 +378,7 @@ export function StatementImport() {
                 <Checkbox className="min-h-11" label="ตรวจสอบวันที่ จำนวนเงิน และเงินเข้า–ออกเทียบกับ PDF แล้ว" checked={confirmed} disabled={saving || !selected.length} onCheckedChange={value => setConfirmed(value === true)} />
                 <p className="text-xs text-text-secondary">รายการที่มีอยู่ในระบบแล้วจะถูกตัดออกให้เอง (วันที่ ทิศทางเงิน ยอด และเวลาตรงกัน) ระบบตรวจนี้อาจไม่พบรายการที่ลงวันที่ต่างจาก Statement</p>
                 {user && checkedOwner !== user.id ? <div className="space-y-2"><p className="text-sm text-feedback-warning-foreground">ต้องตรวจรายการซ้ำก่อนบันทึก</p><Button variant="outline" disabled={saving || reading} onClick={() => void checkDuplicates()}>ตรวจรายการซ้ำ</Button></div> : null}
-                <div className="grid gap-2"><Button className="w-full" disabled={!canImport || !user || !accountId || checkedOwner !== user.id || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} onClick={save}>{saving ? "กำลังตรวจและบันทึก…" : `บันทึก ${selected.length} รายการ`}</Button>{user && !accountId ? <p role="status" className="text-xs text-feedback-warning-foreground">เลือกหรือสร้างบัญชีของ Statement นี้ก่อนจึงจะบันทึกได้</p> : null}</div>
+                <div className="grid gap-2"><SlideCommit disabled={!canImport || !user || !accountId || checkedOwner !== user.id || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} busy={saving} label={`เลื่อนเพื่อบันทึก ${selected.length} รายการ`} busyLabel="กำลังตรวจและบันทึก…" onCommit={save} />{user && !accountId ? <p role="status" className="text-xs text-feedback-warning-foreground">เลือกหรือสร้างบัญชีของ Statement นี้ก่อนจึงจะบันทึกได้</p> : null}</div>
               </CardContent></Card> : null}
               {saved > 0 && !saving ? <Card>
                 <CardHeader><CardTitle>ขั้นตอนถัดไป</CardTitle></CardHeader>

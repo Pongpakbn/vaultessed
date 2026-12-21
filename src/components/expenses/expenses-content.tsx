@@ -13,6 +13,7 @@ import { withDemoAccount } from "@/lib/demo-accounts";
 import { DEMO_INCOME_DAY } from "@/lib/demo-finance";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, ListIcon, PlusIcon } from "@pongpakbn/icons";
+import { RollingCounter } from "@/components/shared/rolling-counter";
 import { ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -61,7 +62,7 @@ import {
   toBangkokISODate,
   type ExpenseScope,
 } from "@/lib/finance-calc";
-import { formatCurrency, formatMonthLabel, getStatusLabel } from "@/lib/format";
+import { formatMonthLabel, getStatusLabel } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
@@ -332,7 +333,7 @@ export function ExpensesContent({
               พบ {filtered.length} รายการ · เงินออกรวมตามรายการ (
               {getStatusLabel(listTotal.status)}){" "}
               <span className="font-medium text-text-primary">
-                {formatCurrency(listTotal.total)}
+                <RollingCounter value={listTotal.total} />
               </span>
               {hasTransfersInFiltered ? " · รวมเงินโอนระหว่างบัญชี" : null}
             </>

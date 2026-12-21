@@ -13,6 +13,7 @@ import { withDemoAccount } from "@/lib/demo-accounts";
 import { DEMO_INCOME_DAY } from "@/lib/demo-finance";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, PlusIcon } from "@pongpakbn/icons";
+import { RollingCounter } from "@/components/shared/rolling-counter";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
 import { ArrowDownLeftIcon } from "@/components/shared/app-icons";
 import { useEffect, useMemo, useState } from "react";
@@ -56,7 +57,6 @@ import {
 import { downloadCsv, incomesCsv } from "@/lib/csv-export";
 import { useAuth } from "@/components/providers/auth-provider";
 import { recentMonthOptions, sortIncomesByDateDesc, toBangkokISODate } from "@/lib/finance-calc";
-import { formatCurrency } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { Income, IncomeInput } from "@/types/finance";
@@ -271,7 +271,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
             <>
               พบ {filtered.length} รายการ · เงินเข้ารวมตามรายการ{" "}
               <span className="font-bold text-feedback-success-foreground">
-                {formatCurrency(filteredTotal)}
+                <RollingCounter value={filteredTotal} />
               </span>
               {hasTransfersOrRefunds ? " · รวมเงินโอน/เงินคืน" : null}
             </>

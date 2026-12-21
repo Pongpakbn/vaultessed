@@ -19,6 +19,8 @@ import Link from "next/link";
 import { EmptyState } from "@/components/shared/empty-state";
 
 import { SummaryCards } from "@/components/dashboard/summary-cards";
+import { ContextMeter } from "@/components/shared/context-meter";
+import { RollingCounter } from "@/components/shared/rolling-counter";
 import { PageHeader } from "@/components/layout/page-header";
 import {
   CAN_FALLBACK_TO_DASHBOARD_MOCK,
@@ -315,7 +317,7 @@ export default function DashboardPage() {
                 <dl className="grid gap-4 sm:grid-cols-3">
                   <div className="space-y-1">
                     <dt className="text-xs text-text-secondary">สุทธิ (ทรัพย์สิน − หนี้สิน)</dt>
-                    <dd className="text-heading-sm font-semibold tabular-nums text-text-primary">{formatCurrency(netWorth.netWorth)}</dd>
+                    <dd className="text-heading-sm font-semibold tabular-nums text-text-primary"><RollingCounter value={netWorth.netWorth} /></dd>
                     <p className="text-xs text-text-secondary">จาก {netWorth.accountCount} บัญชีที่ตั้งยอดแล้ว</p>
                   </div>
                   <div className="space-y-1">
@@ -332,6 +334,11 @@ export default function DashboardPage() {
                     <p className="text-xs tabular-nums text-text-secondary">หนี้บัตรเครดิต {formatCurrency(netWorth.creditCardDebt)}</p>
                   </div>
                 </dl>
+                <ContextMeter className="mt-5" label="สัดส่วนทรัพย์สินเทียบกับหนี้สิน" segments={[
+                  { id: "liquid", label: "สภาพคล่อง", value: netWorth.liquidAssets, tone: "success" },
+                  { id: "savings", label: "ออม/ลงทุน", value: netWorth.savingsAndInvestments, tone: "brand" },
+                  { id: "debt", label: "หนี้สิน", value: netWorth.liabilities, tone: "danger" },
+                ]} />
               </CardContent>
             </Card>
           ) : null}
