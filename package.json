@@ -51,7 +51,7 @@
     "@electric-sql/pglite": "0.5.17",
     "@pongpakbn/eslint-plugin": "0.3.0",
     "@pongpakbn/stylelint-config": "0.2.1",
-    "@pongpakbn/workspace-kit": "0.1.1",
+    "@pongpakbn/workspace-kit": "0.2.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^26.6.6",
     "@types/pg": "^8.23.1",
