@@ -33,6 +33,7 @@ import { accountMonthView } from "@/lib/home-account-view";
 import { useAuth } from "@/components/providers/auth-provider";
 import { accountDetail, billsForAccount, cardVariant, plansForAccount, walletCardSummary } from "@/lib/wallet";
 import { cardDesign, presetDesign, useWalletCardDesigns } from "@/lib/wallet-card-design";
+import { cardImage, useWalletCardImages } from "@/lib/wallet-card-images";
 
 
 type Tab = "overview" | "transactions" | "bills";
@@ -53,6 +54,7 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   const accounts = useMemo(() => sortAccounts((data?.accounts ?? []).filter(a => !a.archivedAt)), [data?.accounts]);
   const account = accounts.find(a => a.id === accountId) ?? null;
   const [designs, setDesign] = useWalletCardDesigns();
+  const [images, setImage] = useWalletCardImages();
   const [customizing, setCustomizing] = useState(false);
   // The tab lives in this page's ?tab= only, so it is shareable and goes nowhere else; "overview" is the bare address.
   const [tab, setTab] = useQueryFilter<Tab>("tab", "overview");
@@ -87,6 +89,7 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   const statement = summary.statement?.status === "ready" ? summary.statement : null;
   // Keyed on the stored order, not the sorted one, so making a card the default does not repaint it.
   const design = cardDesign(designs, account.id, presetDesign((data.accounts ?? []).findIndex(other => other.id === account.id)));
+  const image = cardImage(images, account.id);
   const hasBack = ["credit", "debit"].includes(cardVariant(account.kind));
   const planCount = installments ? plansForAccount(installments.plans, account.id).length : undefined;
   const back = hasBack ? <WalletCardBack account={account} summary={summary} month={view} design={design} className="aspect-auto h-full" billCount={accountBills.length} planCount={planCount} /> : undefined;
@@ -99,7 +102,7 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
       <div className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
         <div className="rounded-container-md border bg-surface-card p-4 sm:p-5 lg:col-span-8">
           <div className="mx-auto w-full max-w-md">
-            <TiltCard key={account.id} front={<WalletCard account={account} summary={summary} design={design} />} back={back} />
+            <TiltCard key={account.id} front={<WalletCard account={account} summary={summary} design={design} image={image} />} back={back} />
           </div>
           <p className="mt-4 text-center"><Button variant="outline" size="sm" onClick={() => setCustomizing(true)}>Customize this card</Button></p>
         </div>
@@ -124,8 +127,8 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
         <TabsContent value="transactions" className="mt-6"><CardTransactionsTab accountId={account.id} expenses={expenses} incomes={incomes} transfers={transfers} accountName={accountName} demo={mode === "mock"} onChanged={retryLoad} /></TabsContent>
         <TabsContent value="bills" className="mt-6"><CardBillsTab accountId={account.id} bills={accountBills} plans={mode === "mock" ? { plans: [], payments: [] } : installments && { ...installments, plans: plansForAccount(installments.plans, account.id) }} /></TabsContent>
       </Tabs>
-      <CardAppearanceDialog open={customizing} onOpenChange={setCustomizing} cardName={account.name} design={design} onDesign={patch => setDesign(account.id, patch)}
-        preview={<TiltCard key={account.id} front={<WalletCard account={account} summary={summary} design={design} />} back={back} />} />
+      <CardAppearanceDialog open={customizing} onOpenChange={setCustomizing} cardName={account.name} design={design} onDesign={patch => setDesign(account.id, patch)} image={image} onImage={next => setImage(account.id, next)}
+        preview={<TiltCard key={account.id} front={<WalletCard account={account} summary={summary} design={design} image={image} />} back={back} />} />
     </div>
   </>;
 }

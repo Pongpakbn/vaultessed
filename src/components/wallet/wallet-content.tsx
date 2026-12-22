@@ -21,6 +21,7 @@ import { toBangkokISODate } from "@/lib/finance-calc";
 import { useAuth } from "@/components/providers/auth-provider";
 import { walletCardSummary } from "@/lib/wallet";
 import { cardDesign, presetDesign, useWalletCardDesigns } from "@/lib/wallet-card-design";
+import { cardImage, useWalletCardImages } from "@/lib/wallet-card-images";
 
 const TITLE_PROPS = { title: WALLET_TITLE, tabs: <WalletViewSwitch /> };
 
@@ -43,6 +44,7 @@ function WalletCards() {
   const today = useMemo(() => toBangkokISODate(new Date()), []);
   const accounts = useMemo(() => sortAccounts((data?.accounts ?? []).filter(a => !a.archivedAt)), [data?.accounts]);
   const [designs] = useWalletCardDesigns();
+  const [images] = useWalletCardImages();
 
   if (legacyAccountId || (status === "loading" && !data)) return <PageSkeleton layout="dashboard" title={WALLET_TITLE} description="All your accounts and cards. Pick one to see it" />;
   if (status === "error") return <><PageHeader {...TITLE_PROPS} /><DashboardLoadError error={source.loadError} onRetry={retryLoad} /></>;
@@ -58,7 +60,7 @@ function WalletCards() {
           const design = cardDesign(designs, account.id, presetDesign((data.accounts ?? []).findIndex(other => other.id === account.id)));
           return <li key={account.id}>
             <Link href={`/wallet/${encodeURIComponent(account.id)}`} aria-label={`View details of ${account.name}`} className="block rounded-container-md transition-transform hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-              <WalletCard account={account} summary={walletCardSummary(account, expenses, incomes, transfers, today)} design={design} />
+              <WalletCard account={account} summary={walletCardSummary(account, expenses, incomes, transfers, today)} design={design} image={cardImage(images, account.id)} />
             </Link>
           </li>;
         })}

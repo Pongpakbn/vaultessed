@@ -7,7 +7,7 @@ const hexagon = (x: number, y: number) => `M${x} ${y - 22}l19 11v22l-19 11-19-11
 const HEXES = [[300, 40], [338, 40], [376, 40], [319, 73], [357, 73], [395, 73], [414, 106], [433, 139], [281, 7], [243, 271], [262, 238], [281, 271], [414, 238], [395, 271]];
 const STARS = [[228, 46], [272, 82], [318, 38], [366, 66], [420, 30], [398, 122], [430, 188], [356, 214], [300, 250], [240, 226], [206, 140]];
 
-/** Reused at full card size and in the picker. Drawn behind the character, on the right side. */
+/** Reused at full card size and in the picker. Drawn on the right side, leaving the left to the labels. */
 export function WalletCardPattern({ pattern, className }: { pattern: CardPattern; className?: string }) {
   if (pattern === "none") return null;
   return <svg aria-hidden="true" viewBox="0 0 448 283" preserveAspectRatio="xMaxYMid slice" className={className} fill="currentColor" data-pattern={pattern}>

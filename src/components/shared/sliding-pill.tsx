@@ -82,6 +82,7 @@ export function SlidingPill({ children, fullWidth, className, groupKey }: { chil
       {shown ? (
         <span
           aria-hidden="true"
+          data-sliding-pill=""
           className={cn(
             "pointer-events-none absolute top-1 bottom-1 left-0 rounded-control-sm bg-surface-card shadow-raised",
             animate && "transition-all duration-moderate ease-standard motion-reduce:transition-none",
