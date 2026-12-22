@@ -22,7 +22,7 @@ export async function findStatementDuplicates(
   const res = await api.statements.duplicates.$post({ json: { fingerprint, bank, rows: rows.map(({ key, date, amount, direction, occurredAt }) => ({ key, date, amount, direction, ...(occurredAt ? { occurredAt } : {}) })) } });
   if (!res.ok) {
     const error = await toApiError(res);
-    throw new Error(error.status === 401 ? "กรุณาเข้าสู่ระบบก่อนตรวจรายการซ้ำ" : error.message);
+    throw new Error(error.status === 401 ? "Please sign in before checking for duplicates" : error.message);
   }
   return res.json();
 }

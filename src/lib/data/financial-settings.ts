@@ -53,7 +53,7 @@ function checkedBalanceTime(value?: string): string {
   const day = value.slice(0, 10);
   const calendarTime = Date.parse(`${day}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(time) || !Number.isFinite(calendarTime) || new Date(calendarTime).toISOString().slice(0, 10) !== day || time > Date.now()) {
-    throw new FinancialSettingsError("invalid_input", "เวลาที่ตรวจยอดต้องเป็นวันและเวลาที่ถูกต้อง และไม่อยู่ในอนาคต");
+    throw new FinancialSettingsError("invalid_input", "The time checked must be a valid date and time, and not in the future");
   }
   return new Date(time).toISOString();
 }
@@ -66,7 +66,7 @@ function assertValid(input: FinancialSettingsInput): void {
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "ยอดเงินปัจจุบันต้องเป็นตัวเลข"
+      "The current balance must be a number"
     );
   }
   if (Math.abs(input.currentBalance) > MAX_SETTINGS_AMOUNT) {
@@ -75,7 +75,7 @@ function assertValid(input: FinancialSettingsInput): void {
     // connection error.
     throw new FinancialSettingsError(
       "invalid_input",
-      "ยอดเงินปัจจุบันต้องน้อยกว่า 1,000,000,000 บาท"
+      "The current balance must be less than 1,000,000,000 baht"
     );
   }
   if (
@@ -85,13 +85,13 @@ function assertValid(input: FinancialSettingsInput): void {
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "เงินสำรองขั้นต่ำต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป"
+      "The minimum reserve must be a number, 0 or more"
     );
   }
   if (input.safetyBuffer > MAX_SETTINGS_AMOUNT) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "เงินสำรองขั้นต่ำต้องน้อยกว่า 1,000,000,000 บาท"
+      "The minimum reserve must be less than 1,000,000,000 baht"
     );
   }
   if (
@@ -101,13 +101,13 @@ function assertValid(input: FinancialSettingsInput): void {
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "เงินออมตามแผนต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป"
+      "Planned savings must be a number, 0 or more"
     );
   }
   if (input.plannedSavings > MAX_SETTINGS_AMOUNT) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "เงินออมตามแผนต้องน้อยกว่า 1,000,000,000 บาท"
+      "Planned savings must be less than 1,000,000,000 baht"
     );
   }
   if (
@@ -116,7 +116,7 @@ function assertValid(input: FinancialSettingsInput): void {
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "วันที่รับเงินทุกเดือนต้องอยู่ระหว่าง 1–31"
+      "The monthly payday must be from 1 to 31"
     );
   }
   const { nextIncomeDate, nextIncomeAmount } = input;
@@ -128,19 +128,19 @@ function assertValid(input: FinancialSettingsInput): void {
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "จำนวนรายรับครั้งถัดไปต้องมากกว่า 0 (หรือเว้นว่างไว้)"
+      "The next income must be above 0 (or leave it empty)"
     );
   }
   if (nextIncomeAmount != null && nextIncomeAmount > MAX_SETTINGS_AMOUNT) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "จำนวนรายรับครั้งถัดไปต้องน้อยกว่า 1,000,000,000 บาท"
+      "The next income must be less than 1,000,000,000 baht"
     );
   }
   if (nextIncomeDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(nextIncomeDate)) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "รูปแบบวันที่รายรับถัดไปไม่ถูกต้อง (YYYY-MM-DD)"
+      "The next income date is not valid (YYYY-MM-DD)"
     );
   }
 }
@@ -190,7 +190,7 @@ export async function updateActualBalance(currentBalance: number, balanceAsOf?: 
 /** Chooses where Safe-to-Spend takes the balance from. The typed balance is kept, so switching back is lossless. Needs migration 045. */
 export async function updateBalanceSource(source: BalanceSource): Promise<FinancialSettings> {
   return call(async () => (await (await ok(await api.settings["balance-source"].$put({ json: { source } }))).json()) as FinancialSettings,
-    (error) => error.pgCode === "42703" || /balance_source/.test(error.message) ? "ยังเปลี่ยนแหล่งยอดเงินไม่ได้ ต้องติดตั้ง migration 045 ก่อน" : null);
+    (error) => error.pgCode === "42703" || /balance_source/.test(error.message) ? "The balance source cannot be changed yet. Migration 045 must be installed first" : null);
 }
 
 /** Where Safe-to-Spend takes its balance from. Manual when there is no row or migration 045 has not run. */

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { CalendarContent } from "@/components/calendar/calendar-content";
 
 export const metadata: Metadata = {
-  title: "ปฏิทิน",
+  title: "Calendar",
 };
 
 // ?month=3&year=2026&date=2026-03-10 open a given month and day. The calendar only reads: entries come from imported statements.

@@ -8,7 +8,7 @@ describe("readable action and database failures", () => {
   });
   it("uses a readable fallback for unexpected responses", () => {
     for (const cause of [null, undefined, { code: "unknown" }, 42]) {
-      expect(describeError(cause)).toBe("เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง");
+      expect(describeError(cause)).toBe("Something went wrong. Please try again");
     }
   });
 });

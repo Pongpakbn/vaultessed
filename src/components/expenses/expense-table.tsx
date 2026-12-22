@@ -1,6 +1,6 @@
 "use client";
 import { expenseCategory } from "@/lib/transaction-analysis";
-import { SignedAmount } from "@pongpakbn/ui";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import { AnalysisBadges, analysisSummary } from "@/components/shared/analysis-badges";
 
 
@@ -22,18 +22,20 @@ import {
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { ColumnHeader } from "@/components/shared/column-header";
+import { MobileSort } from "@/components/shared/mobile-sort";
 import type { SortState } from "@/lib/table-sort";
 import type { Expense } from "@/types/finance";
 import { displayMerchantName } from "@/lib/merchant-name";
+import { storedLabel } from "@/lib/stored-labels";
 
 export type ExpenseSortColumn = "date" | "merchant" | "category" | "amount" | "status";
 
 const EXPENSE_COLUMNS: { column: ExpenseSortColumn; label: string; align?: "right" }[] = [
-  { column: "date", label: "วันที่" },
-  { column: "merchant", label: "ร้านค้า / ผู้รับเงิน" },
-  { column: "category", label: "หมวดหมู่" },
-  { column: "amount", label: "จำนวนเงิน", align: "right" },
-  { column: "status", label: "สถานะ" },
+  { column: "date", label: "Date" },
+  { column: "merchant", label: "Merchant / payee" },
+  { column: "category", label: "Category" },
+  { column: "amount", label: "Amount", align: "right" },
+  { column: "status", label: "Status" },
 ];
 
 /**
@@ -55,13 +57,13 @@ export function ExpenseTable({
     <>
       {/* Desktop table */}
       <div className="hidden md:block">
-        <Table caption="รายการรายจ่าย">
+        <Table caption="Expense list">
           <TableHeader>
             <TableRow>
               {EXPENSE_COLUMNS.map(({ column, label, align }) => (
                 <ColumnHeader key={column} label={label} align={align} sortDirection={sort.column === column ? sort.direction : null} onSort={() => onSort(column)} />
               ))}
-              <TableHead className="w-12 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
+              <TableHead className="w-12 text-right"><span className="sr-only">Details</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -77,7 +79,7 @@ export function ExpenseTable({
                 <TableCell className="max-w-50 truncate font-medium">
                   <span className={cn(expense.status === "cancelled" && "line-through")}>
                     {displayMerchantName(expense.merchantName) ?? (
-                      <span className="text-text-secondary">ไม่ระบุ</span>
+                      <span className="text-text-secondary">Not specified</span>
                     )}
                   </span>
                   <AnalysisBadges analysis={expense.analysis} />
@@ -96,7 +98,7 @@ export function ExpenseTable({
                   <ExpenseStatusBadge status={expense.status} />
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(expense); }} aria-label={`ดูรายละเอียดรายจ่าย ${displayMerchantName(expense.merchantName) ?? "ไม่ระบุ"} วันที่ ${formatDate(expense.expenseDate)} ยอด ${expense.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
+                  <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(expense); }} aria-label={`View expense ${displayMerchantName(expense.merchantName) ?? "Not specified"}, ${formatDate(expense.expenseDate)}, ${expense.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -106,6 +108,7 @@ export function ExpenseTable({
 
       {/* Mobile list: one compact row per entry */}
       <div className="md:hidden">
+            <MobileSort columns={EXPENSE_COLUMNS} sort={sort} onSort={onSort} />
             <ul className="divide-y">
             {expenses.map((expense) => (
                 <li
@@ -117,9 +120,9 @@ export function ExpenseTable({
                   )}
                 >
                   <div className="min-w-0 flex-1">
-                    <p className={cn("truncate text-sm font-semibold", expense.status === "cancelled" && "line-through")}>{displayMerchantName(expense.merchantName) ?? "ไม่ระบุ"}</p>
+                    <p className={cn("truncate text-sm font-semibold", expense.status === "cancelled" && "line-through")}>{displayMerchantName(expense.merchantName) ?? "Not specified"}</p>
                     <p className="truncate text-caption text-text-secondary">
-                      {[formatDate(expense.expenseDate), formatCategory(expenseCategory(expense)), formatSourceIfNotWeb(expense.source), expense.paymentMethod, expense.analysis ? analysisSummary(expense.analysis) : null].filter(Boolean).join(" · ")}
+                      {[formatDate(expense.expenseDate), formatCategory(expenseCategory(expense)), formatSourceIfNotWeb(expense.source), expense.paymentMethod && storedLabel(expense.paymentMethod), expense.analysis ? analysisSummary(expense.analysis) : null].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">

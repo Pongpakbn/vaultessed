@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { ExpensesContent } from "@/components/expenses/expenses-content";
 
 export const metadata: Metadata = {
-  title: "รายจ่าย",
+  title: "Expenses",
 };
 
 // ?add=1 (the mobile quick-add FAB) opens the create form on arrival.

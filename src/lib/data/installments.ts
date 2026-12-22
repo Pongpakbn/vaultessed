@@ -7,11 +7,11 @@ import { installmentError } from "./installments-core";
 async function call<T>(fn: () => Promise<T>): Promise<T> {
   try { return await fn(); } catch (error) {
     if (error instanceof ApiError) {
-      if (error.status === 401) throw new Error("กรุณาเข้าสู่ระบบก่อนจัดการภาระผ่อน");
-      if (error.message === "needs_047") throw new Error("ยังผูกแผนผ่อนกับบัญชีไม่ได้ ต้องติดตั้ง migration 047 ก่อน");
+      if (error.status === 401) throw new Error("Please sign in before managing installments");
+      if (error.message === "needs_047") throw new Error("Installment plans cannot be linked to an account yet. Migration 047 must be installed first");
       throw installmentError({ message: error.message, code: error.pgCode ?? (error.status === 409 ? "23505" : "") });
     }
-    throw new Error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่");
+    throw new Error("Could not connect. Please try again");
   }
 }
 async function ok<R extends Response>(res: R): Promise<R> { if (!res.ok) throw await toApiError(res); return res; }
@@ -24,7 +24,7 @@ export async function getInstallments(): Promise<InstallmentState> {
 
 export async function saveInstallmentPlan(id: string | null, name: string, terms: InstallmentTerm[], isActive = true, accountId: string | null = null): Promise<void> {
   validateInstallmentTerms(terms);
-  if (!name.trim() || name.trim().length > 100) throw new Error("กรุณาระบุชื่อแผนไม่เกิน 100 ตัวอักษร");
+  if (!name.trim() || name.trim().length > 100) throw new Error("Enter a plan name of up to 100 characters");
   await call(async () => { await ok(await api.installments.plans.$post({ json: { id, name: name.trim(), terms, isActive, accountId } })); });
 }
 

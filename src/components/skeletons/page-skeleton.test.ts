@@ -10,13 +10,13 @@ describe("PageSkeleton", () => {
   it.each(LAYOUTS)("%s layout draws skeleton blocks and announces loading", (layout) => {
     const html = renderToStaticMarkup(createElement(PageSkeleton, { layout }));
     expect(html).toContain('data-slot="skeleton"');
-    expect(html).toContain("กำลังโหลด");
+    expect(html).toContain("Loading");
   });
 
   it("draws the page's real heading when given one, and only skeletons when not", () => {
-    const withTitle = renderToStaticMarkup(createElement(PageSkeleton, { layout: "reports", title: "รายงาน", description: "สรุป" }));
+    const withTitle = renderToStaticMarkup(createElement(PageSkeleton, { layout: "reports", title: "Reports", description: "สรุป" }));
     expect(withTitle).toContain("<h1");
-    expect(withTitle).toContain("รายงาน");
+    expect(withTitle).toContain("Reports");
     const without = renderToStaticMarkup(createElement(PageSkeleton, { layout: "dashboard" }));
     expect(without).not.toContain("<h1");
   });

@@ -19,7 +19,7 @@ const inMonth = (iso: string, monthStart: string) => iso.slice(0, 7) === monthSt
 
 /**
  * How money moved through each account in one month. There is no per-account opening balance in
- * the data, so this is deliberately a movement ("เข้า/ออก") and never presented as a balance.
+ * the data, so this is deliberately a movement ("in/out") and never presented as a balance.
  * Rows without an account are counted in `unassigned` so the user can see what is missing.
  */
 export function accountActivity(

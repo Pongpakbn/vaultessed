@@ -29,27 +29,28 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { CATEGORIES, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
-import { THAI_MONTHS, THAI_WEEKDAYS } from "@/lib/format";
+import { MONTHS, WEEKDAYS } from "@/lib/format";
 import { AccountSelect } from "@/components/shared/account-select";
 import { FieldSelect } from "@/components/shared/field-select";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { accountOptionLabel } from "@/lib/account-kinds";
 import type { BillFrequency, BillInput, RecurringBill } from "@/types/finance";
+import { storedLabel } from "@/lib/stored-labels";
 
 const FREQUENCY_OPTIONS: { value: BillFrequency; label: string }[] = [
-  { value: "monthly", label: "รายเดือน" },
-  { value: "weekly", label: "รายสัปดาห์" },
-  { value: "yearly", label: "รายปี" },
+  { value: "monthly", label: "Monthly" },
+  { value: "weekly", label: "Weekly" },
+  { value: "yearly", label: "Yearly" },
 ];
-const WEEKDAY_OPTIONS = THAI_WEEKDAYS.map((name, index) => ({
+const WEEKDAY_OPTIONS = WEEKDAYS.map((name, index) => ({
   value: String(index + 1),
-  label: `วัน${name}`,
+  label: name,
 }));
 const DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => ({
   value: String(index + 1),
   label: String(index + 1),
 }));
-const MONTH_OPTIONS = THAI_MONTHS.map((name, index) => ({
+const MONTH_OPTIONS = MONTHS.map((name, index) => ({
   value: String(index + 1),
   label: name,
 }));
@@ -95,7 +96,7 @@ export function BillForm({
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
     if (writeLock.current || confirmation.busy) return;
-    if (!next && draft !== initialDraft) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
+    if (!next && draft !== initialDraft) confirmation.request({ title: "Discard unsaved changes?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: () => onOpenChange(false) });
     else onOpenChange(next);
   }
 
@@ -108,14 +109,14 @@ export function BillForm({
     const dueDayNumber = Number(dueDay);
     const nextErrors: FormErrors = {};
     if (!name.trim()) {
-      nextErrors.name = "กรุณาระบุชื่อบิล";
+      nextErrors.name = "Enter a bill name";
     }
     if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
-      nextErrors.amount = "กรุณาระบุจำนวนเงินมากกว่า 0";
+      nextErrors.amount = "Enter an amount above 0";
     } else if (amountNumber > MAX_TRANSACTION_AMOUNT) {
-      nextErrors.amount = "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)";
+      nextErrors.amount = "The amount is too high (up to 10,000,000 baht)";
     } else if (Math.round(amountNumber * 100) / 100 !== amountNumber) {
-      nextErrors.amount = "ระบุได้ไม่เกิน 2 ตำแหน่งทศนิยม";
+      nextErrors.amount = "Use up to 2 decimal places";
     }
     const maxDay = frequency === "weekly" ? 7 : 31;
     if (
@@ -127,10 +128,10 @@ export function BillForm({
     ) {
       nextErrors.dueDay =
         frequency === "weekly"
-          ? "กรุณาเลือกวันในสัปดาห์"
-          : "กรุณาระบุวันที่ครบกำหนดเป็นจำนวนเต็ม 1–31";
+          ? "Choose a day of the week"
+          : "Enter the due day as a whole number from 1 to 31";
     }
-    if (isCardBill && !cardId) { setSaveError("เลือกบัตรเครดิตที่บิลนี้ใช้จ่าย"); return; }
+    if (isCardBill && !cardId) { setSaveError("Choose the credit card this bill pays"); return; }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
 
@@ -151,7 +152,7 @@ export function BillForm({
       });
       onOpenChange(false); // close only after the write succeeded
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+      setSaveError(error instanceof Error ? error.message : "Could not save. Please try again");
     } finally {
       writeLock.current = false;
       setSubmitting(false);
@@ -161,10 +162,10 @@ export function BillForm({
   const footer = (
     <DialogFooter>
       <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={submitting}>
-        ยกเลิก
+        Cancel
       </Button>
       <Button type="submit" disabled={submitting}>
-        {submitting ? "กำลังบันทึก…" : bill ? "บันทึกการแก้ไข" : "เพิ่มบิลประจำ"}
+        {submitting ? "Saving…" : bill ? "Save changes" : "Add recurring bill"}
       </Button>
     </DialogFooter>
   );
@@ -174,26 +175,26 @@ export function BillForm({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{bill ? "แก้ไขบิลประจำ" : "เพิ่มบิลประจำ"}</DialogTitle>
+          <DialogTitle>{bill ? "Edit recurring bill" : "Add recurring bill"}</DialogTitle>
           <DialogDescription>
             {bill
-              ? "แก้ไขข้อมูลบิลแล้วกดบันทึก"
-              : "กรอกข้อมูลบิลที่เกิดขึ้นซ้ำ รายเดือน รายสัปดาห์ หรือรายปี"}
+              ? "Edit the bill, then save"
+              : "Enter a bill that repeats monthly, weekly or yearly"}
           </DialogDescription>
         </DialogHeader>
 
         <DialogForm onSubmit={handleSubmit} noValidate disabled={submitting} footer={footer}>
           {saveError ? <Alert tone="danger" title={saveError} /> : null}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field label="ชื่อบิล" id="bill-name" required error={errors.name} className="sm:col-span-2">
-              <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="เช่น ค่าอินเทอร์เน็ต" />
+            <Field label="Bill name" id="bill-name" required error={errors.name} className="sm:col-span-2">
+              <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Internet" />
             </Field>
 
-            <Field label="จำนวนเงิน (บาท)" id="bill-amount" required error={errors.amount}>
+            <Field label="Amount (baht)" id="bill-amount" required error={errors.amount}>
               <AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} placeholder="0.00" />
             </Field>
 
-            <Field label="ความถี่" id="bill-frequency" required>
+            <Field label="Frequency" id="bill-frequency" required>
               <Select
                 value={frequency}
                 onValueChange={(value) => {
@@ -218,7 +219,7 @@ export function BillForm({
             </Field>
 
             {frequency === "weekly" ? (
-              <Field label="ครบกำหนดทุกวัน" id="bill-due-day" required error={errors.dueDay}>
+              <Field label="Due every" id="bill-due-day" required error={errors.dueDay}>
                 <Select value={dueDay} onValueChange={(value) => setDueDay(String(value))} items={WEEKDAY_OPTIONS}>
                   <SelectTrigger id="bill-due-day" className="w-full" aria-invalid={!!errors.dueDay}>
                     <SelectValue />
@@ -233,9 +234,9 @@ export function BillForm({
                 </Select>
               </Field>
             ) : (
-              <div className={frequency === "yearly" ? "grid grid-cols-2 gap-2 sm:col-span-2" : undefined}>
+              <div className={frequency === "yearly" ? "grid grid-cols-2 gap-4 sm:col-span-2" : undefined}>
                 {frequency === "yearly" ? (
-                  <Field label="เดือน" id="bill-due-month" required>
+                  <Field label="Month" id="bill-due-month" required>
                     <Select value={dueMonth} onValueChange={(value) => setDueMonth(String(value))} items={MONTH_OPTIONS}>
                       <SelectTrigger id="bill-due-month" className="w-full">
                         <SelectValue />
@@ -250,7 +251,7 @@ export function BillForm({
                     </Select>
                   </Field>
                 ) : null}
-                <Field label="วันที่ครบกำหนด" id="bill-due-day" required error={errors.dueDay}>
+                <Field label="Due day" id="bill-due-day" required error={errors.dueDay}>
                   <Select value={dueDay} onValueChange={(value) => setDueDay(String(value))} items={DAY_OPTIONS}>
                     <SelectTrigger id="bill-due-day" className="w-full" aria-invalid={!!errors.dueDay}>
                       <SelectValue />
@@ -267,11 +268,11 @@ export function BillForm({
               </div>
             )}
 
-            <Field label="หมวดหมู่" id="bill-category" required>
+            <Field label="Category" id="bill-category" required>
               <Select
                 value={category}
                 onValueChange={(value) => setCategory(String(value))}
-                items={CATEGORIES.map((c) => ({ value: c, label: c }))}
+                items={CATEGORIES.map((c) => ({ value: c, label: storedLabel(c) }))}
               >
                 <SelectTrigger id="bill-category" className="w-full">
                   <SelectValue />
@@ -279,7 +280,7 @@ export function BillForm({
                 <SelectContent>
                   {CATEGORIES.map((c) => (
                     <SelectItem key={c} value={c}>
-                      {c}
+                      {storedLabel(c)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -289,28 +290,28 @@ export function BillForm({
             {accounts.length ? <div className="space-y-3 sm:col-span-2">
               {cards.length ? <div className="flex items-center gap-2">
                 <Switch id="bill-is-card" checked={isCardBill} onCheckedChange={checked => setIsCardBill(Boolean(checked))} />
-                <Label htmlFor="bill-is-card" className="text-sm font-normal">บิลนี้คือค่าบัตรเครดิต</Label>
+                <Label htmlFor="bill-is-card" className="text-sm font-normal">This bill is a credit card payment</Label>
               </div> : null}
               {isCardBill ? <Field
-                label="บัตรที่ต้องจ่าย"
+                label="Card to pay"
                 id="bill-card"
-                hint="การจ่ายบัตรเป็นเงินโอนเข้าบัตร ไม่ใช่รายจ่าย จึงบันทึกจ่ายโดยเชื่อมกับรายการโอนเข้าบัตร หนี้บัตรลดยอดที่ใช้ได้แล้ว บิลนี้จึงไม่ถูกกันเงินซ้ำเมื่อใช้ยอดจากบัญชี"
+                hint="Paying a card is a transfer to the card, not an expense, so you record it by linking the transfer. Card debt already lowers your safe to spend, so this bill is not set aside twice when the balance comes from your accounts"
               >
-                <FieldSelect id="bill-card" className="w-full" value={cardId} onValueChange={setCardId} emptyLabel="เลือกบัตร" options={cards.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} />
+                <FieldSelect id="bill-card" className="w-full" value={cardId} onValueChange={setCardId} emptyLabel="Choose card" options={cards.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} />
               </Field> : <AccountSelect id="bill-account" controlClassName="w-full" accounts={accounts} value={payFrom} onChange={setPayFrom} />}
-              {!isCardBill ? <p className="-mt-2 text-xs text-text-secondary">ไม่บังคับ ถ้าเลือก เวลากดจ่ายแบบสร้างรายจ่ายใหม่ รายจ่ายจะอยู่ในบัญชีนี้โดยไม่ต้องเลือกอีก</p> : null}
+              {!isCardBill ? <p className="-mt-2 text-xs text-text-secondary">Optional. If set, a new expense created when you pay this bill goes to this account without asking again</p> : null}
             </div> : null}
 
             <div className="space-y-1.5">
-              <Label htmlFor="bill-active">การติดตาม</Label>
-              <div className="flex h-9 items-center gap-2">
+              <Label htmlFor="bill-active">Tracking</Label>
+              <div className="flex h-control-md items-center gap-2">
                 <Switch
                   id="bill-active"
                   checked={isActive}
                   onCheckedChange={(checked) => setIsActive(Boolean(checked))}
                 />
                 <span className="text-sm text-text-secondary">
-                  {isActive ? "เปิดติดตาม" : "พักติดตาม"}
+                  {isActive ? "Tracking on" : "Tracking paused"}
                 </span>
               </div>
             </div>

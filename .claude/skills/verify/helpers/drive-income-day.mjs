@@ -26,21 +26,21 @@ try {
   await signIn(page, BASE);
   await page.goto(`${BASE}/settings/finance`, { waitUntil: "networkidle" });
   await page.waitForFunction(() => document.querySelector("#current-balance")?.value !== "", null, { timeout: 30_000 });
-  await page.click("button[aria-pressed]:has-text('ทุกเดือน')");
+  await page.click("button[aria-pressed]:has-text('Every month')");
   await page.click("#income-day");
   await page.getByRole("option", { name: "5", exact: true }).click();
   await page.fill("#next-income-amount", "20000");
   const hint = await page.locator("#income-day-hint").innerText();
-  assert(hint.includes("ครั้งถัดไป 05/11/2569") || hint.includes("ครั้งถัดไป 5 พ.ย."), `payday 5 already passed in Oct → next is 5 Nov (${hint})`);
+  assert(hint.includes("Next on 5 Nov"), `payday 5 already passed in Oct → next is 5 Nov (${hint})`);
   const expected = await page.locator("span", { hasText: /^รายรับที่คาดว่าจะเข้า$/ }).locator("xpath=..").innerText();
   assert(expected.includes("20,000"), `preview counts the expected 20,000 (${expected.replace(/\s+/g, " ")})`);
-  await page.click("button[aria-pressed]:has-text('ระบุวันที่')");
+  await page.click("button[aria-pressed]:has-text('Pick a date')");
   assert((await page.locator("#next-income-date").count()) === 1 && (await page.locator("#income-day").count()) === 0, "switching to one-off shows the date field instead");
-  await page.click("button[aria-pressed]:has-text('ทุกเดือน')");
+  await page.click("button[aria-pressed]:has-text('Every month')");
   await page.screenshot({ path: `${EVIDENCE}/income-day-form.png` });
   if (SAVE) {
     await page.click("form button[type=submit]");
-    await page.waitForSelector("li[data-tone]:has-text('บันทึกข้อมูลการเงินเรียบร้อย')", { timeout: 15_000 });
+    await page.waitForSelector("li[data-tone]:has-text('Finances saved')", { timeout: 15_000 });
     const { data: saved } = await db.from("financial_settings").select("income_day, next_income_date, next_income_amount").eq("user_id", USER_ID).single();
     assert(saved.income_day === 5 && saved.next_income_date === null && Number(saved.next_income_amount) === 20000, `stored income_day 5, no fixed date (${JSON.stringify(saved)})`);
     await page.goto(`${BASE}/`, { waitUntil: "networkidle" });

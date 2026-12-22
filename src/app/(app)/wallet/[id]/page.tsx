@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { WalletDetailContent } from "@/components/wallet/wallet-detail-content";
 
-export const metadata: Metadata = { title: "รายละเอียดบัตร" };
+export const metadata: Metadata = { title: "Card details" };
 
 // Next 16: params is a Promise.
 export default async function WalletDetailPage({ params }: { params: Promise<{ id: string }> }) {

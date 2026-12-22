@@ -5,6 +5,7 @@
 import { todayInBangkok } from "@/lib/dates";
 import type { CardDueRow } from "@/lib/card-statement";
 import { billDueDatesISO } from "@/lib/finance-calc";
+import { SHORT_MONTHS } from "@/lib/format";
 import type { UnpaidInstallment } from "@/lib/installments";
 import type { PaydayCycleRange } from "@/lib/payday-cycle";
 import { isStatementRecord } from "@/lib/statement-record";
@@ -18,8 +19,6 @@ export type CalendarSourceFilter = "all" | "statement" | "cash";
 export type CalendarBillDue = { bill: RecurringBill; amount: number };
 export type CalendarInstallmentDue = { term: UnpaidInstallment; amount: number };
 
-const THAI_SHORT_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-
 export type CalendarDaySummary = {
   /** YYYY-MM-DD */
   date: string;
@@ -28,7 +27,7 @@ export type CalendarDaySummary = {
   /** False for the padding days that complete the first and last week. Padding days carry no figures. */
   inMonth: boolean;
   isToday: boolean;
-  /** "1 ธ.ค." on the first day of a new month inside the cycle, and on the cycle's first day; otherwise null. */
+  /** "1 Dec" on the first day of a new month inside the cycle, and on the cycle's first day; otherwise null. */
   boundaryLabel: string | null;
   /** Baht, confirmed expenses only; internal transfers and cancelled rows are left out. */
   expense: number;
@@ -104,7 +103,7 @@ export function buildCycleCalendar(
       day: date.getUTCDate(),
       inMonth: inCycle,
       isToday: iso === todayISO,
-      boundaryLabel: inCycle && startsMonth ? `${date.getUTCDate()} ${THAI_SHORT_MONTHS[date.getUTCMonth()]}` : null,
+      boundaryLabel: inCycle && startsMonth ? `${date.getUTCDate()} ${SHORT_MONTHS[date.getUTCMonth()]}` : null,
       expense: 0,
       income: 0,
       net: 0,
@@ -170,7 +169,7 @@ export function buildCycleCalendar(
       bill: {
         id: `card-due:${card.id}`,
         userId: "",
-        name: `ยอดบัตร ${card.name}`,
+        name: `${card.name} balance`,
         amount: card.amount,
         frequency: "monthly",
         dueDay,
@@ -216,7 +215,7 @@ export function buildCycleCalendar(
   };
 }
 
-/** Years that have data, plus the current one, newest first (Gregorian; the picker shows them as พ.ศ.). */
+/** Years that have data, plus the current one, newest first. */
 export function availableCalendarYears(expenses: Expense[], incomes: Income[], currentYear: number): number[] {
   const years = new Set<number>([currentYear]);
   for (const expense of expenses) years.add(Number(expense.expenseDate.slice(0, 4)));

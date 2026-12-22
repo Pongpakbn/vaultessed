@@ -14,11 +14,11 @@ const newest = { column: "date", direction: "desc" } as const;
 describe("wallet feed table", () => {
   it("searches the label, type and amount", () => {
     expect(applyFeedView(rows, "netflix", all, newest).map(r => r.id)).toEqual(["1"]);
-    expect(applyFeedView(rows, "เงินโอน", all, newest).map(r => r.id)).toEqual(["3"]);
+    expect(applyFeedView(rows, "Transfer", all, newest).map(r => r.id)).toEqual(["3"]);
     expect(applyFeedView(rows, "50000", all, newest).map(r => r.id)).toEqual(["2"]);
   });
   it("combines column filters", () => {
-    expect(applyFeedView(rows, "", { type: "รายจ่าย", month: "2026-12" }, newest).map(r => r.id)).toEqual(["1"]);
+    expect(applyFeedView(rows, "", { type: "Expenses", month: "2026-12" }, newest).map(r => r.id)).toEqual(["1"]);
   });
   it("sorts amount from money in to money out, and text by Thai collation", () => {
     expect(applyFeedView(rows, "", all, { column: "amount", direction: "desc" }).map(r => r.id)).toEqual(["2", "1", "3"]);

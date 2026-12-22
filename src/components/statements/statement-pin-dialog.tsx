@@ -14,7 +14,7 @@ type Props = {
   open: boolean;
   fileName: string;
   reading: boolean;
-  /** What the reader is doing right now ("อ่านหน้า 2/5"), shown inside the dialog while reading. */
+  /** What the reader is doing right now ("Reading page 2/5"), shown inside the dialog while reading. */
   progress: string;
   /** Message shown when the last attempt was rejected. */
   error: string;
@@ -67,20 +67,20 @@ function PinForm({ mode, onModeChange, fileName, reading, progress, error, onOpe
   return (
     <form onSubmit={submit} className="space-y-4">
       <DialogHeader>
-        <DialogTitle>ใส่รหัสเปิดไฟล์ Statement</DialogTitle>
+        <DialogTitle>Statement password</DialogTitle>
         <DialogDescription>
           <span className="block truncate">{fileName}</span>
-          <span className="block">ไฟล์นี้ต้องใช้รหัสเปิด รหัสเปิด PDF ของ SCB EASY มักเป็นวันเดือนปีเกิด 8 หลัก (DDMMYYYY)</span>
+          <span className="block">This file needs a password. SCB EASY PDFs usually use your date of birth in 8 digits (DDMMYYYY)</span>
         </DialogDescription>
       </DialogHeader>
-      <SegmentedControl<Mode> label="ประเภทรหัส" disabled={reading} value={mode} onChange={onModeChange} options={[["pin", "รหัส PIN 8 หลัก"], ["password", "รหัสผ่านทั่วไป"]]} />
+      <SegmentedControl<Mode> label="Password type" disabled={reading} value={mode} onChange={onModeChange} options={[["pin", "8-digit PIN"], ["password", "Password"]]} />
       {mode === "pin" ? (
         <div className="grid grid-cols-8 gap-1.5 sm:gap-2">
           {digits.map((digit, i) => (
             <input
               key={i}
               ref={el => { boxes.current[i] = el; }}
-              aria-label={`รหัสหลักที่ ${i + 1} จาก 8`}
+              aria-label={`Digit ${i + 1} of 8`}
               inputMode="numeric"
               maxLength={1}
               autoComplete="off"
@@ -97,16 +97,16 @@ function PinForm({ mode, onModeChange, fileName, reading, progress, error, onOpe
           ))}
         </div>
       ) : (
-        <Field label="รหัสผ่าน" id="statement-password">
+        <Field label="Password" id="statement-password">
           <Input ref={passwordRef} type={showPassword ? "text" : "password"} autoComplete="off" spellCheck={false} value={password} onChange={e => setPassword(e.target.value)} disabled={reading} aria-invalid={!!error} />
         </Field>
       )}
-      <Checkbox className="min-h-11" label="แสดงรหัส" checked={showPassword} onCheckedChange={value => setShowPassword(value === true)} disabled={reading} />
-      {reading ? <p role="status" className="rounded-container-sm bg-background-subtle p-3 text-sm text-text-secondary">{progress || "กำลังอ่านไฟล์…"}</p> : null}
+      <Checkbox className="min-h-11" label="Show password" checked={showPassword} onCheckedChange={value => setShowPassword(value === true)} disabled={reading} />
+      {reading ? <p role="status" className="rounded-container-sm bg-background-subtle p-3 text-sm text-text-secondary">{progress || "Reading file…"}</p> : null}
       {error ? <Alert tone="danger" title={error} /> : null}
       <DialogFooter>
-        <Button type="button" variant="ghost" disabled={reading} onClick={() => onOpenChange(false)}>ยกเลิก</Button>
-        <Button type="submit" disabled={reading || !canSubmit}>{reading ? "กำลังอ่าน…" : "ยืนยันและอ่านไฟล์"}</Button>
+        <Button type="button" variant="ghost" disabled={reading} onClick={() => onOpenChange(false)}>Cancel</Button>
+        <Button type="submit" disabled={reading || !canSubmit}>{reading ? "Reading…" : "Confirm and read file"}</Button>
       </DialogFooter>
     </form>
   );

@@ -5,10 +5,10 @@ import type { Expense } from "@/types/finance";
 
 describe("categoryChange", () => {
   it("labels increases, decreases, new and unchanged categories", () => {
-    expect(categoryChange({ category: "อาหาร", amount: 1200, previous: 1000 })).toEqual({ text: "+฿200.00 จากเดือนก่อน", tone: "up" });
-    expect(categoryChange({ category: "อาหาร", amount: 800, previous: 1000 })).toEqual({ text: "−฿200.00 จากเดือนก่อน", tone: "down" });
-    expect(categoryChange({ category: "ช้อปปิ้ง", amount: 500, previous: 0 })).toEqual({ text: "ใหม่เดือนนี้", tone: "same" });
-    expect(categoryChange({ category: "สาธารณูปโภค", amount: 419, previous: 419 })).toEqual({ text: "เท่าเดือนก่อน", tone: "same" });
+    expect(categoryChange({ category: "อาหาร", amount: 1200, previous: 1000 })).toEqual({ text: "+฿200.00 vs last month", tone: "up" });
+    expect(categoryChange({ category: "อาหาร", amount: 800, previous: 1000 })).toEqual({ text: "−฿200.00 vs last month", tone: "down" });
+    expect(categoryChange({ category: "ช้อปปิ้ง", amount: 500, previous: 0 })).toEqual({ text: "New this month", tone: "same" });
+    expect(categoryChange({ category: "สาธารณูปโภค", amount: 419, previous: 419 })).toEqual({ text: "Same as last month", tone: "same" });
     expect(categoryChange({ category: "สาธารณูปโภค", amount: 419 })).toBeNull();
   });
 });
@@ -36,7 +36,7 @@ describe("categorySlices", () => {
     const data = Array.from({ length: 8 }, (_, index) => ({ category: `หมวด ${index}`, amount: 800 - index * 100 }));
     const slices = categorySlices(data);
     expect(slices).toHaveLength(6);
-    expect(slices[5]).toMatchObject({ category: "หมวดที่เหลือ", merged: 3, amount: 300 + 200 + 100 });
+    expect(slices[5]).toMatchObject({ category: "Other categories", merged: 3, amount: 300 + 200 + 100 });
   });
   it("has no slices when nothing is spent", () => {
     expect(categorySlices([])).toEqual([]);

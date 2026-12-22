@@ -40,7 +40,7 @@ describe("cardStatementDue", () => {
       .toEqual({ status: "needs_setup", missing: ["opening_after_statement"] });
   });
   it("describes what to set", () => {
-    expect(cardSetupHint(["statement_day", "due_day"])).toBe("ตั้งวันตัดรอบ วันครบกำหนดชำระของบัตรเพื่อดูยอดที่ต้องจ่าย");
+    expect(cardSetupHint(["statement_day", "due_day"])).toBe("Set the card’s Statement day and Payment due day to see what you owe");
   });
 });
 
@@ -63,17 +63,17 @@ describe("cardDueRows", () => {
 describe("statementPayState", () => {
   const ready = (statementAmount: number, paid: number, dueDate = "2026-11-05") => ({ status: "ready" as const, statementDate: "2026-10-20", dueDate, statementAmount, paid, outstanding: Math.max(0, statementAmount - paid) });
   it("is a brand bar with days left while the due date is far", () => {
-    expect(statementPayState(ready(8000, 3000), "2026-10-25")).toEqual({ percent: 38, daysLeft: 11, tone: "brand", label: "ครบกำหนดอีก 11 วัน" });
+    expect(statementPayState(ready(8000, 3000), "2026-10-25")).toEqual({ percent: 38, daysLeft: 11, tone: "brand", label: "Due in 11 days" });
   });
   it("warns within three days and on the due day itself", () => {
     expect(statementPayState(ready(8000, 0), "2026-11-02")).toMatchObject({ tone: "warning", daysLeft: 3 });
-    expect(statementPayState(ready(8000, 0), "2026-11-05")).toMatchObject({ tone: "warning", label: "ครบกำหนดวันนี้" });
+    expect(statementPayState(ready(8000, 0), "2026-11-05")).toMatchObject({ tone: "warning", label: "Due today" });
   });
   it("is danger once overdue, in words", () => {
-    expect(statementPayState(ready(8000, 1000), "2026-11-08")).toMatchObject({ tone: "danger", daysLeft: -3, label: "เลยกำหนด 3 วัน" });
+    expect(statementPayState(ready(8000, 1000), "2026-11-08")).toMatchObject({ tone: "danger", daysLeft: -3, label: "3 days overdue" });
   });
   it("is success and full when paid in full, even past the due date", () => {
-    expect(statementPayState(ready(8000, 8000), "2026-11-09")).toMatchObject({ percent: 100, tone: "success", label: "ชำระครบแล้ว" });
+    expect(statementPayState(ready(8000, 8000), "2026-11-09")).toMatchObject({ percent: 100, tone: "success", label: "Fully paid" });
   });
   it("caps overpayment at 100 percent and draws no bar when nothing was owed", () => {
     expect(statementPayState(ready(1000, 5000), "2026-10-25")?.percent).toBe(100);

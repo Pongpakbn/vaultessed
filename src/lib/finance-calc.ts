@@ -277,7 +277,7 @@ export function paydayReceived(
   return expectedAmount != null && expectedAmount > 0 ? received >= expectedAmount : received > 0;
 }
 
-/** Primary recurring income categories that can complete a payday (windfalls like ขายของ / อื่น ๆ never cancel expected salary). */
+/** Primary recurring income categories that can complete a payday (windfalls like sales or other income never cancel expected salary). */
 const PRIMARY_PAYDAY_CATEGORIES = new Set(["เงินเดือน", "ฟรีแลนซ์"]);
 
 export function receivedSalaryForPayday(

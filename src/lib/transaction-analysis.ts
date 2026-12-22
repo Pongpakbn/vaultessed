@@ -7,7 +7,7 @@ export const incomeCategory = (row: Pick<Income, "incomeType" | "analysis">) => 
 
 /**
  * Analysis block for an entry that was just created with an account. The create call returns the bare row, so without this
- * the list shows "ยังไม่ระบุบัญชี" until the next reload even though the account was saved.
+ * the list shows "No account" until the next reload even though the account was saved.
  */
 export function analysisForNewEntry(account: { id: string; name: string } | undefined): TransactionAnalysis | undefined {
   return account ? { category: null, kind: "normal", accountId: account.id, accountName: account.name, transferId: null, refundExpenseId: null, refundCategory: null, balanceTreatment: "auto", balanceAnchor: null } : undefined;

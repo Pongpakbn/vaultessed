@@ -15,7 +15,7 @@ export type ActivityPoint = {
 
 export type ActivityRibbonProps = {
   data: readonly ActivityPoint[];
-  /** Accessible chart name, e.g. "แนวโน้มกระแสเงินสด 30 วัน" */
+  /** Accessible chart name, e.g. "30-day cash flow trend" */
   label: string;
   /** Value formatter (default: formatCurrency) */
   formatValue?: (value: number) => string;
@@ -118,7 +118,7 @@ export function ActivityRibbon({ data, label, formatValue = formatCurrency, tone
       </span>
     </div>
     <div ref={box} role="slider" tabIndex={0} aria-roledescription="interactive chart" aria-label={label} aria-valuemin={0} aria-valuemax={count - 1} aria-valuenow={index}
-      aria-valuetext={`${point.label}: ${formatValue(point.value)}${delta !== null ? `, ${formatDelta(delta, formatValue)} จากก่อนหน้า` : ""}`}
+      aria-valuetext={`${point.label}: ${formatValue(point.value)}${delta !== null ? `, ${formatDelta(delta, formatValue)} from the one before` : ""}`}
       className={cn(styles.plot, "wds-focus-ring")} data-scrubbing={scrubbed === null ? undefined : ""}
       onPointerDown={event => { event.currentTarget.setPointerCapture?.(event.pointerId); fromPointer(event); }}
       onPointerMove={fromPointer} onPointerLeave={() => scrubTo(null)} onPointerCancel={() => scrubTo(null)}

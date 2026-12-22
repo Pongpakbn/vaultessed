@@ -15,10 +15,10 @@ describe("sidebar navigation", () => {
   });
   it("has one wallet entry, and /accounts is no separate sidebar item", () => {
     expect(SIDEBAR.filter(item => item.href === "/accounts")).toEqual([]);
-    expect(SIDEBAR.filter(item => item.label === "บัญชีและบัตร")).toHaveLength(1);
+    expect(SIDEBAR.filter(item => item.label === "Accounts & cards")).toHaveLength(1);
   });
   it("is the five pillars, with bills, budgets and goals under วางแผน", () => {
-    expect(NAV_ITEMS.map(item => item.label)).toEqual(["ภาพรวม", "รายการ", "บัญชีและบัตร"]);
+    expect(NAV_ITEMS.map(item => item.label)).toEqual(["Overview", "Transactions", "Accounts & cards"]);
     expect(PLAN_NAV_ITEMS.map(item => item.href)).toEqual(["/bills", "/budgets", "/goals"]);
     expect(REPORTS_NAV_ITEM.href).toBe("/reports");
   });
@@ -39,9 +39,9 @@ describe("mobile add button", () => {
     expect(addAction(pathname).href).toBe(href);
   });
   it("names what it adds", () => {
-    expect(addAction("/incomes").label).toBe("นำเข้า Statement");
-    expect(addAction("/bills").label).toBe("เพิ่มบิลประจำ");
-    expect(addAction("/reports").label).toBe("นำเข้า Statement");
+    expect(addAction("/incomes").label).toBe("Import statement");
+    expect(addAction("/bills").label).toBe("Add recurring bill");
+    expect(addAction("/reports").label).toBe("Import statement");
   });
 });
 

@@ -23,6 +23,6 @@ describe("expense duplicate review", () => {
     await expect(findExpenseDuplicates({ amount: NaN, expenseDate: "2026-11-07" })).rejects.toThrow();
     expect(get).not.toHaveBeenCalled();
     get.mockResolvedValue(failure(401, "UNAUTHORIZED", "x"));
-    await expect(findExpenseDuplicates({ amount: 42, expenseDate: "2026-11-07" })).rejects.toThrow("เข้าสู่ระบบ");
+    await expect(findExpenseDuplicates({ amount: 42, expenseDate: "2026-11-07" })).rejects.toThrow("sign in");
   });
 });

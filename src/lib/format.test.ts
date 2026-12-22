@@ -11,15 +11,15 @@ import {
 
 describe("formatMonthChange", () => {
   it("prints a signed whole percent against the month before", () => {
-    expect(formatMonthChange(0.124)).toBe("+12% เทียบกับเดือนที่แล้ว");
-    expect(formatMonthChange(-0.5)).toBe("−50% เทียบกับเดือนที่แล้ว");
-    expect(formatMonthChange(14)).toBe("+1,400% เทียบกับเดือนที่แล้ว");
+    expect(formatMonthChange(0.124)).toBe("+12% vs last month");
+    expect(formatMonthChange(-0.5)).toBe("−50% vs last month");
+    expect(formatMonthChange(14)).toBe("+1,400% vs last month");
   });
 
   it("never prints 0% or a percentage of nothing", () => {
-    expect(formatMonthChange(0)).toBe("เท่ากับเดือนที่แล้ว");
-    expect(formatMonthChange(0.004)).toBe("เท่ากับเดือนที่แล้ว");
-    expect(formatMonthChange(null)).toBe("เดือนที่แล้วไม่มียอดให้เทียบ");
+    expect(formatMonthChange(0)).toBe("Same as last month");
+    expect(formatMonthChange(0.004)).toBe("Same as last month");
+    expect(formatMonthChange(null)).toBe("Nothing last month to compare with");
   });
 });
 
@@ -34,8 +34,8 @@ describe("monthChangeDirection", () => {
 
 describe("formatSourceLabel", () => {
   it("labels known channels and shows an unknown one as stored", () => {
-    expect(formatSourceLabel("import_csv")).toBe("นำเข้า CSV");
-    expect(formatSourceLabel("chat_text")).toBe("แชท (ข้อความ)");
+    expect(formatSourceLabel("import_csv")).toBe("CSV import");
+    expect(formatSourceLabel("chat_text")).toBe("Chat (message)");
     expect(formatSourceLabel("toString")).toBe("toString");
     expect(formatSourceLabel("bank_api")).toBe("bank_api");
   });
@@ -43,19 +43,19 @@ describe("formatSourceLabel", () => {
 
 describe("formatDueIn", () => {
   it("says overdue, today, tomorrow or days left", () => {
-    expect(formatDueIn(-3)).toBe("เลยกำหนด 3 วัน");
-    expect(formatDueIn(0)).toBe("ครบกำหนดวันนี้");
-    expect(formatDueIn(1)).toBe("พรุ่งนี้");
-    expect(formatDueIn(5)).toBe("อีก 5 วัน");
+    expect(formatDueIn(-3)).toBe("3 days overdue");
+    expect(formatDueIn(0)).toBe("Due today");
+    expect(formatDueIn(1)).toBe("Tomorrow");
+    expect(formatDueIn(5)).toBe("In 5 days");
   });
 });
 
 describe("formatBillSchedule", () => {
-  it("names each frequency in Thai", () => {
-    expect(formatBillSchedule({ frequency: "monthly", dueDay: 5, dueMonth: null })).toBe("วันที่ 5 ของทุกเดือน");
-    expect(formatBillSchedule({ frequency: "weekly", dueDay: 1, dueMonth: null })).toBe("ทุกวันจันทร์");
-    expect(formatBillSchedule({ frequency: "weekly", dueDay: 7, dueMonth: null })).toBe("ทุกวันอาทิตย์");
-    expect(formatBillSchedule({ frequency: "yearly", dueDay: 29, dueMonth: 2 })).toBe("ทุกปี วันที่ 29 กุมภาพันธ์");
+  it("names each frequency in words", () => {
+    expect(formatBillSchedule({ frequency: "monthly", dueDay: 5, dueMonth: null })).toBe("Day 5 of each month");
+    expect(formatBillSchedule({ frequency: "weekly", dueDay: 1, dueMonth: null })).toBe("Every Monday");
+    expect(formatBillSchedule({ frequency: "weekly", dueDay: 7, dueMonth: null })).toBe("Every Sunday");
+    expect(formatBillSchedule({ frequency: "yearly", dueDay: 29, dueMonth: 2 })).toBe("Every year on 29 February");
   });
 });
 

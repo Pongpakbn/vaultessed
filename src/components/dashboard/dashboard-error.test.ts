@@ -39,10 +39,10 @@ import { EntryDraftsProvider } from "@/components/providers/entry-drafts-provide
 describe("dashboard load failure", () => {
   it("offers retry without reporting zero money or requesting financial setup", () => {
     const html = renderToStaticMarkup(createElement(EntryDraftsProvider, null, createElement(DashboardPage)));
-    expect(html).toContain("โหลดข้อมูลแดชบอร์ดไม่สำเร็จ");
-    expect(html).toContain("ลองใหม่");
+    expect(html).toContain("Could not load the dashboard");
+    expect(html).toContain("Try again");
     expect(html).not.toContain("฿0.00");
-    expect(html).not.toContain("ยังไม่ได้ตั้งค่าข้อมูลการเงิน");
-    expect(html).not.toContain("ยังไม่มีรายจ่าย");
+    expect(html).not.toContain("Set up your finances");
+    expect(html).not.toContain("No expenses yet");
   });
 });

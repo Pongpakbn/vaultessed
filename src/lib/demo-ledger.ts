@@ -108,7 +108,7 @@ export function recordDemoRefund(expenseId: string, input: { incomeId: string } 
   if ("incomeId" in input) { patchAnalysis("income", [input.incomeId], mark); return; }
   const id = `demo-refund-${crypto.randomUUID().slice(0, 8)}`;
   const income: Income = {
-    id, userId: expense?.userId ?? "demo", amount: input.amount, incomeDate: input.date, incomeType: "เงินคืน", source: "web",
+    id, userId: expense?.userId ?? "demo", amount: input.amount, incomeDate: input.date, incomeType: "Refund", source: "web",
     note: null, createdAt: new Date().toISOString(), analysis: { ...blankAnalysis(), ...mark() },
   };
   setDemoIncomes(rows => [income, ...rows]);

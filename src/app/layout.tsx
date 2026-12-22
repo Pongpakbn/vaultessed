@@ -11,11 +11,11 @@ import { parseThemePreference, resolveTheme, SYSTEM_THEME_SCRIPT, THEME_COOKIE }
 
 export const metadata: Metadata = {
   title: {
-    default: `${APP_NAME} — จัดการรายรับ รายจ่าย และงบประมาณ`,
+    default: `${APP_NAME} — Track income, expenses and budgets`,
     template: `%s — ${APP_NAME}`,
   },
   description:
-    "เว็บแอปจัดการการเงินส่วนตัว: รายรับ รายจ่าย บิลประจำ งบประมาณ และภาพรวมในหน้าเดียว",
+    "A personal finance web app: income, expenses, recurring bills, budgets and an overview in one place",
 };
 
 export default async function RootLayout({
@@ -34,7 +34,7 @@ export default async function RootLayout({
   const nonce = /'nonce-([^']+)'/.exec(csp)?.[1];
   return (
     <html
-      lang="th"
+      lang="en"
       data-brand="default"
       data-control-border="soft"
       data-theme={resolveTheme(theme, false)}
@@ -49,7 +49,7 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-full flex flex-col">
-        <WdsProvider lang="th" currency="THB">
+        <WdsProvider lang="en" currency="THB">
           <ThemeProvider initialPreference={theme}>{children}</ThemeProvider>
           <Toaster />
         </WdsProvider>

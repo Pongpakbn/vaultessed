@@ -1,5 +1,6 @@
 import { accountBalance } from "@/lib/account-activity";
 import type { AccountTransfer, Expense, FinancialAccount, Income } from "@/types/finance";
+import { plural } from "@/lib/plural";
 
 export type CardStatementDue =
   /** Something the card needs before the amount can be worked out. */
@@ -58,9 +59,9 @@ export function cardStatementDue(card: FinancialAccount, expenses: Expense[], in
 
 /** What a card still needs set up, in words for the user. */
 export const cardSetupHint = (missing: Extract<CardStatementDue, { status: "needs_setup" }>["missing"]): string => {
-  if (missing.includes("opening_after_statement")) return "ตั้งยอดตั้งต้นของบัตรที่วันก่อนหรือวันตัดรอบล่าสุด เพื่อคำนวณยอดตามรอบ";
-  const parts = [missing.includes("opening_balance") ? "ยอดตั้งต้น" : "", missing.includes("statement_day") ? "วันตัดรอบ" : "", missing.includes("due_day") ? "วันครบกำหนดชำระ" : ""].filter(Boolean);
-  return `ตั้ง${parts.join(" ")}ของบัตรเพื่อดูยอดที่ต้องจ่าย`;
+  if (missing.includes("opening_after_statement")) return "Set the card’s opening balance on or before the latest statement day to work out each cycle";
+  const parts = [missing.includes("opening_balance") ? "Opening balance" : "", missing.includes("statement_day") ? "Statement day" : "", missing.includes("due_day") ? "Payment due day" : ""].filter(Boolean);
+  return `Set the card’s ${parts.join(" and ")} to see what you owe`;
 };
 
 export type CardDueRow = { id: string; name: string; dueDate: string; amount: number; daysUntil: number };
@@ -101,6 +102,6 @@ export function statementPayState(statement: Extract<CardStatementDue, { status:
   const daysLeft = dayNumber(statement.dueDate) - dayNumber(todayISO);
   const paidInFull = statement.outstanding <= 0;
   const tone = paidInFull ? "success" : daysLeft < 0 ? "danger" : daysLeft <= 3 ? "warning" : "brand";
-  const label = paidInFull ? "ชำระครบแล้ว" : daysLeft < 0 ? `เลยกำหนด ${-daysLeft} วัน` : daysLeft === 0 ? "ครบกำหนดวันนี้" : `ครบกำหนดอีก ${daysLeft} วัน`;
+  const label = paidInFull ? "Fully paid" : daysLeft < 0 ? `${plural(-daysLeft, "day")} overdue` : daysLeft === 0 ? "Due today" : `Due in ${plural(daysLeft, "day")}`;
   return { percent, daysLeft, tone, label };
 }

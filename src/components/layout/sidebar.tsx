@@ -41,11 +41,11 @@ export function Sidebar() {
     try {
       await signOut();
     } catch {
-      notify.error("ออกจากระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      notify.error("Could not sign out. Please try again");
     }
   }
 
-  const profileLabel = collapsed ? `${profile.displayName} · ${user ? "โปรไฟล์และบัญชี" : "โหมดตัวอย่าง"}` : undefined;
+  const profileLabel = collapsed ? `${profile.displayName} · ${user ? "Profile and account" : "Demo mode"}` : undefined;
   const profileClass = cn(
     "flex min-w-0 flex-1 items-center gap-3 rounded-control-md p-2 text-left transition-colors hover:bg-interactive-selected",
     collapsed && "justify-center px-0"
@@ -56,7 +56,7 @@ export function Sidebar() {
       {!collapsed && (
         <span className="min-w-0">
           <span className="block truncate whitespace-nowrap text-sm font-medium">{profile.displayName}</span>
-          <span className="block truncate whitespace-nowrap text-xs text-text-secondary">{user ? "โปรไฟล์และบัญชี" : "โหมดตัวอย่าง"}</span>
+          <span className="block truncate whitespace-nowrap text-xs text-text-secondary">{user ? "Profile and account" : "Demo mode"}</span>
         </span>
       )}
     </>
@@ -85,11 +85,11 @@ export function Sidebar() {
                 <DropdownMenuSeparator />
                 {/* No asChild: the design system's DropdownMenuItem renders icon and label as several children, which a Slot rejects. */}
                 <DropdownMenuItem icon={<UserIcon size="sm" />} onSelect={() => setPickerOpen(true)}>
-                  จัดการโปรไฟล์
+                  Manage profile
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem icon={<LogOutIcon size="sm" />} onSelect={() => void handleSignOut()}>
-                  ออกจากระบบ
+                  Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -101,12 +101,12 @@ export function Sidebar() {
               <DropdownMenuContent align="start" side="top" className="min-w-60">
                 <DropdownMenuLabel>
                   <span className="block text-text-primary">{profile.displayName}</span>
-                  <span className="block text-xs text-text-secondary">โหมดตัวอย่าง</span>
+                  <span className="block text-xs text-text-secondary">Demo mode</span>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {/* Goes through the navigation lock, like every other link in the shell. */}
                 <DropdownMenuItem icon={<SettingsIcon size="sm" />} onSelect={() => guard(() => router.push("/settings"))}>
-                  ตั้งค่า
+                  Settings
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>

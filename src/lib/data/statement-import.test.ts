@@ -18,8 +18,8 @@ describe("statement import", () => {
   });
 
   it("validates all rows before sending anything", async () => {
-    await expect(importStatementRows(fingerprint, [{ ...example, date: "2026-02-31" }], vi.fn())).rejects.toThrow("วันที่");
-    await expect(importStatementRows(fingerprint, [example, { ...example, key: "1:6", direction: "unknown" }], vi.fn())).rejects.toThrow("เงินเข้า");
+    await expect(importStatementRows(fingerprint, [{ ...example, date: "2026-02-31" }], vi.fn())).rejects.toThrow("date");
+    await expect(importStatementRows(fingerprint, [example, { ...example, key: "1:6", direction: "unknown" }], vi.fn())).rejects.toThrow("direction");
     expect(post).not.toHaveBeenCalled();
   });
 
@@ -45,11 +45,11 @@ describe("statement import", () => {
   it("explains failures, and reports nothing saved", async () => {
     const saved = vi.fn();
     post.mockResolvedValueOnce(failure(401, "UNAUTHORIZED", "x"));
-    await expect(importStatementRows(fingerprint, [example], saved)).rejects.toThrow("เข้าสู่ระบบ");
+    await expect(importStatementRows(fingerprint, [example], saved)).rejects.toThrow("sign in");
     post.mockResolvedValueOnce(failure(503, "MIGRATION_MISSING", "no column", "42703"));
-    await expect(importStatementRows(fingerprint, [example], saved)).rejects.toThrow("อัปเดตฐานข้อมูล");
+    await expect(importStatementRows(fingerprint, [example], saved)).rejects.toThrow("fully updated");
     post.mockResolvedValueOnce(failure(500, "INTERNAL", "boom"));
-    await expect(importStatementRows(fingerprint, [example], saved)).rejects.toThrow("ยังไม่มีรายการใดถูกบันทึก");
+    await expect(importStatementRows(fingerprint, [example], saved)).rejects.toThrow("Nothing has been saved yet");
     expect(saved).not.toHaveBeenCalled();
   });
 });

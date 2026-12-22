@@ -1,15 +1,15 @@
 export function installmentError(error: unknown): Error {
   const message = error instanceof Error ? error.message : String((error as { message?: string })?.message ?? "");
   const code = String((error as { code?: string })?.code ?? "");
-  if (/PGRST202|42883/.test(code) || /Could not find.*reconcile_installment_payment/.test(message)) return new Error("ยังเชื่อมยอดต่างจากแผนไม่ได้ กรุณาติดตั้ง migration 036 แล้วลองใหม่");
-  if (/installment_changed/.test(message)) return new Error("ยอดแผนหรือรายการชำระเปลี่ยนแล้ว กรุณาปิดหน้าต่างและโหลดหน้าใหม่ก่อนยืนยันอีกครั้ง");
-  if (/42P01|PGRST205/.test(code) || /does not exist|Could not find.*installment_(plans|payments)/.test(message)) return new Error("ยังโหลดภาระผ่อนไม่ได้ กรุณาตรวจการเชื่อมต่อและติดตั้ง migration 035 ก่อนใช้เวอร์ชันนี้");
-  if (/paid_term_locked/.test(message)) return new Error("แก้ยอดหรือวันของงวดที่เชื่อมการจ่ายแล้วไม่ได้ ให้ยกเลิกการเชื่อมก่อน");
-  if (/installment_plans_name_idx/.test(message)) return new Error("มีแผนชื่อนี้แล้ว กรุณาแก้ยอดรายเดือนในแผนเดิม");
-  if (/amount_mismatch/.test(message)) return new Error("ยอด Statement ไม่ตรงกับงวด กรุณาแก้ยอดงวดให้ตรงกับใบแจ้งหนี้ Shopee ก่อนเชื่อม");
-  if (code === "23505" || /expense_not_available|already_linked/.test(message)) return new Error("รายการหรืองวดนี้ถูกใช้แล้ว เป็นเงินโอน หรือยังไม่ใช่รายจ่ายยืนยันของคุณ");
-  if (/account_not_found/.test(message)) return new Error("ไม่พบบัญชีนี้ กรุณาเลือกบัญชีใหม่");
-  if (/installment_not_found/.test(message)) return new Error("ไม่พบงวดที่เปิดติดตาม กรุณาโหลดแผนใหม่ก่อนเชื่อมยอด");
-  if (/invalid_installment/.test(message)) return new Error("ข้อมูลแผนไม่ถูกต้อง กรุณาตรวจชื่อ วันครบกำหนด และยอดแต่ละงวด");
-  return new Error(message || "บันทึกภาระผ่อนไม่สำเร็จ กรุณาลองใหม่");
+  if (/PGRST202|42883/.test(code) || /Could not find.*reconcile_installment_payment/.test(message)) return new Error("A payment that differs from the plan cannot be linked yet. Install migration 036 and try again");
+  if (/installment_changed/.test(message)) return new Error("The planned amount or the payment has changed. Close this window and reload the page before confirming again");
+  if (/42P01|PGRST205/.test(code) || /does not exist|Could not find.*installment_(plans|payments)/.test(message)) return new Error("Installments cannot be loaded yet. Check your connection and install migration 035 before using this version");
+  if (/paid_term_locked/.test(message)) return new Error("The amount or date of a linked installment cannot be changed. Unlink the payment first");
+  if (/installment_plans_name_idx/.test(message)) return new Error("A plan with this name already exists. Edit the monthly amounts in that plan");
+  if (/amount_mismatch/.test(message)) return new Error("The statement amount does not match the installment. Change the installment to match your Shopee bill before linking");
+  if (code === "23505" || /expense_not_available|already_linked/.test(message)) return new Error("This entry or installment is already used, is a transfer, or is not one of your confirmed expenses");
+  if (/account_not_found/.test(message)) return new Error("This account was not found. Please choose another account");
+  if (/installment_not_found/.test(message)) return new Error("No tracked installment was found. Reload the plan before linking a payment");
+  if (/invalid_installment/.test(message)) return new Error("The plan details are not valid. Check the name, due dates and each amount");
+  return new Error(message || "Could not save the installments. Please try again");
 }

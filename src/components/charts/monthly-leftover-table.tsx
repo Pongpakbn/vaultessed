@@ -13,19 +13,19 @@ export function MonthlyLeftoverTable({ data, className, rangeLabel }: { data: Mo
   return (
     <Card className={cn("flex h-full flex-col", className)}>
       <CardHeader>
-        <CardTitle>เหลือแต่ละเดือน</CardTitle>
-        <CardDescription>รายรับลบรายจ่ายของเดือนนั้นเท่านั้น ไม่ยกยอดไปเดือนถัดไป และไม่ใช่เงินคงเหลือในบัญชี{rangeLabel ? ` · ช่วงเดียวกับกราฟแนวโน้ม: ${rangeLabel}` : ""}</CardDescription>
+        <CardTitle>Left each month</CardTitle>
+        <CardDescription>That month’s income minus its expenses. Nothing is carried over, and it is not your account balance{rangeLabel ? ` · Same range as the trend chart: ${rangeLabel}` : ""}</CardDescription>
       </CardHeader>
       <CardContent>
-        {rows.length === 0 ? <EmptyState title="ยังไม่มีข้อมูลรายเดือน" description="จะแสดงเมื่อมีรายรับหรือรายจ่าย" /> : (
+        {rows.length === 0 ? <EmptyState title="No monthly data yet" description="Appears once there is income or spending" /> : (
           <table className="w-full text-sm">
-            <caption className="sr-only">รายรับ รายจ่าย และยอดเหลือของแต่ละเดือน</caption>
+            <caption className="sr-only">Income, expenses and what is left for each month</caption>
             <thead>
               <tr className="border-b text-left text-text-secondary">
-                <th scope="col" className="py-2 pr-3 font-medium">เดือน</th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">รายรับ</th>
-                <th scope="col" className="py-2 pr-3 text-right font-medium">รายจ่าย</th>
-                <th scope="col" className="py-2 text-right font-medium">เหลือ</th>
+                <th scope="col" className="py-2 pr-3 font-medium">Month</th>
+                <th scope="col" className="py-2 pr-3 text-right font-medium">Income</th>
+                <th scope="col" className="py-2 pr-3 text-right font-medium">Expenses</th>
+                <th scope="col" className="py-2 text-right font-medium">Left</th>
               </tr>
             </thead>
             <tbody>

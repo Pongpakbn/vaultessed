@@ -15,7 +15,7 @@ const mapSettings = (r: SettingsRow): FinancialSettings => ({
   incomeDay: r.income_day ?? null, nextIncomeDate: r.next_income_date, nextIncomeAmount: r.next_income_amount == null ? null : Number(r.next_income_amount),
   balanceSource: r.balance_source === "accounts" ? "accounts" : "manual", createdAt: r.created_at, updatedAt: r.updated_at,
 });
-const noRow = () => AppError.notFound("ยังไม่มีการตั้งค่าการเงิน กรุณาบันทึกการตั้งค่าก่อน");
+const noRow = () => AppError.notFound("No financial settings yet. Please save your settings first");
 
 /** The user's single settings row, or null before they save one. A column from a later migration is absent from an older database's row. */
 export async function getSettings(tx: Db, userId: string): Promise<FinancialSettings | null> {

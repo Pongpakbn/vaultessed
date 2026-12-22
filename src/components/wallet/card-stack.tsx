@@ -97,15 +97,15 @@ export function CardStack({ items, selectedId, onSelect }: { items: StackItem[];
 
   return <div className="space-y-4">
     <div className="flex items-center justify-between gap-3">
-      <p className="text-body-sm text-text-secondary">สกอลหรือปัด เพื่อเลื่อนดูบัตร</p>
+      <p className="text-body-sm text-text-secondary">Scroll or swipe to browse cards</p>
       <div className="flex items-center gap-1">
-        <Button type="button" size="icon-sm" variant="outline" aria-label="บัตรก่อนหน้า" disabled={index <= 0} onClick={() => go(index - 1)}><ChevronLeftIcon className="size-4" aria-hidden="true" /></Button>
+        <Button type="button" size="icon-sm" variant="outline" aria-label="Previous card" disabled={index <= 0} onClick={() => go(index - 1)}><ChevronLeftIcon className="size-4" aria-hidden="true" /></Button>
         <p className="min-w-12 text-center text-sm tabular-nums text-text-secondary" aria-live="polite">{index + 1} / {items.length}</p>
-        <Button type="button" size="icon-sm" variant="outline" aria-label="บัตรถัดไป" disabled={index >= items.length - 1} onClick={() => go(index + 1)}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
+        <Button type="button" size="icon-sm" variant="outline" aria-label="Next card" disabled={index >= items.length - 1} onClick={() => go(index + 1)}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
       </div>
     </div>
 
-    <div ref={area} role="region" aria-roledescription="carousel" aria-label="บัตรของคุณ" tabIndex={0} onKeyDown={onKeyDown}
+    <div ref={area} role="region" aria-roledescription="carousel" aria-label="Your cards" tabIndex={0} onKeyDown={onKeyDown}
       onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={() => { gesture.current = null; }}
       onClickCapture={event => { if (swiped.current) { event.preventDefault(); event.stopPropagation(); swiped.current = false; } }}
       className={cn(styles.stage, "wds-focus-ring")}>
@@ -118,14 +118,14 @@ export function CardStack({ items, selectedId, onSelect }: { items: StackItem[];
             className={cn("absolute inset-0", styles.slide)}>
             <div aria-current={front ? "true" : undefined} className="relative h-full">
               <TiltCard active={front} front={face} back={item.back?.({ className: "aspect-auto h-full" })} />
-              {front ? null : <button type="button" tabIndex={hidden ? -1 : 0} aria-label={`เลือก ${item.label}`} onClick={() => onSelect(item.id)} className="absolute inset-0 rounded-container-md wds-focus-ring" />}
+              {front ? null : <button type="button" tabIndex={hidden ? -1 : 0} aria-label={`Choose ${item.label}`} onClick={() => onSelect(item.id)} className="absolute inset-0 rounded-container-md wds-focus-ring" />}
             </div>
           </div>;
         })}
       </div>
     </div>
 
-    <div role="group" aria-label="เลือกบัตร" className="flex flex-wrap justify-center gap-2">
+    <div role="group" aria-label="Choose card" className="flex flex-wrap justify-center gap-2">
       {items.map(item => {
         const active = item.id === selectedId;
         return <button key={item.id} type="button" aria-pressed={active} onClick={() => onSelect(item.id)}

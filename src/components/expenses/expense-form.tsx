@@ -4,7 +4,7 @@
 // amount must be > 0 and the date is required; everything else is optional
 // or has a sensible default.
 
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatCategory } from "@/lib/format";
 import { findLikelyDuplicates } from "@/lib/entry-duplicates";
 import { expenseCategory } from "@/lib/transaction-analysis";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -45,6 +45,7 @@ import { AccountSelect } from "@/components/shared/account-select";
 import { useEntryAccountChoice } from "@/hooks/use-entry-account-choice";
 import { paymentMethodForKind } from "@/lib/account-kinds";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
+import { storedLabel } from "@/lib/stored-labels";
 
 const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
 
@@ -88,7 +89,7 @@ export function ExpenseForm({
   );
   const [merchantName, setMerchantName] = useState(expense?.merchantName ?? "");
   // Edit starts from the category the list shows (a saved analysis can override the base column), so the form never disagrees with the row.
-  // No preselected category (it was อาหาร, so an unchanged form filed everything as food): the field is required.
+  // No preselected category (it was food, so an unchanged form filed everything as food): the field is required.
   const [category, setCategory] = useState(expense ? expenseCategory(expense) : "");
   const cash = cashOnly ?? !expense;
   const [paymentMethod, setPaymentMethod] = useState(
@@ -113,7 +114,7 @@ export function ExpenseForm({
   function changeOpen(next: boolean) {
     if (submitLock.current || confirmation.busy) return;
     if (!next && draft !== initialDraft) {
-      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
+      confirmation.request({ title: "Discard unsaved changes?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: () => onOpenChange(false) });
     } else onOpenChange(next);
   }
 
@@ -125,17 +126,17 @@ export function ExpenseForm({
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
     if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
-      nextErrors.amount = "กรุณาระบุจำนวนเงินมากกว่า 0";
+      nextErrors.amount = "Enter an amount above 0";
     } else if (amountNumber > MAX_TRANSACTION_AMOUNT) {
-      nextErrors.amount = "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)";
+      nextErrors.amount = "The amount is too high (up to 10,000,000 baht)";
     } else if (Math.round(amountNumber * 100) / 100 !== amountNumber) {
-      nextErrors.amount = "ระบุได้ไม่เกิน 2 ตำแหน่งทศนิยม";
+      nextErrors.amount = "Use up to 2 decimal places";
     }
     if (!expenseDate) {
-      nextErrors.expenseDate = "กรุณาเลือกวันที่";
+      nextErrors.expenseDate = "Choose a date";
     }
     if (!category) {
-      nextErrors.category = "กรุณาเลือกหมวดหมู่";
+      nextErrors.category = "Choose a category";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
@@ -170,7 +171,7 @@ export function ExpenseForm({
       await onSubmit(values);
       onOpenChange(false);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+      setSaveError(error instanceof Error ? error.message : "Could not save. Please try again");
     } finally {
       submitLock.current = false;
       setSubmitting(false);
@@ -184,11 +185,11 @@ export function ExpenseForm({
       {saveErrorMessage}
       <p role="alert" aria-atomic="true" className="sr-only">
         {Object.values(errors).length > 0
-          ? `กรุณาตรวจสอบข้อมูล: ${Object.values(errors).join(" · ")}`
+          ? `Check these fields: ${Object.values(errors).join(" · ")}`
           : ""}
       </p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="จำนวนเงิน (บาท)" id="expense-amount" required error={errors.amount}>
+        <Field label="Amount (baht)" id="expense-amount" required error={errors.amount}>
           <AmountInput
             value={amount}
             onValueChange={({ value }) => setAmount(value)}
@@ -196,34 +197,34 @@ export function ExpenseForm({
           />
         </Field>
 
-        <Field label="วันที่" id="expense-date" required error={errors.expenseDate}>
+        <Field label="Date" id="expense-date" required error={errors.expenseDate}>
           <DatePicker id="expense-date" value={expenseDate} onChange={setExpenseDate} />
         </Field>
 
-        {duplicates.length ? <Alert tone="warning" className="sm:col-span-2" role="status" title={`มีรายจ่าย ${formatCurrency(Number(amount))} วันเดียวกันอยู่แล้ว (${duplicates[0].merchantName ?? duplicates[0].category}${duplicates.length > 1 ? ` และอีก ${duplicates.length - 1}` : ""}) ถ้าเป็นคนละรายการ บันทึกต่อได้เลย`} /> : null}
+        {duplicates.length ? <Alert tone="warning" className="sm:col-span-2" role="status" title={`You already have an expense of ${formatCurrency(Number(amount))} on this day (${duplicates[0].merchantName ?? formatCategory(duplicates[0].category)}${duplicates.length > 1 ? ` and ${duplicates.length - 1} more` : ""}). If this is a different one, go ahead and save`} /> : null}
 
-        <Field label="ร้านค้า / ผู้รับเงิน" id="expense-merchant" className="sm:col-span-2">
+        <Field label="Merchant / payee" id="expense-merchant" className="sm:col-span-2">
           <Input
             value={merchantName}
             onChange={(event) => setMerchantName(event.target.value)}
             maxLength={MAX_MERCHANT_LENGTH}
-            placeholder="เช่น เซเว่นอีเลฟเว่น"
+            placeholder="e.g. 7-Eleven"
           />
         </Field>
 
-        <Field label="หมวดหมู่" id="expense-category" required error={errors.category} className={!showAccountSelect ? "sm:col-span-2" : undefined}>
+        <Field label="Category" id="expense-category" required error={errors.category} className={!showAccountSelect ? "sm:col-span-2" : undefined}>
           <Select
             value={category || null}
             onValueChange={(value) => { setCategory(String(value)); setErrors(prev => ({ ...prev, category: undefined })); }}
-            items={CATEGORIES.map((c) => ({ value: c, label: c }))}
+            items={CATEGORIES.map((c) => ({ value: c, label: storedLabel(c) }))}
           >
             <SelectTrigger id="expense-category" className="w-full" aria-invalid={!!errors.category}>
-              <SelectValue placeholder="เลือกหมวดหมู่" />
+              <SelectValue placeholder="Choose a category" />
             </SelectTrigger>
             <SelectContent>
               {CATEGORIES.map((c) => (
                 <SelectItem key={c} value={c}>
-                  {c}
+                  {storedLabel(c)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -234,45 +235,45 @@ export function ExpenseForm({
           onChange={id => { chooseAccount(id); const implied = paymentMethodForKind(accounts.find(a => a.id === id)?.kind); if (implied && paymentMethod === "none") setPaymentMethod(implied); }} /> : null}
       </div>
       <Disclosure
-        summary="รายละเอียดเพิ่มเติม"
+        summary="More details"
         defaultOpen={!!expense && (!!expense.occurredAt || !!expense.paymentMethod || !!expense.note || expense.status !== "confirmed")}
       >
         <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field
-            label="เวลาทำรายการจริง (ถ้าทราบ)"
+            label="Time of the transaction (if known)"
             id="expense-time"
             className="sm:col-span-2"
-            hint="แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ใช้ตรวจว่ารายการรวมอยู่ในยอดเงินจริงที่ตั้งไว้แล้วหรือยัง"
+            hint="Set the actual time, or leave it empty if unknown. It is used to tell if the entry is already in your actual balance"
           >
             <TimeField id="expense-time" value={time} onChange={setTime} />
           </Field>
 
           {/* A new cash entry is paid in cash and already happened, so these two are not asked. */}
           {cash && !expense ? null : <>
-          <Field label="วิธีชำระเงิน" id="expense-payment">
+          <Field label="Payment method" id="expense-payment">
             <Select
               value={paymentMethod}
               onValueChange={(value) => setPaymentMethod(String(value))}
               items={[
-                { value: "none", label: "ไม่ระบุ" },
-                ...PAYMENT_METHODS.map((m) => ({ value: m, label: m })),
+                { value: "none", label: "Not specified" },
+                ...PAYMENT_METHODS.map((m) => ({ value: m, label: storedLabel(m) })),
               ]}
             >
               <SelectTrigger id="expense-payment" className="w-full">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="none">ไม่ระบุ</SelectItem>
+                <SelectItem value="none">Not specified</SelectItem>
                 {PAYMENT_METHODS.map((m) => (
                   <SelectItem key={m} value={m}>
-                    {m}
+                    {storedLabel(m)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Field>
 
-          <Field label="สถานะ" id="expense-status">
+          <Field label="Status" id="expense-status">
             <Select
               value={status}
               onValueChange={(value) => setStatus(value as ExpenseStatus)}
@@ -293,13 +294,13 @@ export function ExpenseForm({
 
           </>}
 
-          <Field label="หมายเหตุ" id="expense-note" className="sm:col-span-2">
+          <Field label="Note" id="expense-note" className="sm:col-span-2">
             <Textarea
               rows={2}
               value={note}
               onChange={(event) => setNote(event.target.value)}
               maxLength={MAX_NOTE_LENGTH}
-              placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)"
+              placeholder="More details (optional)"
             />
           </Field>
         </div>
@@ -314,14 +315,14 @@ export function ExpenseForm({
               onClick={() => changeOpen(false)}
               disabled={submitting}
             >
-              ยกเลิก
+              Cancel
             </Button>
             <Button type="submit" disabled={submitting}>
               {submitting
-                ? "กำลังบันทึก…"
+                ? "Saving…"
                 : expense
-                  ? "บันทึกการแก้ไข"
-                  : cash ? "บันทึกรายจ่ายเงินสด" : "เพิ่มรายจ่าย"}
+                  ? "Save changes"
+                  : cash ? "Add cash expense" : "Add expense"}
             </Button>
           </DialogFooter>
   );
@@ -345,11 +346,11 @@ export function ExpenseForm({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-lg" showCloseButton={!submitting}>
         <DialogHeader>
-          <DialogTitle>{expense ? "แก้ไขรายจ่าย" : cash ? "บันทึกรายจ่ายเงินสด" : "เพิ่มรายจ่าย"}</DialogTitle>
+          <DialogTitle>{expense ? "Edit expense" : cash ? "Add cash expense" : "Add expense"}</DialogTitle>
           <DialogDescription>
             {expense
-              ? "แก้ไขข้อมูลรายจ่ายแล้วกดบันทึก"
-              : cash ? "รายจ่ายที่จ่ายเป็นเงินสด รายการธนาคารนำเข้าจาก Statement" : "กรอกข้อมูลรายจ่ายรายการใหม่"}
+              ? "Edit the expense, then save"
+              : cash ? "An expense paid in cash. Bank entries come from statements" : "Enter the details of the new expense"}
           </DialogDescription>
         </DialogHeader>
 

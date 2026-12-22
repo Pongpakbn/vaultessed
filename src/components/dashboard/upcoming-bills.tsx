@@ -31,13 +31,13 @@ export function UpcomingBills({
   const hasBills = bills.length > 0 || cardRows.length > 0;
 
   return (
-    <SectionCard title="บิลที่ใกล้ถึงกำหนด" description={description} className={cn("h-full", className)} action={hasBills ? <SectionCardLink as={Link} href="/bills" /> : undefined}>
+    <SectionCard title="Upcoming bills" description={description} className={cn("h-full", className)} action={hasBills ? <SectionCardLink as={Link} href="/bills" /> : undefined}>
         {hasBills ? (
           <ul className="divide-y">
             {cardRows.map(row => <li key={row.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">ยอดบัตร {row.name}</p>
-                <p className="mt-0.5 text-xs text-text-secondary">ครบกำหนด {formatDate(row.dueDate)} · ยอดคงค้างรอบนี้</p>
+                <p className="break-words text-sm font-medium">{row.name} balance</p>
+                <p className="mt-0.5 text-xs text-text-secondary">Due {formatDate(row.dueDate)} · owed this cycle</p>
               </div>
               <div className="flex shrink-0 flex-col items-end gap-1">
                 <span className="text-sm font-semibold tabular-nums">{formatCurrency(row.amount)}</span>
@@ -51,9 +51,9 @@ export function UpcomingBills({
                   className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                 >
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium">{bill.name}</p>
+                    <p className="break-words text-sm font-medium">{bill.name}</p>
                     <p className="mt-0.5 text-xs text-text-secondary">
-                      ครบกำหนด {formatDate(bill.nextDueDate)}
+                      Due {formatDate(bill.nextDueDate)}
                     </p>
                   </div>
                   <div className="flex shrink-0 flex-col items-end gap-1">
@@ -69,9 +69,9 @@ export function UpcomingBills({
                           variant="outline"
                           size="xs"
                           onClick={() => onPay(bill)}
-                          aria-label={`บันทึกว่าจ่ายบิล ${bill.name} แล้ว`}
+                          aria-label={`Mark ${bill.name} as paid`}
                         >
-                          บันทึกจ่าย
+                          Mark paid
                         </Button>
                       ) : null}
                     </div>
@@ -84,8 +84,8 @@ export function UpcomingBills({
           <EmptyState
             size="sm"
             icon={<CalendarClockIcon className="size-6 text-text-secondary" aria-hidden="true" />}
-            title="ไม่มีบิลที่กำลังจะถึงกำหนด"
-            description="บิลประจำที่เปิดติดตามจะแสดงที่นี่"
+            title="No upcoming bills"
+            description="Recurring bills you track appear here"
           />
         )}
     </SectionCard>

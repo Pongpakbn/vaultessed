@@ -21,14 +21,14 @@ describe("goalInputSchema", () => {
     expect(result.targetAmount).toBe(19.99);
   });
   it.each([
-    [{ ...ok, name: " " }, "ชื่อเป้าหมาย"],
-    [{ ...ok, targetAmount: 0 }, "เป้าหมายต้องมากกว่า 0"],
-    [{ ...ok, targetAmount: -5 }, "เป้าหมายต้องมากกว่า 0"],
-    [{ ...ok, targetAmount: 10.005 }, "ทศนิยม"],
-    [{ ...ok, savedAmount: -1 }, "ไม่ติดลบ"],
-    [{ ...ok, savedAmount: 100_000_001 }, "ไม่เกิน"],
-    [{ ...ok, targetDate: "1/4/2027" }, "วันที่"],
-    [{ ...ok, targetDate: "2027-02-31" }, "วันที่"],
+    [{ ...ok, name: " " }, "goal name"],
+    [{ ...ok, targetAmount: 0 }, "target must be above 0"],
+    [{ ...ok, targetAmount: -5 }, "target must be above 0"],
+    [{ ...ok, targetAmount: 10.005 }, "decimal"],
+    [{ ...ok, savedAmount: -1 }, "cannot be negative"],
+    [{ ...ok, savedAmount: 100_000_001 }, "100,000,000"],
+    [{ ...ok, targetDate: "1/4/2027" }, "date"],
+    [{ ...ok, targetDate: "2027-02-31" }, "date"],
   ])("rejects %o", (input, message) => {
     const result = goalInputSchema.safeParse(input);
     expect(result.success).toBe(false);

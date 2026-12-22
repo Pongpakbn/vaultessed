@@ -8,13 +8,13 @@
 //   • null + not loading    → setup state (never fake numbers)
 
 import { AlertCircleIcon, CheckCircleIcon, InfoIcon, SettingsIcon } from "@pongpakbn/icons";
-import { Popover, PopoverContent, PopoverTrigger, SignedAmount } from "@pongpakbn/ui";
+import { Popover, PopoverContent, PopoverTrigger } from "@pongpakbn/ui";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 import { SafeToSpendDonut } from "@/components/dashboard/safe-to-spend-donut";
-import { ContextMeter } from "@/components/shared/context-meter";
 import { RollingCounter } from "@/components/shared/rolling-counter";
 import { StatCard } from "@/components/shared/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -24,14 +24,15 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { dailyPace } from "@/lib/daily-pace";
 import type { SafeToSpendResult } from "@/types/finance";
+import { plural } from "@/lib/plural";
 
 const STATUS_META: Record<
   SafeToSpendResult["status"],
   { label: string; icon: typeof CheckCircleIcon }
 > = {
-  safe: { label: "ปลอดภัย", icon: CheckCircleIcon },
-  caution: { label: "ควรระวัง", icon: AlertCircleIcon },
-  at_risk: { label: "เสี่ยงเกินงบ", icon: AlertCircleIcon },
+  safe: { label: "On track", icon: CheckCircleIcon },
+  caution: { label: "Be careful", icon: AlertCircleIcon },
+  at_risk: { label: "Risk of overspending", icon: AlertCircleIcon },
 };
 
 function SafeToSpendCardBody({
@@ -59,36 +60,36 @@ function SafeToSpendCardBody({
   const isSetup = !loading && r === null;
   const isLoading = loading && r === null;
   if ((r?.balanceReviewCount ?? 0) > 0 && r?.balanceSource !== "accounts") return <Card><CardContent className="space-y-3">
-    <h2 className="text-heading-sm">ตรวจอีก {r!.balanceReviewCount} รายการเพื่อดูเงินใช้ได้</h2>
-    <p className="text-sm text-text-secondary">รายการเหล่านี้เกิดวันเดียวกับที่ตรวจยอด แต่ยังไม่ทราบว่าเกิดก่อนหรือหลังเวลานั้น เลือกว่าแต่ละรายการรวมอยู่ในยอดแล้วหรือยัง เพื่อป้องกันการนับเงินซ้ำ</p>
-    <Link href="/balance-review" className={buttonVariants({ variant: "outline" })}>ตรวจรายการที่ยังไม่ชัดเจน</Link>
+    <h2 className="text-heading-sm">Check {plural(r!.balanceReviewCount!, "entry", "entries")} to see what is safe to spend</h2>
+    <p className="text-sm text-text-secondary">These entries are from the day you checked your balance, but it is unclear if they came before or after. Mark whether each one is already in the balance, so no money is counted twice</p>
+    <Link href="/balance-review" className={buttonVariants({ variant: "outline" })}>Check unclear entries</Link>
   </CardContent></Card>;
 
-  if (isSetup && accountsMissing?.length) return <section aria-label="เงินที่ยังใช้ได้" className="space-y-4 rounded-container-md border bg-surface-card p-4 sm:p-5 text-text-primary">
-    <h2 className="flex items-center gap-2 text-heading-sm"><InfoIcon className="size-4 shrink-0 text-text-brand" aria-hidden="true" />ตั้งยอดตั้งต้นอีก {accountsMissing.length} บัญชี</h2>
-    <p className="text-sm text-text-secondary">ตอนนี้ใช้ยอดรวมจากบัญชี จึงต้องมียอดตั้งต้นครบทุกบัญชี ยังขาด: {accountsMissing.join(", ")}</p>
-    <Link href="/wallet?view=manage" className={buttonVariants({ variant: "outline" })}>ไปตั้งยอดที่หน้าบัญชี</Link>
+  if (isSetup && accountsMissing?.length) return <section aria-label="Safe to spend" className="space-y-4 rounded-container-md border bg-surface-card p-4 sm:p-5 text-text-primary">
+    <h2 className="flex items-center gap-2 text-heading-sm"><InfoIcon className="size-4 shrink-0 text-text-brand" aria-hidden="true" />Set the opening balance of {plural(accountsMissing.length, "account")}</h2>
+    <p className="text-sm text-text-secondary">The balance now comes from your accounts, so every account needs an opening balance. Still missing: {accountsMissing.join(", ")}</p>
+    <Link href="/wallet?view=manage" className={buttonVariants({ variant: "outline" })}>Set balances on the accounts page</Link>
   </section>;
 
   // Setup explains why no spendable amount is shown; never substitute
   // recorded monthly cash flow for an actual balance checkpoint.
   if (isSetup) {
     return (
-      <section aria-label="เงินที่ยังใช้ได้" className="space-y-4 rounded-container-md border bg-surface-card p-4 sm:p-5 text-text-primary">
-        <h2 className="flex items-center gap-2 text-heading-sm"><InfoIcon className="size-4 shrink-0 text-text-brand" aria-hidden="true" />เงินที่ยังใช้ได้</h2>
-        <p className="text-sm text-text-secondary">ระบุยอดเงินจริงและเงินที่ต้องกันไว้ แล้วดูได้ทันทีว่าเหลือใช้ได้ประมาณเท่าไร</p>
+      <section aria-label="Safe to spend" className="space-y-4 rounded-container-md border bg-surface-card p-4 sm:p-5 text-text-primary">
+        <h2 className="flex items-center gap-2 text-heading-sm"><InfoIcon className="size-4 shrink-0 text-text-brand" aria-hidden="true" />Safe to spend</h2>
+        <p className="text-sm text-text-secondary">Enter your actual balance and the money to set aside, and see right away about how much you can spend</p>
         {demo ? (
           canSignIn
             // eslint-disable-next-line @next/next/no-html-link-for-pages -- /auth/login is a route handler that redirects off-site
-            ? <p className="text-sm text-text-secondary">โหมดตัวอย่างตั้งยอดเงินจริงไม่ได้ <a href="/auth/login?next=/settings/finance" className="text-text-link underline">เข้าสู่ระบบ</a> แล้วตั้งยอดเงิน การ์ดนี้จะคำนวณเงินที่ใช้ได้ให้</p>
-            : <p className="text-sm text-text-secondary">โหมดตัวอย่างตั้งยอดเงินจริงไม่ได้ (ยังไม่ได้ตั้งค่าการเข้าสู่ระบบในสภาพแวดล้อมนี้)</p>
+            ? <p className="text-sm text-text-secondary">You cannot set an actual balance in demo mode. <a href="/auth/login?next=/settings/finance" className="text-text-link underline">Sign in</a> and set your balance, and this card will work out what is safe to spend</p>
+            : <p className="text-sm text-text-secondary">You cannot set an actual balance in demo mode (sign-in is not set up in this environment)</p>
         ) : (
           <Link
             href="/settings/finance"
             className={buttonVariants({ variant: "outline" })}
           >
             <SettingsIcon className="size-4" />
-            เริ่มตั้งค่าการเงิน
+            Set up your finances
           </Link>
         )}
       </section>
@@ -100,7 +101,7 @@ function SafeToSpendCardBody({
   // mode before the real card replaced it.
   if (isLoading) {
     return (
-      <section aria-label="เงินที่ยังใช้ได้" aria-busy="true" className="space-y-4 rounded-container-md border bg-surface-card p-4 sm:p-5">
+      <section aria-label="Safe to spend" aria-busy="true" className="space-y-4 rounded-container-md border bg-surface-card p-4 sm:p-5">
         <Skeleton className="h-5 w-40" />
         <Skeleton className="h-4 w-full max-w-md" />
         <Skeleton className="h-10 w-44" />
@@ -110,9 +111,9 @@ function SafeToSpendCardBody({
 
   // What is held back from the balance, in the order the formula takes it away.
   const reserved = r ? [
-    { label: "บิลและงวดผ่อน", amount: r.upcomingBills },
-    { label: "เงินสำรอง", amount: r.safetyBuffer },
-    ...(r.plannedSavings > 0 ? [{ label: "เงินออมตามแผน", amount: r.plannedSavings }] : []),
+    { label: "Bills and installments", amount: r.upcomingBills },
+    { label: "Reserve", amount: r.safetyBuffer },
+    ...(r.plannedSavings > 0 ? [{ label: "Planned savings", amount: r.plannedSavings }] : []),
   ] : [];
   const pace = r ? dailyPace(r.safeToSpend, r.windowEnd, toBangkokISODate(calculatedAt)) : null;
   const StatusIcon = r ? STATUS_META[r.status].icon : CheckCircleIcon;
@@ -124,16 +125,16 @@ function SafeToSpendCardBody({
       <StatCard
         tone="inverse"
         className="col-span-2 h-full sm:col-span-1 lg:col-span-3"
-        label="เงินที่ใช้ได้ตอนนี้"
+        label="Safe to spend now"
         icon={r ? <StatusIcon className="size-4" aria-hidden="true" /> : undefined}
         value={r ? <RollingCounter value={r.safeToSpend} /> : "—"}
         hint={r ? (
           <>
-            {r.safeToSpend < 0 ? `ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))} เมื่อรวมบิลและเงินที่กันไว้`
-              : pace !== null ? `เฉลี่ยวันละ ${formatCurrency(pace)}${until ? ` ถึง ${until}` : ""}`
-              : until ? `คิดถึง ${until}` : null}
+            {r.safeToSpend < 0 ? `${formatCurrency(Math.abs(r.safeToSpend))} short after bills and money set aside`
+              : pace !== null ? `About ${formatCurrency(pace)} a day${until ? ` until ${until}` : ""}`
+              : until ? `Until ${until}` : null}
             {(r.pendingExpenseCount ?? 0) > 0 ? (
-              <span className="mt-1 block">มีรายการรอยืนยัน {r.pendingExpenseCount} รายการ ({formatCurrency(r.pendingExpenseTotal ?? 0)}) ยังไม่หักจากยอดนี้</span>
+              <span className="mt-1 block">{plural(r.pendingExpenseCount ?? 0, "pending entry", "pending entries")} ({formatCurrency(r.pendingExpenseTotal ?? 0)}) not taken off this amount yet</span>
             ) : null}
           </>
         ) : undefined}
@@ -142,51 +143,44 @@ function SafeToSpendCardBody({
 
       {/* Right: the calculation as a donut; how it is worked out sits behind an info popover (tap works on touch, unlike hover). */}
       {r ? (
-        <section aria-label="การคำนวณเงินที่ใช้ได้" className="flex min-w-0 flex-col rounded-container-md border bg-surface-card p-4 text-text-primary col-span-2 lg:col-span-3 lg:row-span-2 sm:p-5">
-          <CardHeader className="p-0 pb-4"><CardTitle>การคำนวณ</CardTitle><CardDescription>เงินที่ใช้ได้เทียบกับที่กันไว้</CardDescription></CardHeader>
-          {/* On a phone the proportions read better as one bar; the donut below still carries the full breakdown. Tones follow the donut's slice colours in order, so the two read as one. */}
-          <ContextMeter className="mb-4 sm:hidden" label="สัดส่วนเงินที่ใช้ได้เทียบกับที่กันไว้" segments={[
-            { id: "spendable", label: "ใช้ได้", value: Math.max(r.safeToSpend, 0), tone: "brand" },
-            { id: "bills", label: "บิลและงวดผ่อน", value: r.upcomingBills, tone: "success" },
-            { id: "buffer", label: "เงินสำรอง", value: r.safetyBuffer, tone: "warning" },
-            ...(r.plannedSavings > 0 ? [{ id: "savings", label: "เงินออมตามแผน", value: r.plannedSavings, tone: "danger" as const }] : []),
-          ]} />
+        <section aria-label="How safe to spend is calculated" className="flex min-w-0 flex-col rounded-container-md border bg-surface-card p-4 text-text-primary col-span-2 lg:col-span-3 lg:row-span-2 sm:p-5">
+          <CardHeader className="p-0 pb-4"><CardTitle>Calculation</CardTitle><CardDescription>Safe to spend and money set aside</CardDescription></CardHeader>
           <div className="min-h-0 flex-1">
           <SafeToSpendDonut
-            parts={[{ label: "ใช้ได้", amount: Math.max(r.safeToSpend, 0) }, ...reserved]}
-            centerLabel={r.safeToSpend < 0 ? "ขาด" : "ใช้ได้"}
+            parts={[{ label: "Safe to spend", amount: Math.max(r.safeToSpend, 0) }, ...reserved]}
+            centerLabel={r.safeToSpend < 0 ? "Short" : "Safe to spend"}
             centerValue={formatCurrency(Math.abs(r.safeToSpend))}
             footer={
               <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
                 <span className="flex items-center gap-0.5 whitespace-nowrap">
-                  ยอดเงินโดยประมาณ
+                  Estimated balance
                   <Popover>
                     <PopoverTrigger asChild>
-                      <Button variant="ghost" size="icon" aria-label="ยอดนี้คำนวณอย่างไร"><InfoIcon className="size-4" aria-hidden="true" /></Button>
+                      <Button variant="ghost" size="icon" aria-label="How is this calculated?"><InfoIcon className="size-4" aria-hidden="true" /></Button>
                     </PopoverTrigger>
                     <PopoverContent align="start" className="w-80 p-4">
-                      <h3 className="mb-2 text-sm font-medium">ยอดนี้คำนวณอย่างไร</h3>
-                      <p className="mb-2 text-xs text-text-secondary">ค่าประมาณจากข้อมูลที่บันทึก ไม่ใช่ยอดจากบัญชีธนาคาร</p>
+                      <h3 className="mb-2 text-sm font-medium">How is this calculated?</h3>
+                      <p className="mb-2 text-xs text-text-secondary">An estimate from your records, not your bank balance</p>
                   <div className="space-y-2 text-sm text-text-secondary">
-                    {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-text-primary">รวมบิลและงวดผ่อนค้างที่ยังไม่จ่าย {formatCurrency(r.overdueBills!)}</p> : null}
-                    {(r.pendingExpenseCount ?? 0) > 0 ? <p className="text-sm text-feedback-warning-foreground">มีรายการรอยืนยัน {r.pendingExpenseCount} รายการ ({formatCurrency(r.pendingExpenseTotal ?? 0)}) ยังไม่หักจากยอดนี้</p> : null}
-                    {r.expectedIncome > 0 ? <p className="rounded-container-sm bg-background-subtle p-3 text-sm text-text-primary">คาดการณ์หลังรายรับเข้า{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · รายรับที่คาดไว้ {formatCurrency(r.expectedIncome)} ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
+                    {(r.overdueBills ?? 0) > 0 ? <p className="text-sm text-text-primary">Includes {formatCurrency(r.overdueBills!)} of overdue bills and installments you have not paid</p> : null}
+                    {(r.pendingExpenseCount ?? 0) > 0 ? <p className="text-sm text-feedback-warning-foreground">{plural(r.pendingExpenseCount ?? 0, "pending entry", "pending entries")} ({formatCurrency(r.pendingExpenseTotal ?? 0)}) not taken off this amount yet</p> : null}
+                    {r.expectedIncome > 0 ? <p className="rounded-container-sm bg-background-subtle p-3 text-sm text-text-primary">Forecast after income arrives{r.nextIncomeDate ? ` ${formatDate(r.nextIncomeDate)}` : ""}: {formatCurrency(r.projectedAfterIncome ?? r.safeToSpend + r.expectedIncome)} · the expected income of {formatCurrency(r.expectedIncome)} is not in safe to spend yet</p> : null}
                     {r.balanceSource === "accounts" ? <p>
-                      ยอดเงินโดยประมาณ = ยอดรวมทุกบัญชีของคุณ (ยอดตั้งต้น + รายการที่ระบุบัญชี + เงินโอน) บัตรเครดิตที่ติดลบทำให้ยอดนี้ลดลง
-                      {(r.unplacedEntries ?? 0) > 0 ? <> · มี {r.unplacedEntries} รายการที่ยังไม่ระบุบัญชีและยังไม่นับ <Link href="/expenses?account=none" className="text-text-link underline">ระบุบัญชี</Link></> : null}
+                      Estimated balance = total of all your accounts (opening balances + entries tagged to an account + transfers). Credit card debt lowers it
+                      {(r.unplacedEntries ?? 0) > 0 ? <> · {plural(r.unplacedEntries ?? 0, "entry", "entries")} without an account not counted yet <Link href="/expenses?account=none" className="text-text-link underline">Tag accounts</Link></> : null}
                     </p> : <p>
-                      ยอดเงินโดยประมาณ = ยอดที่บันทึกไว้ {formatCurrency(r.currentBalance)} เมื่อ{" "}
-                      {new Date(r.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}
-                      {r.spentSinceBalance > 0 ? ` − ใช้ไปหลังจากนั้น ${formatCurrency(r.spentSinceBalance)}` : ""}
-                      {r.receivedSinceBalance > 0 ? ` + รับเข้าหลังจากนั้น ${formatCurrency(r.receivedSinceBalance)}` : ""}
+                      Estimated balance = the balance you saved ({formatCurrency(r.currentBalance)}) on{" "}
+                      {new Date(r.balanceAsOf).toLocaleString("en-GB", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}
+                      {r.spentSinceBalance > 0 ? ` − ${formatCurrency(r.spentSinceBalance)} spent since then` : ""}
+                      {r.receivedSinceBalance > 0 ? ` + ${formatCurrency(r.receivedSinceBalance)} received since then` : ""}
                     </p>}
                     <p>
                       {r.safeToSpend < 0
-                        ? `ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรอง${r.plannedSavings > 0 ? "และเงินออม" : ""} (${formatCurrency(r.upcomingBills + r.safetyBuffer + r.plannedSavings)}) มากกว่าเงินที่มีตอนนี้ (${formatCurrency(r.liveBalance)}) — ขาดอยู่ ${formatCurrency(Math.abs(r.safeToSpend))}`
-                        : `คำนวณเมื่อ ${formatDate(toBangkokISODate(calculatedAt))} · สูตร: ยอดเงินโดยประมาณ − บิลและงวดผ่อนที่กำลังจะถึงหรือค้างชำระ − เงินสำรอง${r.plannedSavings > 0 ? " − เงินออมตามแผน" : ""}`}
+                        ? `Below zero because bills due plus the reserve${r.plannedSavings > 0 ? " and planned savings" : ""} (${formatCurrency(r.upcomingBills + r.safetyBuffer + r.plannedSavings)}) are more than what you have now (${formatCurrency(r.liveBalance)}): ${formatCurrency(Math.abs(r.safeToSpend))} short`
+                        : `Calculated on ${formatDate(toBangkokISODate(calculatedAt))} · Formula: estimated balance − upcoming or overdue bills and installments − reserve${r.plannedSavings > 0 ? " − planned savings" : ""}`}
                     </p>
                     <Link href="/settings/finance" className="inline-flex min-h-11 items-center gap-2 text-sm text-text-link underline">
-                      <SettingsIcon className="size-4" aria-hidden="true" />อัปเดตยอดเงินจริงและเงินที่กันไว้
+                      <SettingsIcon className="size-4" aria-hidden="true" />Update actual balance and money set aside
                     </Link>
                   </div>
                     </PopoverContent>

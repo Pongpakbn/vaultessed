@@ -2,6 +2,8 @@
 
 import { Switch as WdsSwitch } from "@pongpakbn/ui"
 
+import { cn } from "@/lib/utils"
+
 // Adapter over @pongpakbn/ui's Switch, which wants a label: call sites already
 // show their own visible text beside the switch, so the aria-label is used as
 // a screen-reader-only label here.
@@ -18,9 +20,12 @@ type SwitchProps = {
   size?: "sm" | "default"
 }
 
-function Switch({ "aria-label": ariaLabel, size, ...props }: SwitchProps) {
+function Switch({ "aria-label": ariaLabel, size, className, ...props }: SwitchProps) {
   void size
-  return <WdsSwitch label={<span className="sr-only">{ariaLabel ?? ""}</span>} {...props} />
+  // gap-0: the design system leaves a gap beside its label. Ours is hidden, so the gap pushed the switch out of line
+  // with the fields above it.
+  // items-center: on touch screens the row is 44px tall and the switch stuck to its top, above the text beside it.
+  return <WdsSwitch label={<span className="sr-only">{ariaLabel ?? ""}</span>} {...props} className={cn("items-center gap-0", className)} />
 }
 
 export { Switch }

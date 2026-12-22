@@ -16,10 +16,10 @@ describe("ActiveFilterChips", () => {
     const html = render([chip("category", "หมวด: อาหาร")]);
     expect(html).toContain("หมวด: อาหาร");
     expect(html).toContain("ลบ หมวด: อาหาร");
-    expect(html).not.toContain("ล้างทั้งหมด");
+    expect(html).not.toContain("Clear all");
   });
   it("offers clear-all from two filters", () => {
     const html = render([chip("category", "หมวด: อาหาร"), chip("status", "สถานะ: รอตรวจสอบ")]);
-    expect(html).toContain("ล้างทั้งหมด");
+    expect(html).toContain("Clear all");
   });
 });

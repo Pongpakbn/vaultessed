@@ -1,4 +1,4 @@
-import { formatDate } from "@/lib/format";
+import { formatDate, formatMonthLabel } from "@/lib/format";
 import type { AccountFeedEntry } from "@/lib/wallet";
 
 /** The card's transactions table: the columns that sort. */
@@ -6,20 +6,20 @@ export type FeedColumn = "date" | "label" | "type" | "amount";
 export type FeedSort = { column: FeedColumn; direction: "asc" | "desc" };
 /** Dropdown filters above the table; "" means all. */
 export type FeedFilters = { type: FeedTypeFilter; month: string };
-export type FeedTypeFilter = "" | "รายจ่าย" | "รายรับ" | "เงินโอน";
+export type FeedTypeFilter = "" | "Expenses" | "Income" | "Transfer";
 
-export const feedType = (entry: AccountFeedEntry): Exclude<FeedTypeFilter, ""> => entry.transfer ? "เงินโอน" : entry.direction === "in" ? "รายรับ" : "รายจ่าย";
+export const feedType = (entry: AccountFeedEntry): Exclude<FeedTypeFilter, ""> => entry.transfer ? "Transfer" : entry.direction === "in" ? "Income" : "Expenses";
 /** Income counts positive, everything out negative, so sorting by amount reads as "money in to money out". */
 export const signedAmount = (entry: AccountFeedEntry): number => entry.direction === "in" ? entry.amount : -entry.amount;
 
-export const FEED_TYPE_OPTIONS = ["รายจ่าย", "รายรับ", "เงินโอน"] as const;
+export const FEED_TYPE_OPTIONS = ["Expenses", "Income", "Transfer"] as const;
 
 export type MonthOption = { value: string; label: string };
 
 /** Months that have rows, newest first, built from the data (a hardcoded range would list empty months). */
 export function monthOptions(rows: AccountFeedEntry[]): MonthOption[] {
   const months = [...new Set(rows.map(row => row.date.slice(0, 7)))].sort().reverse();
-  return months.map(value => ({ value, label: formatDate(`${value}-01`).replace(/^\d+\s*/, "") }));
+  return months.map(value => ({ value, label: formatMonthLabel(value) }));
 }
 
 /** Global search over the label, the type, the amount and the date the user sees. */

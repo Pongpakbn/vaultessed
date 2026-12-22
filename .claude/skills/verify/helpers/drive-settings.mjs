@@ -22,10 +22,10 @@ const USERNAME = "verify.bot";
 const PASSWORD = "VerifyBot1234!";
 const TEMP_PASSWORD = `Tmp-${randomBytes(9).toString("base64url")}`;
 const SECTIONS = [
-  ["/settings", "โปรไฟล์และบัญชี"],
-  ["/settings/security", "ความปลอดภัย"],
-  ["/settings/finance", "ข้อมูลการเงิน"],
-  ["/settings/about", "เกี่ยวกับระบบ"],
+  ["/settings", "Profile and account"],
+  ["/settings/security", "Security"],
+  ["/settings/finance", "Finances"],
+  ["/settings/about", "About"],
 ];
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -53,7 +53,7 @@ try {
   page.on("pageerror", (e) => problems.push(`${page.url()} pageerror ${e.message.slice(0, 200)}`));
 
   const panelTitle = () => page.locator("#settings-panel-title").innerText();
-  const current = () => page.locator("nav[aria-label='หมวดการตั้งค่า'] a[aria-current='page']");
+  const current = () => page.locator("nav[aria-label='Settings sections'] a[aria-current='page']");
   const login = async (password) => {
     await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
     await page.fill("#login-username", USERNAME);
@@ -65,7 +65,7 @@ try {
     await page.fill("#current-password", from);
     await page.fill("#new-password", to);
     await page.fill("#confirm-new-password", confirm);
-    await page.click("form button[type=submit]:has-text('เปลี่ยนรหัสผ่าน')");
+    await page.click("form button[type=submit]:has-text('Change password')");
   };
 
   await login(PASSWORD);
@@ -77,11 +77,11 @@ try {
     assert(title === label && active === path && (await current().count()) === 1, `direct load ${path}: panel "${title}", one active item ${active}`);
     await page.screenshot({ path: `${EVIDENCE}/settings-1440${path.replaceAll("/", "-")}.png`, fullPage: true });
   }
-  assert((await page.locator("h1", { hasText: /^ตั้งค่า$/ }).count()) === 1, "page title ตั้งค่า stays in the layout");
+  assert((await page.locator("h1", { hasText: /^Settings$/ }).count()) === 1, "page title Settings stays in the layout");
 
   for (const [path, label] of [...SECTIONS.slice(1), SECTIONS[0]]) {
     const start = Date.now();
-    await page.click(`nav[aria-label='หมวดการตั้งค่า'] a[href='${path}']`);
+    await page.click(`nav[aria-label='Settings sections'] a[href='${path}']`);
     await page.waitForURL(`${BASE}${path}`, { timeout: 30_000 });
     await page.waitForFunction((l) => document.querySelector("#settings-panel-title")?.textContent === l, label, { timeout: 30_000 });
     console.log(`switch to ${path} ${Date.now() - start}ms`);
@@ -93,29 +93,29 @@ try {
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   const htmlTheme = () => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
   const themeBefore = await htmlTheme();
-  if (themeBefore !== "dark") await page.click("button[aria-label='เปลี่ยนเป็นธีมมืด']");
+  if (themeBefore !== "dark") await page.click("button[aria-label='Switch to dark theme']");
   await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "dark");
   await page.screenshot({ path: `${EVIDENCE}/settings-dark.png`, fullPage: true });
   await page.reload({ waitUntil: "networkidle" });
   assert((await htmlTheme()) === "dark", "dark theme set from the sidebar survives a reload");
-  await page.click("button[aria-label='เปลี่ยนเป็นธีมสว่าง']");
+  await page.click("button[aria-label='Switch to light theme']");
   await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "light");
   assert(true, "switching back to light repaints");
-  if (themeBefore === "dark") await page.click("button[aria-label='เปลี่ยนเป็นธีมมืด']");
+  if (themeBefore === "dark") await page.click("button[aria-label='Switch to dark theme']");
 
   await page.goto(`${BASE}/settings/security`, { waitUntil: "networkidle" });
   assert((await page.locator("#current-password").getAttribute("autocomplete")) === "current-password" && (await page.locator("#new-password").getAttribute("autocomplete")) === "new-password", "password fields carry autocomplete hints");
   await changePassword(PASSWORD, TEMP_PASSWORD, `${TEMP_PASSWORD}x`);
-  await page.waitForSelector("text=รหัสผ่านทั้งสองช่องไม่ตรงกัน");
+  await page.waitForSelector("text=The two passwords do not match");
   assert(true, "mismatched confirmation is caught in the form");
   await changePassword("not-the-password", TEMP_PASSWORD);
-  await page.waitForSelector("text=รหัสผ่านปัจจุบันไม่ถูกต้อง", { timeout: 30_000 });
+  await page.waitForSelector("text=The current password is wrong", { timeout: 30_000 });
   assert(await canSignIn(PASSWORD), "wrong current password leaves the password unchanged");
   await page.screenshot({ path: `${EVIDENCE}/settings-security-wrong-current.png`, fullPage: true });
 
   passwordAtRisk = true;
   await changePassword(PASSWORD, TEMP_PASSWORD);
-  await page.waitForSelector("li[data-tone]:has-text('เปลี่ยนรหัสผ่านแล้ว')", { timeout: 30_000 });
+  await page.waitForSelector("li[data-tone]:has-text('Password changed')", { timeout: 30_000 });
   const cleared = await page.$$eval("form input[type=password]", (inputs) => inputs.every((i) => i.value === ""));
   assert(cleared, "success message shows and the fields are cleared");
   assert((await canSignIn(TEMP_PASSWORD)) && !(await canSignIn(PASSWORD)), "the new password signs in and the old one no longer does");
@@ -126,20 +126,20 @@ try {
 
   await page.goto(`${BASE}/settings/security`, { waitUntil: "networkidle" });
   await changePassword(TEMP_PASSWORD, PASSWORD);
-  await page.waitForSelector("li[data-tone]:has-text('เปลี่ยนรหัสผ่านแล้ว')", { timeout: 30_000 });
+  await page.waitForSelector("li[data-tone]:has-text('Password changed')", { timeout: 30_000 });
   assert(await canSignIn(PASSWORD), "changed back to the original password");
   passwordAtRisk = false;
 
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   // Logout is the icon button beside the user in the sidebar footer.
-  await page.click("button[aria-label='ออกจากระบบ']");
+  await page.click("button[aria-label='Sign out']");
   await page.waitForURL(`${BASE}/login`, { timeout: 30_000 });
   await login(PASSWORD);
   assert(true, "logout from /settings and login again");
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`${BASE}/settings/about`, { waitUntil: "networkidle" });
-  const strip = await page.locator("nav[aria-label='หมวดการตั้งค่า']").evaluate((nav) => {
+  const strip = await page.locator("nav[aria-label='Settings sections']").evaluate((nav) => {
     const box = nav.getBoundingClientRect();
     const active = nav.querySelector("a[aria-current='page']").getBoundingClientRect();
     return { scrolls: nav.scrollWidth > nav.clientWidth, activeVisible: active.left >= box.left - 1 && active.right <= box.right + 1, pageOverflow: document.scrollingElement.scrollWidth - window.innerWidth };
@@ -147,8 +147,8 @@ try {
   assert(strip.scrolls && strip.activeVisible, `375: tab strip scrolls sideways and the active tab is in view (${JSON.stringify(strip)})`);
   assert(strip.pageOverflow <= 0, `375: page itself does not scroll sideways (${strip.pageOverflow}px)`);
   await page.screenshot({ path: `${EVIDENCE}/settings-375-about.png` });
-  await page.click("nav[aria-label='หมวดการตั้งค่า'] a[href='/settings/security']");
-  await page.waitForFunction(() => document.querySelector("#settings-panel-title")?.textContent === "ความปลอดภัย", null, { timeout: 30_000 });
+  await page.click("nav[aria-label='Settings sections'] a[href='/settings/security']");
+  await page.waitForFunction(() => document.querySelector("#settings-panel-title")?.textContent === "Security", null, { timeout: 30_000 });
   await page.screenshot({ path: `${EVIDENCE}/settings-375-security.png` });
   for (const [path, label] of SECTIONS) {
     await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });

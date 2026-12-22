@@ -12,14 +12,14 @@ describe("selectParser", () => {
     expect(selectParser([page("ธนาคารไทยพาณิชย์")]).bank).toBe("SCB");
   });
   it("says the bank is not supported when no parser matches", () => {
-    expect(() => selectParser([page("Some Other Bank")])).toThrow("ยังไม่รองรับ Statement ของธนาคารนี้");
+    expect(() => selectParser([page("Some Other Bank")])).toThrow("Statements from this bank are not supported yet");
   });
   it("treats a document two parsers claim as unsupported rather than guessing", () => {
-    expect(() => selectParser([page("ALPHA BETA")], [fake("SCB", "ALPHA"), fake("SCB", "BETA")])).toThrow("ยังไม่รองรับ");
+    expect(() => selectParser([page("ALPHA BETA")], [fake("SCB", "ALPHA"), fake("SCB", "BETA")])).toThrow("not supported yet");
     expect(selectParser([page("ALPHA only")], [fake("SCB", "ALPHA"), fake("SCB", "BETA")]).bank).toBe("SCB");
   });
   it("explains an unreadable file before asking which bank it is from", () => {
-    expect(() => selectParser([{ number: 1, items: [] }])).toThrow("ภาพสแกน");
+    expect(() => selectParser([{ number: 1, items: [] }])).toThrow("no readable text");
   });
   it("reads the bank from the text, never from a file name", () => {
     expect(scbParser.detect([page("account.pdf")])).toBe(false);

@@ -50,7 +50,9 @@ function DialogContent({
   // the space between body parts.
   const parts = Children.toArray(children)
   const header = parts.filter((child) => isValidElement(child) && child.type === DialogHeader)
-  const body = parts.filter((child) => !header.includes(child))
+  // The footer is taken out the same way, so its buttons stay in view while the body scrolls.
+  const footer = parts.filter((child) => isValidElement(child) && child.type === DialogFooter)
+  const body = parts.filter((child) => !header.includes(child) && !footer.includes(child))
   // A DialogForm brings its own scroll area (so its footer can stay outside it); wrapping it again would nest two.
   const bodyOwnsScroll = body.some((child) => isValidElement(child) && child.type === DialogForm)
   return (
@@ -79,6 +81,7 @@ function DialogContent({
     >
       {header}
       {bodyOwnsScroll ? body : <DialogScrollArea>{body}</DialogScrollArea>}
+      {footer}
     </ModalContent>
   )
 }
@@ -127,7 +130,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <ModalClose asChild>
-          <Button variant="outline">ปิด</Button>
+          <Button variant="outline">Close</Button>
         </ModalClose>
       )}
     </WdsDialogFooter>

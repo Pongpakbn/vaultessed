@@ -5,17 +5,16 @@ import { DashboardLoadError } from "./dashboard-load-error";
 
 describe("loading after a successful write", () => {
   it.each(["expense", "income"] as const)("confirms the %s was saved and offers only a read retry", kind => {
-    const html = renderToStaticMarkup(createElement(DashboardLoadError, { saved: { kind, amount: 55 }, error: "เชื่อมต่อไม่สำเร็จ", onRetry: () => {} }));
-    expect(html).toContain(`บันทึก${kind === "expense" ? "รายจ่าย" : "รายรับ"}`);
-    expect(html).toContain("฿55.00 สำเร็จแล้ว");
-    expect(html).toContain("ไม่ต้องบันทึกรายการเดิมซ้ำ");
-    expect(html).toContain("โหลดข้อมูลล่าสุด");
-    expect(html).not.toContain("บันทึกไม่สำเร็จ");
+    const html = renderToStaticMarkup(createElement(DashboardLoadError, { saved: { kind, amount: 55 }, error: "Could not connect", onRetry: () => {} }));
+    expect(html).toContain(`${kind === "expense" ? "Expense" : "Income"} of ฿55.00 saved`);
+    expect(html).toContain("Do not record it again");
+    expect(html).toContain("Refresh data");
+    expect(html).not.toContain("Could not save");
   });
   it("does not claim anything was saved when the initial read fails", () => {
-    const html = renderToStaticMarkup(createElement(DashboardLoadError, { error: "เชื่อมต่อไม่สำเร็จ", onRetry: () => {} }));
-    expect(html).toContain("โหลดข้อมูลแดชบอร์ดไม่สำเร็จ");
-    expect(html).toContain("ลองใหม่");
-    expect(html).not.toContain("สำเร็จแล้ว");
+    const html = renderToStaticMarkup(createElement(DashboardLoadError, { error: "Could not connect", onRetry: () => {} }));
+    expect(html).toContain("Could not load the dashboard");
+    expect(html).toContain("Try again");
+    expect(html).not.toContain("saved");
   });
 });

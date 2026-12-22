@@ -45,7 +45,7 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
   /** Runs `proceed` now, or after the user agrees to drop what they typed. */
   function guarded(proceed: () => void) {
     if (!dirtyRef.current) { proceed(); return; }
-    discard.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "สิ่งที่แก้ไว้ในแท็บนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => { markDirty(false); proceed(); } });
+    discard.request({ title: "Discard unsaved changes?", description: "Changes in this tab will not be saved", confirmLabel: "Discard", destructive: true, action: () => { markDirty(false); proceed(); } });
   }
   const showTab = (next: Tab) => { markDirty(false); setTab(next); };
 
@@ -53,7 +53,7 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
     if (demo) {
       if (isExpense) setDemoExpenses(rows => rows.map(item => item.id === row.id ? applyDemoEdit(item, values as ExpenseInput) : item));
       else setDemoIncomes(rows => rows.map(item => item.id === row.id ? applyDemoEdit(item, values as IncomeInput) : item));
-      notify.success("แก้ไขรายการแล้ว (โหมดตัวอย่าง)");
+      notify.success("Entry updated (demo mode)");
       return;
     }
     try {
@@ -68,7 +68,7 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
       // The account lives in the analysis block, so it is saved there, keeping the row's cut-off treatment.
       if (nextAccountId !== undefined || categoryChanged) await saveTransactionAnalysis(isExpense ? "expense" : "income", row.id, nextCategory, nextAccountId !== undefined ? nextAccountId : row.analysis?.accountId ?? null, row.analysis?.balanceTreatment ?? null);
       onChanged();
-      notify.success("บันทึกการแก้ไขเรียบร้อย");
+      notify.success("Changes saved");
     } catch (error) {
       throw new Error(isExpense ? expensesErrorMessage(error) : incomesErrorMessage(error)); // the form keeps its values and shows this
     }
@@ -78,13 +78,13 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
     if (demo) {
       if (isExpense) setDemoExpenses(rows => rows.filter(item => item.id !== row.id));
       else setDemoIncomes(rows => rows.filter(item => item.id !== row.id));
-      notify.success("ลบรายการแล้ว (โหมดตัวอย่าง)");
+      notify.success("Entry deleted (demo mode)");
       onClose();
       return;
     }
     try {
       if (isExpense) await deleteExpense(row.id); else await deleteIncome(row.id);
-      notify.success(isExpense ? "ลบรายจ่ายเรียบร้อย" : "ลบรายรับเรียบร้อย");
+      notify.success(isExpense ? "Expense deleted" : "Income deleted");
       onChanged();
       onClose();
     } catch (error) {
@@ -93,17 +93,17 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
     }
   }
 
-  const name = isExpense ? row.merchantName ?? "ไม่ระบุ" : row.source ?? "ไม่ระบุ";
+  const name = isExpense ? row.merchantName ?? "Not specified" : row.source ?? "Not specified";
   return <>
     <Drawer open={!deleting} onOpenChange={next => { if (!next) guarded(onClose); }}>
       <DrawerContent side="right" size="lg">
-        <DrawerHeader><DrawerTitle>รายละเอียด{isExpense ? "รายจ่าย" : "รายรับ"}</DrawerTitle><DrawerDescription>ดู แก้ไข หรือจัดหมวดรายการนี้โดยไม่ต้องออกจากหน้านี้</DrawerDescription></DrawerHeader>
-        <DrawerBody>
+        <DrawerHeader><DrawerTitle>{isExpense ? "Expense details" : "Income details"}</DrawerTitle><DrawerDescription>View, edit or categorize this entry without leaving the page</DrawerDescription></DrawerHeader>
+        <DrawerBody className="drawer-scroll">
           <Tabs value={tab} onValueChange={value => { if (value !== tab) guarded(() => showTab(value as Tab)); }}>
-            <TabsList aria-label="ส่วนของรายการนี้">
-              <TabsTrigger value="details">รายละเอียด</TabsTrigger>
-              {editable ? <TabsTrigger value="edit">แก้ไข</TabsTrigger> : null}
-              <TabsTrigger value="analyze">จัดหมวด</TabsTrigger>
+            <TabsList aria-label="Sections of this entry">
+              <TabsTrigger value="details">Details</TabsTrigger>
+              {editable ? <TabsTrigger value="edit">Edit</TabsTrigger> : null}
+              <TabsTrigger value="analyze">Categorize</TabsTrigger>
             </TabsList>
             <TabsContent value="details" className="mt-4"><TransactionDetails row={row} actions={{ onDelete: () => setDeleting(true) }} /></TabsContent>
             {editable ? <TabsContent value="edit" className="mt-4">
@@ -119,8 +119,8 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
         </DrawerBody>
       </DrawerContent>
     </Drawer>
-    <ConfirmDeleteDialog open={deleting} onOpenChange={next => { if (!next) setDeleting(false); }} title={isExpense ? "ลบรายจ่าย" : "ลบรายรับ"}
-      description={`ต้องการลบรายการ "${name}" จำนวน ${formatCurrency(row.amount)} หรือไม่? การลบไม่สามารถย้อนกลับได้`} onConfirm={confirmDelete} />
+    <ConfirmDeleteDialog open={deleting} onOpenChange={next => { if (!next) setDeleting(false); }} title={isExpense ? "Delete expense" : "Delete income"}
+      description={`Delete “${name}” of ${formatCurrency(row.amount)}? This cannot be undone`} onConfirm={confirmDelete} />
     {discard.confirmation}
   </>;
 }

@@ -25,14 +25,14 @@ export function useEntryAccountChoice({ cashOnly, editing, currentAccountId }: {
   /** Picking "no account" is only possible outside cash mode, where a wallet is always used. */
   const choose = (id: string) => { if (id || !cashOnly) setChoice(id || "none"); };
 
-  /** The id to save with. In cash mode with no wallet yet, creates "เงินสด" first. */
+  /** The id to save with. In cash mode with no wallet yet, creates "Cash" first. */
   async function accountIdForSave(): Promise<string> {
     if (accountId || !cashOnly) return accountId;
-    if (!loaded) throw new Error("กำลังโหลดบัญชี กรุณารอสักครู่แล้วบันทึกอีกครั้ง");
+    if (!loaded) throw new Error("Accounts are still loading. Wait a moment and save again");
     if (demo) {
       const existing = defaultCashWalletId(getDemoAccounts().filter(a => !a.archivedAt));
       if (existing) return existing;
-      const baseName = getDemoAccounts().some(a => a.name === "เงินสด") ? "เงินสด (ใหม่)" : "เงินสด";
+      const baseName = getDemoAccounts().some(a => a.name === "Cash") ? "Cash (new)" : "Cash";
       addDemoAccount({ name: baseName, kind: "cash", institution: null, numberLast4: null, statementDay: null, dueDay: null });
       return defaultCashWalletId(getDemoAccounts().filter(a => !a.archivedAt));
     }

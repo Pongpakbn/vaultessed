@@ -34,7 +34,7 @@ try {
   });
   assert(linkRing >= 2, `focused link shows a ${linkRing}px outline`);
   const skip = await page.evaluate(() => ({ text: document.activeElement?.textContent, visible: document.activeElement?.getBoundingClientRect().width > 1 }));
-  assert(skip.text === "ข้ามไปที่เนื้อหาหลัก" && skip.visible, `first Tab reaches a visible skip link (${JSON.stringify(skip)})`);
+  assert(skip.text === "Skip to main content" && skip.visible, `first Tab reaches a visible skip link (${JSON.stringify(skip)})`);
   await page.keyboard.press("Enter");
   assert(await page.evaluate(() => document.activeElement?.id === "main-content"), "skip link moves focus to the main content");
 
@@ -51,7 +51,7 @@ try {
   });
   assert(contrast >= 4.5, `muted text on bg-muted ${contrast}:1`);
 
-  await page.click("button:has-text('เพิ่มรายรับ')");
+  await page.click("button:has-text('Add income')");
   await page.waitForSelector("#income-amount");
   await page.click("div[role=dialog] button[type=submit]");
   const described = await page.evaluate(() => {

@@ -32,13 +32,11 @@ export default async function AppGroupLayout({
   // Production never resolves to "open" (fail closed); only local dev without WDS_AUTH_* runs on demo data.
   const localDevAuth = isLocalDevAuth();
   const authConfigured = isSupabaseConfigured && (localDevAuth || proxyPolicy(config, process.env.NODE_ENV) !== "open");
-  if (authConfigured && !localDevAuth) {
-    const session = config ? await getServerSession(config) : null;
-    if (!session) redirect("/auth/login");
-  }
+  const session = config && !localDevAuth ? await getServerSession(config) : null;
+  if (authConfigured && !localDevAuth && !session) redirect("/auth/login");
 
   return (
-    <AuthProvider authConfigured={authConfigured}>
+    <AuthProvider authConfigured={authConfigured} initialUser={session?.user ?? null}>
       <QueryProvider><AuthReadyGate><AppShell>{children}</AppShell></AuthReadyGate></QueryProvider>
     </AuthProvider>
   );

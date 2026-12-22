@@ -6,7 +6,7 @@ import { Alert, Field } from "@pongpakbn/ui";
 import { FieldSelect } from "@/components/shared/field-select";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { accountOptionLabel } from "@/lib/account-kinds";
 import type { FinancialAccount } from "@/types/finance";
@@ -53,36 +53,41 @@ export function StatementAccountDialog({ bank, last4, candidates, canCreate = tr
       const id = mode === "create" ? await onCreate(name.trim()) : await onAttach(target);
       onResolved(id);
       onClose();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save. Please try again"); }
     finally { lock.current = false; setBusy(false); }
   }
 
   return (
     <Dialog open onOpenChange={next => { if (!next && !busy) onClose(); }}>
       <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
-        <form onSubmit={submit} className="space-y-4">
-          <DialogHeader>
-            <DialogTitle>Statement นี้เป็นของบัญชีไหน</DialogTitle>
-            <DialogDescription>{last4 ? `ไฟล์นี้เป็นบัญชี ${bank} ลงท้าย ${last4} แต่ยังไม่มีบัญชีที่ตรงกัน` : `ไม่พบเลขบัญชีในไฟล์ ${bank}`} ต้องระบุบัญชีก่อนบันทึก รายการที่อ่านไว้ยังอยู่ครบ</DialogDescription>
-          </DialogHeader>
-          <SegmentedControl<Mode> label="วิธีระบุบัญชี" disabled={busy} value={mode} onChange={setMode} options={canCreate ? [["attach", "ผูกกับบัญชีที่มีอยู่"], ["create", `สร้างบัญชี ${bank}${tail}`]] : [["attach", "ผูกกับบัญชีที่มีอยู่"]]} />
+        <DialogHeader>
+          <DialogTitle>Statement account</DialogTitle>
+          <DialogDescription>{last4 ? `This file is for the ${bank} account ending ${last4}, but none of your accounts match` : `No account number was found in this ${bank} file`}. Choose an account before saving. The entries that were read are still here</DialogDescription>
+        </DialogHeader>
+        <DialogForm
+          onSubmit={submit}
+          disabled={busy}
+          footer={
+            <DialogFooter>
+              <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+              <Button type="submit" disabled={mode === "create" ? !name.trim() : !target}>{busy ? "Saving…" : mode === "create" ? "Create and use this account" : "Link and use this account"}</Button>
+            </DialogFooter>
+          }
+        >
+          <SegmentedControl<Mode> label="How to set the account" disabled={busy} value={mode} onChange={setMode} options={canCreate ? [["attach", "Existing account"], ["create", "New account"]] : [["attach", "Existing account"]]} />
           {mode === "create" ? (
-            <Field label="ชื่อบัญชี" id="statement-new-account" hint={<>สร้างเป็นบัญชีธนาคาร {bank}{last4 ? ` เลข 4 ตัวท้าย ${last4}` : ""} แล้วเลือกให้ Statement นี้ทันที</>}>
+            <Field label="Account name" id="statement-new-account" hint={<>Creates a bank account {bank}{last4 ? ` with last 4 digits ${last4}` : ""} and uses it for this statement right away</>}>
               <Input value={name} maxLength={60} disabled={busy} onChange={e => setName(e.target.value)} />
             </Field>
           ) : (
-            <Field label="บัญชีที่มีอยู่" id="statement-attach-account" hint={<>{last4 ? `ระบบจะใส่เลข ${last4} และธนาคาร ${bank} ให้บัญชีที่เลือก ครั้งต่อไปจะจับคู่ให้อัตโนมัติ` : "บัญชีที่เลือกจะเป็นเจ้าของ Statement นี้"}</>}>
+            <Field label="Existing account" id="statement-attach-account" hint={<>{last4 ? `${last4} and the bank ${bank} will be saved on the chosen account, so it is matched automatically next time` : "The chosen account will own this statement"}</>}>
               {candidates.length ? (
-                <FieldSelect id="statement-attach-account" className="w-full" disabled={busy} value={target} onValueChange={setTarget} placeholder="เลือกบัญชี" options={candidates.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} />
-              ) : <p className="text-sm text-text-secondary">ไม่มีบัญชีธนาคารที่ยังไม่ได้ใส่เลข 4 ตัวท้าย สร้างบัญชีใหม่แทนได้</p>}
+                <FieldSelect id="statement-attach-account" className="w-full" disabled={busy} value={target} onValueChange={setTarget} placeholder="Choose account" options={candidates.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} />
+              ) : <p className="text-sm text-text-secondary">Every bank account already has its last 4 digits. You can create a new account instead</p>}
             </Field>
           )}
           {error ? <Alert tone="danger" title={error} /> : null}
-          <DialogFooter>
-            <Button type="button" variant="ghost" disabled={busy} onClick={onClose}>ยกเลิก</Button>
-            <Button type="submit" disabled={busy || (mode === "create" ? !name.trim() : !target)}>{busy ? "กำลังบันทึก…" : mode === "create" ? "สร้างและใช้บัญชีนี้" : "ผูกและใช้บัญชีนี้"}</Button>
-          </DialogFooter>
-        </form>
+        </DialogForm>
       </DialogContent>
     </Dialog>
   );

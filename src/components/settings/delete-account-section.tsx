@@ -48,7 +48,7 @@ export function DeleteAccountSection({ email }: { email: string }) {
         | { ok?: boolean; message?: string }
         | null;
       if (!response.ok || !data?.ok) {
-        notify.error(data?.message ?? "ลบบัญชีไม่สำเร็จ โปรดลองอีกครั้ง");
+        notify.error(data?.message ?? "Could not delete the account. Please try again");
         setBusy(false);
         return;
       }
@@ -57,7 +57,7 @@ export function DeleteAccountSection({ email }: { email: string }) {
       // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- /auth/login is a route handler that redirects off-site
       window.location.assign("/auth/login");
     } catch {
-      notify.error("เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
+      notify.error("Could not reach the server. Check your internet connection and try again");
       setBusy(false);
     }
   }
@@ -65,25 +65,24 @@ export function DeleteAccountSection({ email }: { email: string }) {
   return (
     <SettingsSection
       tone="danger"
-      title="ลบบัญชี"
-      description="ลบบัญชีและข้อมูลทั้งหมดถาวร ทั้งรายจ่าย รายรับ บิล งบประมาณ และการตั้งค่า · กู้คืนไม่ได้"
+      title="Delete account"
+      description="Permanently delete your account and all data: expenses, income, bills, budgets and settings · this cannot be undone"
     >
       <Button variant="destructive" onClick={() => changeOpen(true)}>
         <TrashIcon className="size-4" />
-        ลบบัญชีนี้
+        Delete this account
       </Button>
 
       <AlertDialog open={open} onOpenChange={changeOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>ลบบัญชีถาวร?</AlertDialogTitle>
+            <AlertDialogTitle>Delete your account?</AlertDialogTitle>
             <AlertDialogDescription>
-              ข้อมูลทั้งหมดของ {email} จะถูกลบและกู้คืนไม่ได้
-              พิมพ์อีเมลของบัญชีนี้เพื่อยืนยัน
+              All data for {email} will be permanently deleted and cannot be recovered. Type this account’s email to confirm
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-1.5">
-            <Label htmlFor="delete-account-email">อีเมลของบัญชี</Label>
+            <Label htmlFor="delete-account-email">Account email</Label>
             <Input
               id="delete-account-email"
               type="email"
@@ -94,13 +93,13 @@ export function DeleteAccountSection({ email }: { email: string }) {
             />
           </div>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={busy}>ยกเลิก</AlertDialogCancel>
+            <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
             <Button
               variant="destructive"
               onClick={deleteAccount}
               disabled={!confirmed || busy}
             >
-              {busy ? "กำลังลบ…" : "ลบบัญชีถาวร"}
+              {busy ? "Deleting…" : "Delete account permanently"}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -20,7 +20,7 @@ export function donutShares(parts: DonutPart[]): { label: string; amount: number
 /** Same look as the Reports donut (ExpenseByCategoryChart): ring with a centre total, then a list of dot, label, amount and share. */
 export function SafeToSpendDonut({ parts, centerLabel, centerValue, footer }: { parts: DonutPart[]; centerLabel: string; centerValue: string; footer?: ReactNode }) {
   const shares = donutShares(parts);
-  if (!shares.length) return <p className="text-sm text-text-secondary">ยังไม่มีเงินให้แบ่งสัดส่วน</p>;
+  if (!shares.length) return <p className="text-sm text-text-secondary">No money to split up yet</p>;
   return (
     <div className="flex h-full flex-col justify-center gap-6">
       <div className="relative mx-auto h-56 w-full max-w-56" aria-hidden="true">
@@ -37,7 +37,7 @@ export function SafeToSpendDonut({ parts, centerLabel, centerValue, footer }: { 
           <span className="text-heading-sm font-semibold tabular-nums">{centerValue}</span>
         </div>
       </div>
-      <ul className="space-y-3" aria-label="เงินที่ใช้ได้และเงินที่กันไว้">
+      <ul className="space-y-3" aria-label="Safe to spend and money set aside">
         {shares.map((share, index) => (
           <li key={share.label} className="flex items-start gap-3 text-sm">
             <span aria-hidden="true" className="mt-1.5 size-3 shrink-0 rounded-full" style={{ backgroundColor: CHART_CATEGORICAL[index % CHART_CATEGORICAL.length] }} />

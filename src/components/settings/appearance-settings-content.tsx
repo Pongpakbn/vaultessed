@@ -34,15 +34,15 @@ function MonitorIcon() {
 export function AppearanceSettingsContent() {
   const { preference, setPreference } = useTheme();
   return <>
-    <SettingsSection title="ธีมของแอป" description="สว่าง มืด หรือตามการตั้งค่าของอุปกรณ์ จำไว้บนเบราว์เซอร์นี้">
-      <SegmentedControl<ThemePreference> label="ธีมของแอป" value={preference} onChange={setPreference} options={[
-        ["light", "สว่าง", { icon: <SunIcon aria-hidden />, title: "สว่าง" }],
-        ["dark", "มืด", { icon: <MoonIcon aria-hidden />, title: "มืด" }],
-        ["system", "ตามอุปกรณ์", { icon: <MonitorIcon />, title: "ตามอุปกรณ์" }],
+    <SettingsSection title="App theme" description="Light, dark or the same as your device. Remembered in this browser">
+      <SegmentedControl<ThemePreference> label="App theme" value={preference} onChange={setPreference} options={[
+        ["light", "Light", { icon: <SunIcon aria-hidden />, title: "Light" }],
+        ["dark", "Dark", { icon: <MoonIcon aria-hidden />, title: "Dark" }],
+        ["system", "Device", { icon: <MonitorIcon />, title: "Device" }],
       ]} />
     </SettingsSection>
-    <SettingsSection title="สีและลวดลายของบัตร" description="ตัวละคร สีบัตร และลวดลายปรับได้ทีละใบจากหน้าบัญชีและบัตร">
-      <Link href="/wallet" className={buttonVariants({ variant: "outline" })}>ไปที่บัญชีและบัตร</Link>
+    <SettingsSection title="Card colors and patterns" description="Set each card’s character, color and pattern on the accounts & cards page">
+      <Link href="/wallet" className={buttonVariants({ variant: "outline" })}>Go to accounts & cards</Link>
     </SettingsSection>
   </>;
 }

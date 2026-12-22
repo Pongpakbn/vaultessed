@@ -49,7 +49,7 @@ export function createEntryDraftStore(today = () => toBangkokISODate(new Date())
       try {
         await write(fields);
       } catch (cause) {
-        replace(kind, { fields, status: "error", error: cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ ข้อมูลยังอยู่ครบ กรุณาลองใหม่", success: "" });
+        replace(kind, { fields, status: "error", error: cause instanceof Error ? cause.message : "Could not save. What you entered is still here. Please try again", success: "" });
         return false;
       }
       snapshot = { ...snapshot, revision: snapshot.revision + 1, lastSaved: { kind, amount: Number(fields.amount) } };

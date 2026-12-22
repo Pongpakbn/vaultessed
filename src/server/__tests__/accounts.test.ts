@@ -39,7 +39,7 @@ describe("accounts", () => {
     expect(list.find((a: { name: string }) => a.name === "Bank")).toMatchObject({ statementDay: null, dueDay: null });
   });
   it("rejects bad details with the form's messages and a duplicate name with 409", async () => {
-    for (const [over, message] of [[{ name: " " }, "ชื่อบัญชี"], [{ numberLast4: "12" }, "4 หลัก"], [{ kind: "credit_card", statementDay: 40 }, "1–31"], [{ institution: "x".repeat(41) }, "40 ตัวอักษร"]] as const) {
+    for (const [over, message] of [[{ name: " " }, "account name"], [{ numberLast4: "12" }, "4 digits"], [{ kind: "credit_card", statementDay: 40 }, "1 to 31"], [{ institution: "x".repeat(41) }, "40 characters"]] as const) {
       const res = await call(ALICE, "POST", "/accounts", details(over));
       expect(res.status).toBe(400);
       expect(JSON.stringify(await res.json())).toContain(message);

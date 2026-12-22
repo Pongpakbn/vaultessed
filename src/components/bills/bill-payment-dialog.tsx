@@ -21,8 +21,13 @@ import { AccountSelect } from "@/components/shared/account-select";
 import { LockedLink } from "@/components/layout/navigation-lock";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import type { Expense, RecurringBill } from "@/types/finance";
+import { plural } from "@/lib/plural";
+import { storedLabel } from "@/lib/stored-labels";
 
 /** Connecting a recorded expense never changes its statement-origin data. */
+/** Shown when the list of expenses fails to load; the only error with a Reload button. */
+const LOAD_ERROR = "Could not load your expenses. Please try again";
+
 export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   bill: Pick<RecurringBill, "id" | "name" | "amount"> & { category?: string; accountId?: string | null; cardAccountId?: string | null }; dueDate: string; demo: boolean;
   onClose: () => void; onSaved: () => void;
@@ -50,7 +55,7 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   function requestClose() {
     if (busyRef.current || confirmation.busy) return;
     if (dirty) {
-      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: onClose });
+      confirmation.request({ title: "Discard unsaved changes?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: onClose });
     } else onClose();
   }
   useEffect(() => {
@@ -62,15 +67,15 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
       // An expense with exactly the bill's amount within a week of the due date is almost always this payment: pick it.
       const match = rows.find(row => row.amount === bill.amount && Math.abs(Date.parse(row.expenseDate) - Date.parse(dueDate)) <= 7 * 86_400_000);
       if (match) { setExpenseId(id => id || match.id); setSuggestedId(match.id); }
-    }).catch(() => { if (active) { setLoading(false); setError("โหลดรายจ่ายเดิมไม่สำเร็จ กรุณาลองใหม่"); } });
+    }).catch(() => { if (active) { setLoading(false); setError(LOAD_ERROR); } });
     return () => { active = false; };
   }, [demo, isCardBill, bill.id, bill.amount, bill.accountId, bill.cardAccountId, dueDate, retry]);
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (busyRef.current) return;
-    if (kind === "existing" && !expenseId) { setError("กรุณาเลือกรายจ่ายที่บันทึกไว้"); return; }
+    if (kind === "existing" && !expenseId) { setError("Choose a recorded expense"); return; }
     const value = Number(amount);
-    if (kind === "new" && (!amount.trim() || !Number.isFinite(value) || value <= 0 || value > 10_000_000 || !hasAtMostTwoDecimals(value) || !paidOn || paidOn > toBangkokISODate(new Date()))) { setError("กรุณากรอกยอดจ่ายจริงมากกว่า 0 ไม่เกิน 10,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง และวันที่ไม่เกินวันนี้"); return; }
+    if (kind === "new" && (!amount.trim() || !Number.isFinite(value) || value <= 0 || value > 10_000_000 || !hasAtMostTwoDecimals(value) || !paidOn || paidOn > toBangkokISODate(new Date()))) { setError("Enter the amount paid, above 0 and up to 10,000,000 baht with up to 2 decimal places, and a date no later than today"); return; }
     busyRef.current = true; setBusy(true); setError("");
     const persist = async () => {
       busyRef.current = true; setBusy(true); setError("");
@@ -99,35 +104,35 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
     };
     try {
       const matches = kind === "new" && !demo ? await findExpenseDuplicates({ amount: value, expenseDate: paidOn }) : [];
-      if (matches.length) confirmation.request({ title: "พบรายจ่ายที่อาจซ้ำ", description: `${formatCurrency(value)} · ${formatDate(paidOn)} ตรงกับ ${matches.length} รายการ:\n${matches.slice(0, 5).map(row => row.merchantName || row.category).join("\n")}\nกลับไปเชื่อมรายจ่ายเดิม หรือยืนยันสร้างใหม่หากเป็นคนละธุรกรรม`, confirmLabel: "เป็นคนละรายการ สร้างใหม่", action: persist });
+      if (matches.length) confirmation.request({ title: "Possible duplicate expense", description: `${formatCurrency(value)} on ${formatDate(paidOn)} matches ${plural(matches.length, "entry", "entries")}:\n${matches.slice(0, 5).map(row => row.merchantName || storedLabel(row.category)).join("\n")}\nGo back and link the existing expense, or create a new one if this is a separate payment`, confirmLabel: "It is separate, create new", action: persist });
       else await persist();
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ"); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save"); }
     finally { busyRef.current = false; setBusy(false); }
   }
   // Expenses from the bill's own account come first; the others stay in the list.
   const fromBillAccount = (e: Expense) => (bill.accountId && e.analysis?.accountId === bill.accountId ? 0 : 1);
   const items = [...candidates].sort((a, b) => fromBillAccount(a) - fromBillAccount(b) || Math.abs(a.amount - bill.amount) - Math.abs(b.amount - bill.amount) || Math.abs(Date.parse(a.expenseDate) - Date.parse(dueDate)) - Math.abs(Date.parse(b.expenseDate) - Date.parse(dueDate)))
     .filter(e => e.id === expenseId || `${e.merchantName ?? ""} ${e.note ?? ""} ${e.amount}`.toLowerCase().includes(search.trim().toLowerCase()))
-    .map(e => ({ value: e.id, label: `${formatDate(e.expenseDate)} · ${e.merchantName ?? "ไม่ระบุ"} · ${formatCurrency(e.amount)}` }));
+    .map(e => ({ value: e.id, label: `${formatDate(e.expenseDate)} · ${e.merchantName ?? "Not specified"} · ${formatCurrency(e.amount)}` }));
   return <><Dialog open onOpenChange={open => { if (!open) requestClose(); }}><DialogContent className="sm:max-w-lg">
-    <DialogHeader><DialogTitle>บันทึกจ่าย {bill.name}</DialogTitle><DialogDescription>งวด {formatDate(dueDate)} · ยอดที่ตั้งไว้ {formatCurrency(bill.amount)}{demo ? " · โหมดตัวอย่าง ไม่บันทึกข้อมูลจริง" : ""}</DialogDescription></DialogHeader>
-    <DialogForm onSubmit={submit} disabled={busy} footer={<DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={requestClose}>ยกเลิก</Button><Button type="submit" disabled={busy || (kind === "existing" && (loading || !expenseId))}>{busy ? "กำลังบันทึก…" : "บันทึกว่าจ่ายแล้ว"}</Button></DialogFooter>}>
-      {isCardBill ? <p className="text-sm text-text-secondary">บิลนี้คือค่าบัตรเครดิต การจ่ายบัตรเป็นเงินโอนเข้าบัตร ไม่ใช่รายจ่ายใหม่ เลือกรายการโอนเข้าบัตรที่บันทึกไว้แล้ว ถ้ายังไม่มี ให้ <LockedLink className="text-text-brand underline" href="/wallet?view=manage">บันทึกเงินโอนในหน้าบัญชี</LockedLink> หรือนำเข้า Statement แล้วจับคู่เงินโอนก่อน</p>
-        : <div className="space-y-2"><p className="text-sm font-medium" aria-hidden="true">วิธีบันทึก</p><SegmentedControl<"existing" | "new"> label="วิธีบันทึก" fullWidth value={kind} onChange={setKind} options={[["existing", "เชื่อมรายจ่ายที่บันทึกแล้ว"], ["new", "สร้างรายจ่ายใหม่"]]} /></div>}
+    <DialogHeader><DialogTitle>Mark as paid</DialogTitle><DialogDescription>{bill.name} · due {formatDate(dueDate)} · expected amount {formatCurrency(bill.amount)}{demo ? " · Demo mode, nothing is really saved" : ""}</DialogDescription></DialogHeader>
+    <DialogForm onSubmit={submit} disabled={busy} footer={<DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={requestClose}>Cancel</Button><Button type="submit" disabled={busy || (kind === "existing" && (loading || !expenseId))}>{busy ? "Saving…" : "Mark as paid"}</Button></DialogFooter>}>
+      {isCardBill ? <p className="text-sm text-text-secondary">This bill is a credit card payment. Paying a card is a transfer to the card, not a new expense. Choose the transfer you already recorded. If there is none yet, <LockedLink className="text-text-brand underline" href="/wallet?view=manage">record a transfer on the accounts page</LockedLink> or import a statement and match the transfer first</p>
+        : <div className="space-y-2"><p className="text-sm font-medium" aria-hidden="true">How to record it</p><SegmentedControl<"existing" | "new"> label="How to record it" fullWidth value={kind} onChange={setKind} options={[["existing", "Already recorded"], ["new", "New expense"]]} /></div>}
       {kind === "existing" || isCardBill ? <>
-        <Field label="ค้นหารายจ่ายเดิม" id="bill-pay-search"><Input value={search} disabled={loading} onChange={event => setSearch(event.target.value)} placeholder="ชื่อร้าน รายละเอียด หรือยอดเงิน" /></Field>
-        <Field label="รายจ่ายเดิม" id="bill-pay-expense" hint={<>{expenseId && expenseId === suggestedId ? "เลือกให้แล้ว: ยอดตรงกับบิลและอยู่ใกล้วันครบกำหนด · " : ""}{isCardBill ? "แสดงเฉพาะรายการโอนเข้าบัตรใบนี้" : bill.accountId ? "รายการจากบัญชีของบิลขึ้นก่อน แล้วเรียงยอดที่ใกล้บิล" : "เรียงยอดที่ใกล้บิลก่อน"} · เฉพาะรายการยืนยันแล้วที่ยังไม่เชื่อมบิล ภายใน 31 วันก่อนและหลังวันครบกำหนด</>}>
-          <Select value={expenseId || null} disabled={loading || !items.length} items={items} onValueChange={v => setExpenseId(String(v))}><SelectTrigger id="bill-pay-expense" className="w-full"><SelectValue placeholder={loading ? "กำลังโหลด…" : "เลือกรายจ่าย"} /></SelectTrigger><SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent></Select>
+        <Field label="Search recorded expenses" id="bill-pay-search"><Input value={search} disabled={loading} onChange={event => setSearch(event.target.value)} placeholder="Merchant, details or amount" /></Field>
+        <Field label="Recorded expense" id="bill-pay-expense" hint={<>{expenseId && expenseId === suggestedId ? "Picked for you: same amount as the bill, close to the due date · " : ""}{isCardBill ? "Only transfers to this card are shown" : bill.accountId ? "Entries from the bill’s account come first, then the closest amounts" : "Closest amounts first"} · Only confirmed entries not linked to a bill, within 31 days before or after the due date</>}>
+          <Select value={expenseId || null} disabled={loading || !items.length} items={items} onValueChange={v => setExpenseId(String(v))}><SelectTrigger id="bill-pay-expense" className="w-full"><SelectValue placeholder={loading ? "Loading…" : "Choose expense"} /></SelectTrigger><SelectContent>{items.map(i => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent></Select>
         </Field>
-        {!loading && !items.length ? <p className="text-sm text-text-secondary">{isCardBill ? "ยังไม่มีรายการโอนเข้าบัตรใบนี้ให้เชื่อม" : "ไม่มีรายจ่ายให้เลือก ถ้ายังไม่ได้บันทึก ให้เลือก “สร้างรายจ่ายใหม่”"}</p> : null}
+        {!loading && !items.length ? <p className="text-sm text-text-secondary">{isCardBill ? "No transfers to this card to link yet" : "No expenses to choose from. If it is not recorded yet, choose “New expense”"}</p> : null}
       </> : <>
-        <p className="text-sm text-text-secondary">จะเพิ่มรายจ่ายใหม่ ตรวจก่อนว่ายังไม่ได้บันทึกจากสลิปหรือ Statement</p>
-        <Field label="ยอดที่จ่ายจริง" id="bill-pay-amount"><AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} /></Field>
-        <Field label="วันที่จ่ายจริง" id="bill-pay-date"><DatePicker id="bill-pay-date" value={paidOn} onChange={setPaidOn} /></Field>
+        <p className="text-sm text-text-secondary">A new expense will be added. Check that it was not already recorded from a slip or statement</p>
+        <Field label="Amount paid" id="bill-pay-amount"><AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} /></Field>
+        <Field label="Date paid" id="bill-pay-date"><DatePicker id="bill-pay-date" value={paidOn} onChange={setPaidOn} /></Field>
         <AccountSelect id="bill-pay-account" controlClassName="w-full" accounts={accounts} value={accountId} onChange={id => setAccountChoice(id || "none")} />
       </>}
-      {error ? <Alert tone="danger" title={error} action={error.startsWith("โหลด") ? <Button type="button" variant="outline" onClick={() => { setLoading(true); setRetry(n => n + 1); }}>ลองโหลดใหม่</Button> : undefined} /> : null}
-      {kind === "existing" && !loading && items.length > 0 && !expenseId ? <p className="text-xs text-text-secondary">เลือกรายจ่ายก่อน แล้วปุ่มบันทึกจะกดได้</p> : null}
+      {error ? <Alert tone="danger" title={error} action={error === LOAD_ERROR ? <Button type="button" variant="outline" onClick={() => { setLoading(true); setRetry(n => n + 1); }}>Reload</Button> : undefined} /> : null}
+      {kind === "existing" && !loading && items.length > 0 && !expenseId ? <p className="text-xs text-text-secondary">Choose an expense first, then you can save</p> : null}
     </DialogForm>
   </DialogContent></Dialog>{confirmation.confirmation}</>;
 }

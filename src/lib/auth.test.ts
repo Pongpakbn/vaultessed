@@ -14,12 +14,12 @@ describe("authErrorMessage", () => {
   it("explains a reused password in Thai", () => {
     expect(
       authErrorMessage(new Error("New password should be different from the old password."))
-    ).toBe("รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม");
+    ).toBe("The new password must be different from the old one");
   });
 
   it("reports bad credentials in terms of username, not email", () => {
     expect(authErrorMessage(new Error("Invalid login credentials"))).toBe(
-      "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"
+      "Wrong username or password"
     );
   });
 });
@@ -52,7 +52,7 @@ describe("parseUsername", () => {
 describe("validateRegistration", () => {
   const valid = {
     username: "max.b",
-    displayName: "แม็กซ์",
+    displayName: "Max",
     email: "max@example.com",
     password: "password1",
     confirmPassword: "password1",

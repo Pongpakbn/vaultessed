@@ -86,13 +86,13 @@ describe("assertValidExpenseInput", () => {
     // One extra digit must not silently store ฿99M (measured gap).
     expect(() =>
       assertValidExpenseInput({ ...VALID, amount: 99_999_999 })
-    ).toThrowError(/สูงเกินไป/);
+    ).toThrowError(/too high/);
   });
 
   it("rejects more than two decimal places instead of rounding", () => {
     expect(() =>
       assertValidExpenseInput({ ...VALID, amount: 10.999 })
-    ).toThrowError(/ทศนิยม/);
+    ).toThrowError(/decimal/);
     expect(() =>
       assertValidExpenseInput({ ...VALID, amount: 10.99 })
     ).not.toThrow();
@@ -104,9 +104,9 @@ describe("assertValidExpenseInput", () => {
     ).not.toThrow();
     expect(() =>
       assertValidExpenseInput({ ...VALID, merchantName: "ก".repeat(101) })
-    ).toThrowError(/ไปยังยาวเกินไป/);
+    ).toThrowError(/payee is too long/);
     expect(() =>
       assertValidExpenseInput({ ...VALID, note: "ข".repeat(201) })
-    ).toThrowError(/โน้ตยาวเกินไป/);
+    ).toThrowError(/note is too long/);
   });
 });

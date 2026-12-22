@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { sortAccounts } from "@/lib/account-kinds";
 import { getFinancialAccounts } from "@/lib/data/transaction-analysis";
 import { getDemoAccounts } from "@/lib/demo-accounts";
+import { financeKeys } from "@/lib/finance-queries";
 import type { FinancialAccount } from "@/types/finance";
 
 /**
@@ -13,17 +15,16 @@ import type { FinancialAccount } from "@/types/finance";
  * Accounts are optional information, so a failed read yields an empty list instead of an error.
  */
 export function useAccounts(demo: boolean, enabled = true, includeHidden = false): { accounts: FinancialAccount[]; loaded: boolean } {
-  const [state, setState] = useState<{ accounts: FinancialAccount[]; loaded: boolean }>({ accounts: [], loaded: false });
-  useEffect(() => {
-    if (!enabled) return;
-    let active = true;
-    (demo ? Promise.resolve(getDemoAccounts()) : getFinancialAccounts()).then(
-      list => { if (active) setState({ accounts: sortAccounts(list.filter(a => includeHidden || !a.archivedAt)), loaded: true }); },
-      () => { if (active) setState({ accounts: [], loaded: true }); },
-    );
-    return () => { active = false; };
-  }, [demo, enabled, includeHidden]);
-  return state;
+  const { data, isPending } = useQuery({
+    queryKey: financeKeys.accounts(demo),
+    queryFn: async () => (demo ? getDemoAccounts() : getFinancialAccounts()),
+    enabled,
+    retry: false,
+    // Sample accounts change in memory without an API save, so they are read again every time.
+    ...(demo ? { staleTime: 0 } : {}),
+  });
+  const accounts = useMemo(() => sortAccounts((data ?? []).filter(a => includeHidden || !a.archivedAt)), [data, includeHidden]);
+  return { accounts, loaded: !isPending };
 }
 
 /** useAccounts for forms that do not know whether they run in sample mode. */

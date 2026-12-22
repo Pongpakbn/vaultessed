@@ -24,6 +24,6 @@ describe("statement duplicate warnings", () => {
     post.mockResolvedValue(failure(500, "INTERNAL", "offline"));
     await expect(findStatementDuplicates("a".repeat(64), [row])).rejects.toThrow(SERVER_ERROR_MESSAGE);
     post.mockResolvedValue(failure(401, "UNAUTHORIZED", "x"));
-    await expect(findStatementDuplicates("a".repeat(64), [row])).rejects.toThrow("เข้าสู่ระบบ");
+    await expect(findStatementDuplicates("a".repeat(64), [row])).rejects.toThrow("sign in");
   });
 });

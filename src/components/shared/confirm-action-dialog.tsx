@@ -13,8 +13,8 @@ export function ConfirmActionDialog({
   onOpenChange,
   title,
   description,
-  confirmLabel = "ยืนยัน",
-  busyLabel = "กำลังดำเนินการ…",
+  confirmLabel = "Confirm",
+  busyLabel = "Working…",
   variant = "default",
   onConfirm,
 }: {
@@ -38,7 +38,7 @@ export function ConfirmActionDialog({
       confirmLabel={confirmLabel}
       busyLabel={busyLabel}
       tone={variant === "destructive" ? "danger" : "default"}
-      errorMessage="ดำเนินการไม่สำเร็จ กรุณาตรวจข้อความแจ้งเตือนแล้วลองอีกครั้ง"
+      errorMessage="That did not work. Check the message and try again"
       onConfirm={onConfirm}
     />
   );

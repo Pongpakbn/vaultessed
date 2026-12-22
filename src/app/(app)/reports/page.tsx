@@ -59,6 +59,7 @@ import { useAccountScope } from "@/hooks/use-account-scope";
 import { AccountFilter } from "@/components/shared/account-filter";
 import { effectiveAccountBalance } from "@/lib/account-activity";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
+import { plural } from "@/lib/plural";
 
 // recharts is the heaviest dependency in the app — each chart loads in
 // its own lazily-fetched chunk with the widget skeleton (same grid
@@ -122,6 +123,7 @@ export default function DashboardPage() {
     switchMonth,
     data,
     lastLoadedAt,
+    refreshing,
     loadError,
     retryLoad,
     switchToMock,
@@ -226,20 +228,20 @@ export default function DashboardPage() {
     [scopedIncomes, scopedExpenses, incomeDay, rangeMonths, selectedMonthKey]
   );
   const rangeLabel = monthlyData.length ? `${monthlyData[0].monthLabel} – ${monthlyData[monthlyData.length - 1].monthLabel}` : undefined;
-  const trendRangeControl = <SegmentedControl label="ช่วงของกราฟแนวโน้ม" value={rangeMonths} onChange={setRangeMonths} options={[["3", "3 เดือน"], ["6", "6 เดือน"], ["12", "12 เดือน"]] as const} />;
+  const trendRangeControl = <SegmentedControl label="Trend chart range" value={rangeMonths} onChange={setRangeMonths} options={[["3", "3 months"], ["6", "6 months"], ["12", "12 months"]] as const} />;
 
   // First load, with nothing to show yet: draw the same skeleton the route's loading.tsx did, so the
   // page does not change shape. A reload (month change, refresh, save) keeps the data and the page.
-  if (loading && !data) return <PageSkeleton layout="reports" title="รายงาน" />;
+  if (loading && !data) return <PageSkeleton layout="reports" title="Reports" />;
 
   return (
     <>
       <PageHeader
-        title="รายงาน"
+        title="Reports"
         description={
           isDemoMode
-            ? "สรุปจากรายการที่บันทึก · ข้อมูลตัวอย่าง"
-            : cycle ? `รอบ ${formatCycleRangeLabel(cycle)} · เลือกเดือนเพื่อดูรายรับ รายจ่าย และแนวโน้มของคุณ` : "เลือกเดือนเพื่อดูรายรับ รายจ่าย และแนวโน้มของคุณ"
+            ? "Summary of recorded entries · sample data"
+            : cycle ? `Cycle ${formatCycleRangeLabel(cycle)} · Pick a month to see your income, expenses and trends` : "Pick a month to see your income, expenses and trends"
         }
         action={
           <div className="flex flex-wrap items-center gap-2">
@@ -251,7 +253,7 @@ export default function DashboardPage() {
             label: formatMonthLabel(m.slice(0, 7)),
           }))}
         >
-          <SelectTrigger className="w-36" aria-label="เลือกเดือนสำหรับรายงาน">
+          <SelectTrigger className="w-36" aria-label="Report month">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -263,28 +265,28 @@ export default function DashboardPage() {
           </SelectContent>
         </Select>
         {allAccounts.some(a => !a.archivedAt) ? <AccountFilter className="w-40 sm:w-52" accounts={sortAccounts(allAccounts)} value={accountFilter} onChange={setAccountFilter} /> : null}
-        <Button variant="outline" disabled={loading || !data} onClick={exportMonthCsv}><DownloadIcon className="size-4" aria-hidden="true" />ส่งออก CSV</Button>
-        {!isDemoMode ? <Button variant="outline" disabled={loading} onClick={retryLoad} aria-label="โหลดข้อมูลล่าสุด"><RefreshCwIcon className="size-4" aria-hidden="true" /><span className="hidden sm:inline">โหลดล่าสุด</span></Button> : null}
+        <Button variant="outline" disabled={loading || !data} onClick={exportMonthCsv}><DownloadIcon className="size-4" aria-hidden="true" />Export CSV</Button>
+        {!isDemoMode ? <Button variant="outline" disabled={refreshing} onClick={retryLoad} aria-label="Refresh data"><RefreshCwIcon className="size-4" aria-hidden="true" /><span className="hidden sm:inline">Refresh</span></Button> : null}
           </div>
         }
       />
-      {movedTo ? <p role="status" className="text-sm text-text-secondary">เดือนนี้ยังไม่มีรายการ จึงเปิดที่ {movedTo} ซึ่งมีรายการล่าสุด เลือกเดือนอื่นได้ที่ตัวเลือกเดือน</p> : null}
+      {movedTo ? <p role="status" className="text-sm text-text-secondary">Nothing recorded this month yet, so this opened on {movedTo}, the latest month with entries. Use the month picker to change it</p> : null}
       {/* Data source: demo → the shell's banner (useDemoMode above); real → when it was loaded */}
       {isDemoMode ? null : (
         <p className="mb-4 text-xs text-text-secondary">
-          ยอดรายจ่ายนับเฉพาะรายการที่ยืนยันแล้ว{lastLoadedAt ? ` · โหลดล่าสุด ${lastLoadedAt.toLocaleString("th-TH", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}` : ""}
+          Expense totals count confirmed entries only{lastLoadedAt ? ` · Refreshed ${lastLoadedAt.toLocaleString("en-GB", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}` : ""}
         </p>
       )}
 
       {status === "error" ? (
-        <Alert role="alert" tone="danger" className="mb-4" title={`โหลดข้อมูลรายงานไม่สำเร็จ: ${loadError}`} action={
+        <Alert role="alert" tone="danger" className="mb-4" title={`Could not load the report: ${loadError}`} action={
           <div className="flex shrink-0 gap-2">
             <Button variant="outline" size="sm" onClick={retryLoad}>
-              ลองใหม่
+              Try again
             </Button>
             {CAN_FALLBACK_TO_DASHBOARD_MOCK ? (
               <Button variant="ghost" size="sm" onClick={switchToMock}>
-                ใช้ตัวอย่าง (Dev)
+                Use sample data (Dev)
               </Button>
             ) : null}
           </div>
@@ -311,33 +313,33 @@ export default function DashboardPage() {
           {!loading && !filtering && netWorth && netWorth.accountCount > 0 ? (
             <Card>
               <CardHeader>
-                <CardTitle>ความมั่งคั่งสุทธิ (Net Worth)</CardTitle>
+                <CardTitle>Net worth</CardTitle>
               </CardHeader>
               <CardContent>
                 <dl className="grid gap-4 sm:grid-cols-3">
                   <div className="space-y-1">
-                    <dt className="text-xs text-text-secondary">สุทธิ (ทรัพย์สิน − หนี้สิน)</dt>
+                    <dt className="text-xs text-text-secondary">Net (assets − debts)</dt>
                     <dd className="text-heading-sm font-semibold tabular-nums text-text-primary"><RollingCounter value={netWorth.netWorth} /></dd>
-                    <p className="text-xs text-text-secondary">จาก {netWorth.accountCount} บัญชีที่ตั้งยอดแล้ว</p>
+                    <p className="text-xs text-text-secondary">from {plural(netWorth.accountCount, "account")} with a balance set</p>
                   </div>
                   <div className="space-y-1">
-                    <dt className="text-xs text-text-secondary">ทรัพย์สินรวม</dt>
+                    <dt className="text-xs text-text-secondary">Total assets</dt>
                     <dd className="text-heading-sm font-semibold tabular-nums text-feedback-success-foreground">{formatCurrency(netWorth.assets)}</dd>
                     <p className="text-xs tabular-nums text-text-secondary">
-                      สภาพคล่อง {formatCurrency(netWorth.liquidAssets)}
-                      {netWorth.savingsAndInvestments > 0 ? ` · ออม/ลงทุน ${formatCurrency(netWorth.savingsAndInvestments)}` : ""}
+                      Liquid {formatCurrency(netWorth.liquidAssets)}
+                      {netWorth.savingsAndInvestments > 0 ? ` · Savings/investments ${formatCurrency(netWorth.savingsAndInvestments)}` : ""}
                     </p>
                   </div>
                   <div className="space-y-1">
-                    <dt className="text-xs text-text-secondary">หนี้สินรวม</dt>
+                    <dt className="text-xs text-text-secondary">Total debts</dt>
                     <dd className={cn("text-heading-sm font-semibold tabular-nums", netWorth.liabilities > 0 ? "text-feedback-danger-foreground" : "text-text-primary")}>{formatCurrency(netWorth.liabilities)}</dd>
-                    <p className="text-xs tabular-nums text-text-secondary">หนี้บัตรเครดิต {formatCurrency(netWorth.creditCardDebt)}</p>
+                    <p className="text-xs tabular-nums text-text-secondary">Credit card debt {formatCurrency(netWorth.creditCardDebt)}</p>
                   </div>
                 </dl>
-                <ContextMeter className="mt-5" label="สัดส่วนทรัพย์สินเทียบกับหนี้สิน" segments={[
-                  { id: "liquid", label: "สภาพคล่อง", value: netWorth.liquidAssets, tone: "success" },
-                  { id: "savings", label: "ออม/ลงทุน", value: netWorth.savingsAndInvestments, tone: "brand" },
-                  { id: "debt", label: "หนี้สิน", value: netWorth.liabilities, tone: "danger" },
+                <ContextMeter className="mt-5" label="Assets compared with debts" segments={[
+                  { id: "liquid", label: "Liquid", value: netWorth.liquidAssets, tone: "success" },
+                  { id: "savings", label: "Savings/investments", value: netWorth.savingsAndInvestments, tone: "brand" },
+                  { id: "debt", label: "Debts", value: netWorth.liabilities, tone: "danger" },
                 ]} />
               </CardContent>
             </Card>
@@ -351,12 +353,12 @@ export default function DashboardPage() {
               <Card className="flex h-full flex-col lg:col-span-7">
                 <CardHeader>
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <CardTitle>รายรับ–รายจ่ายรายเดือน</CardTitle>
+                    <CardTitle>Monthly income and expenses</CardTitle>
                     {trendRangeControl}
                   </div>
                 </CardHeader>
                 <CardContent className="flex flex-1 items-center justify-center py-8">
-                  <EmptyState size="sm" icon={<SignalIcon className="size-6" />} title="ยังไม่มีข้อมูลเปรียบเทียบรายเดือน" description="กราฟจะเริ่มแสดงเมื่อมีข้อมูลตั้งแต่ 2 เดือนขึ้นไปในช่วงที่เลือก ลองเลือกช่วงที่ยาวขึ้น" />
+                  <EmptyState size="sm" icon={<SignalIcon className="size-6" />} title="No months to compare yet" description="The chart appears once the selected range has at least 2 months of data. Try a longer range" />
                 </CardContent>
               </Card>
             ) : (
@@ -371,9 +373,9 @@ export default function DashboardPage() {
             ) : ((summary ?? data)?.categoryExpense ?? []).length === 0 ? (
               <SparseChartNote
                 className="lg:col-span-5"
-                title="ยังไม่มีรายจ่ายในหมวดไหนเลย"
-                description="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้"
-                action={<Link href="/expenses?add=1" className={buttonVariants({ variant: "outline", size: "sm" })}>บันทึกเงินสด</Link>}
+                title="No spending in any category yet"
+                description="No confirmed expenses this month yet"
+                action={<Link href="/expenses?add=1" className={buttonVariants({ variant: "outline", size: "sm" })}>Add cash entry</Link>}
               />
             ) : (
               <ExpenseByCategoryChart
@@ -397,9 +399,9 @@ export default function DashboardPage() {
             ) : dailyData.every((point) => point.amount === 0) ? (
               <SparseChartNote
                 className="lg:col-span-6"
-                title="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้"
-                description="เริ่มบันทึกแล้วกราฟจะขึ้นที่นี่"
-                action={<Link href="/expenses?add=1" className={buttonVariants({ variant: "outline", size: "sm" })}>บันทึกเงินสด</Link>}
+                title="No confirmed expenses this month yet"
+                description="Start recording and the chart will appear here"
+                action={<Link href="/expenses?add=1" className={buttonVariants({ variant: "outline", size: "sm" })}>Add cash entry</Link>}
               />
             ) : (
               <DailyExpenseTrendChart
@@ -415,9 +417,9 @@ export default function DashboardPage() {
             ) : cashFlowData.length === 0 ? (
               <SparseChartNote
                 className="lg:col-span-6"
-                title="ยังไม่มีรายรับหรือรายจ่ายที่ยืนยันแล้ว"
-                description="กราฟกระแสเงินสดจะขึ้นเองเมื่อเริ่มบันทึก"
-                action={<Link href="/expenses?add=1" className={buttonVariants({ variant: "outline", size: "sm" })}>บันทึกเงินสด</Link>}
+                title="No confirmed income or expenses yet"
+                description="The cash flow chart appears once you start recording"
+                action={<Link href="/expenses?add=1" className={buttonVariants({ variant: "outline", size: "sm" })}>Add cash entry</Link>}
               />
             ) : (
               <CashFlowChart

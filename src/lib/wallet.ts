@@ -4,6 +4,7 @@ import { expenseCategory, incomeCategory, isInternalTransfer } from "@/lib/trans
 import { cardStatementDue, type CardStatementDue } from "@/lib/card-statement";
 import type { AccountKind, AccountTransfer, Expense, FinancialAccount, Income, RecurringBill } from "@/types/finance";
 import type { InstallmentPayment, InstallmentPlan } from "@/lib/installments";
+import { formatCategory } from "@/lib/format";
 
 /** How a wallet card looks and what it is called. A bank account reads as a debit card. */
 export type CardVariant = "credit" | "debit" | "cash" | "ewallet" | "other";
@@ -11,7 +12,7 @@ export type CardVariant = "credit" | "debit" | "cash" | "ewallet" | "other";
 export const cardVariant = (kind: AccountKind | undefined): CardVariant =>
   kind === "credit_card" ? "credit" : kind === "bank" ? "debit" : kind === "cash" ? "cash" : kind === "ewallet" ? "ewallet" : "other";
 
-export const CARD_TYPE_LABEL: Record<CardVariant, string> = { credit: "บัตรเครดิต", debit: "บัตรเดบิต", cash: "เงินสด", ewallet: "e-wallet", other: "บัญชี" };
+export const CARD_TYPE_LABEL: Record<CardVariant, string> = { credit: "Credit card", debit: "Debit card", cash: "Cash", ewallet: "E-wallet", other: "Account" };
 
 /** "•••• 4821" for an account with last digits, otherwise null (nothing is invented). */
 export const maskedNumber = (account: FinancialAccount): string | null => account.numberLast4 ? `•••• ${account.numberLast4}` : null;
@@ -91,8 +92,8 @@ function accountEntries(accountId: string, expenses: Expense[], incomes: Income[
   const mineOut = expenses.filter(row => row.analysis?.accountId === accountId && row.status !== "cancelled");
   const mineIn = incomes.filter(row => row.analysis?.accountId === accountId);
   return [
-    ...mineOut.map(row => ({ id: row.id, date: row.expenseDate, label: row.merchantName?.trim() || expenseCategory(row), amount: row.amount, direction: "out" as const, createdAt: row.createdAt, transfer: isInternalTransfer(row) })),
-    ...mineIn.map(row => ({ id: row.id, date: row.incomeDate, label: row.source?.trim() || incomeCategory(row), amount: row.amount, direction: "in" as const, createdAt: row.createdAt, transfer: isInternalTransfer(row) })),
+    ...mineOut.map(row => ({ id: row.id, date: row.expenseDate, label: row.merchantName?.trim() || formatCategory(expenseCategory(row)), amount: row.amount, direction: "out" as const, createdAt: row.createdAt, transfer: isInternalTransfer(row) })),
+    ...mineIn.map(row => ({ id: row.id, date: row.incomeDate, label: row.source?.trim() || formatCategory(incomeCategory(row)), amount: row.amount, direction: "in" as const, createdAt: row.createdAt, transfer: isInternalTransfer(row) })),
   ].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt));
 }
 
@@ -115,15 +116,15 @@ export function accountDetail(accountId: string, expenses: Expense[], incomes: I
 export type AccountFeedEntry = WalletEntry & { /** Money moved between the user's own accounts. */ transfer: boolean };
 
 /**
- * The account's money in and out, newest first, for its "รายการ" tab: tagged expenses and incomes, plus transfers
+ * The account's money in and out, newest first, for its "Transactions" tab: tagged expenses and incomes, plus transfers
  * whose leg on this account has no expense or income row yet (a linked leg is already one of those rows, so listing
  * the transfer too would show the same money twice).
  */
 export function accountFeed(accountId: string, expenses: Expense[], incomes: Income[], transfers: AccountTransfer[], accountName: (id: string) => string): AccountFeedEntry[] {
   const entries: (AccountFeedEntry & { createdAt: string })[] = accountEntries(accountId, expenses, incomes);
   for (const transfer of transfers) {
-    if (transfer.fromAccountId === accountId && !transfer.expenseId) entries.push({ id: `transfer-out-${transfer.id}`, date: transfer.date, label: `โอนไป ${accountName(transfer.toAccountId)}`, amount: transfer.amount, direction: "out", createdAt: "", transfer: true });
-    if (transfer.toAccountId === accountId && !transfer.incomeId) entries.push({ id: `transfer-in-${transfer.id}`, date: transfer.date, label: `โอนจาก ${accountName(transfer.fromAccountId)}`, amount: transfer.amount, direction: "in", createdAt: "", transfer: true });
+    if (transfer.fromAccountId === accountId && !transfer.expenseId) entries.push({ id: `transfer-out-${transfer.id}`, date: transfer.date, label: `Transfer to ${accountName(transfer.toAccountId)}`, amount: transfer.amount, direction: "out", createdAt: "", transfer: true });
+    if (transfer.toAccountId === accountId && !transfer.incomeId) entries.push({ id: `transfer-in-${transfer.id}`, date: transfer.date, label: `Transfer from ${accountName(transfer.fromAccountId)}`, amount: transfer.amount, direction: "in", createdAt: "", transfer: true });
   }
   return entries.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt.localeCompare(a.createdAt))
     .map(({ id, date, label, amount, direction, transfer }) => ({ id, date, label, amount, direction, transfer }));

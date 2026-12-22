@@ -9,11 +9,11 @@ export function DashboardLoadError({ saved, error, onRetry }: { saved?: SavedEnt
   // Same card and ErrorState as the list pages (ListErrorCard), so a failed load looks the same on every screen.
   if (!saved) return <Card>
     <CardContent>
-      <ErrorState live title="โหลดข้อมูลแดชบอร์ดไม่สำเร็จ" description={error ?? "กรุณาลองอีกครั้ง"} onRetry={onRetry} retryLabel="ลองใหม่" />
+      <ErrorState live title="Could not load the dashboard" description={error ?? "Please try again"} onRetry={onRetry} retryLabel="Try again" />
     </CardContent>
   </Card>;
-  return <Alert role="alert" tone="warning" title={`บันทึก${saved.kind === "expense" ? "รายจ่าย" : "รายรับ"} ${formatCurrency(saved.amount)} สำเร็จแล้ว`} action={<Button variant="outline" onClick={onRetry}>โหลดข้อมูลล่าสุด</Button>}>
-    <p>แต่โหลดข้อมูลล่าสุดไม่สำเร็จ ยอดและรายการอาจยังไม่อัปเดต ไม่ต้องบันทึกรายการเดิมซ้ำ ให้ลองโหลดข้อมูลอีกครั้ง</p>
-    <Disclosure summary="รายละเอียดการโหลด"><p className="mt-2 break-words text-xs text-text-secondary">{error}</p></Disclosure>
+  return <Alert role="alert" tone="warning" title={`${saved.kind === "expense" ? "Expense" : "Income"} of ${formatCurrency(saved.amount)} saved`} action={<Button variant="outline" onClick={onRetry}>Refresh data</Button>}>
+    <p>But the latest data could not be loaded, so totals and entries may be out of date. Do not record it again; try loading once more</p>
+    <Disclosure summary="Loading details"><p className="mt-2 break-words text-xs text-text-secondary">{error}</p></Disclosure>
   </Alert>;
 }

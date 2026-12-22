@@ -35,7 +35,7 @@ import type { CashFlowPoint } from "@/lib/finance-calc";
 import { cn } from "@/lib/utils";
 
 /**
- * End-of-day balance walk as an area chart. Invisible "รายรับ" / "รายจ่าย"
+ * End-of-day balance walk as an area chart. Invisible "Income" / "Expenses"
  * lines exist only so the tooltip can spell out the day's flows alongside
  * the balance.
  */
@@ -59,14 +59,14 @@ export function CashFlowChart({
     <Card className={cn("h-full", className)}>
       <CardHeader>
         <CardTitle>
-          {anchored ? "กระแสเงินสด (ยอดคงเหลือปลายวัน)" : "กระแสเงินสดสุทธิสะสม"}
+          {anchored ? "Cash flow (end-of-day balance)" : "Cumulative net cash flow"}
           {periodLabel ? ` · ${periodLabel}` : ""}
         </CardTitle>
         <CardDescription>
           {anchored
-            ? "วางเมาส์เพื่อดูยอดต้นวัน รายรับ รายจ่าย และยอดคงเหลือของแต่ละวัน"
-            : "เริ่มจาก 0 ณ วันที่ 1 ของเดือนที่แสดง · รายรับ − รายจ่าย ไม่ใช่ยอดเงินในบัญชี"}
-          {latest ? ` · ล่าสุด ${formatCurrency(latest.endBalance)}` : ""}
+            ? "Hover to see each day’s opening balance, income, expenses and closing balance"
+            : "Starts from 0 on the 1st of the month shown · income − expenses, not your account balance"}
+          {latest ? ` · latest ${formatCurrency(latest.endBalance)}` : ""}
         </CardDescription>
       </CardHeader>
       <CardContent className="relative">
@@ -74,9 +74,7 @@ export function CashFlowChart({
           <>
             <div
               role="img"
-              aria-label={`กราฟพื้นที่แสดง${anchored ? "ยอดเงินคงเหลือปลายวัน" : "กระแสเงินสดสุทธิสะสม"}${periodLabel ? ` เดือน${periodLabel}` : ""} ล่าสุด ${formatCurrency(
-                latest.endBalance
-              )}`}
+              aria-label={`Area chart of ${anchored ? "the end-of-day balance" : "cumulative net cash flow"}${periodLabel ? ` for ${periodLabel}` : ""}, latest ${formatCurrency(latest.endBalance)}`}
             >
               <ResponsiveContainer width="100%" height={280}>
                 <AreaChart
@@ -126,7 +124,7 @@ export function CashFlowChart({
                   <Area
                     type="monotone"
                     dataKey="endBalance"
-                    name="ยอดคงเหลือปลายวัน"
+                    name="End-of-day balance"
                     stroke={CHART_ACCENT}
                     strokeWidth={2}
                     fill="url(#cashflow-fill)"
@@ -138,7 +136,7 @@ export function CashFlowChart({
                   <Line
                     type="monotone"
                     dataKey="startBalance"
-                    name="ยอดต้นวัน"
+                    name="Start of day"
                     stroke="transparent"
                     strokeWidth={0}
                     dot={false}
@@ -148,7 +146,7 @@ export function CashFlowChart({
                   <Line
                     type="monotone"
                     dataKey="income"
-                    name="เงินเข้า (รวมเงินคืน)"
+                    name="Money in (with refunds)"
                     stroke="transparent"
                     strokeWidth={0}
                     dot={false}
@@ -158,7 +156,7 @@ export function CashFlowChart({
                   <Line
                     type="monotone"
                     dataKey="expense"
-                    name="รายจ่าย"
+                    name="Expenses"
                     stroke="transparent"
                     strokeWidth={0}
                     dot={false}
@@ -170,14 +168,14 @@ export function CashFlowChart({
             </div>
             {/* Text summary for screen readers / no-chart contexts. */}
             <table className="sr-only">
-              <caption>สรุปกระแสเงินสดรายวันที่มีรายการเคลื่อนไหว</caption>
+              <caption>Daily cash flow on days with activity</caption>
               <thead>
                 <tr>
-                  <th scope="col">วันที่</th>
-                  <th scope="col">ยอดต้นวัน</th>
-                  <th scope="col">รายรับ</th>
-                  <th scope="col">รายจ่าย</th>
-                  <th scope="col">ยอดคงเหลือ</th>
+                  <th scope="col">Date</th>
+                  <th scope="col">Start of day</th>
+                  <th scope="col">Income</th>
+                  <th scope="col">Expenses</th>
+                  <th scope="col">Current balance</th>
                 </tr>
               </thead>
               <tbody>
@@ -197,8 +195,8 @@ export function CashFlowChart({
           <EmptyState
             size="sm"
             icon={<TrendingUpIcon className="size-6 text-text-secondary" aria-hidden="true" />}
-            title="ยังไม่มีข้อมูลกระแสเงินสด"
-            description="กราฟจะแสดงเมื่อมีรายรับหรือรายจ่าย"
+            title="No cash flow data yet"
+            description="The chart appears once there is income or spending"
           />
         )}
       </CardContent>

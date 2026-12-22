@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { CalendarDayPanel } from "@/components/calendar/calendar-day-panel";
 import { CalendarFrame } from "@/components/calendar/calendar-frame";
 import { CalendarGrid } from "@/components/calendar/calendar-grid";
-import { CalendarSummary, CalendarToolbar } from "@/components/calendar/calendar-toolbar";
+import { CalendarFilters, CalendarSummary, CycleNavigation } from "@/components/calendar/calendar-toolbar";
 import { PageHeader } from "@/components/layout/page-header";
 import { SectionNavigation } from "@/components/layout/section-navigation";
 import { useDemoMode } from "@/components/layout/demo-mode";
@@ -30,18 +30,17 @@ import { incomesErrorMessage, useIncomesSource } from "@/hooks/use-incomes-sourc
 import { availableCalendarYears, buildCycleCalendar, type CalendarFilter, type CalendarSourceFilter } from "@/lib/calendar";
 import { createExpense } from "@/lib/data/expenses";
 import { createIncome } from "@/lib/data/incomes";
-import { getFinancialSettings } from "@/lib/data/financial-settings";
 import { getInstallments } from "@/lib/data/installments";
 import { getAccountTransfers } from "@/lib/data/transaction-analysis";
 import { cardDueRows } from "@/lib/card-statement";
 import { getDemoTransfers, withDemoAccount } from "@/lib/demo-accounts";
-import { DEMO_INCOME_DAY } from "@/lib/demo-finance";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { unpaidInstallments, type UnpaidInstallment } from "@/lib/installments";
 import { MOCK_USER_ID } from "@/lib/mock-data";
-import { currentPaydayCycle, getPaydayCycleRange } from "@/lib/payday-cycle";
+import { currentPaydayCycle, formatCycleRangeLabel, getPaydayCycleRange } from "@/lib/payday-cycle";
 import { analysisForNewEntry } from "@/lib/transaction-analysis";
 import { useEntryAccounts } from "@/hooks/use-accounts";
+import { useIncomeDay } from "@/hooks/use-income-day";
 import type { AccountTransfer, ExpenseInput, IncomeInput } from "@/types/finance";
 import { notify } from "@/lib/notify";
 
@@ -73,27 +72,24 @@ export function CalendarContent({
 
   // Payday and installment terms come from Settings and /bills. Both are extras: if they cannot be read the calendar
   // still draws (as calendar months, without installment marks) instead of failing.
-  const [incomeDay, setIncomeDay] = useState<number | null>(mode === "mock" ? DEMO_INCOME_DAY : null);
-  const [settingsLoaded, setSettingsLoaded] = useState(mode === "mock");
+  const { incomeDay, ready: incomeDayReady } = useIncomeDay(mode === "mock");
   const [installmentDues, setInstallmentDues] = useState<UnpaidInstallment[]>([]);
   const [transfers, setTransfers] = useState<AccountTransfer[]>(() => (mode === "mock" ? getDemoTransfers() : []));
   useEffect(() => {
     if (mode === "mock") return;
     let cancelled = false;
-    getFinancialSettings().then(settings => settings?.incomeDay ?? null, () => null).then(day => { if (!cancelled) { setIncomeDay(day); setSettingsLoaded(true); } });
     getInstallments().then(state => unpaidInstallments(state), () => []).then(dues => { if (!cancelled) setInstallmentDues(dues); });
     getAccountTransfers().then(rows => { if (!cancelled) setTransfers(rows); }, () => undefined);
     return () => { cancelled = true; };
   }, [mode]);
-  const effectiveIncomeDay = mode === "mock" ? DEMO_INCOME_DAY : incomeDay;
 
   // The cycle is named after the month it closes in; with no payday set it is the calendar month.
   const [picked, setPicked] = useState<{ year: number; month: number } | null>(() =>
     initialMonth != null && initialMonth >= 1 && initialMonth <= 12 ? { year: validYear(initialYear) ?? Number(todayISO.slice(0, 4)), month: initialMonth } : null
   );
-  const current = currentPaydayCycle(todayISO, effectiveIncomeDay);
+  const current = currentPaydayCycle(todayISO, incomeDay);
   const { year, month } = picked ?? current;
-  const range = useMemo(() => getPaydayCycleRange(year, month, effectiveIncomeDay), [year, month, effectiveIncomeDay]);
+  const range = useMemo(() => getPaydayCycleRange(year, month, incomeDay), [year, month, incomeDay]);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [dateChoice, setDateChoice] = useState<string | null>(initialDate && /^\d{4}-\d{2}-\d{2}$/.test(initialDate) ? initialDate : null);
@@ -140,13 +136,13 @@ export function CalendarContent({
   async function saveCashExpense(values: ExpenseInput) {
     if (mode === "mock") {
       setExpenses(prev => [{ ...withDemoAccount(values), id: newId("exp"), userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...prev]);
-      notify.success("เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
+      notify.success("Entry added (demo mode)");
       return;
     }
     try {
       const created = await createExpense(values);
       setExpenses(prev => [{ ...created, analysis: created.analysis ?? analysisForNewEntry(allAccounts.find(a => a.id === values.accountId)) }, ...prev]);
-      notify.success("เพิ่มรายจ่ายเงินสดเรียบร้อย");
+      notify.success("Cash expense added");
     } catch (error) {
       throw new Error(expensesErrorMessage(error)); // the form keeps its values and shows the message
     }
@@ -155,13 +151,13 @@ export function CalendarContent({
   async function saveCashIncome(values: IncomeInput) {
     if (mode === "mock") {
       setIncomes(prev => [{ ...withDemoAccount(values), source: "web", id: newId("inc"), userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...prev]);
-      notify.success("เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
+      notify.success("Entry added (demo mode)");
       return;
     }
     try {
       const created = await createIncome(values);
       setIncomes(prev => [{ ...created, analysis: created.analysis ?? analysisForNewEntry(allAccounts.find(a => a.id === values.accountId)) }, ...prev]);
-      notify.success("เพิ่มรายรับเงินสดเรียบร้อย");
+      notify.success("Cash income added");
     } catch (error) {
       throw new Error(incomesErrorMessage(error));
     }
@@ -170,17 +166,17 @@ export function CalendarContent({
   // ---------- Render ----------
 
   // The cycle depends on the payday, so the grid waits for Settings: otherwise it would draw the calendar month and jump.
-  const loading = expensesStatus === "loading" || incomesStatus === "loading" || (mode !== "mock" && !settingsLoaded);
+  const loading = expensesStatus === "loading" || incomesStatus === "loading" || !incomeDayReady;
   const failed = expensesStatus === "error" || incomesStatus === "error";
 
   return (
     <>
       <PageHeader
-        title="รายการ"
-        description="ดูรายรับ รายจ่าย บิล และงวดผ่อนของแต่ละวันตามรอบเงินเดือน"
+        title="Transactions"
+        description="See each day’s income, expenses, bills and installments by payday cycle"
         tabs={<SectionNavigation />}
         action={
-          <Button variant="outline" onClick={() => setCashForm({ kind: "expense", date: selectedDate })}>บันทึกเงินสด</Button>
+          <Button variant="outline" onClick={() => setCashForm({ kind: "expense", date: selectedDate })}>Add cash entry</Button>
         }
       />
 
@@ -188,7 +184,7 @@ export function CalendarContent({
         <ListLoadingCard rows={6} />
       ) : failed ? (
         <ListErrorCard
-          title="โหลดปฏิทินไม่สำเร็จ"
+          title="Could not load the calendar"
           description={expensesLoadError ?? incomesLoadError}
           onRetry={() => { retryExpenses(); retryIncomes(); retryBills(); }}
           onUseMock={CAN_FALLBACK_TO_MOCK ? switchToMock : undefined}
@@ -199,26 +195,28 @@ export function CalendarContent({
             <Alert
               tone="warning"
               className="mb-4"
-              title="โหลดบิลครบกำหนดไม่สำเร็จ ปฏิทินยังแสดงรายรับและรายจ่ายตามปกติ แต่จะไม่มีเครื่องหมายบิล"
-              action={<Button variant="outline" size="sm" onClick={retryBills}>ลองใหม่</Button>}
+              title="Could not load bills due. The calendar still shows income and expenses, but without bill markers"
+              action={<Button variant="outline" size="sm" onClick={retryBills}>Try again</Button>}
             />
           )}
-          <CalendarToolbar
+          <CalendarFilters filter={filter} source={source} onFilterChange={setFilter} onSourceChange={setSource} />
+          <CalendarSummary data={data} />
+          <CalendarFrame
             year={year}
             month={month}
-            years={years}
-            filter={filter}
-            source={source}
-            data={data}
-            onYearChange={nextYear => goToCycle(nextYear, month)}
-            onMonthChange={nextMonth => goToCycle(year, nextMonth)}
-            onStep={stepCycle}
-            onToday={() => { setPicked(null); setDateChoice(null); }}
-            onFilterChange={setFilter}
-            onSourceChange={setSource}
-          />
-          <CalendarSummary data={data} />
-          <CalendarFrame year={year} month={month}>
+            rangeLabel={formatCycleRangeLabel(data.range)}
+            navigation={
+              <CycleNavigation
+                year={year}
+                month={month}
+                years={years}
+                onYearChange={nextYear => goToCycle(nextYear, month)}
+                onMonthChange={nextMonth => goToCycle(year, nextMonth)}
+                onStep={stepCycle}
+                onToday={() => { setPicked(null); setDateChoice(null); }}
+              />
+            }
+          >
             <CalendarGrid cells={data.cells} selectedDate={selectedDate} filter={filter} onSelect={selectDate} />
           </CalendarFrame>
           <CalendarDayPanel

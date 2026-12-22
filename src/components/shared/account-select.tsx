@@ -10,8 +10,8 @@ export function AccountSelect({ id, accounts, value, onChange, disabled, classNa
   id: string; accounts: FinancialAccount[]; value: string; onChange: (id: string) => void; disabled?: boolean; className?: string; controlClassName?: string;
 }) {
   if (!accounts.length) return null;
-  return <Field label="บัญชี" id={id} className={className}>
-    <FieldSelect id={id} className={controlClassName} disabled={disabled} value={value} onValueChange={onChange} emptyLabel="ไม่ระบุบัญชี"
+  return <Field label="Account" id={id} className={className}>
+    <FieldSelect id={id} className={controlClassName} disabled={disabled} value={value} onValueChange={onChange} emptyLabel="No account"
       options={accounts.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} />
   </Field>;
 }

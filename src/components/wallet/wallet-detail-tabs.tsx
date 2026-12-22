@@ -20,13 +20,14 @@ import { accountFeed, planProgress, type AccountFeedEntry } from "@/lib/wallet";
 import type { InstallmentPlan, InstallmentState } from "@/lib/installments";
 import { formatBillSchedule, formatCategory, formatCurrency, formatDate } from "@/lib/format";
 import type { AccountTransfer, Expense, Income, RecurringBill } from "@/types/finance";
+import { plural } from "@/lib/plural";
 
 const LINK = "text-sm text-text-link underline";
 const FEED_COLUMNS: { column: FeedColumn; label: string; align?: "right" }[] = [
-  { column: "date", label: "วันที่" },
-  { column: "label", label: "รายการ" },
-  { column: "type", label: "ประเภท" },
-  { column: "amount", label: "ยอดเงิน", align: "right" },
+  { column: "date", label: "Date" },
+  { column: "label", label: "Transactions" },
+  { column: "type", label: "Type" },
+  { column: "amount", label: "Amount", align: "right" },
 ];
 const NO_FILTERS: FeedFilters = { type: "", month: "" };
 
@@ -49,28 +50,28 @@ export function CardTransactionsTab({ accountId, expenses, incomes, transfers, a
   const sourceRow = (entry: AccountFeedEntry): Expense | Income | undefined => expenses.find(row => row.id === entry.id) ?? incomes.find(row => row.id === entry.id);
   const detail = detailId ? expenses.find(row => row.id === detailId) ?? incomes.find(row => row.id === detailId) : undefined;
   const open = (entry: AccountFeedEntry) => { if (sourceRow(entry)) setDetailId(entry.id); };
-  const viewLabel = (row: AccountFeedEntry) => `ดูรายละเอียด ${row.label} วันที่ ${formatDate(row.date)} ยอด ${row.amount}`;
+  const viewLabel = (row: AccountFeedEntry) => `View ${row.label}, ${formatDate(row.date)}, ${row.amount}`;
 
-  return <DataTableCard title="รายการ" icon={<ListIcon />} summary={<>
-    {rows.length} รายการ{filtering ? ` จากทั้งหมด ${feed.length}` : ""}
-    {filtering ? <> · <button type="button" onClick={() => { setSearch(""); setFilters(NO_FILTERS); }} className={LINK}>ล้างตัวกรอง</button></> : null}
+  return <DataTableCard title="Transactions" icon={<ListIcon />} summary={<>
+    {plural(rows.length, "entry", "entries")}{filtering ? ` of ${feed.length}` : ""}
+    {filtering ? <> · <button type="button" onClick={() => { setSearch(""); setFilters(NO_FILTERS); }} className={LINK}>Clear filters</button></> : null}
   </>}>
     <div className="flex flex-col gap-3 border-b p-4 sm:flex-row sm:flex-wrap sm:items-center">
       <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
         <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" aria-hidden="true" />
-        <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="ค้นหารายการ ประเภท หรือยอดเงิน…" aria-label="ค้นหารายการของบัตรนี้" className="px-8" />
-        {search ? <button type="button" onClick={() => setSearch("")} aria-label="ล้างคำค้นหา" className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center text-text-secondary"><XIcon className="size-4" aria-hidden="true" /></button> : null}
+        <Input value={search} onChange={event => setSearch(event.target.value)} placeholder="Search entry, type or amount…" aria-label="Search this card’s entries" className="px-8" />
+        {search ? <button type="button" onClick={() => setSearch("")} aria-label="Clear search" className="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 items-center justify-center text-text-secondary"><XIcon className="size-4" aria-hidden="true" /></button> : null}
       </div>
-      <FieldSelect aria-label="กรองตามประเภท" className="w-full sm:ml-auto sm:w-40" value={filters.type} emptyLabel="ทุกประเภท" options={FEED_TYPE_OPTIONS.map(value => ({ value, label: value }))} onValueChange={value => setFilters(current => ({ ...current, type: value as FeedTypeFilter }))} />
-      <FieldSelect aria-label="กรองตามเดือน" className="w-full sm:w-44" value={filters.month} emptyLabel="ทุกเดือน" options={monthOptions(feed)} onValueChange={value => setFilters(current => ({ ...current, month: value }))} />
+      <FieldSelect aria-label="Filter by type" className="w-full sm:ml-auto sm:w-40" value={filters.type} emptyLabel="All types" options={FEED_TYPE_OPTIONS.map(value => ({ value, label: value }))} onValueChange={value => setFilters(current => ({ ...current, type: value as FeedTypeFilter }))} />
+      <FieldSelect aria-label="Filter by month" className="w-full sm:w-44" value={filters.month} emptyLabel="All months" options={monthOptions(feed)} onValueChange={value => setFilters(current => ({ ...current, month: value }))} />
     </div>
     {rows.length ? <>
       <div className="hidden md:block">
-        <Table caption="รายการของบัตรนี้">
+        <Table caption="This card’s entries">
           <TableHeader>
             <TableRow>
               {FEED_COLUMNS.map(({ column, label, align }) => <ColumnHeader key={column} label={label} align={align} sortDirection={sort.column === column ? sort.direction : null} onSort={() => clickSort(column)} />)}
-              <TableHead className="w-12 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
+              <TableHead className="w-12 text-right"><span className="sr-only">Details</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -88,20 +89,20 @@ export function CardTransactionsTab({ accountId, expenses, incomes, transfers, a
         </Table>
       </div>
       {/* Phones: the same rows as a list; search and the two dropdowns above still apply, column sorting is desktop-only. */}
-      <ul className="divide-y text-sm md:hidden" aria-label="รายการของบัตรนี้ เรียงตามที่เลือก">
+      <ul className="divide-y text-sm md:hidden" aria-label="This card’s entries, in the chosen order">
         {pagination.rows.map(row => {
           const viewable = !!sourceRow(row);
           return <li key={row.id} onClick={viewable ? () => open(row) : undefined} className={viewable ? "flex cursor-pointer items-start justify-between gap-3 px-4 py-3 transition-colors hover:bg-interactive-hover" : "flex items-start justify-between gap-3 px-4 py-3"}>
             <span className="min-w-0">
               <span className="block break-words">{row.label}</span>
-              <span className="block text-xs text-text-secondary">{formatDate(row.date)}{row.transfer ? " · โอนระหว่างบัญชี" : ""}</span>
+              <span className="block text-xs text-text-secondary">{formatDate(row.date)}{row.transfer ? " · Transfer between accounts" : ""}</span>
             </span>
             <span className={row.direction === "in" ? "shrink-0 font-medium tabular-nums text-feedback-success-foreground" : "shrink-0 font-medium tabular-nums"}>{row.direction === "in" ? "+" : "−"}{formatCurrency(row.amount)}</span>
           </li>;
         })}
       </ul>
       <TablePagination pagination={pagination} />
-    </> : <div className="p-4"><EmptyState size="sm" icon={<ListIcon className="size-6" aria-hidden="true" />} title={feed.length ? "ไม่พบรายการที่ตรงกับตัวกรอง" : "ยังไม่มีรายการที่ระบุบัญชีนี้"} description={feed.length ? undefined : "รายการที่ระบุบัญชีนี้ไว้จะขึ้นที่นี่"} /></div>}
+    </> : <div className="p-4"><EmptyState size="sm" icon={<ListIcon className="size-6" aria-hidden="true" />} title={feed.length ? "No entries match the filter" : "No entries for this account yet"} description={feed.length ? undefined : "Entries tagged to this account appear here"} /></div>}
     {detail ? <TransactionDrawer key={detail.id} row={detail} demo={demo} onClose={() => setDetailId(null)} onChanged={onChanged} /> : null}
   </DataTableCard>;
 }
@@ -112,23 +113,23 @@ export function CardBillsTab({ accountId, bills, plans }: { accountId: string; b
   const planRows = plans?.plans ?? [];
   return <Card><CardContent className="space-y-4">
     {bills.length || planRows.length ? <>
-      {bills.length ? <section aria-label="บิลประจำ"><h2 className="text-heading-sm">บิลประจำ</h2>
+      {bills.length ? <section aria-label="Recurring bills"><h2 className="text-heading-sm">Recurring bills</h2>
         <ul className="divide-y text-sm">
           {bills.map(bill => <li key={bill.id} className="flex items-start justify-between gap-3 py-3">
             <span className="min-w-0">
-              <span className="block break-words">{bill.name}{bill.cardAccountId === accountId ? " · ค่าบัตร" : ""}</span>
-              <span className="block text-xs text-text-secondary">{formatBillSchedule(bill)} · {formatCategory(bill.category)}{bill.isActive ? "" : " · พักติดตาม"}</span>
+              <span className="block break-words">{bill.name}{bill.cardAccountId === accountId ? " · card payment" : ""}</span>
+              <span className="block text-xs text-text-secondary">{formatBillSchedule(bill)} · {formatCategory(bill.category)}{bill.isActive ? "" : " · Paused"}</span>
             </span>
             <span className="shrink-0 font-medium tabular-nums">{formatCurrency(bill.amount)}</span>
           </li>)}
         </ul></section> : null}
-      {planRows.length && plans ? <section aria-label="แผนผ่อน"><h2 className="text-heading-sm">แผนผ่อน</h2>
+      {planRows.length && plans ? <section aria-label="Installment plans"><h2 className="text-heading-sm">Installment plans</h2>
         <ul className="divide-y text-sm">{planRows.map(plan => <PlanRow key={plan.id} plan={plan} plans={plans} />)}</ul></section> : null}
-    </> : <EmptyState size="sm" icon={<CalendarClockIcon className="size-6" aria-hidden="true" />} title={plans ? "ยังไม่มีบิลหรือแผนผ่อนที่ผูกกับบัตรนี้" : "กำลังโหลดแผนผ่อน"} description={plans ? "ผูกบัญชีตอนเพิ่มบิลประจำหรือแผนผ่อน แล้วจะขึ้นที่นี่" : undefined} />}
+    </> : <EmptyState size="sm" icon={<CalendarClockIcon className="size-6" aria-hidden="true" />} title={plans ? "No bills or installment plans linked to this card yet" : "Loading installment plans"} description={plans ? "Link an account when you add a recurring bill or installment plan and it will appear here" : undefined} />}
     {/* Centred under the empty state, left-aligned under a list. */}
     <p className={bills.length || planRows.length ? "flex flex-wrap gap-x-4 gap-y-1" : "flex flex-wrap justify-center gap-x-4 gap-y-1"}>
-      <Link href={`/bills?account=${id}`} className={LINK}>ดูบิลทั้งหมดของบัญชีนี้</Link>
-      <Link href={`/bills?account=${id}#installments`} className={LINK}>จัดการแผนผ่อน</Link>
+      <Link href={`/bills?account=${id}`} className={LINK}>View all bills for this account</Link>
+      <Link href={`/bills?account=${id}#installments`} className={LINK}>Manage installment plans</Link>
     </p>
   </CardContent></Card>;
 }
@@ -137,8 +138,8 @@ function PlanRow({ plan, plans }: { plan: InstallmentPlan; plans: InstallmentSta
   const progress = planProgress(plan, plans.payments);
   return <li className="flex items-start justify-between gap-3 py-3">
     <span className="min-w-0">
-      <span className="block break-words">{plan.name}{plan.isActive ? "" : " · พักติดตาม"}</span>
-      <span className="block text-xs text-text-secondary">จ่ายแล้ว {progress.paid}/{progress.total} งวด{progress.next ? ` · งวดถัดไป ${formatDate(progress.next.dueDate)}` : " · จ่ายครบแล้ว"}</span>
+      <span className="block break-words">{plan.name}{plan.isActive ? "" : " · Paused"}</span>
+      <span className="block text-xs text-text-secondary">Paid {progress.paid}/{progress.total} installments{progress.next ? ` · next due ${formatDate(progress.next.dueDate)}` : " · all paid"}</span>
     </span>
     {progress.next ? <span className="shrink-0 font-medium tabular-nums">{formatCurrency(progress.next.amount)}</span> : null}
   </li>;

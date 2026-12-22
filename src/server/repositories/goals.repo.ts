@@ -34,8 +34,8 @@ function pgCode(error: unknown): string | undefined {
 
 function translate(error: unknown): never {
   switch (pgCode(error)) {
-    case "23505": throw AppError.conflict("มีเป้าหมายชื่อนี้แล้ว");
-    case "42P01": throw new AppError("MIGRATION_MISSING", 503, "ยังไม่ได้ติดตั้ง migration 037 (เป้าหมายออม)");
+    case "23505": throw AppError.conflict("A goal with this name already exists");
+    case "42P01": throw new AppError("MIGRATION_MISSING", 503, "Migration 037 (savings goals) is not installed yet");
     default: throw error;
   }
 }

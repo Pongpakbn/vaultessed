@@ -135,7 +135,7 @@ export function PageSkeleton({
   description?: string;
 }) {
   return (
-    <LoadingState label="กำลังโหลด…" delayMs={0}>
+    <LoadingState label="Loading…" delayMs={0}>
       <div aria-hidden="true">
         {title ? (
           <PageHeader title={title} description={description} />

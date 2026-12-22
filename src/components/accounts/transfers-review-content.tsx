@@ -19,9 +19,10 @@ import { recordDemoTransferLink } from "@/lib/demo-ledger";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { TransferPair, TransferSingle } from "@/lib/transfer-matching";
 import type { FinancialAccount } from "@/types/finance";
+import { plural } from "@/lib/plural";
 
-const HINT_LABEL = { own_transfer: "โอนระหว่างบัญชีตัวเอง", card_payment: "จ่ายบัตรเครดิต", wallet_topup: "เติมเงิน e-wallet", cash_withdrawal: "ถอนเงินสด" } as const;
-const text = (row: { statementOrigin?: { description: string } | null; merchantName?: string | null; note: string | null }) => row.statementOrigin?.description || row.merchantName || row.note || "ไม่มีรายละเอียด";
+const HINT_LABEL = { own_transfer: "Transfer between own accounts", card_payment: "Credit card payment", wallet_topup: "E-wallet top-up", cash_withdrawal: "Cash withdrawal" } as const;
+const text = (row: { statementOrigin?: { description: string } | null; merchantName?: string | null; note: string | null }) => row.statementOrigin?.description || row.merchantName || row.note || "No details";
 
 /** Entries that are probably one transfer between the user's own accounts. Nothing is linked until the user confirms. */
 export function TransfersReviewContent() {
@@ -34,45 +35,45 @@ export function TransfersReviewContent() {
   const [counterpart, setCounterpart] = useState<Record<string, string>>({});
   const demo = state.status === "ready" && state.demo;
   const accounts = state.status === "ready" ? state.accounts : [];
-  const nameOf = (id: string | null | undefined) => accounts.find(a => a.id === id)?.name ?? "บัญชี";
+  const nameOf = (id: string | null | undefined) => accounts.find(a => a.id === id)?.name ?? "Account";
 
   async function guarded(work: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true; setBusy(true); setError("");
-    try { await work(); } catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); } finally { lock.current = false; setBusy(false); }
+    try { await work(); } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save. Please try again"); } finally { lock.current = false; setBusy(false); }
   }
   const toInput = (p: TransferPair) => ({ from: p.expense.analysis!.accountId!, to: p.income.analysis!.accountId!, amount: p.expense.amount, date: p.expense.expenseDate, expenseId: p.expense.id, incomeId: p.income.id });
   const demoLink = (pairs: TransferPair[]) => pairs.forEach(p => { const i = toInput(p); recordDemoTransferLink(i.from, i.to, i.amount, i.date, i.expenseId, i.incomeId); });
   const link = (pairs: TransferPair[], message: string) => guarded(async () => {
-    if (demo) { demoLink(pairs); setFeedback(`${message} ${pairs.length} รายการ (โหมดตัวอย่าง)`); state.reload(); return; }
+    if (demo) { demoLink(pairs); setFeedback(`${message} ${plural(pairs.length, "entry", "entries")} (demo mode)`); state.reload(); return; }
     const n = await linkTransferPairs(pairs.map(toInput));
-    setFeedback(`${message} ${n} รายการ`); state.reload();
+    setFeedback(`${message} ${plural(n, "entry", "entries")}`); state.reload();
   });
   const dismiss = (expenseId: string | null, incomeId: string | null) => guarded(async () => {
     const problem = await state.dismiss(expenseId, incomeId);
-    setFeedback(problem ? "ซ่อนรายการแล้ว แต่ยังจำไม่ได้หลังโหลดใหม่: " + problem : "จำแล้ว จะไม่เสนอรายการนี้อีก");
+    setFeedback(problem ? "Hidden, but this will not be remembered after a reload: " + problem : "Got it. This will not be suggested again");
   });
   const saveSingle = (single: TransferSingle) => guarded(async () => {
     const other = counterpart[single.row.id] ?? single.counterpartId ?? "";
-    if (!other) throw new Error("เลือกบัญชีปลายทางหรือต้นทางก่อน");
+    if (!other) throw new Error("Choose the other account first");
     const own = single.row.analysis!.accountId!;
     const date = single.direction === "expense" ? single.row.expenseDate : single.row.incomeDate;
     if (demo) {
       if (single.direction === "expense") recordDemoTransferLink(own, other, single.row.amount, date, single.row.id, null);
       else recordDemoTransferLink(other, own, single.row.amount, date, null, single.row.id);
-      setFeedback("บันทึกเป็นเงินโอนแล้ว (โหมดตัวอย่าง)"); state.reload(); return;
+      setFeedback("Recorded as a transfer (demo mode)"); state.reload(); return;
     }
     if (single.direction === "expense") await recordAccountTransfer(own, other, single.row.amount, date, single.row.id, null);
     else await recordAccountTransfer(other, own, single.row.amount, date, null, single.row.id);
-    setFeedback("บันทึกเป็นเงินโอนแล้ว"); state.reload();
+    setFeedback("Recorded as a transfer"); state.reload();
   });
   const confirmAll = (pairs: TransferPair[]) => confirmation.request({
-    title: `ยืนยันเงินโอน ${pairs.length} คู่?`,
-    description: `${pairs.slice(0, 12).map(p => `${formatDate(p.expense.expenseDate)} · ${nameOf(p.expense.analysis?.accountId)} → ${nameOf(p.income.analysis?.accountId)} · ${formatCurrency(p.expense.amount)}`).join("\n")}${pairs.length > 12 ? `\n… และอีก ${pairs.length - 12} คู่` : ""}\nรายการเหล่านี้จะไม่ถูกนับเป็นรายรับและรายจ่าย ยกเลิกการโอนได้ที่หน้าบัญชี`,
-    confirmLabel: "ยืนยันทั้งหมด", successMessage: "ยืนยันเงินโอนแล้ว",
+    title: `Confirm ${plural(pairs.length, "transfer")}?`,
+    description: `${pairs.slice(0, 12).map(p => `${formatDate(p.expense.expenseDate)} · ${nameOf(p.expense.analysis?.accountId)} → ${nameOf(p.income.analysis?.accountId)} · ${formatCurrency(p.expense.amount)}`).join("\n")}${pairs.length > 12 ? `\n… and ${pairs.length - 12} more` : ""}\nThese entries will no longer count as income or spending. You can undo a transfer on the accounts page`,
+    confirmLabel: "Confirm all", successMessage: "Transfer confirmed",
     action: async () => {
-      if (demo) { demoLink(pairs); setFeedback(`ยืนยันเงินโอน ${pairs.length} รายการแล้ว (โหมดตัวอย่าง)`); state.reload(); return; }
-      await linkTransferPairs(pairs.map(toInput)); setFeedback(`ยืนยันเงินโอน ${pairs.length} คู่แล้ว`); state.reload();
+      if (demo) { demoLink(pairs); setFeedback(`${plural(pairs.length, "transfer")} confirmed (demo mode)`); state.reload(); return; }
+      await linkTransferPairs(pairs.map(toInput)); setFeedback(`${plural(pairs.length, "transfer")} confirmed`); state.reload();
     },
   });
 
@@ -81,30 +82,30 @@ export function TransfersReviewContent() {
   const options = (list: FinancialAccount[]) => sortAccounts(list.filter(a => !a.archivedAt)).map(a => ({ value: a.id, label: accountOptionLabel(a) }));
   return <>
     <ActionFeedback message={feedback} />
-    <PageHeader back={{ href: "/wallet?view=manage", label: "บัญชีและเงินโอน" }} title="รายการที่น่าจะเป็นเงินโอน" description="เงินที่ย้ายระหว่างบัญชีของคุณไม่ใช่รายรับหรือรายจ่าย ตรวจแล้วยืนยันทีละคู่หรือทั้งกลุ่ม" />
-    {state.status === "loading" ? <p role="status">กำลังตรวจรายการ…</p> : null}
-    {state.status === "error" ? <Alert role="alert" tone="danger" title="โหลดรายการไม่สำเร็จ" action={<Button variant="outline" size="sm" onClick={state.reload}>ลองอีกครั้ง</Button>} /> : null}
+    <PageHeader back={{ href: "/wallet?view=manage", label: "Accounts & transfers" }} title="Possible transfers" description="Money moved between your own accounts is not income or spending. Review and confirm one pair at a time, or the whole group" />
+    {state.status === "loading" ? <p role="status">Checking entries…</p> : null}
+    {state.status === "error" ? <Alert role="alert" tone="danger" title="Could not load entries" action={<Button variant="outline" size="sm" onClick={state.reload}>Try again</Button>} /> : null}
     {error ? <Alert role="alert" tone="danger" className="mb-4" title={error} /> : null}
-    {ready && accounts.filter(a => !a.archivedAt).length < 2 ? <Card><CardContent><EmptyState icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="ต้องมีอย่างน้อย 2 บัญชี" description="เพิ่มบัญชีที่หน้าบัญชี แล้วระบุบัญชีให้รายการ ระบบจะหาเงินโอนระหว่างบัญชีให้" action={<Link href="/wallet?view=manage" className="text-text-link underline">ไปหน้าบัญชี</Link>} /></CardContent></Card> : null}
-    {ready && accounts.filter(a => !a.archivedAt).length >= 2 && total === 0 ? <Card><CardContent><EmptyState icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="ไม่มีรายการที่น่าจะเป็นเงินโอน" description="ระบบดูเฉพาะรายการที่ระบุบัญชีแล้ว ยอดเท่ากัน ต่างบัญชี และห่างกันไม่เกิน 3 วัน ระบุบัญชีให้รายการเพิ่มได้ที่หน้ารายจ่ายและรายรับ" /></CardContent></Card> : null}
-    {ready && ready.suggestions.confident.length > 0 ? <SectionCard className="mb-6" title={`ตรงกันชัดเจน (${ready.suggestions.confident.length})`} description="รายจ่ายหนึ่งรายการกับรายรับหนึ่งรายการที่ตรงกันเพียงคู่เดียว" action={<Button disabled={busy || confirmation.busy} onClick={() => confirmAll(ready.suggestions.confident)}>ยืนยันทั้งหมด ({ready.suggestions.confident.length} คู่)</Button>}>
-      <ul className="divide-y">{ready.suggestions.confident.map(p => <PairRow key={`${p.expense.id}${p.income.id}`} pair={p} nameOf={nameOf} busy={busy} onConfirm={() => void link([p], "ยืนยันเงินโอน")} onDismiss={() => void dismiss(p.expense.id, p.income.id)} />)}</ul>
+    {ready && accounts.filter(a => !a.archivedAt).length < 2 ? <Card><CardContent><EmptyState icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="You need at least 2 accounts" description="Add accounts on the accounts page and tag your entries, and transfers between them will be found for you" action={<Link href="/wallet?view=manage" className="text-text-link underline">Go to accounts</Link>} /></CardContent></Card> : null}
+    {ready && accounts.filter(a => !a.archivedAt).length >= 2 && total === 0 ? <Card><CardContent><EmptyState icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="No possible transfers" description="Only entries with an account are checked: same amount, different accounts, no more than 3 days apart. Tag more entries on the expenses and income pages" /></CardContent></Card> : null}
+    {ready && ready.suggestions.confident.length > 0 ? <SectionCard className="mb-6" title={`Clear matches (${ready.suggestions.confident.length})`} description="One expense and one income entry that match only each other" action={<Button disabled={busy || confirmation.busy} onClick={() => confirmAll(ready.suggestions.confident)}>Confirm all ({ready.suggestions.confident.length})</Button>}>
+      <ul className="divide-y">{ready.suggestions.confident.map(p => <PairRow key={`${p.expense.id}${p.income.id}`} pair={p} nameOf={nameOf} busy={busy} onConfirm={() => void link([p], "Confirm transfers")} onDismiss={() => void dismiss(p.expense.id, p.income.id)} />)}</ul>
     </SectionCard> : null}
-    {ready && ready.suggestions.ambiguous.length > 0 ? <SectionCard className="mb-6" title={`ตรงกันหลายทาง (${ready.suggestions.ambiguous.length})`} description="มีรายการอื่นที่ยอดและวันที่ใกล้เคียงกัน เลือกคู่ที่ถูกต้องเอง ยืนยันทั้งหมดในครั้งเดียวไม่ได้">
-      <ul className="divide-y">{ready.suggestions.ambiguous.map(p => <PairRow key={`${p.expense.id}${p.income.id}`} pair={p} nameOf={nameOf} busy={busy} onConfirm={() => void link([p], "ยืนยันเงินโอน")} onDismiss={() => void dismiss(p.expense.id, p.income.id)} />)}</ul>
+    {ready && ready.suggestions.ambiguous.length > 0 ? <SectionCard className="mb-6" title={`Several possible matches (${ready.suggestions.ambiguous.length})`} description="Other entries have a similar amount and date. Choose the right pair yourself; these cannot be confirmed all at once">
+      <ul className="divide-y">{ready.suggestions.ambiguous.map(p => <PairRow key={`${p.expense.id}${p.income.id}`} pair={p} nameOf={nameOf} busy={busy} onConfirm={() => void link([p], "Confirm transfers")} onDismiss={() => void dismiss(p.expense.id, p.income.id)} />)}</ul>
     </SectionCard> : null}
-    {ready && ready.suggestions.singles.length > 0 ? <SectionCard className="mb-6" title={`มีฝั่งเดียว (${ready.suggestions.singles.length})`} description="ข้อความในรายการบอกว่าเป็นการย้ายเงินระหว่างบัญชีตัวเอง แต่ยังไม่พบรายการอีกฝั่ง เลือกบัญชีอีกฝั่งแล้วบันทึกเป็นเงินโอน">
+    {ready && ready.suggestions.singles.length > 0 ? <SectionCard className="mb-6" title={`One side only (${ready.suggestions.singles.length})`} description="The text says money moved between your own accounts, but the other side was not found. Choose the other account and record it as a transfer">
       <ul className="divide-y">{ready.suggestions.singles.map(s => {
         const own = s.row.analysis!.accountId!;
         const date = s.direction === "expense" ? s.row.expenseDate : s.row.incomeDate;
         return <li key={s.row.id} className="flex flex-wrap items-end justify-between gap-3 py-4">
-          <div className="min-w-0 flex-1"><p className="break-words font-medium">{text(s.row)}</p><p className="text-sm text-text-secondary">{formatDate(date)} · {nameOf(own)} · {s.direction === "expense" ? "เงินออก" : "เงินเข้า"} {formatCurrency(s.row.amount)} · {HINT_LABEL[s.hint]}</p></div>
-          <div className="w-56"><Label className="text-xs text-text-secondary" htmlFor={`counterpart-${s.row.id}`}>{s.direction === "expense" ? "ไปบัญชี" : "จากบัญชี"}</Label><FieldSelect id={`counterpart-${s.row.id}`} className="w-full" value={counterpart[s.row.id] ?? s.counterpartId ?? ""} disabled={busy} onValueChange={v => setCounterpart(c => ({ ...c, [s.row.id]: v }))} placeholder="เลือกบัญชี" options={options(accounts).filter(o => o.value !== own)} /></div>
-          <div className="flex gap-2"><Button variant="ghost" disabled={busy} onClick={() => void dismiss(s.direction === "expense" ? s.row.id : null, s.direction === "income" ? s.row.id : null)}>ไม่ใช่</Button><Button disabled={busy} onClick={() => void saveSingle(s)}>บันทึกเป็นเงินโอน</Button></div>
+          <div className="min-w-0 flex-1"><p className="break-words font-medium">{text(s.row)}</p><p className="text-sm text-text-secondary">{formatDate(date)} · {nameOf(own)} · {s.direction === "expense" ? "Money out" : "Money in"} {formatCurrency(s.row.amount)} · {HINT_LABEL[s.hint]}</p></div>
+          <div className="w-56"><Label className="text-xs text-text-secondary" htmlFor={`counterpart-${s.row.id}`}>{s.direction === "expense" ? "To account" : "From account"}</Label><FieldSelect id={`counterpart-${s.row.id}`} className="w-full" value={counterpart[s.row.id] ?? s.counterpartId ?? ""} disabled={busy} onValueChange={v => setCounterpart(c => ({ ...c, [s.row.id]: v }))} placeholder="Choose account" options={options(accounts).filter(o => o.value !== own)} /></div>
+          <div className="flex gap-2"><Button variant="ghost" disabled={busy} onClick={() => void dismiss(s.direction === "expense" ? s.row.id : null, s.direction === "income" ? s.row.id : null)}>Not a transfer</Button><Button disabled={busy} onClick={() => void saveSingle(s)}>Record as transfer</Button></div>
         </li>;
       })}</ul>
     </SectionCard> : null}
-    {ready ? <p className="text-xs text-text-secondary">เคยกด “ไม่ใช่” แล้วอยากให้เสนออีกครั้ง <Button variant="ghost" size="sm" disabled={busy} onClick={() => void guarded(async () => { await state.clearDismissals(); setFeedback("ล้างรายการที่เคยปฏิเสธแล้ว"); })}>แสดงรายการที่เคยปฏิเสธ</Button>{!ready.dismissalsSaved && !ready.demo ? " · ยังจำการปฏิเสธข้ามการโหลดใหม่ไม่ได้ ต้องติดตั้ง migration 046" : ""}</p> : null}
+    {ready ? <p className="text-xs text-text-secondary">Dismissed something and want it suggested again? <Button variant="ghost" size="sm" disabled={busy} onClick={() => void guarded(async () => { await state.clearDismissals(); setFeedback("Dismissed suggestions cleared"); })}>Show dismissed suggestions</Button>{!ready.dismissalsSaved && !ready.demo ? " · Dismissals are not remembered after a reload until migration 046 is installed" : ""}</p> : null}
     {confirmation.confirmation}
   </>;
 }
@@ -114,9 +115,9 @@ function PairRow({ pair, nameOf, busy, onConfirm, onDismiss }: { pair: TransferP
   return <li className="flex flex-wrap items-center justify-between gap-3 py-4">
     <div className="min-w-0 flex-1">
       <p className="font-medium">{nameOf(expense.analysis?.accountId)} → {nameOf(income.analysis?.accountId)} · <span className="tabular-nums">{formatCurrency(expense.amount)}</span></p>
-      <p className="break-words text-sm text-text-secondary">ออก {formatDate(expense.expenseDate)} · {text(expense)}</p>
-      <p className="break-words text-sm text-text-secondary">เข้า {formatDate(income.incomeDate)} · {text(income)}</p>
+      <p className="break-words text-sm text-text-secondary">Out {formatDate(expense.expenseDate)} · {text(expense)}</p>
+      <p className="break-words text-sm text-text-secondary">In {formatDate(income.incomeDate)} · {text(income)}</p>
     </div>
-    <div className="flex gap-2"><Button variant="ghost" disabled={busy} onClick={onDismiss}>ไม่ใช่</Button><Button disabled={busy} onClick={onConfirm}>ยืนยันเป็นเงินโอน</Button></div>
+    <div className="flex gap-2"><Button variant="ghost" disabled={busy} onClick={onDismiss}>Not a transfer</Button><Button disabled={busy} onClick={onConfirm}>Confirm transfer</Button></div>
   </li>;
 }

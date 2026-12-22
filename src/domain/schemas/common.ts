@@ -15,22 +15,22 @@ export const MAX_MONEY = 100_000_000;
 
 /** Baht with at most 2 decimals, 0 to 100,000,000. Use `.refine` for stricter bounds (e.g. positive). */
 export const moneySchema = z
-  .number({ error: "ต้องเป็นตัวเลข" })
-  .refine(isSatangSafe, "ทศนิยมไม่เกิน 2 ตำแหน่ง")
-  .min(0, "ต้องไม่ติดลบ")
-  .max(MAX_MONEY, "ต้องไม่เกิน 100,000,000 บาท");
+  .number({ error: "Must be a number" })
+  .refine(isSatangSafe, "Use up to 2 decimal places")
+  .min(0, "Cannot be negative")
+  .max(MAX_MONEY, "Cannot be more than 100,000,000 baht");
 
 /** Calendar day, `YYYY-MM-DD`, and a real date (rejects 2027-02-31). */
 export const isoDateSchema = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/, "วันที่ไม่ถูกต้อง")
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "The date is not valid")
   .refine((value) => {
     const date = new Date(`${value}T00:00:00Z`);
     return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-  }, "วันที่ไม่ถูกต้อง");
+  }, "The date is not valid");
 
 export const uuidParamSchema = z.object({
-  id: z.uuid({ error: "รหัสไม่ถูกต้อง" }),
+  id: z.uuid({ error: "The ID is not valid" }),
 });
 
 export const errorSchema = z.object({

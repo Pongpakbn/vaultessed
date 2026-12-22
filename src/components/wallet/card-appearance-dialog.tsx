@@ -23,12 +23,12 @@ export function CardAppearanceDialog({ open, onOpenChange, cardName, preview, de
   return <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent className="sm:max-w-lg">
       <DialogHeader>
-        <DialogTitle>ปรับแต่งบัตร {cardName}</DialogTitle>
-        <DialogDescription>เปลี่ยนเฉพาะใบนี้ บันทึกอัตโนมัติบนเบราว์เซอร์นี้</DialogDescription>
+        <DialogTitle>Customize {cardName}</DialogTitle>
+        <DialogDescription>Changes only this card. Saved automatically in this browser</DialogDescription>
       </DialogHeader>
-      <div className="mx-auto w-full max-w-sm" aria-label="ตัวอย่างรูปแบบบัตร">{preview}</div>
+      <div className="mx-auto w-full max-w-sm" aria-label="Card preview">{preview}</div>
       <CardAppearanceControls design={design} onDesign={onDesign} />
-      <DialogFooter><Button type="button" onClick={() => onOpenChange(false)}>เสร็จสิ้น</Button></DialogFooter>
+      <DialogFooter><Button type="button" onClick={() => onOpenChange(false)}>Done</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }

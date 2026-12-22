@@ -1,6 +1,7 @@
 "use client";
 
-import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, SignedAmount } from "@pongpakbn/ui";
+import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@pongpakbn/ui";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import Link from "next/link";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
@@ -69,23 +70,23 @@ export function CalendarDayPanel({
     <Drawer open={open} onOpenChange={onOpenChange}>
       <DrawerContent side="right" size="md">
         <DrawerHeader>
-          <DrawerTitle>{formatDate(day.date)}{day.isToday ? " (วันนี้)" : ""}</DrawerTitle>
-          <DrawerDescription>รายรับ รายจ่าย และบิลครบกำหนดของวันนี้</DrawerDescription>
+          <DrawerTitle>{formatDate(day.date)}{day.isToday ? " (today)" : ""}</DrawerTitle>
+          <DrawerDescription>Income, expenses and bills due on this day</DrawerDescription>
         </DrawerHeader>
         <DrawerBody className="space-y-4 overflow-x-hidden">
         <div className="grid grid-cols-3 gap-2">
-          <Figure label="รายรับ" value={formatCurrency(day.income)} tone="text-feedback-success-foreground" />
-          <Figure label="รายจ่าย" value={formatCurrency(day.expense)} tone="text-feedback-danger-foreground" />
-          <Figure label="สุทธิ" value={formatCurrency(day.net)} />
+          <Figure label="Income" value={formatCurrency(day.income)} tone="text-feedback-success-foreground" />
+          <Figure label="Expenses" value={formatCurrency(day.expense)} tone="text-feedback-danger-foreground" />
+          <Figure label="Net" value={formatCurrency(day.net)} />
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="sm" onClick={() => onAddCash("expense", day.date)}>+ เงินสดจ่าย</Button>
-          <Button variant="outline" size="sm" onClick={() => onAddCash("income", day.date)}>+ เงินสดรับ</Button>
+          <Button variant="outline" size="sm" onClick={() => onAddCash("expense", day.date)}>+ Cash out</Button>
+          <Button variant="outline" size="sm" onClick={() => onAddCash("income", day.date)}>+ Cash in</Button>
         </div>
 
         {day.billDues.length + day.installmentDues.length > 0 && (
-          <section aria-label="ครบกำหนด" className="rounded-container-md border border-feedback-warning-border bg-feedback-warning-background p-3">
-            <p className="mb-1 text-sm font-medium text-feedback-warning-foreground">ครบกำหนด</p>
+          <section aria-label="Due" className="rounded-container-md border border-feedback-warning-border bg-feedback-warning-background p-3">
+            <p className="mb-1 text-sm font-medium text-feedback-warning-foreground">Due</p>
             <ul className="space-y-1">
               {day.billDues.map(({ bill, amount }) => (
                 <li key={bill.id} className="flex items-center justify-between gap-3 text-sm">
@@ -95,17 +96,17 @@ export function CalendarDayPanel({
               ))}
               {day.installmentDues.map(({ term, amount }) => (
                 <li key={`${term.planId}:${term.dueDate}`} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="min-w-0 truncate text-text-primary">{term.name} (งวดผ่อน)</span>
+                  <span className="min-w-0 truncate text-text-primary">{term.name} (installment)</span>
                   <span className="shrink-0 tabular-nums text-text-primary">{formatCurrency(amount)}</span>
                 </li>
               ))}
             </ul>
-            <Link href="/bills" className="mt-2 inline-block text-sm font-medium text-text-link underline-offset-2 hover:underline">ไปที่หน้าบิล</Link>
+            <Link href="/bills" className="mt-2 inline-block text-sm font-medium text-text-link underline-offset-2 hover:underline">Go to bills</Link>
           </section>
         )}
 
         {hasRows ? (
-          <ul className="divide-y divide-border-strong/30" aria-label="รายการของวัน">
+          <ul className="divide-y divide-border-strong/30" aria-label="Entries for this day">
             {incomes.map(income => (
               <EntryRow key={income.id} title={income.source === "web" ? formatCategory(incomeCategory(income)) : income.source} category={formatCategory(incomeCategory(income))} amount={income.amount} direction="in" onClick={() => onOpenIncome(income)} />
             ))}
@@ -122,7 +123,7 @@ export function CalendarDayPanel({
             ))}
           </ul>
         ) : (
-          <EmptyState size="sm" variant="cleared" title="ไม่มีรายการในวันที่เลือก" description="รายการของวันที่เลือกจะแสดงเมื่อนำเข้า Statement ที่ครอบคลุมวันนั้น" />
+          <EmptyState size="sm" variant="cleared" title="Nothing on this day" description="Entries appear once you import a statement that covers this day" />
         )}
 
         </DrawerBody>

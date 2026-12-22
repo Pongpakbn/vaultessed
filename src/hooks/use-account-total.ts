@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 
 import { useAuth } from "@/components/providers/auth-provider";
 import { accountsTotal } from "@/lib/account-activity";
@@ -9,6 +9,7 @@ import { getFullLedger } from "@/lib/data/full-ledger";
 import { getFinancialAccounts } from "@/lib/data/transaction-analysis";
 import { getDemoAccounts, getDemoTransfers } from "@/lib/demo-accounts";
 import { getDemoLedger } from "@/lib/demo-ledger";
+import { financeKeys } from "@/lib/finance-queries";
 import type { AccountTransfer, Expense, FinancialAccount, Income } from "@/types/finance";
 
 export type AccountTotal =
@@ -38,11 +39,9 @@ export function useAccountTotal(
 ): AccountTotal {
   const { user, ready, authConfigured } = useAuth();
   const demo = ready && !user && !authConfigured;
-  const [result, setResult] = useState<AccountTotal>({ status: "loading" });
-  useEffect(() => {
-    if (!ready || (!user && !demo)) return;
-    let cancelled = false;
-    (async () => {
+  const { data, isError } = useQuery({
+    queryKey: financeKeys.accountTotal(demo, revision),
+    queryFn: async (): Promise<AccountTotal> => {
       const accounts = demo ? getDemoAccounts() : await getFinancialAccounts();
       const quick = totalAcrossAccounts(accounts, [], [], []);
       // A bank account needs no opening balance when it has statement rows, and only the ledger shows that.
@@ -51,11 +50,13 @@ export function useAccountTotal(
       if (demo) return totalAcrossAccounts(accounts, getDemoLedger().expenses, getDemoLedger().incomes, getDemoTransfers());
       const { expenses, incomes, transfers } = await getFullLedger();
       return totalAcrossAccounts(accounts, expenses, incomes, transfers);
-    })().then(
-      value => { if (!cancelled) setResult(value); },
-      () => { if (!cancelled) setResult({ status: "hidden" }); },
-    );
-    return () => { cancelled = true; };
-  }, [ready, user, demo, revision]);
-  return result;
+    },
+    enabled: ready && (!!user || demo),
+    retry: false,
+    placeholderData: keepPreviousData,
+    // Sample rows change in memory without an API save, so they are read again every time.
+    ...(demo ? { staleTime: 0 } : {}),
+  });
+  if (isError) return { status: "hidden" };
+  return data ?? { status: "loading" };
 }

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { Button } from "./button";
 
-const render = (props: Record<string, unknown>, label = "บันทึก") => renderToStaticMarkup(createElement(Button, props, label));
+const render = (props: Record<string, unknown>, label = "Save") => renderToStaticMarkup(createElement(Button, props, label));
 
 describe("Button type", () => {
   // The design system Button defaults to type="button"; this app's Buttons were written against a
@@ -23,7 +23,7 @@ describe("Button type", () => {
   });
 
   it("does not put a button type on an element rendered through render (e.g. a link)", () => {
-    const html = render({ render: createElement("a", { href: "/settings" }) }, "ตั้งค่า");
+    const html = render({ render: createElement("a", { href: "/settings" }) }, "Settings");
     expect(html).toContain("<a");
     expect(html).not.toMatch(/type="(submit|button)"/);
   });

@@ -2,32 +2,32 @@ export type Crumb = { label: string; href?: string };
 
 /** Page titles by route. */
 const TITLES: Record<string, string> = {
-  "/": "ภาพรวม",
-  "/expenses": "รายจ่าย",
-  "/incomes": "รายรับ",
-  "/calendar": "ปฏิทิน",
-  "/statements": "นำเข้า Statement",
-  "/wallet": "บัญชีและบัตร",
-  "/accounts/transfers-review": "ตรวจรายการโอน",
-  "/bills": "บิล",
-  "/budgets": "งบประมาณ",
-  "/goals": "เป้าหมายออม",
-  "/reports": "รายงาน",
-  "/settings": "ตั้งค่า",
-  "/settings/security": "ความปลอดภัย",
-  "/settings/finance": "ข้อมูลการเงิน",
-  "/settings/appearance": "การแสดงผล",
-  "/settings/about": "เกี่ยวกับระบบ",
-  "/balance-review": "ตรวจยอดคงเหลือ",
-  "/more": "เพิ่มเติม",
+  "/": "Overview",
+  "/expenses": "Expenses",
+  "/incomes": "Income",
+  "/calendar": "Calendar",
+  "/statements": "Import statement",
+  "/wallet": "Accounts & cards",
+  "/accounts/transfers-review": "Check transfers",
+  "/bills": "Bills",
+  "/budgets": "Budgets",
+  "/goals": "Savings goals",
+  "/reports": "Reports",
+  "/settings": "Settings",
+  "/settings/security": "Security",
+  "/settings/finance": "Finances",
+  "/settings/appearance": "Appearance",
+  "/settings/about": "About",
+  "/balance-review": "Balance check",
+  "/more": "More",
 };
 
 /**
- * What a page sits under: always another page, never a sidebar group label. "วางแผน" groups bills, budgets and goals in
+ * What a page sits under: always another page, never a sidebar group label. "Planning" groups bills, budgets and goals in
  * the sidebar, but รายงาน, ตั้งค่า and ภาพรวม have no group, so a group crumb would show for some pages and not others;
  * those pages are one level and show no trail. A parent that is itself a route links back up.
  */
-const GROUP_RECORDS: Crumb = { label: "รายการ", href: "/expenses" };
+const GROUP_RECORDS: Crumb = { label: "Transactions", href: "/expenses" };
 const PARENTS: Record<string, Crumb | string> = {
   "/expenses": GROUP_RECORDS,
   "/incomes": GROUP_RECORDS,
@@ -49,7 +49,7 @@ export function breadcrumbsFor(pathname: string): Crumb[] {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
 
   // /wallet/[id]: the card list, then the one card (its name is on the page itself).
-  if (path.startsWith("/wallet/")) return [{ label: TITLES["/wallet"], href: "/wallet" }, { label: "รายละเอียดบัตร" }];
+  if (path.startsWith("/wallet/")) return [{ label: TITLES["/wallet"], href: "/wallet" }, { label: "Card details" }];
 
   const title = TITLES[path];
   if (!title) {

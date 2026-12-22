@@ -106,7 +106,7 @@ export async function statementDuplicates(tx: Db, userId: string, fingerprint: s
         const at = free.findIndex(pick);
         if (at < 0) return false;
         const [m] = free.splice(at, 1);
-        result[row.key] = [{ id: m.id, date: row.date, amount: Number(m.amount), source: m.source, description: m.description || m.note || m.income_type || "รายการเดิม" }];
+        result[row.key] = [{ id: m.id, date: row.date, amount: Number(m.amount), source: m.source, description: m.description || m.note || m.income_type || "Existing entry" }];
         return true;
       };
       const rest: typeof selection = [];

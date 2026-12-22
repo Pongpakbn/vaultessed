@@ -2,7 +2,7 @@
 
 import { Alert } from "@pongpakbn/ui";
 import { HistoryIcon } from "@pongpakbn/icons";
-// Payment history of one bill: the expenses recorded by "บันทึกจ่าย"
+// Payment history of one bill: the expenses recorded by "Mark paid"
 // (web or dashboard), newest first. Loads when opened.
 
 import { useEffect, useState } from "react";
@@ -48,7 +48,7 @@ export function BillHistoryDialog({
       })
       .catch(() => {
         if (!cancelled) {
-          setLoad({ state: "error", message: "โหลดประวัติการจ่ายไม่สำเร็จ กรุณาลองใหม่" });
+          setLoad({ state: "error", message: "Could not load the payment history. Please try again" });
         }
       });
     return () => {
@@ -60,9 +60,9 @@ export function BillHistoryDialog({
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>ประวัติการจ่าย: {bill.name}</DialogTitle>
+          <DialogTitle>Payment history</DialogTitle>
           <DialogDescription>
-            รายการที่บันทึกด้วยปุ่ม &quot;บันทึกจ่าย&quot; บนเว็บ ล่าสุดอยู่บนสุด
+            {bill.name} · payments recorded with &quot;Mark paid&quot; on the web, newest first
           </DialogDescription>
         </DialogHeader>
 
@@ -74,7 +74,7 @@ export function BillHistoryDialog({
         ) : load.state === "error" ? (
           <Alert role="alert" tone="danger" title={load.message} />
         ) : load.payments.length === 0 ? (
-          <EmptyState size="sm" icon={<HistoryIcon className="size-6" aria-hidden="true" />} title="ยังไม่มีการบันทึกจ่ายบิลนี้" description="เมื่อบันทึกจ่าย รายการจะแสดงที่นี่" />
+          <EmptyState size="sm" icon={<HistoryIcon className="size-6" aria-hidden="true" />} title="No payments recorded for this bill yet" description="Payments appear here once you record them" />
         ) : (
           <ul className="divide-y">
             {load.payments.map((payment) => (
@@ -84,11 +84,11 @@ export function BillHistoryDialog({
               >
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
-                    {payment.dueDate ? `งวด ${formatDate(payment.dueDate)}` : "ไม่ระบุงวด"}
+                    {payment.dueDate ? `Due ${formatDate(payment.dueDate)}` : "No due date"}
                   </p>
                   <p className="text-xs text-text-secondary">
-                    จ่ายเมื่อ {formatDate(payment.paidOn)} · {formatSource(payment.source)}
-                    {payment.status === "cancelled" ? " · ยกเลิกแล้ว" : ""}
+                    Paid on {formatDate(payment.paidOn)} · {formatSource(payment.source)}
+                    {payment.status === "cancelled" ? " · Cancelled" : ""}
                   </p>
                 </div>
                 <span className="shrink-0 text-sm font-semibold tabular-nums">

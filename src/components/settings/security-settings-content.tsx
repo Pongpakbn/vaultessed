@@ -13,19 +13,19 @@ export function SecuritySettingsContent() {
   return (
     <>
       <SettingsSection
-        title="เปลี่ยนรหัสผ่าน"
+        title="Change password"
         description={
           ready && !user
-            ? "โหมดทดลองยังไม่ได้เข้าสู่ระบบ จึงยังเปลี่ยนรหัสผ่านไม่ได้ เข้าสู่ระบบก่อนแล้วกลับมาที่หน้านี้"
-            : "รหัสผ่านเป็นของบัญชี Workspace ใช้ร่วมกันทุกโปรเจกต์ เปลี่ยนได้ที่หน้าบัญชีของ Workspace"
+            ? "You are in demo mode and not signed in, so there is no password to change. Sign in, then come back to this page"
+            : "Your password belongs to your Workspace account and is shared by every project. Change it on the Workspace account page"
         }
       >
         {/* Route handlers that redirect off-site: they need a full navigation, not <Link>. */}
         {/* eslint-disable @next/next/no-html-link-for-pages */}
         {ready && !user ? (
-          <a href="/auth/login" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">เข้าสู่ระบบเพื่อจัดการความปลอดภัย</a>
+          <a href="/auth/login" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">Sign in to manage security</a>
         ) : (
-          <a href="/auth/account" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">เปิดหน้าบัญชี Workspace เพื่อเปลี่ยนรหัสผ่าน</a>
+          <a href="/auth/account" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">Open the Workspace account page to change your password</a>
         )}
         {/* eslint-enable @next/next/no-html-link-for-pages */}
       </SettingsSection>

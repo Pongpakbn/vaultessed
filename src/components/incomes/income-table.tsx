@@ -1,6 +1,6 @@
 "use client";
 import { incomeCategory } from "@/lib/transaction-analysis";
-import { SignedAmount } from "@pongpakbn/ui";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import { AnalysisBadges, analysisSummary } from "@/components/shared/analysis-badges";
 
 
@@ -14,23 +14,25 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatDate, formatSourceIfNotWeb } from "@/lib/format";
+import { formatDate, formatSourceIfNotWeb, formatCategory } from "@/lib/format";
 import { ColumnHeader } from "@/components/shared/column-header";
+import { MobileSort } from "@/components/shared/mobile-sort";
 import type { SortState } from "@/lib/table-sort";
 import type { Income } from "@/types/finance";
+import { displayNote } from "@/lib/stored-labels";
 
 export type IncomeSortColumn = "date" | "detail" | "category" | "amount";
 
 const INCOME_COLUMNS: { column: IncomeSortColumn; label: string; align?: "right" }[] = [
-  { column: "date", label: "วันที่" },
-  { column: "detail", label: "รายละเอียด" },
-  { column: "category", label: "ประเภทรายรับ" },
-  { column: "amount", label: "จำนวนเงิน", align: "right" },
+  { column: "date", label: "Date" },
+  { column: "detail", label: "Details" },
+  { column: "category", label: "Income type" },
+  { column: "amount", label: "Amount", align: "right" },
 ];
 
 /** What the money was: the bank's description for Statement rows, otherwise the note. Mirrors the
- *  expense table's "ร้านค้า / ผู้รับเงิน" column so both lists read date · who/what · category · amount · last column. */
-export const incomeDetail = (income: Income) => income.statementOrigin?.description?.trim() || income.note?.trim() || null;
+ *  expense table's "Merchant / payee" column so both lists read date · who/what · category · amount · last column. */
+export const incomeDetail = (income: Income) => income.statementOrigin?.description?.trim() || (income.note && displayNote(income.note.trim())) || null;
 
 /**
  * Income list — a full table on desktop and stacked cards on mobile,
@@ -51,13 +53,13 @@ export function IncomeTable({
     <>
       {/* Desktop table */}
       <div className="hidden md:block">
-        <Table caption="รายการรายรับ">
+        <Table caption="Income list">
           <TableHeader>
             <TableRow>
               {INCOME_COLUMNS.map(({ column, label, align }) => (
                 <ColumnHeader key={column} label={label} align={align} sortDirection={sort.column === column ? sort.direction : null} onSort={() => onSort(column)} />
               ))}
-              <TableHead className="w-12 text-right"><span className="sr-only">รายละเอียด</span></TableHead>
+              <TableHead className="w-12 text-right"><span className="sr-only">Details</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -67,15 +69,15 @@ export function IncomeTable({
                   {formatDate(income.incomeDate)}
                 </TableCell>
                 <TableCell className="max-w-50 truncate font-medium">
-                  {incomeDetail(income) ?? <span className="text-text-secondary">ไม่ระบุ</span>}
+                  {incomeDetail(income) ?? <span className="text-text-secondary">Not specified</span>}
                   <AnalysisBadges analysis={income.analysis} />
                 </TableCell>
-                <TableCell>{incomeCategory(income)}</TableCell>
+                <TableCell>{formatCategory(incomeCategory(income))}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-feedback-success-foreground">
                   <SignedAmount sign="+" amount={income.amount} />
                 </TableCell>
                 <TableCell className="text-right">
-                  <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(income); }} aria-label={`ดูรายละเอียดรายรับ ${incomeCategory(income)} วันที่ ${formatDate(income.incomeDate)} ยอด ${income.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
+                  <Button variant="ghost" size="icon-sm" onClick={event => { event.stopPropagation(); onView(income); }} aria-label={`View income ${formatCategory(incomeCategory(income))}, ${formatDate(income.incomeDate)}, ${income.amount}`}><ChevronRightIcon className="size-4" aria-hidden="true" /></Button>
                 </TableCell>
               </TableRow>
             ))}
@@ -85,13 +87,14 @@ export function IncomeTable({
 
       {/* Mobile list: one compact row per entry */}
       <div className="md:hidden">
+            <MobileSort columns={INCOME_COLUMNS} sort={sort} onSort={onSort} />
             <ul className="divide-y">
             {incomes.map((income) => (
                 <li key={income.id} onClick={() => onView(income)} className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2 transition-colors hover:bg-interactive-hover">
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-semibold">{incomeDetail(income) ?? incomeCategory(income)}</p>
+                    <p className="truncate text-sm font-semibold">{incomeDetail(income) ?? formatCategory(incomeCategory(income))}</p>
                     <p className="truncate text-caption text-text-secondary">
-                      {[formatDate(income.incomeDate), incomeCategory(income), formatSourceIfNotWeb(income.source), income.analysis ? analysisSummary(income.analysis) : null].filter(Boolean).join(" · ")}
+                      {[formatDate(income.incomeDate), formatCategory(incomeCategory(income)), formatSourceIfNotWeb(income.source), income.analysis ? analysisSummary(income.analysis) : null].filter(Boolean).join(" · ")}
                     </p>
                   </div>
                   <span className="shrink-0 text-sm font-bold tabular-nums text-feedback-success-foreground">

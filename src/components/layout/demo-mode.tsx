@@ -44,7 +44,7 @@ export function DemoModeProvider({ children }: { children: ReactNode }) {
       {show ? (
         <DemoBanner
           className="mb-6"
-          message={<><span className="sm:hidden">ข้อมูลตัวอย่าง ไม่บันทึกจริง</span><span className="max-sm:hidden">ข้อมูลที่เห็นเป็นตัวอย่าง การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง และหายเมื่อรีโหลดหน้า</span></>}
+          message={<><span className="sm:hidden">Sample data, nothing is saved</span><span className="max-sm:hidden">You are looking at sample data. Changes are not saved to a real database and disappear when you reload the page</span></>}
           onSwitchToReal={page?.canSwitch ? () => switchRef.current?.() : undefined}
         />
       ) : null}

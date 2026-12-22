@@ -2,40 +2,41 @@
 
 import { expenseCategory, incomeCategory } from "@/lib/transaction-analysis";
 import { toCsv } from "@/lib/csv";
-import { getStatusLabel, formatSource, formatSourceLabel } from "@/lib/format";
+import { getStatusLabel, formatSource, formatSourceLabel, formatCategory } from "@/lib/format";
 import type { Expense, Income } from "@/types/finance";
+import { storedLabel } from "@/lib/stored-labels";
 
 export function expensesCsv(expenses: Expense[]): string {
   return toCsv(
     [
-      "วันที่",
-      "ไปยัง/รายการ",
-      "หมวดหมู่",
-      "จำนวนเงิน",
-      "วิธีชำระเงิน",
-      "สถานะ",
-      "แหล่งที่มา",
-      "หมายเหตุ",
-      "หมวดวิเคราะห์", "ประเภทวิเคราะห์", "บัญชี", "อ้างอิงเงินคืน", "อ้างอิงเงินโอน",
+      "Date",
+      "To/details",
+      "Category",
+      "Amount",
+      "Payment method",
+      "Status",
+      "Source",
+      "Note",
+      "Report category", "Report type", "Account", "Refund reference", "Transfer reference",
     ],
     expenses.map((e) => [
       e.expenseDate,
       e.merchantName ?? "",
-      e.category,
+      formatCategory(e.category),
       e.amount,
-      e.paymentMethod ?? "",
+      storedLabel(e.paymentMethod ?? ""),
       getStatusLabel(e.status),
       formatSource(e.source),
       e.note ?? "",
-      expenseCategory(e), e.analysis?.kind ?? "normal", e.analysis?.accountName ?? "", e.analysis?.refundExpenseId ?? "", e.analysis?.transferId ?? "",
+      formatCategory(expenseCategory(e)), e.analysis?.kind ?? "normal", e.analysis?.accountName ?? "", e.analysis?.refundExpenseId ?? "", e.analysis?.transferId ?? "",
     ])
   );
 }
 
 export function incomesCsv(incomes: Income[]): string {
   return toCsv(
-    ["วันที่", "ประเภทรายรับ", "จำนวนเงิน", "ช่องทางบันทึก", "หมายเหตุ", "หมวดวิเคราะห์", "ประเภทวิเคราะห์", "บัญชี", "อ้างอิงเงินคืน", "อ้างอิงเงินโอน"],
-    incomes.map((i) => [i.incomeDate, i.incomeType, i.amount, formatSourceLabel(i.source), i.note ?? "", incomeCategory(i), i.analysis?.kind ?? "normal", i.analysis?.accountName ?? "", i.analysis?.refundExpenseId ?? "", i.analysis?.transferId ?? ""])
+    ["Date", "Income type", "Amount", "Recorded from", "Note", "Report category", "Report type", "Account", "Refund reference", "Transfer reference"],
+    incomes.map((i) => [i.incomeDate, formatCategory(i.incomeType), i.amount, formatSourceLabel(i.source), i.note ?? "", formatCategory(incomeCategory(i)), i.analysis?.kind ?? "normal", i.analysis?.accountName ?? "", i.analysis?.refundExpenseId ?? "", i.analysis?.transferId ?? ""])
   );
 }
 

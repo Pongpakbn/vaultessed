@@ -22,19 +22,19 @@ export async function importStatementRows(
   /** Called after each row is handled (saved or skipped), so a long import can show how far it is. */
   onProgress?: (done: number, total: number) => void,
 ): Promise<void> {
-  if (!/^[a-f0-9]{64}$/.test(fingerprint) || rows.length === 0 || rows.length > 2000) throw new Error("ข้อมูลนำเข้าไม่ถูกต้อง");
-  if (new Set(rows.map(r => r.key)).size !== rows.length) throw new Error("มีรายการซ้ำในชุดนำเข้า");
+  if (!/^[a-f0-9]{64}$/.test(fingerprint) || rows.length === 0 || rows.length > 2000) throw new Error("The import data is not valid");
+  if (new Set(rows.map(r => r.key)).size !== rows.length) throw new Error("The import contains duplicate entries");
   // Validate the entire selection before the first write.
   for (const row of rows) {
-    if (!Number.isInteger(row.page) || row.page < 1 || row.page > 100 || row.key.split(":")[0] !== String(row.page) || !row.rawText?.trim() || row.rawText.length > 20000 || !row.description?.trim() || row.description.length > 10000) throw new Error("ข้อมูลต้นฉบับรายการไม่ครบถ้วน");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date) || Number.isNaN(Date.parse(row.date)) || new Date(row.date).toISOString().slice(0, 10) !== row.date || !/^\d+:\d+$/.test(row.key)) throw new Error("วันที่หรือข้อมูลรายการไม่ถูกต้อง");
+    if (!Number.isInteger(row.page) || row.page < 1 || row.page > 100 || row.key.split(":")[0] !== String(row.page) || !row.rawText?.trim() || row.rawText.length > 20000 || !row.description?.trim() || row.description.length > 10000) throw new Error("The original entry data is incomplete");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(row.date) || Number.isNaN(Date.parse(row.date)) || new Date(row.date).toISOString().slice(0, 10) !== row.date || !/^\d+:\d+$/.test(row.key)) throw new Error("The date or entry details are not valid");
     if (row.direction === "expense") {
-      if (!(CATEGORIES as readonly string[]).includes(row.category)) throw new Error("กรุณาเลือกหมวดรายจ่าย");
+      if (!(CATEGORIES as readonly string[]).includes(row.category)) throw new Error("Choose an expense category");
       assertValidExpenseInput({ amount: row.amount, expenseDate: row.date, category: row.category });
     } else if (row.direction === "income") {
-      if (!(INCOME_TYPES as readonly string[]).includes(row.category)) throw new Error("กรุณาเลือกประเภทรายรับ");
+      if (!(INCOME_TYPES as readonly string[]).includes(row.category)) throw new Error("Choose an income type");
       assertValidIncomeInput({ amount: row.amount, incomeDate: row.date, incomeType: row.category });
-    } else throw new Error("กรุณาแยกเงินเข้า–ออกก่อนบันทึก");
+    } else throw new Error("Set the direction (in or out) before saving");
   }
   let response;
   try {
@@ -43,12 +43,12 @@ export async function importStatementRows(
     response = await res.json();
   } catch (error) {
     if (error instanceof ApiError) {
-      if (error.status === 401) throw new Error("กรุณาเข้าสู่ระบบก่อนบันทึก Statement");
+      if (error.status === 401) throw new Error("Please sign in before saving a statement");
       // The whole statement is one transaction: a failure saved nothing, so running the same file again is safe.
       if (error.status === 400 && !error.pgCode) throw new Error(error.message);
-      if (error.code === "MIGRATION_MISSING" || ["23514", "22P02"].includes(error.pgCode ?? "")) throw new Error("บันทึกข้อมูลต้นฉบับ Statement ไม่สำเร็จ กรุณาตรวจสอบว่าอัปเดตฐานข้อมูลครบแล้ว");
+      if (error.code === "MIGRATION_MISSING" || ["23514", "22P02"].includes(error.pgCode ?? "")) throw new Error("Could not save the original statement data. Check that the database is fully updated");
     }
-    throw new Error("บันทึกไม่สำเร็จ กรุณาลองใหม่ ยังไม่มีรายการใดถูกบันทึก");
+    throw new Error("Could not save. Please try again. Nothing has been saved yet");
   }
   response.results.forEach(({ key, outcome }, index) => { onSaved(key, outcome); onProgress?.(index + 1, rows.length); });
 }

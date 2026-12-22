@@ -1,24 +1,24 @@
-// Formatting helpers for currency, dates (Thai Buddhist calendar), categories,
+// Formatting helpers for currency, dates, categories,
 // and expense status. Pure functions only — safe on both server and client.
 
 import type { ExpenseSource, ExpenseStatus, RecurringBill } from "@/types/finance";
+import { plural } from "@/lib/plural";
+import { storedLabel } from "@/lib/stored-labels";
 
-const THAI_MONTHS_SHORT = [
-  "ม.ค.",
-  "ก.พ.",
-  "มี.ค.",
-  "เม.ย.",
-  "พ.ค.",
-  "มิ.ย.",
-  "ก.ค.",
-  "ส.ค.",
-  "ก.ย.",
-  "ต.ค.",
-  "พ.ย.",
-  "ธ.ค.",
+export const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
 ] as const;
-
-const BUDDHIST_YEAR_OFFSET = 543;
 
 /**
  * Formats an amount as Thai Baht, e.g. 1250 -> "฿1,250.00". A negative amount
@@ -35,7 +35,7 @@ export function formatCurrency(amount: number): string {
 }
 
 /**
- * Formats a date in Thai, e.g. "2026-09-15" -> "15 ก.ย. 2569".
+ * Formats a date, e.g. "2026-09-15" -> "15 Sep 2026".
  * Date-only strings are parsed manually so the result never shifts
  * with the viewer's timezone.
  */
@@ -59,56 +59,56 @@ export function formatDate(date: string | Date): string {
     return typeof date === "string" ? date : date.toDateString();
   }
 
-  const monthName = THAI_MONTHS_SHORT[month - 1] ?? "";
-  return `${day} ${monthName} ${year + BUDDHIST_YEAR_OFFSET}`;
+  const monthName = SHORT_MONTHS[month - 1] ?? "";
+  return `${day} ${monthName} ${year}`;
 }
 
-/** Month label from a "YYYY-MM" key, e.g. "2026-09" -> "ก.ย. 2569"
- *  (Buddhist year, matching formatDate — the selector spans ±months
- *  across year boundaries, so the year must be visible). */
+/** Month label from a "YYYY-MM" key, e.g. "2026-09" -> "Sep 2026"
+ *  (the selector spans ±months across year boundaries, so the year
+ *  must be visible). */
 export function formatMonthLabel(monthKey: string): string {
   const month = Number(monthKey.slice(5, 7));
   const year = Number(monthKey.slice(0, 4));
-  const monthName = THAI_MONTHS_SHORT[month - 1];
+  const monthName = SHORT_MONTHS[month - 1];
   if (!monthName || !year) return monthKey;
-  return `${monthName} ${year + BUDDHIST_YEAR_OFFSET}`;
+  return `${monthName} ${year}`;
 }
 
-/** Short day-month label, e.g. "2026-09-15" -> "15 ก.ย.". */
+/** Short day-month label, e.g. "2026-09-15" -> "15 Sep". */
 export function formatDayMonth(date: string): string {
   const [y, m, d] = date.split("-");
   if (!y || !m || !d) return date;
-  return `${Number(d)} ${THAI_MONTHS_SHORT[Number(m) - 1] ?? ""}`;
+  return `${Number(d)} ${SHORT_MONTHS[Number(m) - 1] ?? ""}`;
 }
 
-/** Returns the category label, with a fallback for empty values. */
+/** English label of a stored category (or income type), with a fallback for empty values. */
 export function formatCategory(category: string): string {
-  return category.trim() || "ไม่ระบุ";
+  return storedLabel(category.trim()) || "Not specified";
 }
 
-/** Thai label for an expense status. */
+/** Label for an expense status. */
 export function getStatusLabel(status: ExpenseStatus): string {
   switch (status) {
     case "pending":
-      return "รอตรวจสอบ";
+      return "Pending";
     case "confirmed":
-      return "ยืนยันแล้ว";
+      return "Confirmed";
     case "cancelled":
-      return "ยกเลิก";
+      return "Cancelled";
   }
 }
 
 const SOURCE_LABELS: Record<ExpenseSource, string> = {
-  web: "เว็บ",
-  discord_text: "Discord (ข้อความ)",
-  discord_receipt: "Discord (สลิป)",
-  chat_text: "แชท (ข้อความ)",
-  chat_receipt: "แชท (สลิป)",
-  import_csv: "นำเข้า CSV",
+  web: "Web",
+  discord_text: "Discord (message)",
+  discord_receipt: "Discord (slip)",
+  chat_text: "Chat (message)",
+  chat_receipt: "Chat (slip)",
+  import_csv: "CSV import",
   import_scb: "SCB Statement",
 };
 
-/** Thai label for where an expense was recorded from. */
+/** Label for where an expense was recorded from. */
 export function formatSource(source: ExpenseSource): string {
   return SOURCE_LABELS[source];
 }
@@ -118,44 +118,44 @@ export function formatSourceIfNotWeb(source: string): string | null {
   return source === "web" ? null : formatSourceLabel(source);
 }
 
-/** Thai label for a recording channel stored as free text: incomes.source
+/** Label for a recording channel stored as free text: incomes.source
  *  has no CHECK constraint, so an unknown value shows as stored. */
 export function formatSourceLabel(source: string): string {
   return Object.hasOwn(SOURCE_LABELS, source) ? SOURCE_LABELS[source as ExpenseSource] : source;
 }
 
 /** Weekday names for bill schedules: index 0 = 1 (Monday) … 6 = 7 (Sunday). */
-export const THAI_WEEKDAYS = [
-  "จันทร์",
-  "อังคาร",
-  "พุธ",
-  "พฤหัสบดี",
-  "ศุกร์",
-  "เสาร์",
-  "อาทิตย์",
+export const WEEKDAYS = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
 ] as const;
 
-export const THAI_MONTHS = [
-  "มกราคม",
-  "กุมภาพันธ์",
-  "มีนาคม",
-  "เมษายน",
-  "พฤษภาคม",
-  "มิถุนายน",
-  "กรกฎาคม",
-  "สิงหาคม",
-  "กันยายน",
-  "ตุลาคม",
-  "พฤศจิกายน",
-  "ธันวาคม",
+export const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ] as const;
 
 /** How far off a bill occurrence is; negative days = overdue. */
 export function formatDueIn(daysUntil: number): string {
-  if (daysUntil < 0) return `เลยกำหนด ${-daysUntil} วัน`;
-  if (daysUntil === 0) return "ครบกำหนดวันนี้";
-  if (daysUntil === 1) return "พรุ่งนี้";
-  return `อีก ${daysUntil} วัน`;
+  if (daysUntil < 0) return `${plural(-daysUntil, "day")} overdue`;
+  if (daysUntil === 0) return "Due today";
+  if (daysUntil === 1) return "Tomorrow";
+  return `In ${daysUntil} days`;
 }
 
 export type MonthChangeDirection = "up" | "down" | "flat";
@@ -172,25 +172,25 @@ export function monthChangeDirection(
 }
 
 /** A month total's change against the month before, e.g. 0.124 ->
- *  "+12% เทียบกับเดือนที่แล้ว"; null means the month before had no total. */
+ *  "+12% vs last month"; null means the month before had no total. */
 export function formatMonthChange(changeRatio: number | null): string {
   const direction = monthChangeDirection(changeRatio);
-  if (direction === null || changeRatio === null) return "เดือนที่แล้วไม่มียอดให้เทียบ";
-  if (direction === "flat") return "เท่ากับเดือนที่แล้ว";
+  if (direction === null || changeRatio === null) return "Nothing last month to compare with";
+  if (direction === "flat") return "Same as last month";
   const percent = Math.round(Math.abs(changeRatio) * 100).toLocaleString("en-US");
-  return `${direction === "up" ? "+" : "−"}${percent}% เทียบกับเดือนที่แล้ว`;
+  return `${direction === "up" ? "+" : "−"}${percent}% vs last month`;
 }
 
-/** "วันที่ 5 ของทุกเดือน" / "ทุกวันจันทร์" / "ทุกปี วันที่ 1 มกราคม". */
+/** "Day 5 of each month" / "Every Monday" / "Every year on 1 January". */
 export function formatBillSchedule(
   bill: Pick<RecurringBill, "frequency" | "dueDay" | "dueMonth">
 ): string {
   switch (bill.frequency) {
     case "weekly":
-      return `ทุกวัน${THAI_WEEKDAYS[bill.dueDay - 1] ?? ""}`;
+      return `Every ${WEEKDAYS[bill.dueDay - 1] ?? ""}`;
     case "yearly":
-      return `ทุกปี วันที่ ${bill.dueDay} ${THAI_MONTHS[(bill.dueMonth ?? 1) - 1] ?? ""}`;
+      return `Every year on ${bill.dueDay} ${MONTHS[(bill.dueMonth ?? 1) - 1] ?? ""}`;
     case "monthly":
-      return `วันที่ ${bill.dueDay} ของทุกเดือน`;
+      return `Day ${bill.dueDay} of each month`;
   }
 }

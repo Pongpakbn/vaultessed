@@ -13,6 +13,8 @@ import { unassignedThisMonth, homeTabAccounts } from "@/lib/home-account-view";
 import { sortAccounts } from "@/lib/account-kinds";
 import { expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
 import { transferSuggestionCount } from "@/lib/transfer-matching";
+import { plural } from "@/lib/plural";
+import { storedLabel } from "@/lib/stored-labels";
 
 export type AttentionItem = { id: string; href: string; title: string; detail: string; icon: ReactNode };
 
@@ -22,7 +24,7 @@ export function AttentionBell({ items, side }: { items: AttentionItem[]; side?: 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={count > 0 ? `ต้องจัดการ ${count} เรื่อง` : "ต้องจัดการ ไม่มีเรื่องค้าง"}>
+        <Button variant="ghost" size="icon" className="relative" aria-label={count > 0 ? `${plural(count, "item")} need attention` : "Nothing needs attention"}>
           <BellIcon className="size-5" aria-hidden="true" />
           {count > 0 ? (
             <span aria-hidden="true" className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-action-primary-default px-1 text-caption font-semibold tabular-nums text-action-primary-foreground">{count}</span>
@@ -30,7 +32,7 @@ export function AttentionBell({ items, side }: { items: AttentionItem[]; side?: 
         </Button>
       </PopoverTrigger>
       <PopoverContent side={side} align="end" className="w-80 p-2">
-        <h2 className="px-2 py-1.5 text-heading-sm">ต้องจัดการ</h2>
+        <h2 className="px-2 py-1.5 text-heading-sm">Needs attention</h2>
         {count > 0 ? (
           <ul className="divide-y">
             {items.map(item => (
@@ -44,7 +46,7 @@ export function AttentionBell({ items, side }: { items: AttentionItem[]; side?: 
             ))}
           </ul>
         ) : (
-          <EmptyState size="sm" variant="cleared" title="ไม่มีเรื่องที่ต้องจัดการตอนนี้" />
+          <EmptyState size="sm" variant="cleared" title="Nothing needs attention right now" />
         )}
       </PopoverContent>
     </Popover>
@@ -61,14 +63,14 @@ export function GlobalAttentionBell({ side }: { side?: "top" | "right" | "bottom
   const tabs = homeTabAccounts(data?.accounts ?? [], sortAccounts);
   const unassigned = tabs.length && data ? unassignedThisMonth(data.expenses, data.incomes, data.monthStart) : 0;
   const pendingCount = data?.pendingExpenses.length ?? 0;
-  // Rows still in the default "อื่น ๆ" category this month (statement imports land there): the review queue.
+  // Rows still in the default "Other" category this month (statement imports land there): the review queue.
   const uncategorizedCount = (data?.expenses ?? []).filter(row => row.status !== "cancelled" && !isInternalTransfer(row) && row.expenseDate.slice(0, 7) === data?.monthStart.slice(0, 7) && expenseCategory(row) === UNCATEGORIZED).length;
   const attentionItems: AttentionItem[] = [];
   if (status !== "error") {
-    if (pendingCount > 0) attentionItems.push({ id: "pending", href: "/expenses?status=pending", title: `มี ${pendingCount} รายการรอตรวจสอบ`, detail: "ตรวจหมวดและยอด แล้วยืนยันทีละรายการ", icon: <ClockIcon className="size-4" aria-hidden="true" /> });
-    if (transferGuess > 0) attentionItems.push({ id: "transfers", href: "/accounts/transfers-review", title: `มี ${transferGuess} รายการน่าจะเป็นเงินโอนระหว่างบัญชี`, detail: "ตรวจและจับคู่ เพื่อไม่ให้นับเป็นรายรับหรือรายจ่าย", icon: <CardsIcon className="size-4" aria-hidden="true" /> });
-    if (unassigned > 0 && data) attentionItems.push({ id: "unassigned", href: `/expenses?account=none&month=${data.monthStart}`, title: `เดือนนี้มี ${unassigned} รายการยังไม่ระบุบัญชี`, detail: "ระบุบัญชีทีละหลายรายการได้ในหน้ารายการ", icon: <CardsIcon className="size-4" aria-hidden="true" /> });
-    if (uncategorizedCount > 0 && data) attentionItems.push({ id: "uncategorized", href: `/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data.monthStart}`, title: `เดือนนี้มี ${uncategorizedCount} รายการอยู่ในหมวด "${UNCATEGORIZED.replace(/ /g, "\u00A0")}"`, detail: "รายการจาก Statement ลงหมวดนี้ จัดหมวดทีละหลายรายการได้ในหน้ารายการ", icon: <TagsIcon className="size-4" aria-hidden="true" /> });
+    if (pendingCount > 0) attentionItems.push({ id: "pending", href: "/expenses?status=pending", title: `${plural(pendingCount, "entry", "entries")} pending review`, detail: "Check the category and amount, then confirm each one", icon: <ClockIcon className="size-4" aria-hidden="true" /> });
+    if (transferGuess > 0) attentionItems.push({ id: "transfers", href: "/accounts/transfers-review", title: `${plural(transferGuess, "entry", "entries")} may be transfers between accounts`, detail: "Review and match them so they do not count as income or spending", icon: <CardsIcon className="size-4" aria-hidden="true" /> });
+    if (unassigned > 0 && data) attentionItems.push({ id: "unassigned", href: `/expenses?account=none&month=${data.monthStart}`, title: `${plural(unassigned, "entry", "entries")} this month without an account`, detail: "You can tag several at once on the transactions page", icon: <CardsIcon className="size-4" aria-hidden="true" /> });
+    if (uncategorizedCount > 0 && data) attentionItems.push({ id: "uncategorized", href: `/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data.monthStart}`, title: `${plural(uncategorizedCount, "entry", "entries")} this month in “${storedLabel(UNCATEGORIZED)}”`, detail: "Statement entries land here. You can categorize several at once on the transactions page", icon: <TagsIcon className="size-4" aria-hidden="true" /> });
   }
   return <AttentionBell items={attentionItems} side={side} />;
 }

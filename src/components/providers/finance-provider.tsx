@@ -28,6 +28,9 @@ type FinanceContextValue = {
   updateProfile: (changes: Pick<Profile, "displayName">) => Promise<void>;
 };
 
+/** The name the database gives an account created without one (migrations 003 and 030). */
+const DB_DEFAULT_NAME = "ผู้ใช้";
+
 const FinanceContext = createContext<FinanceContextValue | null>(null);
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
@@ -44,7 +47,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   // The name comes from the Workspace account (shared by every project); the profiles table name is no longer shown.
   const workspaceName = authUser?.displayName?.trim();
   const profile = useMemo(
-    () => (workspaceName ? { ...baseProfile, displayName: workspaceName } : baseProfile),
+    () => {
+      const displayName = workspaceName || baseProfile.displayName;
+      return { ...baseProfile, displayName: displayName === DB_DEFAULT_NAME ? "User" : displayName };
+    },
     [baseProfile, workspaceName]
   );
 

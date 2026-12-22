@@ -144,7 +144,7 @@ export function assertValidExpenseInput(
     // cannot silently store a ฿99M row the web form used to allow.
     throw new ExpensesError(
       "invalid_input",
-      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
+      "The amount is too high (up to 10,000,000 baht)"
     );
   }
   if (
@@ -157,19 +157,19 @@ export function assertValidExpenseInput(
     // different number than the user typed.
     throw new ExpensesError(
       "invalid_input",
-      "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
+      "Amounts can have up to 2 decimal places"
     );
   }
   if ((fields.merchantName?.length ?? 0) > MAX_MERCHANT_LENGTH) {
     throw new ExpensesError(
       "invalid_input",
-      `ไปยังยาวเกินไป (สูงสุด ${MAX_MERCHANT_LENGTH} ตัวอักษร)`
+      `The payee is too long (up to ${MAX_MERCHANT_LENGTH} characters)`
     );
   }
   if ((fields.note?.length ?? 0) > MAX_NOTE_LENGTH) {
     throw new ExpensesError(
       "invalid_input",
-      `โน้ตยาวเกินไป (สูงสุด ${MAX_NOTE_LENGTH} ตัวอักษร)`
+      `The note is too long (up to ${MAX_NOTE_LENGTH} characters)`
     );
   }
   if ("expenseDate" in fields && !fields.expenseDate) {
@@ -205,9 +205,9 @@ export function assertValidExpenseInput(
 /** Wraps a PostgREST error as a database (or not-found) ExpensesError. */
 export function toExpensesError(error: unknown): ExpensesError {
   const message = (error as { message?: string } | null)?.message ?? "";
-  if (/linked_transfer/.test(message)) return new ExpensesError("invalid_input", "รายการนี้เชื่อมเป็นเงินโอนอยู่ กรุณายกเลิกการเชื่อมก่อนเปลี่ยนยอด วันที่ หรือสถานะ");
-  if (/linked_refunds|transaction_annotations_refund_expense_id_fkey/.test(message)) return new ExpensesError("invalid_input", "รายการนี้มีเงินคืนที่เชื่อมอยู่ กรุณาตรวจหรือยกเลิกการเชื่อมก่อนเปลี่ยนยอด วันที่ สถานะ หรือลบรายการ");
-  if (/invalid_occurrence_time/.test(message)) return new ExpensesError("invalid_input", "เวลาเกิดรายการต้องตรงกับวันที่รายการในประเทศไทย");
+  if (/linked_transfer/.test(message)) return new ExpensesError("invalid_input", "This entry is linked as a transfer. Unlink it before changing the amount, date or status");
+  if (/linked_refunds|transaction_annotations_refund_expense_id_fkey/.test(message)) return new ExpensesError("invalid_input", "This entry has a linked refund. Check or unlink it before changing the amount, date or status, or deleting the entry");
+  if (/invalid_occurrence_time/.test(message)) return new ExpensesError("invalid_input", "The transaction time must match the entry date in Thailand");
   const code = (error as { code?: string } | null)?.code;
   if (code === "PGRST116") {
     return new ExpensesError(

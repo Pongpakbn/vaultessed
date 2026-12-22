@@ -3,9 +3,9 @@ import { breadcrumbsFor } from "./breadcrumbs";
 
 describe("breadcrumbsFor", () => {
   it("starts a trail at the page's own section, not at the dashboard", () => {
-    expect(breadcrumbsFor("/")).toEqual([{ label: "ภาพรวม" }]);
-    expect(breadcrumbsFor("/reports")).toEqual([{ label: "รายงาน" }]);
-    expect(breadcrumbsFor("/wallet")).toEqual([{ label: "บัญชีและบัตร" }]);
+    expect(breadcrumbsFor("/")).toEqual([{ label: "Overview" }]);
+    expect(breadcrumbsFor("/reports")).toEqual([{ label: "Reports" }]);
+    expect(breadcrumbsFor("/wallet")).toEqual([{ label: "Accounts & cards" }]);
   });
 
   it("never uses a sidebar group label: the planning pages are a single level", () => {
@@ -13,26 +13,26 @@ describe("breadcrumbsFor", () => {
   });
 
   it("puts expenses, income and statement import under รายการ, linked", () => {
-    expect(breadcrumbsFor("/expenses")).toEqual([{ label: "รายการ", href: "/expenses" }, { label: "รายจ่าย" }]);
-    expect(breadcrumbsFor("/incomes")).toEqual([{ label: "รายการ", href: "/expenses" }, { label: "รายรับ" }]);
-    expect(breadcrumbsFor("/calendar")).toEqual([{ label: "รายการ", href: "/expenses" }, { label: "ปฏิทิน" }]);
+    expect(breadcrumbsFor("/expenses")).toEqual([{ label: "Transactions", href: "/expenses" }, { label: "Expenses" }]);
+    expect(breadcrumbsFor("/incomes")).toEqual([{ label: "Transactions", href: "/expenses" }, { label: "Income" }]);
+    expect(breadcrumbsFor("/calendar")).toEqual([{ label: "Transactions", href: "/expenses" }, { label: "Calendar" }]);
   });
 
   it("names a single card's page under the wallet list", () => {
-    expect(breadcrumbsFor("/wallet/abc")).toEqual([{ label: "บัญชีและบัตร", href: "/wallet" }, { label: "รายละเอียดบัตร" }]);
+    expect(breadcrumbsFor("/wallet/abc")).toEqual([{ label: "Accounts & cards", href: "/wallet" }, { label: "Card details" }]);
   });
 
   it("links each ancestor of a nested page", () => {
-    expect(breadcrumbsFor("/settings/appearance")).toEqual([{ label: "ตั้งค่า", href: "/settings" }, { label: "การแสดงผล" }]);
+    expect(breadcrumbsFor("/settings/appearance")).toEqual([{ label: "Settings", href: "/settings" }, { label: "Appearance" }]);
     expect(breadcrumbsFor("/accounts/transfers-review")).toEqual([
-      { label: "บัญชีและบัตร", href: "/wallet" },
-      { label: "ตรวจรายการโอน" },
+      { label: "Accounts & cards", href: "/wallet" },
+      { label: "Check transfers" },
     ]);
   });
 
   it("ignores a trailing slash, falls back to the nearest listed parent, and is empty for an unknown top-level page", () => {
     expect(breadcrumbsFor("/bills/")).toHaveLength(1);
-    expect(breadcrumbsFor("/bills/new").at(-1)).toEqual({ label: "บิล", href: "/bills" });
+    expect(breadcrumbsFor("/bills/new").at(-1)).toEqual({ label: "Bills", href: "/bills" });
     expect(breadcrumbsFor("/nope")).toEqual([]);
   });
 });

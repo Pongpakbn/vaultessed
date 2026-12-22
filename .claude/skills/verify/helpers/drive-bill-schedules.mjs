@@ -31,7 +31,7 @@ async function cleanup() {
 }
 
 async function addBill(page, name, frequency, pick) {
-  await page.click("button:has-text('เพิ่มบิลประจำ')");
+  await page.click("button:has-text('Add recurring bill')");
   await page.fill("#bill-name", name);
   await page.fill("#bill-amount", "100");
   await page.click("#bill-frequency");
@@ -59,21 +59,21 @@ try {
   await page.waitForSelector(`text=${TAG} overdue`, { timeout: 30_000 });
 
   const row = (name) => page.locator("table tr", { hasText: name });
-  assert((await row(`${TAG} overdue`).innerText()).includes("เลยกำหนด 3 วัน"), "a missed occurrence shows as overdue");
+  assert((await row(`${TAG} overdue`).innerText()).includes("3 days overdue"), "a missed occurrence shows as overdue");
 
-  await addBill(page, `${TAG} weekly`, "รายสัปดาห์", async () => {
+  await addBill(page, `${TAG} weekly`, "Weekly", async () => {
     await page.click("#bill-due-day");
-    await page.click("[role=option]:has-text('วันศุกร์')");
+    await page.click("[role=option]:has-text('Friday')");
   });
-  assert((await row(`${TAG} weekly`).innerText()).includes("ทุกวันศุกร์"), "weekly bill created from the form, labelled by weekday");
+  assert((await row(`${TAG} weekly`).innerText()).includes("Every Friday"), "weekly bill created from the form, labelled by weekday");
 
-  await addBill(page, `${TAG} yearly`, "รายปี", async () => {
+  await addBill(page, `${TAG} yearly`, "Yearly", async () => {
     await page.click("#bill-due-month");
-    await page.click("[role=option]:has-text('กุมภาพันธ์')");
+    await page.click("[role=option]:has-text('February')");
     await page.click("#bill-due-day");
     await page.getByRole("option", { name: "29", exact: true }).click();
   });
-  assert((await row(`${TAG} yearly`).innerText()).includes("ทุกปี วันที่ 29 กุมภาพันธ์"), "yearly bill created from the form");
+  assert((await row(`${TAG} yearly`).innerText()).includes("Every year on 29 February"), "yearly bill created from the form");
   const { data: stored } = await db.from("recurring_bills").select("name, frequency, due_day, due_month").eq("user_id", USER_ID).in("name", [`${TAG} weekly`, `${TAG} yearly`]).order("name");
   assert(JSON.stringify(stored) === JSON.stringify([
     { name: `${TAG} weekly`, frequency: "weekly", due_day: 5, due_month: null },
@@ -81,16 +81,16 @@ try {
   ]), `stored schedules ${JSON.stringify(stored)}`);
   await page.screenshot({ path: `${EVIDENCE}/bill-schedules.png` });
 
-  await row(`${TAG} overdue`).locator("button:has-text('บันทึกจ่าย')").click();
-  await page.click("button:has-text('บันทึกว่าจ่ายแล้ว')");
-  await page.waitForSelector(`li[data-tone]:has-text('บันทึกจ่าย "${TAG} overdue" แล้ว')`, { timeout: 15_000 });
-  assert(!(await row(`${TAG} overdue`).innerText()).includes("เลยกำหนด"), "paying the overdue occurrence clears the overdue label");
+  await row(`${TAG} overdue`).locator("button:has-text('Mark paid')").click();
+  await page.click("button:has-text('Mark as paid')");
+  await page.waitForSelector(`li[data-tone]:has-text('Marked as paid')`, { timeout: 15_000 });
+  assert(!(await row(`${TAG} overdue`).innerText()).includes("overdue"), "paying the overdue occurrence clears the overdue label");
 
-  await row(`${TAG} overdue`).locator("button[aria-label^='ตัวเลือกของบิล']").click();
-  await page.getByRole("menuitem", { name: "ประวัติการจ่าย" }).click();
+  await row(`${TAG} overdue`).locator("button[aria-label^='Options for']").click();
+  await page.getByRole("menuitem", { name: "Payment history" }).click();
   await page.waitForSelector("div[role=dialog] li", { timeout: 15_000 });
   const history = await page.locator("div[role=dialog]").innerText();
-  assert(history.includes("฿250.00") && history.includes("เว็บ"), `history lists the payment (${history.replace(/\s+/g, " ").slice(0, 160)})`);
+  assert(history.includes("฿250.00") && history.includes("Web"), `history lists the payment (${history.replace(/\s+/g, " ").slice(0, 160)})`);
   await page.screenshot({ path: `${EVIDENCE}/bill-history.png` });
 
   assert(errors.length === 0, `console: ${errors.length} errors ${errors[0] ?? ""}`);
