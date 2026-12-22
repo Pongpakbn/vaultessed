@@ -316,13 +316,13 @@ export default function DashboardPage() {
                 <CardTitle>Net worth</CardTitle>
               </CardHeader>
               <CardContent>
-                <dl className="grid gap-4 sm:grid-cols-3">
-                  <div className="space-y-1">
+                <dl className="grid max-sm:divide-y sm:grid-cols-3 sm:divide-x">
+                  <div className="space-y-1 py-3 first:pt-0 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0 sm:last:pr-0">
                     <dt className="text-xs text-text-secondary">Net (assets − debts)</dt>
                     <dd className="text-heading-sm font-semibold tabular-nums text-text-primary"><RollingCounter value={netWorth.netWorth} /></dd>
                     <p className="text-xs text-text-secondary">from {plural(netWorth.accountCount, "account")} with a balance set</p>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 py-3 first:pt-0 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0 sm:last:pr-0">
                     <dt className="text-xs text-text-secondary">Total assets</dt>
                     <dd className="text-heading-sm font-semibold tabular-nums text-feedback-success-foreground">{formatCurrency(netWorth.assets)}</dd>
                     <p className="text-xs tabular-nums text-text-secondary">
@@ -330,7 +330,7 @@ export default function DashboardPage() {
                       {netWorth.savingsAndInvestments > 0 ? ` · Savings/investments ${formatCurrency(netWorth.savingsAndInvestments)}` : ""}
                     </p>
                   </div>
-                  <div className="space-y-1">
+                  <div className="space-y-1 py-3 first:pt-0 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0 sm:last:pr-0">
                     <dt className="text-xs text-text-secondary">Total debts</dt>
                     <dd className={cn("text-heading-sm font-semibold tabular-nums", netWorth.liabilities > 0 ? "text-feedback-danger-foreground" : "text-text-primary")}>{formatCurrency(netWorth.liabilities)}</dd>
                     <p className="text-xs tabular-nums text-text-secondary">Credit card debt {formatCurrency(netWorth.creditCardDebt)}</p>

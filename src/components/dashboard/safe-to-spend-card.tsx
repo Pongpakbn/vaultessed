@@ -14,6 +14,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
+import { CatScene, catSceneFor, type CatSceneName } from "@/components/dashboard/cat-scene";
 import { SafeToSpendDonut } from "@/components/dashboard/safe-to-spend-donut";
 import { RollingCounter } from "@/components/shared/rolling-counter";
 import { StatCard } from "@/components/shared/stat-card";
@@ -34,6 +35,16 @@ const STATUS_META: Record<
   caution: { label: "Be careful", icon: AlertCircleIcon },
   at_risk: { label: "Risk of overspending", icon: AlertCircleIcon },
 };
+
+/** Words beside the cat, or above it when the card is narrow. The full-row wrapper in SafeToSpendCard is the container. */
+function BesideCat({ scene, children }: { scene: CatSceneName; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-4 overflow-hidden @[40rem]:flex-row @[40rem]:items-center @[40rem]:justify-between">
+      <div className="min-w-0 space-y-4">{children}</div>
+      <CatScene scene={scene} className="relative self-center" />
+    </div>
+  );
+}
 
 function SafeToSpendCardBody({
   stats,
@@ -59,23 +70,23 @@ function SafeToSpendCardBody({
   const r = result; // narrowed copy for JSX guards below
   const isSetup = !loading && r === null;
   const isLoading = loading && r === null;
-  if ((r?.balanceReviewCount ?? 0) > 0 && r?.balanceSource !== "accounts") return <Card><CardContent className="space-y-3">
+  if ((r?.balanceReviewCount ?? 0) > 0 && r?.balanceSource !== "accounts") return <Card><CardContent><BesideCat scene={catSceneFor(r!.status)}>
     <h2 className="text-heading-sm">Check {plural(r!.balanceReviewCount!, "entry", "entries")} to see what is safe to spend</h2>
     <p className="text-sm text-text-secondary">These entries are from the day you checked your balance, but it is unclear if they came before or after. Mark whether each one is already in the balance, so no money is counted twice</p>
     <Link href="/balance-review" className={buttonVariants({ variant: "outline" })}>Check unclear entries</Link>
-  </CardContent></Card>;
+  </BesideCat></CardContent></Card>;
 
-  if (isSetup && accountsMissing?.length) return <section aria-label="Safe to spend" className="space-y-4 rounded-container-md border bg-surface-card p-4 sm:p-5 text-text-primary">
+  if (isSetup && accountsMissing?.length) return <section aria-label="Safe to spend" className="rounded-container-md border bg-surface-card p-4 sm:p-5 text-text-primary"><BesideCat scene="setup">
     <h2 className="flex items-center gap-2 text-heading-sm"><InfoIcon className="size-4 shrink-0 text-text-brand" aria-hidden="true" />Set the opening balance of {plural(accountsMissing.length, "account")}</h2>
     <p className="text-sm text-text-secondary">The balance now comes from your accounts, so every account needs an opening balance. Still missing: {accountsMissing.join(", ")}</p>
     <Link href="/wallet?view=manage" className={buttonVariants({ variant: "outline" })}>Set balances on the accounts page</Link>
-  </section>;
+  </BesideCat></section>;
 
   // Setup explains why no spendable amount is shown; never substitute
   // recorded monthly cash flow for an actual balance checkpoint.
   if (isSetup) {
     return (
-      <section aria-label="Safe to spend" className="space-y-4 rounded-container-md border bg-surface-card p-4 sm:p-5 text-text-primary">
+      <section aria-label="Safe to spend" className="rounded-container-md border bg-surface-card p-4 sm:p-5 text-text-primary"><BesideCat scene="setup">
         <h2 className="flex items-center gap-2 text-heading-sm"><InfoIcon className="size-4 shrink-0 text-text-brand" aria-hidden="true" />Safe to spend</h2>
         <p className="text-sm text-text-secondary">Enter your actual balance and the money to set aside, and see right away about how much you can spend</p>
         {demo ? (
@@ -92,7 +103,7 @@ function SafeToSpendCardBody({
             Set up your finances
           </Link>
         )}
-      </section>
+      </BesideCat></section>
     );
   }
 
@@ -122,23 +133,34 @@ function SafeToSpendCardBody({
   return (
     // Tiles for the page's bento grid (the page owns the grid): the amount, the month's StatCards, then the calculation donut.
     <>
+      <div className="@container relative col-span-2 grid min-h-56 min-w-0 lg:col-span-6 lg:row-span-2">
       <StatCard
         tone="inverse"
-        className="col-span-2 h-full sm:col-span-1 lg:col-span-3"
+        className="h-full"
         label="Safe to spend now"
         icon={r ? <StatusIcon className="size-4" aria-hidden="true" /> : undefined}
         value={r ? <RollingCounter value={r.safeToSpend} /> : "—"}
         hint={r ? (
           <>
+            <div className="@[30rem]:w-2/5">
+            <span className="mb-1 block font-medium text-text-primary">{STATUS_META[r.status].label}</span>
             {r.safeToSpend < 0 ? `${formatCurrency(Math.abs(r.safeToSpend))} short after bills and money set aside`
               : pace !== null ? `About ${formatCurrency(pace)} a day${until ? ` until ${until}` : ""}`
               : until ? `Until ${until}` : null}
             {(r.pendingExpenseCount ?? 0) > 0 ? (
               <span className="mt-1 block">{plural(r.pendingExpenseCount ?? 0, "pending entry", "pending entries")} ({formatCurrency(r.pendingExpenseTotal ?? 0)}) not taken off this amount yet</span>
             ) : null}
+            </div>
+            {/* Room for the cat, which sits under the words on a narrow card. */}
+            <div aria-hidden="true" className="h-52 @[30rem]:hidden" />
+            {/* Inside the card so it gets the card's colors, but placed against the tile around it. */}
+            <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-container-md text-text-inverse">
+              <CatScene scene={catSceneFor(r.status)} className="absolute bottom-0 left-1/2 -translate-x-1/2 @[30rem]:left-auto @[30rem]:right-0 @[30rem]:translate-x-0" />
+            </div>
           </>
         ) : undefined}
       />
+      </div>
       {stats}
 
       {/* Right: the calculation as a donut; how it is worked out sits behind an info popover (tap works on touch, unlike hover). */}
@@ -207,5 +229,5 @@ export function SafeToSpendCard(props: Parameters<typeof SafeToSpendCardBody>[0]
   const hasHero = hasSafeToSpendHero(props.result);
   if (hasHero) return <SafeToSpendCardBody {...props} />;
   const { stats, ...rest } = props;
-  return <><div className="col-span-2 sm:col-span-2 lg:col-span-12"><SafeToSpendCardBody {...rest} /></div>{stats}</>;
+  return <><div className="@container col-span-2 lg:col-span-12"><SafeToSpendCardBody {...rest} /></div>{stats}</>;
 }

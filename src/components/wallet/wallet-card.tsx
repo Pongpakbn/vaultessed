@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 import { cardSetupHint } from "@/lib/card-statement";
 import { RollingCounter } from "@/components/shared/rolling-counter";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { ALL_ACCOUNTS_DESIGN, characterImage, presetDesign, toneSlot, type WalletCardDesign } from "@/lib/wallet-card-design";
+import { ALL_ACCOUNTS_DESIGN, cardColor, presetDesign, toneSlot, type WalletCardDesign } from "@/lib/wallet-card-design";
 import { CARD_TYPE_LABEL, type CardAccentSlot, type CardVariant, type WalletCardSummary } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
 import type { FinancialAccount } from "@/types/finance";
@@ -18,27 +18,30 @@ const money = (value: number) => `${value < 0 ? "−" : ""}${formatCurrency(Math
 
 const SLOT_CLASS: Record<CardAccentSlot, string> = { 1: "wallet-card-slot-1", 2: "wallet-card-slot-2", 3: "wallet-card-slot-3", 4: "wallet-card-slot-4", 5: "wallet-card-slot-5", 6: "wallet-card-slot-6" };
 
-// A card is dark whatever the app theme, so its face is scoped to the dark tokens.
-const Face = ({ design, variant, className, style, children }: { design: WalletCardDesign; variant?: CardVariant; className?: string; style?: CSSProperties; children: React.ReactNode }) => {
-  const image = characterImage(design.character);
-  return <div data-brand="default" data-theme="dark" data-card-character={design.character} data-card-pattern={design.pattern} data-card-tone={design.tone} data-card-variant={variant} style={style}
-    className={cn("relative flex aspect-[1.586/1] w-full flex-col overflow-hidden rounded-container-md text-left text-text-primary", styles.face, SLOT_CLASS[toneSlot(design.tone)], className)}>
+// A card is dark whatever the app theme, so its face is scoped to the dark tokens. A card's own image replaces the
+// pattern on the front, under a shade that keeps the labels readable on any picture.
+const Face = ({ design, image, variant, className, style, children }: { design: WalletCardDesign; image?: string | null; variant?: CardVariant; className?: string; style?: CSSProperties; children: React.ReactNode }) => {
+  const slot = toneSlot(design.tone);
+  const custom = cardColor(design);
+  return <div data-brand="default" data-theme="dark" data-card-image={image ? "" : undefined} data-card-pattern={design.pattern} data-card-tone={design.tone} data-card-variant={variant}
+    style={custom ? { ...style, "--wallet-accent": custom } as CSSProperties : style}
+    className={cn("relative flex aspect-[1.586/1] w-full flex-col overflow-hidden rounded-container-md text-left text-text-primary", styles.face, slot ? SLOT_CLASS[slot] : undefined, className)}>
     <span aria-hidden="true" className={styles.decoration}>
-      <WalletCardPattern pattern={design.pattern} className={styles.pattern} />
-      {image ? <span className={styles.character} style={{ backgroundImage: `url(${image})` }} /> : null}
+      {image ? <><span className={styles.image} style={{ backgroundImage: `url("${image}")` }} /><span className={styles.imageShade} /></>
+        : <WalletCardPattern pattern={design.pattern} className={styles.pattern} />}
     </span>
     <div className={cn("relative flex min-h-0 flex-1 flex-col justify-between", styles.content)}>{children}</div>
   </div>;
 };
 
 /** One account drawn as a card. Presentational: the stack decides how it moves and what a click does. */
-export function WalletCard({ account, summary, design = presetDesign(0), className, style }: { account: FinancialAccount; summary: WalletCardSummary; design?: WalletCardDesign; className?: string; style?: CSSProperties }) {
+export function WalletCard({ account, summary, design = presetDesign(0), image, className, style }: { account: FinancialAccount; summary: WalletCardSummary; design?: WalletCardDesign; /** The card's own picture (a data URL), drawn in place of the pattern. */ image?: string | null; className?: string; style?: CSSProperties }) {
   const statement = summary.statement?.status === "ready" ? summary.statement : null;
   const credit = summary.variant === "credit";
   const amount = credit ? (summary.owed === null ? null : formatCurrency(summary.owed)) : summary.balance === null ? null : money(summary.balance);
   const amountValue = credit ? summary.owed : summary.balance;
   const contactless = summary.variant === "credit" || summary.variant === "debit";
-  if (contactless) return <Face design={design} variant={summary.variant} className={className} style={style}>
+  if (contactless) return <Face design={design} image={image} variant={summary.variant} className={className} style={style}>
     <div className="flex min-w-0 items-center justify-between gap-3">
       <div className="flex min-w-0 items-center gap-2.5">
         <span className="truncate text-label-sm font-semibold" title={account.institution || "vaultessed"}>{account.institution || "vaultessed"}</span>
@@ -62,7 +65,7 @@ export function WalletCard({ account, summary, design = presetDesign(0), classNa
     </div>
     {credit && statement && statement.outstanding > 0 ? <span className={cn("block truncate text-caption wallet-text-muted", styles.statement)} title={`Billing cycle ${formatCurrency(statement.outstanding)} · due ${formatDate(statement.dueDate)}`}>Billing cycle {formatCurrency(statement.outstanding)} · due {formatDate(statement.dueDate)}</span> : null}
   </Face>;
-  return <Face design={design} variant={summary.variant} className={className} style={style}>
+  return <Face design={design} image={image} variant={summary.variant} className={className} style={style}>
     <span className="flex items-start justify-between gap-3">
       <span className="min-w-0">
         <span className="block truncate text-caption font-semibold uppercase tracking-wide">{account.institution || CARD_TYPE_LABEL[summary.variant]}</span>
@@ -94,7 +97,7 @@ const Row = ({ label, value, strong }: { label: string; value: string; strong?: 
 /** The other side of a debit or credit card: what does not fit on the front. No full number, no security code. */
 export function WalletCardBack({ account, summary, month, design = presetDesign(0), className, billCount, planCount }: { account: FinancialAccount; summary: WalletCardSummary; month: { monthlyIncome: number; monthlyExpense: number }; design?: WalletCardDesign; className?: string; /** Bills tied to this card, and installment plans paid with it; the line is left out when neither is known. */ billCount?: number; planCount?: number }) {
   const statement = summary.statement;
-  return <Face design={{ ...design, character: "none" }} className={className}>
+  return <Face design={design} className={className}>
     <span aria-hidden="true" className={styles.magstripe} />
     <span className={styles.backFigures}>
       {summary.variant !== "credit" ? <>

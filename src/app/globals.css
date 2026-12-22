@@ -190,6 +190,27 @@ button[role="radio"] ~ span > label {
   }
 }
 
+/* A dark dialog is surface-overlay, the same grey as background-subtle and border-default, so a segmented track and a
+   file dropzone (both drawn in those) vanish inside one. There the track is recessed to the canvas with the pill in the
+   dialog's own surface, and the dropzone takes the field colours, as an input. Only resting states: dragging and invalid
+   keep the design system's own. Drop this when the design system gives dialogs their own nested surface. */
+[data-theme="dark"] [role="dialog"] :is([data-slot="segmented-control"], [data-slot="segmented-nav"]) {
+  background-color: var(--wds-color-background-canvas);
+}
+
+[data-theme="dark"] [role="dialog"] [data-sliding-pill] {
+  background-color: var(--wds-color-surface-overlay);
+}
+
+[data-theme="dark"] [role="dialog"] [data-slot="file-dropzone"]:not([data-dragging], [data-invalid]) {
+  border-color: var(--wds-color-control-border-soft);
+  background-color: var(--wds-color-control-background);
+}
+
+[data-theme="dark"] [role="dialog"] [data-slot="file-dropzone"]:not([data-dragging], [data-invalid], [aria-disabled]):hover {
+  border-color: var(--wds-color-control-border);
+}
+
 /* The design system's thumb colour (border-default) is the same grey as the dark dialog surface, so the bar is
    invisible until hovered. disabled-border is the nearest visible mid-tone; drop this when the design system fixes it. */
 .dialog-scroll::-webkit-scrollbar-thumb {

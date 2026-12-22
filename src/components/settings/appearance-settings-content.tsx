@@ -41,7 +41,7 @@ export function AppearanceSettingsContent() {
         ["system", "Device", { icon: <MonitorIcon />, title: "Device" }],
       ]} />
     </SettingsSection>
-    <SettingsSection title="Card colors and patterns" description="Set each card’s character, color and pattern on the accounts & cards page">
+    <SettingsSection title="Card images, colors and patterns" description="Set each card’s image, color and pattern on the accounts & cards page">
       <Link href="/wallet" className={buttonVariants({ variant: "outline" })}>Go to accounts & cards</Link>
     </SettingsSection>
   </>;

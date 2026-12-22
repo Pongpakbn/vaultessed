@@ -1,0 +1,38 @@
+.wheel {
+  position: relative;
+  flex-shrink: 0;
+  width: 11rem;
+  height: 11rem;
+  border-radius: 50%;
+  cursor: crosshair;
+  /* Dragging on the wheel picks a color instead of scrolling the dialog. */
+  touch-action: none;
+  user-select: none;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+/* The picked point: filled with the color, a card-colored border and a 1px ring so it shows on any hue, in either theme. */
+.thumb {
+  position: absolute;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin: -0.625rem 0 0 -0.625rem;
+  border: 2px solid var(--wds-color-surface-card);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--wds-color-border-strong);
+  cursor: grab;
+}
+
+.swatch {
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--wds-color-border-subtle);
+  border-radius: var(--wds-radius-container-sm);
+}

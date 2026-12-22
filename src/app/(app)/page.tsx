@@ -87,7 +87,7 @@ export default function TodayPage() {
     {/* The bank figures are read from statements; this says up to which day, so a stale balance is never mistaken for today's. */}
     {status === "error" ? null : <div className="mb-4"><StatementFreshness statementDate={statementLatest} today={today} /></div>}
 
-    {/* One bento grid. Row 1: four StatCards (what you can spend, income, spending, left this cycle). Row 2: the calculation donut (two rows tall), this cycle's spending, what is due. Row 3: the bank balance beside the donut. Row 4: budgets. On a phone: two columns, tiles in reading order. */}
+    {/* One bento grid. Row 1: what you can spend, with its cat, two tiles tall; beside it income and spending, and left this cycle under them. Row 2: the calculation donut (two rows tall), this cycle's spending, what is due. Row 3: the bank balance beside the donut. Row 4: budgets. On a phone: two columns, tiles in reading order. */}
     {/* A failed load fills the page with one message; the grid below would otherwise show a half-empty card. */}
     {status === "error" ? <DashboardLoadError error={source.loadError} onRetry={retryLoad} /> : <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-12">
     <SafeToSpendCard stats={
@@ -95,7 +95,7 @@ export default function TodayPage() {
       <MonthStat wide={wide} label="Income this cycle" cycle={cycle} icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={data?.monthlyIncome ?? 0} loading={loading} />
       <MonthStat wide={wide} label="Expenses this cycle" cycle={cycle} icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={data?.monthlyExpense ?? 0} loading={loading} />
       {/* What this cycle left on its own (income minus spending). Never carried over and not the bank balance. */}
-      <Link href="/reports" className={`col-span-2 block rounded-container-md transition-colors sm:col-span-1 ${wide ? 'lg:col-span-4' : 'lg:col-span-3'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
+      <Link href="/reports" className={`col-span-2 block rounded-container-md transition-colors ${wide ? 'sm:col-span-1 lg:col-span-4' : 'lg:col-span-6'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
         <StatCard className="h-full" label="Left this cycle" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${leftThisCycle < 0 ? "−" : ""}${formatCurrency(Math.abs(leftThisCycle))}`} hint="Income minus expenses for this cycle, nothing carried over" loading={loading} />
       </Link>
     </>
