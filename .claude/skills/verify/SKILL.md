@@ -37,7 +37,7 @@ node .claude/skills/verify/helpers/ensure-user.mjs
 
 Exits 0 and prints `{"username":...,"email":...,"password":...,"userId":...}` when
 the Supabase project answers, the verify account exists with the
-known password, and the account has seed data for the current month.
+password in `VERIFY_PASSWORD` (`.env.local`, any long random value), and the account has seed data for the current month.
 It also CREATES or repairs all of that idempotently — stale test
 credentials are how this skill was born; it never depends on
 hand-set passwords.

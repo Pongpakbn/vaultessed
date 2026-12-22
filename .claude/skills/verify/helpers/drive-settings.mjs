@@ -19,7 +19,8 @@ const PORT = 9346;
 const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const EMAIL = "verify.bot@e2etest.local";
 const USERNAME = "verify.bot";
-const PASSWORD = "VerifyBot1234!";
+const PASSWORD = process.env.VERIFY_PASSWORD;
+if (!PASSWORD) throw new Error("missing VERIFY_PASSWORD in .env.local; set it, then run ensure-user.mjs");
 const TEMP_PASSWORD = `Tmp-${randomBytes(9).toString("base64url")}`;
 const SECTIONS = [
   ["/settings", "Profile and account"],
