@@ -47,12 +47,12 @@ export function NavigationLockProvider({ children }: { children: ReactNode }) {
       <AlertDialog open={pending !== null && mode === "confirm"} onOpenChange={open => { if (!open) setPending(null); }}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>ออกจากหน้านี้?</AlertDialogTitle>
-            <AlertDialogDescription>รายการจาก Statement ที่อ่านไว้ยังไม่ได้บันทึก หากออกตอนนี้ต้องเลือกไฟล์และใส่รหัสใหม่อีกครั้ง</AlertDialogDescription>
+            <AlertDialogTitle>Leave this page?</AlertDialogTitle>
+            <AlertDialogDescription>The statement entries you loaded are not saved yet. If you leave now you will need to choose the file and enter its password again</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>ยกเลิก</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => { const go = pending; setPending(null); setMode("none"); go?.(); }}>ออกจากหน้า</AlertDialogAction>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction variant="destructive" onClick={() => { const go = pending; setPending(null); setMode("none"); go?.(); }}>Leave page</AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
@@ -74,8 +74,12 @@ export function useLockNavigation(mode: NavigationLockMode) {
 /**
  * next/link that respects the lock: blocked outright while "hard", behind the leave dialog while "confirm".
  * Pass it as `linkAs` to the design system's navigation components.
+ *
+ * `prefetch` is on by default: every page here is dynamic, so a normal link only prefetches loading.tsx and each click
+ * shows that skeleton while the server answers, even when the page's data is already cached. The prefetched part is
+ * small and holds no finance data (the pages load that themselves).
  */
-export const LockedLink = forwardRef<HTMLAnchorElement, ComponentProps<typeof Link>>(function LockedLink({ onClick, href, ...props }, ref) {
+export const LockedLink = forwardRef<HTMLAnchorElement, ComponentProps<typeof Link>>(function LockedLink({ onClick, href, prefetch = true, ...props }, ref) {
   const { mode, guard } = useNavigationLock();
   const router = useRouter();
   function handleClick(event: MouseEvent<HTMLAnchorElement>) {
@@ -86,5 +90,5 @@ export const LockedLink = forwardRef<HTMLAnchorElement, ComponentProps<typeof Li
     event.preventDefault();
     guard(() => router.push(typeof href === "string" ? href : String(href.pathname ?? "/")));
   }
-  return <Link ref={ref} {...props} href={href} onClick={handleClick} aria-disabled={mode === "hard" ? true : props["aria-disabled"]} />;
+  return <Link ref={ref} {...props} prefetch={prefetch} href={href} onClick={handleClick} aria-disabled={mode === "hard" ? true : props["aria-disabled"]} />;
 });

@@ -20,7 +20,7 @@ describe("sortAccounts", () => {
 });
 
 describe("accountsMatchingStatement", () => {
-  const scb = acc("SCB ออมทรัพย์", { kind: "bank", institution: "SCB", numberLast4: "1234" });
+  const scb = acc("SCB Savings", { kind: "bank", institution: "SCB", numberLast4: "1234" });
   it("needs the digits, the kind and, when named, the bank", () => {
     const statement = { last4: "1234", bank: "SCB", kind: "deposit" as const };
     expect(accountsMatchingStatement([scb], statement)).toEqual([scb]);
@@ -56,11 +56,11 @@ describe("defaultAccount", () => {
 });
 
 describe("accountOptionLabel", () => {
-  const base = { id: "a", name: "SCB ออมทรัพย์", numberLast4: "7426" } as Parameters<typeof accountOptionLabel>[0];
+  const base = { id: "a", name: "SCB Savings", numberLast4: "7426" } as Parameters<typeof accountOptionLabel>[0];
   it("adds the digits once, never twice", () => {
-    expect(accountOptionLabel(base)).toBe("SCB ออมทรัพย์ ••7426");
+    expect(accountOptionLabel(base)).toBe("SCB Savings ••7426");
     expect(accountOptionLabel({ ...base, name: "SCB ••7426" })).toBe("SCB ••7426");
-    expect(accountOptionLabel({ ...base, numberLast4: null })).toBe("SCB ออมทรัพย์");
+    expect(accountOptionLabel({ ...base, numberLast4: null })).toBe("SCB Savings");
   });
 });
 

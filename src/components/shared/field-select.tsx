@@ -21,7 +21,7 @@ type FieldSelectProps = {
   disabled?: boolean
   required?: boolean
   className?: string
-  /** Muted inline label before the value, e.g. "บัญชี". */
+  /** Muted inline label before the value, e.g. "Account". */
   prefix?: string
   "aria-label"?: string
 }

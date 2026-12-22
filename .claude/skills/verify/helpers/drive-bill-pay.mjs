@@ -27,13 +27,13 @@ try {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await signIn(page, "http://localhost:4000");
   await page.goto("http://localhost:4000/bills", { waitUntil: "networkidle" });
-  const pay = page.locator(`table [aria-label^="บันทึกจ่ายบิล ${bill.name} "]`).first();
+  const pay = page.locator(`table [aria-label^="Mark ${bill.name} "]`).first();
   await pay.waitFor({ timeout: 30_000 });
   const before = await pay.getAttribute("aria-label");
   await pay.click();
-  await page.click("button:has-text('บันทึกว่าจ่ายแล้ว')");
-  await page.waitForSelector(`li[data-tone]:has-text('บันทึกจ่าย "${bill.name}" แล้ว')`, { timeout: 15_000 });
-  const after = await page.locator(`table [aria-label^="บันทึกจ่ายบิล ${bill.name} "]`).first().getAttribute("aria-label");
+  await page.click("button:has-text('Mark as paid')");
+  await page.waitForSelector(`li[data-tone]:has-text('Marked as paid')`, { timeout: 15_000 });
+  const after = await page.locator(`table [aria-label^="Mark ${bill.name} "]`).first().getAttribute("aria-label");
   assert(before !== after, `next due date moves on in place (${before} → ${after})`);
   const { data: paid } = await db.from("expenses").select("id, source, note").in("id", await newIds());
   assert(paid.length === 1 && paid[0].source === "web", `one web expense recorded (${paid.map((p) => p.note).join(", ")})`);

@@ -8,11 +8,11 @@ describe("validateGoal", () => {
     expect(validateGoal(ok).name).toBe("เที่ยวญี่ปุ่น");
   });
   it.each([
-    [{ ...ok, name: " " }, "ชื่อเป้าหมาย"],
-    [{ ...ok, targetAmount: 0 }, "เป้าหมายต้องมากกว่า 0"],
-    [{ ...ok, targetAmount: 10.005 }, "ทศนิยม"],
-    [{ ...ok, savedAmount: -1 }, "ไม่ติดลบ"],
-    [{ ...ok, targetDate: "1/4/2027" }, "วันที่"],
+    [{ ...ok, name: " " }, "goal name"],
+    [{ ...ok, targetAmount: 0 }, "target must be above 0"],
+    [{ ...ok, targetAmount: 10.005 }, "decimal"],
+    [{ ...ok, savedAmount: -1 }, "cannot be negative"],
+    [{ ...ok, targetDate: "1/4/2027" }, "date"],
   ])("rejects %o", (input, message) => {
     expect(() => validateGoal(input)).toThrow(message);
   });

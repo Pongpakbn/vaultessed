@@ -40,7 +40,7 @@ describe("bills", () => {
     expect((await call(BOB, "DELETE", `/bills/${id}`)).status).toBe(404);
   });
   it("checks the schedule against the frequency", async () => {
-    for (const [over, message] of [[{ frequency: "weekly", dueDay: 8 }, "1 (จันทร์)"], [{ dueDay: 32 }, "1–31"], [{ frequency: "yearly", dueMonth: null }, "เดือน 1–12"], [{ name: " " }, "name is required"], [{ amount: 1.005 }, "2 ตำแหน่ง"], [{ amount: 20_000_000 }, "10,000,000"]] as const) {
+    for (const [over, message] of [[{ frequency: "weekly", dueDay: 8 }, "1 (Monday)"], [{ dueDay: 32 }, "1 to 31"], [{ frequency: "yearly", dueMonth: null }, "1 to 12"], [{ name: " " }, "name is required"], [{ amount: 1.005 }, "2 decimal"], [{ amount: 20_000_000 }, "10,000,000"]] as const) {
       const res = await call(ALICE, "POST", "/bills", bill(over));
       expect(res.status).toBe(400);
       expect(JSON.stringify(await res.json())).toContain(message);

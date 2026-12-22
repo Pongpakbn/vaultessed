@@ -3,7 +3,7 @@ import Link from "next/link";
 import { SignalIcon } from "@pongpakbn/icons";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { formatCurrency } from "@/lib/format";
+import { formatCurrency, formatCategory } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { CHART_CATEGORICAL, CHART_TOOLTIP_ITEM, CHART_TOOLTIP_STYLE } from "@/lib/chart-theme";
@@ -11,19 +11,19 @@ import { CHART_CATEGORICAL, CHART_TOOLTIP_ITEM, CHART_TOOLTIP_STYLE } from "@/li
 /** `previous` is last month's net amount for the same category (0 when it had none). */
 export type CategoryExpensePoint = { category: string; amount: number; previous?: number };
 
-/** "+฿120.00 จากเดือนก่อน" style label; null when there is nothing to compare. */
+/** "+฿120.00 vs last month" style label; null when there is nothing to compare. */
 export function categoryChange(row: CategoryExpensePoint): { text: string; tone: "up" | "down" | "same" } | null {
   if (row.previous === undefined) return null;
   const diff = (Math.round(row.amount * 100) - Math.round(row.previous * 100)) / 100;
   // A category with nothing last month is not "worse"; keep it neutral rather than red.
-  if (row.previous === 0 && row.amount > 0) return { text: "ใหม่เดือนนี้", tone: "same" };
-  if (diff === 0) return { text: "เท่าเดือนก่อน", tone: "same" };
-  return { text: `${diff > 0 ? "+" : "−"}${formatCurrency(Math.abs(diff))} จากเดือนก่อน`, tone: diff > 0 ? "up" : "down" };
+  if (row.previous === 0 && row.amount > 0) return { text: "New this month", tone: "same" };
+  if (diff === 0) return { text: "Same as last month", tone: "same" };
+  return { text: `${diff > 0 ? "+" : "−"}${formatCurrency(Math.abs(diff))} vs last month`, tone: diff > 0 ? "up" : "down" };
 }
 
 /** Categories drawn as their own slice; the rest are summed into one "remaining" slice. The palette has six hues. */
 const MAX_SLICES = CHART_CATEGORICAL.length;
-const REST_LABEL = "หมวดที่เหลือ";
+const REST_LABEL = "Other categories";
 
 export type CategorySlice = { category: string; amount: number; /** Share of the donut, 0 to 100. */ percent: number; /** How many categories were summed into a "remaining" slice; 0 for a single category. */ merged: number };
 
@@ -55,7 +55,7 @@ export function ExpenseByCategoryChart({ data, className, monthStart }: { data: 
   const total = data.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
   const sliceTotal = slices.reduce((sum, slice) => sum + slice.amount, 0);
   const rowOf = (name: string) => data.find(row => row.category === name);
-  return <Card className={cn("h-full", className)}><CardHeader><CardTitle>ใช้จ่ายไปกับอะไร</CardTitle><CardDescription>รายจ่ายสุทธิหลังหักเงินคืน · รวม {formatCurrency(total)}</CardDescription></CardHeader><CardContent>
+  return <Card className={cn("h-full", className)}><CardHeader><CardTitle>Where the money goes</CardTitle><CardDescription>Net expenses after refunds · total {formatCurrency(total)}</CardDescription></CardHeader><CardContent>
     {slices.length ? <div className="@container"><div className="grid items-center gap-6 @lg:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
       <div className="relative mx-auto h-56 w-full max-w-56" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
@@ -68,17 +68,17 @@ export function ExpenseByCategoryChart({ data, className, monthStart }: { data: 
           </PieChart>
         </ResponsiveContainer>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-          <span className="text-xs text-chart-label">รวมรายจ่าย</span>
+          <span className="text-xs text-chart-label">Total expenses</span>
           <span className="text-heading-sm font-semibold tabular-nums">{formatCurrency(sliceTotal)}</span>
         </div>
       </div>
-      <ul className="space-y-3" aria-label="รายจ่ายสุทธิตามหมวด เรียงจากมากไปน้อย">
+      <ul className="space-y-3" aria-label="Net expenses by category, highest first">
         {slices.map((slice, index) => {
           const change = slice.merged ? null : categoryChange(rowOf(slice.category)!);
           return <li key={slice.category} className="flex items-start gap-3 text-sm">
             <span aria-hidden="true" className="mt-1.5 size-3 shrink-0 rounded-full" style={{ backgroundColor: CHART_CATEGORICAL[index] }} />
             <span className="min-w-0 flex-1">
-              <span className="block">{monthStart && !slice.merged ? <Link href={`/expenses?month=${monthStart}&category=${encodeURIComponent(slice.category)}`} className="underline-offset-2 hover:underline">{slice.category}</Link> : slice.category}{slice.merged ? <span className="whitespace-nowrap text-text-secondary"> ({slice.merged} หมวด)</span> : null}</span>
+              <span className="block">{monthStart && !slice.merged ? <Link href={`/expenses?month=${monthStart}&category=${encodeURIComponent(slice.category)}`} className="underline-offset-2 hover:underline">{formatCategory(slice.category)}</Link> : formatCategory(slice.category)}{slice.merged ? <span className="whitespace-nowrap text-text-secondary"> ({slice.merged} categories)</span> : null}</span>
               {change ? <span className={cn("block text-xs tabular-nums", change.tone === "up" ? "text-feedback-danger-foreground" : change.tone === "down" ? "text-feedback-success-foreground" : "text-text-secondary")}>{change.text}</span> : null}
             </span>
             <span className="shrink-0 text-right tabular-nums"><span className="block font-medium">{formatCurrency(slice.amount)}</span><span className="block text-xs text-text-secondary">{formatPercent(slice.percent)}</span></span>
@@ -86,10 +86,10 @@ export function ExpenseByCategoryChart({ data, className, monthStart }: { data: 
         })}
         {refunds.map(row => <li key={row.category} className="flex items-start gap-3 text-sm">
           <span aria-hidden="true" className="mt-1.5 size-3 shrink-0 rounded-full border border-border-strong" />
-          <span className="min-w-0 flex-1">{row.category}<span className="block text-xs text-text-secondary">ไม่อยู่ในวง เพราะเป็นเงินคืนสุทธิ</span></span>
-          <span className="shrink-0 text-right font-medium tabular-nums">เงินคืนสุทธิ {formatCurrency(row.amount)}</span>
+          <span className="min-w-0 flex-1">{formatCategory(row.category)}<span className="block text-xs text-text-secondary">Not in the ring because refunds exceed spending</span></span>
+          <span className="shrink-0 text-right font-medium tabular-nums">Net refund {formatCurrency(row.amount)}</span>
         </li>)}
       </ul>
-    </div></div> : <EmptyState size="sm" icon={<SignalIcon className="size-6" aria-hidden="true" />} title="ยังไม่มีรายจ่ายที่ยืนยันแล้วในเดือนนี้" />}
+    </div></div> : <EmptyState size="sm" icon={<SignalIcon className="size-6" aria-hidden="true" />} title="No confirmed expenses this month yet" />}
   </CardContent></Card>;
 }

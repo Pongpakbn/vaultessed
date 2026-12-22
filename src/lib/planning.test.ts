@@ -4,7 +4,7 @@ import type { RecurringBill } from "@/types/finance";
 
 const now = new Date("2026-11-07T12:00:00+07:00");
 const empty = { plans: [], payments: [] };
-const bill = (overrides: Partial<RecurringBill> = {}): RecurringBill => ({ id: "bill", userId: "owner", name: "บิล", amount: 100, frequency: "monthly", dueDay: 10, dueMonth: null, category: "บิล", isActive: true, createdAt: "2026-08-01T00:00:00+07:00", ...overrides });
+const bill = (overrides: Partial<RecurringBill> = {}): RecurringBill => ({ id: "bill", userId: "owner", name: "Bills", amount: 100, frequency: "monthly", dueDay: 10, dueMonth: null, category: "บิล", isActive: true, createdAt: "2026-08-01T00:00:00+07:00", ...overrides });
 
 describe("actionable financial planning", () => {
   it("counts every old unpaid occurrence and separates the next 14 days", () => {

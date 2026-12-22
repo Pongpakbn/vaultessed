@@ -27,27 +27,27 @@ const render = (r: SafeToSpendResult | null, loading = false) =>
 describe("safe-to-spend hero", () => {
   it("shows the amount with every reserved part beside it, not hidden behind a toggle", () => {
     const html = render(result);
-    const visible = html.split("ยอดนี้คำนวณอย่างไร")[0];
+    const visible = html.split("How is this calculated?")[0];
     expect(visible).toContain("฿8,420");
-    expect(visible).toContain("บิลและงวดผ่อน");
-    expect(visible).toContain("เงินสำรอง");
-    expect(visible).toContain("เงินออมตามแผน");
-    expect(visible).toContain("ยอดเงินโดยประมาณ");
+    expect(visible).toContain("Bills and installments");
+    expect(visible).toContain("Reserve");
+    expect(visible).toContain("Planned savings");
+    expect(visible).toContain("Estimated balance");
   });
 
   it("leaves out the savings row when no savings are planned", () => {
-    expect(render({ ...result, plannedSavings: 0, safeToSpend: 14270 })).not.toContain("เงินออมตามแผน");
+    expect(render({ ...result, plannedSavings: 0, safeToSpend: 14270 })).not.toContain("Planned savings");
   });
 
   it("still explains a shortfall when the amount is negative", () => {
     const html = render({ ...result, safeToSpend: -1200, status: "at_risk" });
     // The shortfall wording lives inside the collapsed "how is this calculated" disclosure, which renders only when opened.
-    expect(html).toContain("ยอดนี้คำนวณอย่างไร");
+    expect(html).toContain("How is this calculated?");
   });
 
   it("asks for setup instead of showing a number when there is no balance", () => {
     const html = render(null);
-    expect(html).toContain("เริ่มตั้งค่าการเงิน");
+    expect(html).toContain("Set up your finances");
     expect(html).not.toContain("฿");
   });
 });

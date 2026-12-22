@@ -30,6 +30,6 @@ describe("pageWindow", () => {
 
 describe("pageRangeLabel", () => {
   it("reads the 1-based range and the total", () => {
-    expect(pageRangeLabel(pageWindow(87, 2, 10), 87)).toBe("แสดง 11–20 จาก 87 รายการ");
+    expect(pageRangeLabel(pageWindow(87, 2, 10), 87)).toBe("Showing 11–20 of 87 entries");
   });
 });

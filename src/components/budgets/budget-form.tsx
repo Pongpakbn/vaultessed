@@ -27,6 +27,7 @@ import {
 import { CATEGORIES, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import { formatMonthLabel } from "@/lib/format";
 import type { Budget, BudgetInput } from "@/types/finance";
+import { storedLabel } from "@/lib/stored-labels";
 
 type FormErrors = {
   category?: string;
@@ -69,7 +70,7 @@ export function BudgetForm({
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
     if (writeLock.current || confirmation.busy) return;
-    if (!next && draft !== initialDraft) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
+    if (!next && draft !== initialDraft) confirmation.request({ title: "Discard unsaved changes?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: () => onOpenChange(false) });
     else onOpenChange(next);
   }
 
@@ -81,14 +82,14 @@ export function BudgetForm({
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
     if (!category || !availableCategories.includes(category as (typeof CATEGORIES)[number])) {
-      nextErrors.category = "กรุณาเลือกหมวดที่ยังไม่มีงบในเดือนนี้";
+      nextErrors.category = "Choose a category that has no budget this month";
     }
     if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
-      nextErrors.amount = "กรุณาระบุงบประมาณมากกว่า 0";
+      nextErrors.amount = "Enter a budget above 0";
     } else if (amountNumber > MAX_TRANSACTION_AMOUNT) {
-      nextErrors.amount = "งบประมาณสูงเกินไป (สูงสุด 10,000,000 บาท)";
+      nextErrors.amount = "The budget is too high (up to 10,000,000 baht)";
     } else if (Math.round(amountNumber * 100) / 100 !== amountNumber) {
-      nextErrors.amount = "ระบุได้ไม่เกิน 2 ตำแหน่งทศนิยม";
+      nextErrors.amount = "Use up to 2 decimal places";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -103,7 +104,7 @@ export function BudgetForm({
       });
       onOpenChange(false); // close only after the write succeeded
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+      setSaveError(error instanceof Error ? error.message : "Could not save. Please try again");
     } finally {
       writeLock.current = false;
       setSubmitting(false);
@@ -113,10 +114,10 @@ export function BudgetForm({
   const footer = (
     <DialogFooter>
       <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={submitting}>
-        ยกเลิก
+        Cancel
       </Button>
       <Button type="submit" disabled={submitting}>
-        {submitting ? "กำลังบันทึก…" : budget ? "บันทึกการแก้ไข" : "เพิ่มงบประมาณ"}
+        {submitting ? "Saving…" : budget ? "Save changes" : "Add budget"}
       </Button>
     </DialogFooter>
   );
@@ -126,19 +127,19 @@ export function BudgetForm({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{budget ? "แก้ไขงบประมาณ" : "เพิ่มงบประมาณ"}</DialogTitle>
+          <DialogTitle>{budget ? "Edit budget" : "Add budget"}</DialogTitle>
           <DialogDescription>
-            งบของเดือน {formatMonthLabel(monthStart.slice(0, 7))} · กำหนดวงเงินของแต่ละหมวดหมู่
+            Budget for {formatMonthLabel(monthStart.slice(0, 7))} · set a limit for each category
           </DialogDescription>
         </DialogHeader>
 
         <DialogForm onSubmit={handleSubmit} noValidate disabled={submitting} footer={footer}>
           {saveError ? <Alert tone="danger" title={saveError} /> : null}
-          <Field label="หมวดหมู่" id="budget-category" required error={errors.category}>
+          <Field label="Category" id="budget-category" required error={errors.category}>
             <Select
               value={category}
               onValueChange={(value) => setCategory(String(value))}
-              items={availableCategories.map((c) => ({ value: c, label: c }))}
+              items={availableCategories.map((c) => ({ value: c, label: storedLabel(c) }))}
             >
               <SelectTrigger id="budget-category" className="w-full" aria-invalid={!!errors.category}>
                 <SelectValue />
@@ -146,14 +147,14 @@ export function BudgetForm({
               <SelectContent>
                 {availableCategories.map((c) => (
                   <SelectItem key={c} value={c}>
-                    {c}
+                    {storedLabel(c)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </Field>
 
-          <Field label="งบประมาณต่อเดือน (บาท)" id="budget-amount" required error={errors.amount}>
+          <Field label="Monthly budget (baht)" id="budget-amount" required error={errors.amount}>
             <AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} placeholder="0.00" />
           </Field>
         </DialogForm>

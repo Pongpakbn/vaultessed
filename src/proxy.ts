@@ -11,6 +11,7 @@ import { applyAuthCookies, authProxy, proxyPolicy } from "@pongpakbn/auth/next";
 import type { ProjectAuthConfig } from "@pongpakbn/auth/config";
 
 import { buildCsp, createNonce } from "@/lib/csp";
+import { withRenewedCookies } from "@/lib/renewed-cookies";
 import { getSupabaseEnv } from "@/lib/supabase/env";
 import { isLocalDevAuth } from "@/lib/local-dev-auth";
 import { getAuthConfig } from "@/lib/workspace-auth";
@@ -28,8 +29,10 @@ export async function proxy(request: NextRequest) {
     if (!ownsCsp) response.headers.set("Content-Security-Policy", csp);
     return response;
   };
-  const pass = () => {
+  const pass = (renewedCookies: readonly string[] = []) => {
     const headers = new Headers(request.headers);
+    // The page rendered by this request must see the renewed token too, or it would send a signed-in person to sign in.
+    if (renewedCookies.length) headers.set("cookie", withRenewedCookies(headers.get("cookie"), renewedCookies));
     if (!ownsCsp) headers.set("Content-Security-Policy", csp);
     return withCsp(NextResponse.next({ request: { headers } }));
   };
@@ -53,7 +56,7 @@ export async function proxy(request: NextRequest) {
   const result = await authProxy(request, config);
   switch (result.type) {
     case "next":
-      return applyAuthCookies(pass(), result.cookies) as NextResponse;
+      return applyAuthCookies(pass(result.cookies), result.cookies) as NextResponse;
     case "redirect":
       return applyAuthCookies(withCsp(NextResponse.redirect(result.location!)), result.cookies) as NextResponse;
     case "deny":

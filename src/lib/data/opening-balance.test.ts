@@ -13,7 +13,7 @@ describe("setAccountOpeningBalance", () => {
     expect(put).toHaveBeenCalledWith({ param: { id: "a" }, json: { balance, date: "2026-10-01" } });
   });
   it.each([1.005, 0.001, 10_000_001, Number.NaN])("rejects %s before any request", async (balance) => {
-    await expect(setAccountOpeningBalance("a", balance, "2026-10-01")).rejects.toThrow("ยอดเงินต้องอยู่ระหว่าง");
+    await expect(setAccountOpeningBalance("a", balance, "2026-10-01")).rejects.toThrow("The balance must be between");
     expect(put).not.toHaveBeenCalled();
   });
   it("clears the balance and the date together", async () => {

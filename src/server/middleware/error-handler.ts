@@ -19,16 +19,16 @@ export const errorHandler: ErrorHandler = (error, c) => {
   if (error instanceof HTTPException) return c.json(body(codeForStatus(error.status), error.message), error.status as ContentfulStatusCode);
   trace.getActiveSpan()?.recordException(error);
   console.error("[api] unhandled error", error);
-  return c.json(body("INTERNAL", "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง"), 500);
+  return c.json(body("INTERNAL", "Something went wrong. Please try again"), 500);
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const notFoundHandler = (c: Context<any>) => c.json(body("NOT_FOUND", "ไม่พบเส้นทางนี้"), 404);
+export const notFoundHandler = (c: Context<any>) => c.json(body("NOT_FOUND", "This route was not found"), 404);
 
 /** Zod request validation failures -> 400 BAD_REQUEST with the first message and every issue. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export const validationHook: Hook<any, any, any, any> = (result, c) => {
   if (result.success) return;
   const issues = result.error.issues.map((issue) => ({ path: issue.path.join("."), message: issue.message }));
-  return c.json(body("BAD_REQUEST", issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง", issues), 400);
+  return c.json(body("BAD_REQUEST", issues[0]?.message ?? "Some details are not valid", issues), 400);
 };

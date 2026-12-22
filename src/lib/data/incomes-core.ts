@@ -105,7 +105,7 @@ export function assertValidIncomeInput(fields: Partial<IncomeInput>): void {
   ) {
     throw new IncomesError(
       "invalid_input",
-      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
+      "The amount is too high (up to 10,000,000 baht)"
     );
   }
   if (
@@ -116,7 +116,7 @@ export function assertValidIncomeInput(fields: Partial<IncomeInput>): void {
   ) {
     throw new IncomesError(
       "invalid_input",
-      "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
+      "Amounts can have up to 2 decimal places"
     );
   }
   if ("incomeDate" in fields && !fields.incomeDate) {
@@ -132,9 +132,9 @@ export function assertValidIncomeInput(fields: Partial<IncomeInput>): void {
 /** Wraps a PostgREST error as a database (or not-found) IncomesError. */
 export function toIncomesError(error: unknown): IncomesError {
   const message = (error as { message?: string } | null)?.message ?? "";
-  if (/linked_transfer/.test(message)) return new IncomesError("invalid_input", "รายการนี้เชื่อมเป็นเงินโอนอยู่ กรุณายกเลิกการเชื่อมก่อนเปลี่ยนยอดหรือวันที่");
-  if (/refund_exceeds_expense/.test(message)) return new IncomesError("invalid_input", "ยอดเงินคืนรวมต้องไม่เกินรายจ่ายเดิม และวันที่คืนต้องไม่ก่อนวันซื้อหรือเกินวันนี้");
-  if (/invalid_occurrence_time/.test(message)) return new IncomesError("invalid_input", "เวลาเกิดรายการต้องตรงกับวันที่รายการในประเทศไทย");
+  if (/linked_transfer/.test(message)) return new IncomesError("invalid_input", "This entry is linked as a transfer. Unlink it before changing the amount or date");
+  if (/refund_exceeds_expense/.test(message)) return new IncomesError("invalid_input", "Total refunds cannot be more than the original expense, and the refund date cannot be before the purchase or after today");
+  if (/invalid_occurrence_time/.test(message)) return new IncomesError("invalid_input", "The transaction time must match the entry date in Thailand");
   const code = (error as { code?: string } | null)?.code;
   if (code === "PGRST116") {
     return new IncomesError(

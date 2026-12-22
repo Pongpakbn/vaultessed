@@ -35,10 +35,10 @@ const segmentedVariant = /variant="solid"/.test(adapter) ? "solid" : "subtle";
 
 type Pair = { name: string; fg: string; bg: string; min: number };
 
-// The sliding pill sits on a recessed track (see sliding-pill.tsx): border-subtle in light, surface-sunken in dark.
-// The pill is borderless, surface-card in light and surface-overlay in dark, so the labels carry the contrast.
-const TRACK = { light: "border-subtle", dark: "surface-sunken" } as const;
-const PILL = { light: "surface-card", dark: "surface-overlay" } as const;
+// The sliding pill sits on a recessed background-subtle track (see sliding-pill.tsx). The pill is borderless surface-card,
+// so the labels carry the contrast.
+const TRACK = { light: "background-subtle", dark: "background-subtle" } as const;
+const PILL = { light: "surface-card", dark: "surface-card" } as const;
 
 const PAIRS: Pair[] = [
   { name: "body text on canvas", fg: "text-primary", bg: "background-canvas", min: 4.5 },

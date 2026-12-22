@@ -26,9 +26,9 @@ async function addPending(page, merchant, amount) {
   await page.fill("#expense-amount", amount);
   await page.fill("#expense-merchant", merchant);
   await page.click("#expense-category");
-  await page.click("[role=option]:has-text('อาหาร')");
+  await page.click("[role=option]:has-text('Food')");
   await page.click("#expense-status");
-  await page.click("[role=option]:has-text('รอตรวจสอบ')");
+  await page.click("[role=option]:has-text('Pending')");
   await page.click("div[role=dialog] button[type=submit]");
   await page.waitForSelector(`text=${merchant}`, { timeout: 15_000 });
 }
@@ -76,7 +76,7 @@ try {
   await page.waitForSelector("#expense-merchant");
   await page.fill("#expense-merchant", `${PREFIX} B edited`);
   await page.click("#expense-status");
-  await page.click("[role=option]:has-text('ยืนยันแล้ว')");
+  await page.click("[role=option]:has-text('Confirmed')");
   await page.click("div[role=dialog] button[type=submit]");
   await page.waitForSelector("li[data-tone]:has-text('บันทึกการแก้ไขเรียบร้อย')");
   assert(await page.locator("main li").count() === 1, "editing to confirmed removes the item");

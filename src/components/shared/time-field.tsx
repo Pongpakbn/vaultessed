@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { formatTimeDigits, parseTimeInput } from "@/lib/time-input"
 
-const INVALID_MESSAGE = "กรอกเวลาแบบ 24 ชั่วโมง เช่น 14:30 หรือ 14:30:05"
+const INVALID_MESSAGE = "Use 24-hour time, e.g. 14:30 or 14:30:05"
 
 /**
  * A 24-hour time field that reads and writes "HH:mm" or "HH:mm:ss" (or "" when

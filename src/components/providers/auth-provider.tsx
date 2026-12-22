@@ -49,10 +49,15 @@ const PROFILE_RETRY_DELAYS_MS = [500, 2000];
 /** Fired after the profile picture was saved in the Workspace, so the user is read again. */
 export const PROFILE_CHANGED_EVENT = "wds-profile-changed";
 
-export function AuthProvider({ children, authConfigured = isSupabaseConfigured }: { children: ReactNode; authConfigured?: boolean }) {
+export function AuthProvider({ children, authConfigured = isSupabaseConfigured, initialUser = null }: {
+  children: ReactNode;
+  authConfigured?: boolean;
+  /** The user the server already verified for this page: the app draws at once instead of asking who it is first. */
+  initialUser?: AuthUser | null;
+}) {
   const router = useRouter();
-  const [ready, setReady] = useState(!authConfigured);
-  const [user, setUser] = useState<AuthUser | null>(null);
+  const [ready, setReady] = useState(!authConfigured || !!initialUser);
+  const [user, setUser] = useState<AuthUser | null>(initialUser);
   const [profile, setProfile] = useState<Profile | null>(null);
 
   const loadProfile = useCallback(async () => {
@@ -64,7 +69,7 @@ export function AuthProvider({ children, authConfigured = isSupabaseConfigured }
     } catch (error) {
       // FinanceProvider shows a name from the user's own account
       // meanwhile — surface why instead of hiding it.
-      console.warn("[auth] โหลดโปรไฟล์ไม่สำเร็จ:", error);
+      console.warn("[auth] Could not load the profile:", error);
       setProfile(null);
     }
   }, []);
@@ -98,7 +103,10 @@ export function AuthProvider({ children, authConfigured = isSupabaseConfigured }
       }
     };
 
-    void check(true).catch(() => {
+    // With a user from the server only the profile is left to read, and nothing on screen waits for it.
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- loadProfile sets state only after its request
+    if (initialUser) void loadProfile();
+    else void check(true).catch(() => {
       if (!cancelled) setReady(true);
     });
     const onFocus = () => void check(false);
@@ -111,6 +119,8 @@ export function AuthProvider({ children, authConfigured = isSupabaseConfigured }
       window.removeEventListener("focus", onFocus);
       window.removeEventListener(PROFILE_CHANGED_EVENT, onFocus);
     };
+    // initialUser is only the starting point; the focus check keeps the user current after that.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authConfigured, loadProfile, router]);
 
   const refreshProfile = useCallback(async () => {

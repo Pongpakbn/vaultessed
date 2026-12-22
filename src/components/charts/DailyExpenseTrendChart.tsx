@@ -8,9 +8,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { formatCurrency } from "@/lib/format";
 import type { DailyExpensePoint } from "@/lib/finance-calc";
 import { cn } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 
 // Chart uses one formatter for axis, tooltip and table; whole baht keeps the axis labels short enough not to be clipped.
-const formatBaht = (value: number) => `฿${Math.round(value).toLocaleString("th-TH")}`;
+const formatBaht = (value: number) => `฿${Math.round(value).toLocaleString("en-US")}`;
 
 /** Daily expense trend for the current month (single series, no legend). */
 export function DailyExpenseTrendChart({
@@ -30,8 +31,8 @@ export function DailyExpenseTrendChart({
 
   // The design system's Chart brings its own caption, tooltip and "view as table" toggle, which also covers
   // the screen-reader summary this component used to write by hand.
-  const title = `แนวโน้มรายจ่ายรายวัน${periodLabel ? ` · ${periodLabel}` : ""}`;
-  const description = `ยอดรายจ่ายที่ยืนยันแล้วก่อนหักเงินคืนของแต่ละวัน${hasData ? ` · ใช้จริง ${activeDays} วัน รวม ${formatCurrency(total)}` : ""}`;
+  const title = `Daily spending trend${periodLabel ? ` · ${periodLabel}` : ""}`;
+  const description = `Confirmed expenses per day, before refunds${hasData ? ` · ${plural(activeDays, "day")} with spending, ${formatCurrency(total)} in total` : ""}`;
 
   return (
     <Card className={cn("h-full", className)}>
@@ -43,8 +44,8 @@ export function DailyExpenseTrendChart({
             description={description}
             data={data.map(point => ({ day: String(point.day), amount: point.amount }))}
             xKey="day"
-            xLabel="วันที่"
-            series={[{ key: "amount", label: "รายจ่าย" }]}
+            xLabel="Date"
+            series={[{ key: "amount", label: "Expenses" }]}
             height={280}
             formatValue={formatBaht}
           />
@@ -52,8 +53,8 @@ export function DailyExpenseTrendChart({
           <EmptyState
             size="sm"
             icon={<SignalIcon className="size-6 text-text-secondary" aria-hidden="true" />}
-            title="ยังไม่มีข้อมูลรายจ่ายรายวัน"
-            description="กราฟจะแสดงเมื่อมีรายจ่ายที่ยืนยันแล้ว"
+            title="No daily spending data yet"
+            description="The chart appears once there are confirmed expenses"
           />
         )}
       </CardContent>

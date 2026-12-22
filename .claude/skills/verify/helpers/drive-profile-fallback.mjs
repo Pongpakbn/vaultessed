@@ -1,5 +1,5 @@
 // A failed profile load right after login must never show the demo
-// profile ("แม็กซ์") to a signed-in user. Injects 401s on the profiles
+// profile ("Max") to a signed-in user. Injects 401s on the profiles
 // read: once (a transient blip, which must recover by itself) and on
 // every attempt (which must fall back to the user's own name or email).
 import { execSync, spawn } from "node:child_process";
@@ -10,7 +10,7 @@ import { signIn } from "./session.mjs";
 
 const PORT = 9348;
 const BASE = "http://localhost:4000";
-const DEMO_NAME = "แม็กซ์";
+const DEMO_NAME = "Max";
 const REAL_NAME = "ตัวตรวจสอบระบบ";
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `vprof-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
 let failed = false;

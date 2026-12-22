@@ -30,23 +30,23 @@ export function LogoutButton({
     try {
       await signOut();
     } catch {
-      notify.error("ออกจากระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      notify.error("Could not sign out. Please try again");
       setBusy(false);
     }
   }
 
   if (iconOnly) {
-    return <IconButton label={busy ? "กำลังออกจากระบบ…" : "ออกจากระบบ"} icon={<LogOutIcon />} variant="ghost" onClick={handleLogout} disabled={busy} className={className} />;
+    return <IconButton label={busy ? "Signing out…" : "Sign out"} icon={<LogOutIcon />} variant="ghost" onClick={handleLogout} disabled={busy} className={className} />;
   }
   return (
     <Button variant={variant} onClick={handleLogout} disabled={busy} className={className}>
       <LogOutIcon className="size-4" />
-      {busy ? "กำลังออกจากระบบ…" : "ออกจากระบบ"}
+      {busy ? "Signing out…" : "Sign out"}
     </Button>
   );
 }
 
-/** The full-width logout on the phone "เพิ่มเติม" page (no sidebar there). Nothing when signed out (sample mode). */
+/** The full-width logout on the phone "More" page (no sidebar there). Nothing when signed out (sample mode). */
 export function MobileLogoutButton() {
   const { user } = useAuth();
   if (!user) return null;

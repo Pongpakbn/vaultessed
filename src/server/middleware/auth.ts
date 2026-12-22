@@ -16,10 +16,10 @@ export const verifyAuth: VerifyAuth = async (headers) => {
   try {
     config = getAuthConfig();
   } catch {
-    throw AppError.unavailable("ระบบยืนยันตัวตนตั้งค่าไม่ถูกต้อง"); // set but invalid: never fall back to open
+    throw AppError.unavailable("The sign-in service is not set up correctly"); // set but invalid: never fall back to open
   }
   if (!config) {
-    if (process.env.NODE_ENV === "production") throw AppError.unavailable("ระบบยืนยันตัวตนยังไม่ได้ตั้งค่า");
+    if (process.env.NODE_ENV === "production") throw AppError.unavailable("The sign-in service is not set up yet");
     throw AppError.unauthorized(); // development without WDS_AUTH_*: the pages run on sample data, the API needs a user
   }
   const request = new Request(`${config.appUrl}/`, { headers: { cookie: headers.get("cookie") ?? "" } });

@@ -54,17 +54,17 @@ export async function updateAccount(tx: Db, userId: string, id: string, d: Accou
     result = await attempt(tx, (s) => update(s, [...base, ...detailColumns(d)]));
   }
   if (!result.ok) throw result.error;
-  if (!result.value.length) throw AppError.notFound("ไม่พบบัญชีนี้");
+  if (!result.value.length) throw AppError.notFound("This account was not found");
 }
 
 export async function setOpeningBalance(tx: Db, userId: string, id: string, balance: number | null, date: string | null): Promise<void> {
   const updated = await rows<{ id: string }>(tx, sql`update public.financial_accounts set opening_balance = ${balance}, opening_balance_date = ${balance === null ? null : date} where id = ${id} and user_id = ${userId} returning id`);
-  if (!updated.length) throw AppError.notFound("ไม่พบบัญชีนี้");
+  if (!updated.length) throw AppError.notFound("This account was not found");
 }
 
 export async function restoreAccount(tx: Db, userId: string, id: string): Promise<void> {
   const updated = await rows<{ id: string }>(tx, sql`update public.financial_accounts set archived_at = null where id = ${id} and user_id = ${userId} returning id`);
-  if (!updated.length) throw AppError.notFound("ไม่พบบัญชีนี้");
+  if (!updated.length) throw AppError.notFound("This account was not found");
 }
 
 /** Deletes an unused account, or hides one that has history. */

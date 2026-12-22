@@ -4,7 +4,7 @@ import { EXPENSE_STATUS_TONE } from "@/lib/status-tone";
 import { cn } from "@/lib/utils";
 import type { ExpenseStatus } from "@/types/finance";
 
-/** Status pill for an expense (รอตรวจสอบ / ยืนยันแล้ว / ยกเลิก). */
+/** Status pill for an expense (Pending / Confirmed / Cancelled). */
 export function ExpenseStatusBadge({
   status,
   className,

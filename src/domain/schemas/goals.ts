@@ -5,18 +5,18 @@ import { isoDateSchema, isSatangSafe, MAX_MONEY } from "./common";
 // Savings goals. Same rules as the table's checks in supabase/migrations/037, with the messages the UI shows.
 
 export const goalNameSchema = z
-  .string({ error: "ชื่อเป้าหมายต้องยาว 1–60 ตัวอักษร" })
+  .string({ error: "The goal name must be 1–60 characters" })
   .trim()
-  .min(1, "ชื่อเป้าหมายต้องยาว 1–60 ตัวอักษร")
-  .max(60, "ชื่อเป้าหมายต้องยาว 1–60 ตัวอักษร");
+  .min(1, "The goal name must be 1–60 characters")
+  .max(60, "The goal name must be 1–60 characters");
 
 const targetAmountSchema = z
-  .number({ error: "เป้าหมายต้องมากกว่า 0 และไม่เกิน 100,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง" })
-  .refine(isSatangSafe, "เป้าหมายต้องมากกว่า 0 และไม่เกิน 100,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง")
-  .gt(0, "เป้าหมายต้องมากกว่า 0 และไม่เกิน 100,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง")
-  .max(MAX_MONEY, "เป้าหมายต้องมากกว่า 0 และไม่เกิน 100,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง");
+  .number({ error: "The target must be above 0 and up to 100,000,000 baht, with up to 2 decimal places" })
+  .refine(isSatangSafe, "The target must be above 0 and up to 100,000,000 baht, with up to 2 decimal places")
+  .gt(0, "The target must be above 0 and up to 100,000,000 baht, with up to 2 decimal places")
+  .max(MAX_MONEY, "The target must be above 0 and up to 100,000,000 baht, with up to 2 decimal places");
 
-const SAVED_MESSAGE = "เงินที่เก็บแล้วต้องไม่ติดลบ และไม่เกิน 100,000,000 บาท";
+const SAVED_MESSAGE = "The amount saved cannot be negative or more than 100,000,000 baht";
 const savedAmountSchema = z
   .number({ error: SAVED_MESSAGE })
   .refine(isSatangSafe, SAVED_MESSAGE)

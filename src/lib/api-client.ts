@@ -25,8 +25,28 @@ export function withTokenRefresh(fetchImpl: typeof fetch = (...args) => fetch(..
   };
 }
 
+const saveListeners = new Set<() => void>();
+
+/** Calls `listener` after every successful save through the API; returns the function that stops it. */
+export function onApiSave(listener: () => void): () => void {
+  saveListeners.add(listener);
+  return () => { saveListeners.delete(listener); };
+}
+
+/** Tells the listeners about successful saves, so cached reads can be refreshed in one place instead of on every form. */
+export function withSaveNotice(fetchImpl: typeof fetch): typeof fetch {
+  return async (input, init) => {
+    const res = await fetchImpl(input, init);
+    const method = init?.method ?? (input instanceof Request ? input.method : "GET");
+    // The profile holds no finance data, and it is POSTed on every page load (created when missing).
+    const isProfile = new URL(input instanceof Request ? input.url : String(input), "http://local").pathname === "/api/v1/profile";
+    if (res.ok && method.toUpperCase() !== "GET" && !isProfile) saveListeners.forEach(listener => listener());
+    return res;
+  };
+}
+
 /** Typed client rooted at /api/v1, e.g. `api.goals.$get()`. Same origin, so the session cookie goes along. */
-export const api = hc<AppType>("/", { fetch: withTokenRefresh() }).api.v1;
+export const api = hc<AppType>("/", { fetch: withSaveNotice(withTokenRefresh()) }).api.v1;
 
 /** A failed API call: a stable `code` for logic, a Thai `message` safe to show. */
 export class ApiError extends Error {
@@ -39,5 +59,5 @@ export class ApiError extends Error {
 /** Turns a non-ok response into an ApiError, reading the `{ error: { code, message } }` body when there is one. */
 export async function toApiError(res: Response): Promise<ApiError> {
   const body = (await res.json().catch(() => null)) as { error?: { code?: ErrorCode; message?: string; pgCode?: string } } | null;
-  return new ApiError(body?.error?.code ?? (res.status >= 500 ? "INTERNAL" : "BAD_REQUEST"), res.status, res.status >= 500 ? SERVER_ERROR_MESSAGE : body?.error?.message ?? "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง", body?.error?.pgCode);
+  return new ApiError(body?.error?.code ?? (res.status >= 500 ? "INTERNAL" : "BAD_REQUEST"), res.status, res.status >= 500 ? SERVER_ERROR_MESSAGE : body?.error?.message ?? "Something went wrong. Please try again", body?.error?.pgCode);
 }

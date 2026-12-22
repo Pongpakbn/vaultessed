@@ -22,12 +22,14 @@ const VARIANT = {
   link: "link",
 } as const
 
+// The normal button is the design system's sm: 32px high with 14px text beside a mouse, 40px on touch screens.
+// Fields, dropdowns and the sidebar are brought to the same size in globals.css ("Compact controls").
 const SIZE = {
-  default: "md",
+  default: "sm",
   xs: "sm",
   sm: "sm",
   lg: "lg",
-  icon: "md",
+  icon: "sm",
   "icon-xs": "sm",
   "icon-sm": "sm",
   "icon-lg": "lg",

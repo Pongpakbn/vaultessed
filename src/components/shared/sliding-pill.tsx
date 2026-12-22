@@ -15,7 +15,9 @@ const SEGMENTS =
   "[&_[data-state=on]]:bg-transparent! [&_[data-state=on]]:border-transparent! [&_[data-state=on]]:shadow-none! " +
   "[&_[data-slot=segmented-control-item]]:relative [&_[data-slot=segmented-control-item]]:z-[1] " +
   "[&_[data-slot=segmented-nav]>a]:relative [&_[data-slot=segmented-nav]>a]:z-[1] " +
-  // Soft recessed track (the same background-subtle as the progress tracks); the pill is the raised surface.
+  // Soft recessed track (the same background-subtle as the progress tracks). The pill has no border: its surface-card fill
+  // and the stronger label mark the selection, like the sidebar's active item. In dark, surface-overlay and surface-sunken
+  // are the same grey as the track, so a pill in either would vanish.
   "[&_[data-slot=segmented-control]]:bg-background-subtle [&_[data-slot=segmented-nav]]:bg-background-subtle";
 
 /**
@@ -81,7 +83,7 @@ export function SlidingPill({ children, fullWidth, className, groupKey }: { chil
         <span
           aria-hidden="true"
           className={cn(
-            "pointer-events-none absolute top-1 bottom-1 left-0 rounded-control-sm border border-border-strong bg-surface-card shadow-raised",
+            "pointer-events-none absolute top-1 bottom-1 left-0 rounded-control-sm bg-surface-card shadow-raised",
             animate && "transition-all duration-moderate ease-standard motion-reduce:transition-none",
           )}
           style={{ transform: `translateX(${shown!.x}px)`, width: shown!.width }}

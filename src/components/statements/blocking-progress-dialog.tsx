@@ -14,13 +14,13 @@ export function BlockingProgressDialog({ open, title, message, value, onCancel }
       <DialogContent className="sm:max-w-sm" showCloseButton={false} onEscapeKeyDown={event => event.preventDefault()} onPointerDownOutside={event => event.preventDefault()} onInteractOutside={event => event.preventDefault()}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>อย่าปิดหรือออกจากหน้านี้จนกว่าจะเสร็จ</DialogDescription>
+          <DialogDescription>Do not close or leave this page until it is done</DialogDescription>
         </DialogHeader>
         <div className="space-y-2" role="status" aria-live="polite">
           <p className="text-sm font-medium tabular-nums">{message}</p>
           <Progress value={value ?? null} aria-label={title} />
         </div>
-        {onCancel ? <DialogFooter><Button type="button" variant="ghost" onClick={onCancel}>ยกเลิกการอ่าน</Button></DialogFooter> : null}
+        {onCancel ? <DialogFooter><Button type="button" variant="ghost" onClick={onCancel}>Stop reading</Button></DialogFooter> : null}
       </DialogContent>
     </Dialog>
   );

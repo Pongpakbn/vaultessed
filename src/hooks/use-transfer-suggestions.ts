@@ -57,7 +57,7 @@ export function useTransferSuggestions(): TransferSuggestionState & { reload: ()
     setState(current => current.status === "ready" ? { ...current, suggestions: hideDismissed(current.suggestions, expenseId, incomeId) } : current);
     if (demo) return null;
     try { await dismissTransferMatch(expenseId, incomeId); return null; }
-    catch (cause) { return cause instanceof Error ? cause.message : "จำการปฏิเสธไม่สำเร็จ"; }
+    catch (cause) { return cause instanceof Error ? cause.message : "Could not remember the dismissal"; }
   }
   async function clearDismissals() {
     setLocal([]);

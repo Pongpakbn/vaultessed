@@ -35,12 +35,12 @@ describe("shared demo ledger", () => {
     ledger.subscribeDemoLedger(notify);
     ledger.saveDemoTransactionAnalysis("expense", a.id, "ของใช้", "acc-demo-3", "after");
     const saved = ledger.getDemoLedger().expenses.find(r => r.id === a.id)!.analysis!;
-    expect(saved).toMatchObject({ category: "ของใช้", accountId: "acc-demo-3", accountName: "เงินสด", balanceTreatment: "after", kind: "normal" });
+    expect(saved).toMatchObject({ category: "ของใช้", accountId: "acc-demo-3", accountName: "Cash", balanceTreatment: "after", kind: "normal" });
     expect(notify).toHaveBeenCalled();
     expect(ledger.bulkDemoCategorize("expense", [a.id, b.id, "missing"], "อาหาร")).toBe(2);
     expect(ledger.bulkDemoSetAccount("expense", [a.id, b.id], "acc-demo-1")).toBe(2);
     const rows = ledger.getDemoLedger().expenses.filter(r => [a.id, b.id].includes(r.id));
-    expect(rows.every(r => r.analysis?.category === "อาหาร" && r.analysis.accountName === "SCB ออมทรัพย์")).toBe(true);
+    expect(rows.every(r => r.analysis?.category === "อาหาร" && r.analysis.accountName === "SCB Savings")).toBe(true);
     ledger.recordDemoTransferLink("acc-demo-2", "acc-demo-1", 10, "2026-01-01", a.id, null);
     expect(ledger.bulkDemoCategorize("expense", [a.id], "x")).toBe(0);
   });
@@ -81,7 +81,7 @@ describe("shared demo ledger", () => {
     ledger.recordDemoRefund(exp.id, { amount: 5, date: "2026-01-02" });
     const added = ledger.getDemoLedger().incomes[0];
     expect(ledger.getDemoLedger().incomes.length).toBe(before + 1);
-    expect(added).toMatchObject({ amount: 5, incomeDate: "2026-01-02", source: "web", incomeType: "เงินคืน" });
+    expect(added).toMatchObject({ amount: 5, incomeDate: "2026-01-02", source: "web", incomeType: "Refund" });
     expect(added.analysis).toMatchObject({ kind: "refund", refundExpenseId: exp.id });
   });
 });

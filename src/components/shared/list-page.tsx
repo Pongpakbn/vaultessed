@@ -17,7 +17,7 @@ export function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-/** The "ตัวอย่างข้อมูล (Demo)" banner shown while on the mock source. */
+/** The "sample data" banner shown while on the mock source. */
 export function DemoBanner({
   message,
   onSwitchToReal,
@@ -33,8 +33,8 @@ export function DemoBanner({
       tone="warning"
       role="status"
       className={cn("mb-4", className)}
-      title={<><span className="font-medium">โหมดตัวอย่าง</span> — {message}</>}
-      action={onSwitchToReal ? <Button variant="outline" size="sm" onClick={onSwitchToReal}>เชื่อมต่อฐานข้อมูลจริง</Button> : undefined}
+      title={<><span className="font-medium">Demo mode</span> — {message}</>}
+      action={onSwitchToReal ? <Button variant="outline" size="sm" onClick={onSwitchToReal}>Connect to a real database</Button> : undefined}
     />
   );
 }
@@ -72,13 +72,13 @@ export function ListErrorCard({
         <ErrorState
           live
           title={title}
-          description={description ?? "กรุณาลองอีกครั้ง"}
+          description={description ?? "Please try again"}
           onRetry={onRetry}
-          retryLabel="ลองใหม่"
+          retryLabel="Try again"
           secondaryAction={
             onUseMock ? (
               <Button variant="ghost" onClick={onUseMock}>
-                ใช้ข้อมูลตัวอย่าง (เฉพาะ Development)
+                Use sample data (development only)
               </Button>
             ) : undefined
           }

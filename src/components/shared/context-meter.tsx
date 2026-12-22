@@ -65,7 +65,7 @@ export function ContextMeter({ segments, label, total, formatValue = formatCurre
     <p aria-live="polite" className="min-h-5 truncate text-label-sm tabular-nums text-text-secondary">
       {active
         ? <><span className="text-text-primary">{active.label}</span> · {formatValue(active.value)} ({formatShare(activeShare)}){active.hint ? ` · ${active.hint}` : ""}</>
-        : "ชี้หรือกดที่ช่วงเพื่อดูรายละเอียด"}
+        : "Point at or tap a section to see details"}
     </p>
     <div className={cn(styles.track, "flex h-3 w-full overflow-hidden rounded-full border border-border-subtle bg-background-subtle dark:border-disabled-border")}>
       {segments.map((segment, index) => shares[index] > 0
@@ -74,7 +74,7 @@ export function ContextMeter({ segments, label, total, formatValue = formatCurre
     </div>
     {showLegend ? <ul className="flex flex-wrap gap-2">
       {segments.map((segment, index) => <li key={segment.id}>
-        <button type="button" data-state={state(segment.id)} aria-label={`${segment.label} ${formatValue(segment.value)} (${formatShare(shares[index])})`}
+        <button type="button" data-state={state(segment.id)} aria-label={`${segment.label} ${formatValue(segment.value)} (${formatShare(shares[index])})${segment.hint ? ` · ${segment.hint}` : ""}`}
           className={cn(styles.pill, "inline-flex min-h-8 items-center gap-2 rounded-full px-3 text-caption tabular-nums wds-focus-ring", activeId === segment.id ? "text-text-primary" : "text-text-secondary")} {...highlight(segment.id)}>
           <span aria-hidden="true" data-tone={segment.tone} className={styles.swatch} />
           {segment.label}

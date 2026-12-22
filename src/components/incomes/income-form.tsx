@@ -34,6 +34,7 @@ import { toBangkokISODate } from "@/lib/finance-calc";
 import { AccountSelect } from "@/components/shared/account-select";
 import { useEntryAccountChoice } from "@/hooks/use-entry-account-choice";
 import type { Income, IncomeInput } from "@/types/finance";
+import { storedLabel } from "@/lib/stored-labels";
 
 type FormErrors = {
   amount?: string;
@@ -70,7 +71,7 @@ export function IncomeForm({
   const [incomeDate, setIncomeDate] = useState(
     income?.incomeDate ?? defaultDate ?? toBangkokISODate(new Date())
   );
-  // No preselected type (it was เงินเดือน, which feeds Safe-to-Spend): the field is required.
+  // No preselected type (it was salary, which feeds Safe-to-Spend): the field is required.
   const [incomeType, setIncomeType] = useState(income ? incomeCategory(income) : "");
   const [note, setNote] = useState(income?.note ?? "");
   const [time, setTime] = useState(() => income?.occurredAt ? new Date(Date.parse(income.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : "");
@@ -90,7 +91,7 @@ export function IncomeForm({
   function changeOpen(next: boolean) {
     if (submitLock.current || confirmation.busy) return;
     if (!next && draft !== initialDraft) {
-      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
+      confirmation.request({ title: "Discard unsaved changes?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: () => onOpenChange(false) });
     } else onOpenChange(next);
   }
 
@@ -102,17 +103,17 @@ export function IncomeForm({
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
     if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
-      nextErrors.amount = "กรุณาระบุจำนวนเงินมากกว่า 0";
+      nextErrors.amount = "Enter an amount above 0";
     } else if (amountNumber > MAX_TRANSACTION_AMOUNT) {
-      nextErrors.amount = "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)";
+      nextErrors.amount = "The amount is too high (up to 10,000,000 baht)";
     } else if (Math.round(amountNumber * 100) / 100 !== amountNumber) {
-      nextErrors.amount = "ระบุได้ไม่เกิน 2 ตำแหน่งทศนิยม";
+      nextErrors.amount = "Use up to 2 decimal places";
     }
     if (!incomeDate) {
-      nextErrors.incomeDate = "กรุณาเลือกวันที่";
+      nextErrors.incomeDate = "Choose a date";
     }
     if (!incomeType) {
-      nextErrors.incomeType = "กรุณาเลือกประเภทรายรับ";
+      nextErrors.incomeType = "Choose an income type";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
@@ -140,7 +141,7 @@ export function IncomeForm({
       await onSubmit(values);
       onOpenChange(false);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+      setSaveError(error instanceof Error ? error.message : "Could not save. Please try again");
     } finally {
       submitLock.current = false;
       setSubmitting(false);
@@ -152,27 +153,27 @@ export function IncomeForm({
       {saveError ? <Alert tone="danger" title={saveError} /> : null}
       <p role="alert" aria-atomic="true" className="sr-only">{Object.values(errors).join(" · ")}</p>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="จำนวนเงิน (บาท)" id="income-amount" required error={errors.amount}>
+        <Field label="Amount (baht)" id="income-amount" required error={errors.amount}>
           <AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} placeholder="0.00" />
         </Field>
 
-        <Field label="วันที่" id="income-date" required error={errors.incomeDate}>
+        <Field label="Date" id="income-date" required error={errors.incomeDate}>
           <DatePicker id="income-date" value={incomeDate} onChange={setIncomeDate} />
         </Field>
 
-        <Field label="ประเภทรายรับ" id="income-type" required error={errors.incomeType} className={!showAccountSelect ? "sm:col-span-2" : undefined}>
+        <Field label="Income type" id="income-type" required error={errors.incomeType} className={!showAccountSelect ? "sm:col-span-2" : undefined}>
           <Select
             value={incomeType || null}
             onValueChange={(value) => { setIncomeType(String(value)); setErrors(prev => ({ ...prev, incomeType: undefined })); }}
-            items={INCOME_TYPES.map((t) => ({ value: t, label: t }))}
+            items={INCOME_TYPES.map((t) => ({ value: t, label: storedLabel(t) }))}
           >
             <SelectTrigger id="income-type" className="w-full" aria-invalid={!!errors.incomeType}>
-              <SelectValue placeholder="เลือกประเภทรายรับ" />
+              <SelectValue placeholder="Choose an income type" />
             </SelectTrigger>
             <SelectContent>
               {INCOME_TYPES.map((t) => (
                 <SelectItem key={t} value={t}>
-                  {t}
+                  {storedLabel(t)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -181,20 +182,20 @@ export function IncomeForm({
 
         {showAccountSelect ? <AccountSelect id="income-account" controlClassName="w-full" accounts={accounts} value={accountId} onChange={chooseAccount} /> : null}
       </div>
-      <Disclosure summary="รายละเอียดเพิ่มเติม" defaultOpen={!!income && (!!income.occurredAt || !!income.note)}>
+      <Disclosure summary="More details" defaultOpen={!!income && (!!income.occurredAt || !!income.note)}>
         <div className="mt-4 space-y-4">
-          <Field label="หมายเหตุ" id="income-note">
+          <Field label="Note" id="income-note">
             <Textarea
               rows={2}
               value={note}
               onChange={(event) => setNote(event.target.value)}
-              placeholder="เช่น ชื่อบริษัทหรือลูกค้า รายละเอียดเพิ่มเติม (ไม่บังคับ)"
+              placeholder="e.g. company or client name, more details (optional)"
             />
           </Field>
           <Field
-            label="เวลาทำรายการจริง (ถ้าทราบ)"
+            label="Time of the transaction (if known)"
             id="income-time"
-            hint="แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ไม่ใช้เวลาที่เพิ่มข้อมูลแทนเวลาทำธุรกรรม"
+            hint="Set the actual time, or leave it empty if unknown. Do not use the time you are adding this entry"
           >
             <TimeField id="income-time" value={time} onChange={setTime} />
           </Field>
@@ -205,10 +206,10 @@ export function IncomeForm({
   const footer = (
     <DialogFooter>
       <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={submitting}>
-        ยกเลิก
+        Cancel
       </Button>
       <Button type="submit" disabled={submitting}>
-        {submitting ? "กำลังบันทึก…" : income ? "บันทึกการแก้ไข" : cash ? "บันทึกรายรับเงินสด" : "เพิ่มรายรับ"}
+        {submitting ? "Saving…" : income ? "Save changes" : cash ? "Add cash income" : "Add income"}
       </Button>
     </DialogFooter>
   );
@@ -232,11 +233,11 @@ export function IncomeForm({
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-lg" showCloseButton={!submitting}>
         <DialogHeader>
-          <DialogTitle>{income ? "แก้ไขรายรับ" : cash ? "บันทึกรายรับเงินสด" : "เพิ่มรายรับ"}</DialogTitle>
+          <DialogTitle>{income ? "Edit income" : cash ? "Add cash income" : "Add income"}</DialogTitle>
           <DialogDescription>
             {income
-              ? "แก้ไขข้อมูลรายรับแล้วกดบันทึก"
-              : cash ? "รายรับที่ได้เป็นเงินสด รายการธนาคารนำเข้าจาก Statement" : "กรอกข้อมูลรายรับรายการใหม่"}
+              ? "Edit the income, then save"
+              : cash ? "Income received in cash. Bank entries come from statements" : "Enter the details of the new income"}
           </DialogDescription>
         </DialogHeader>
 

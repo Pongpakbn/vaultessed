@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { AuthLayout, AuthStatus } from "@pongpakbn/auth";
 import { AlertTriangleIcon } from "@pongpakbn/icons";
 
-export const metadata: Metadata = { title: "เข้าสู่ระบบไม่สำเร็จ", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Could not sign in", robots: { index: false, follow: false } };
 
 const LINK_CLASS = "wds-focus-ring inline-flex h-control-lg items-center justify-center rounded-control-md bg-action-primary-default px-inline-lg text-label-md text-action-primary-foreground";
 
@@ -12,17 +12,17 @@ export default async function AuthErrorPage({ searchParams }: { searchParams: Pr
   const { reason } = await searchParams;
   const unconfigured = reason === "unconfigured";
   return (
-    <AuthLayout lang="th">
+    <AuthLayout lang="en">
       <AuthStatus
         icon={<AlertTriangleIcon size="lg" />}
         tone="warning"
-        title={unconfigured ? "ยังไม่ได้ตั้งค่าการเข้าสู่ระบบ" : "ลิงก์เข้าสู่ระบบนี้ใช้ไม่ได้แล้ว"}
-        body={unconfigured ? "ระบบนี้ยังไม่ได้เชื่อมต่อบริการเข้าสู่ระบบ จึงเข้าสู่ระบบไม่ได้ ใช้โหมดตัวอย่างเพื่อดูการทำงานได้โดยไม่ต้องเข้าสู่ระบบ" : "ลิงก์หมดอายุหรือถูกใช้ไปแล้ว กรุณาเข้าสู่ระบบอีกครั้ง"}
-        hint={unconfigured ? "ข้อมูลในโหมดตัวอย่างไม่ถูกบันทึกและหายเมื่อรีโหลดหน้า" : "เปิดลิงก์ในเบราว์เซอร์เดียวกับที่เริ่มเข้าสู่ระบบ"}
+        title={unconfigured ? "Sign-in is not set up yet" : "This sign-in link no longer works"}
+        body={unconfigured ? "This app is not connected to the sign-in service, so you cannot sign in. Use demo mode to look around without signing in" : "The link has expired or was already used. Please sign in again"}
+        hint={unconfigured ? "Demo data is not saved and disappears when you reload the page" : "Open the link in the same browser where you started signing in"}
         actions={
           // /auth/login is a route handler that redirects off-site, so it needs a full navigation, not <Link>.
           <a className={LINK_CLASS} href={unconfigured ? "/" : "/auth/login"}>
-            {unconfigured ? "กลับไปใช้โหมดตัวอย่าง" : "เข้าสู่ระบบอีกครั้ง"}
+            {unconfigured ? "Back to demo mode" : "Sign in again"}
           </a>
         }
       />

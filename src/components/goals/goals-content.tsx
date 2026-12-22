@@ -36,11 +36,12 @@ import { formatCurrency, formatDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import { goalProgress } from "@/lib/savings-goal-progress";
 import type { SavingsGoal } from "@/types/finance";
+import { plural } from "@/lib/plural";
 
 // Sample mode: in-memory goals, reset on reload (same approach as the demo ledger and demo accounts).
 let demoGoals: SavingsGoal[] = [
-  { id: "goal-demo-1", name: "เงินสำรองฉุกเฉิน 3 เดือน", targetAmount: 60_000, savedAmount: 27_500, targetDate: null, isArchived: false },
-  { id: "goal-demo-2", name: "เที่ยวญี่ปุ่น", targetAmount: 45_000, savedAmount: 12_000, targetDate: `${Number(todayInBangkok().slice(0, 4)) + 1}-04-01`, isArchived: false },
+  { id: "goal-demo-1", name: "Emergency fund, 3 months", targetAmount: 60_000, savedAmount: 27_500, targetDate: null, isArchived: false },
+  { id: "goal-demo-2", name: "Trip to Japan", targetAmount: 45_000, savedAmount: 12_000, targetDate: `${Number(todayInBangkok().slice(0, 4)) + 1}-04-01`, isArchived: false },
 ];
 const demoApi = {
   list: async () => demoGoals,
@@ -81,7 +82,7 @@ export function GoalsContent() {
 
   async function save(input: SavingsGoalInput) {
     if (editing) await api.update(editing.id, input); else await api.create(input);
-    notify.success(editing ? "แก้ไขเป้าหมายแล้ว" : "เพิ่มเป้าหมายแล้ว");
+    notify.success(editing ? "Goal updated" : "Goal added");
     await load();
   }
 
@@ -99,29 +100,29 @@ export function GoalsContent() {
 
   return <>
     <PageHeader
-      title="เป้าหมายออม"
-      description={state === "ready" && active.length ? `เก็บแล้ว ${formatCurrency(totalSaved)} จาก ${formatCurrency(totalTarget)} รวม ${active.length} เป้าหมาย` : "ตั้งยอดที่อยากเก็บ แล้วดูว่าต้องเก็บเดือนละเท่าไร"}
-      action={<Button disabled={!canAdd} onClick={() => { setEditing(null); setFormOpen(true); }}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มเป้าหมาย</Button>}
+      title="Savings goals"
+      description={state === "ready" && active.length ? `${formatCurrency(totalSaved)} saved of ${formatCurrency(totalTarget)} across ${plural(active.length, "goal")}` : "Set how much you want to save and see what it takes each month"}
+      action={<Button disabled={!canAdd} onClick={() => { setEditing(null); setFormOpen(true); }}><PlusIcon className="size-4" aria-hidden="true" />Add goal</Button>}
     />
 
-    {!ready || state === "loading" ? <div role="status" aria-busy="true" aria-label="กำลังโหลดเป้าหมาย" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+    {!ready || state === "loading" ? <div role="status" aria-busy="true" aria-label="Loading goals" className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
       {[0, 1, 2].map(i => <div key={i} className="space-y-3 rounded-container-md border bg-surface-card p-5"><Skeleton className="h-5 w-32" /><Skeleton className="h-8 w-40" /><Skeleton className="h-2.5 w-full" /><Skeleton className="h-4 w-24" /></div>)}
     </div>
-      : !user && !demo ? <p className="text-sm">เข้าสู่ระบบเพื่อจัดการเป้าหมายออม</p>
+      : !user && !demo ? <p className="text-sm">Sign in to manage your savings goals</p>
       : state === "migration" ? <MigrationNotice />
-      : state === "error" ? <ListErrorCard title="โหลดเป้าหมายไม่สำเร็จ" description="ตรวจการเชื่อมต่อแล้วลองอีกครั้ง" onRetry={() => void query.refetch()} />
+      : state === "error" ? <ListErrorCard title="Could not load goals" description="Check your connection and try again" onRetry={() => void query.refetch()} />
       : <>
         {/* Shown as soon as there is any goal, not only once one is archived: the archive is discoverable, and archiving the
             first goal doesn't make the switch appear and push the page down. */}
-        {goals.length ? <SegmentedControl label="แสดงเป้าหมาย" className="mb-4" value={view} onChange={setView} options={[["active", "กำลังเก็บ", { count: goals.filter(g => !g.isArchived).length }], ["archived", "ปิดแล้ว", { count: goals.filter(g => g.isArchived).length }]] as const} /> : null}
-        {state === "ready" && active.length > 0 && view === "active" ? <section aria-label="สรุปเป้าหมายออม" className="mb-4 rounded-container-md border bg-surface-card p-5">
-          <p className="text-xs text-text-secondary">เก็บแล้วรวม {active.length} เป้าหมาย</p>
+        {goals.length ? <SegmentedControl label="Show goals" className="mb-4" value={view} onChange={setView} options={[["active", "Saving", { count: goals.filter(g => !g.isArchived).length }], ["archived", "Closed", { count: goals.filter(g => g.isArchived).length }]] as const} /> : null}
+        {state === "ready" && active.length > 0 && view === "active" ? <section aria-label="Savings goals summary" className="mb-4 rounded-container-md border bg-surface-card p-5">
+          <p className="text-xs text-text-secondary">Total saved across {plural(active.length, "goal")}</p>
           <p className="mt-1 text-heading-md tabular-nums">
             <RollingCounter value={totalSaved} />
-            <span className="text-sm font-normal text-text-secondary"> จาก {formatCurrency(totalTarget)}</span>
+            <span className="text-sm font-normal text-text-secondary"> of {formatCurrency(totalTarget)}</span>
           </p>
-          <p className="mt-1 text-sm text-text-secondary tabular-nums">ครบ {overallPercent}% · เหลืออีก {formatCurrency(remaining)}</p>
-          {goalSegments.length >= 2 ? <ContextMeter className="mt-4" label="สัดส่วนเงินที่เก็บแต่ละเป้าหมาย" segments={goalSegments} total={totalTarget > 0 ? totalTarget : undefined} /> : null}
+          <p className="mt-1 text-sm text-text-secondary tabular-nums"> {overallPercent}% complete · {formatCurrency(remaining)} to go</p>
+          {goalSegments.length >= 2 ? <ContextMeter className="mt-4" label="Share saved for each goal" segments={goalSegments} total={totalTarget > 0 ? totalTarget : undefined} /> : null}
         </section> : null}
         {!visible.length ? (
           <Card>
@@ -129,9 +130,9 @@ export function GoalsContent() {
             <EmptyState
               icon={<FlagIcon className="size-6 text-text-secondary" aria-hidden="true" />}
               illustration={view === "active" ? <SavingsIllustration /> : undefined}
-              title={view === "archived" ? "ยังไม่มีเป้าหมายที่ปิด" : "ยังไม่มีเป้าหมายออม"}
-              description={view === "archived" ? "เป้าหมายที่ปิดแล้ว (ครบหรือเลิกเก็บ) จะแสดงที่นี่ เปิดกลับมาเก็บต่อได้ทุกเมื่อ" : "เช่น เงินสำรองฉุกเฉิน 3 เดือน ค่าเทอม หรือทริปปีหน้า"}
-              action={view === "active" ? <Button variant="outline" onClick={() => { setEditing(null); setFormOpen(true); }}>เพิ่มเป้าหมายแรก</Button> : undefined}
+              title={view === "archived" ? "No closed goals yet" : "No savings goals yet"}
+              description={view === "archived" ? "Goals you close, whether complete or stopped, appear here. You can reopen them at any time" : "For example a 3-month emergency fund, tuition or next year’s trip"}
+              action={view === "active" ? <Button variant="outline" onClick={() => { setEditing(null); setFormOpen(true); }}>Add your first goal</Button> : undefined}
             />
             </CardContent>
           </Card>
@@ -147,37 +148,37 @@ export function GoalsContent() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <h2 className="break-words text-heading-sm">{goal.name}</h2>
-                      <p className="mt-1 text-xs text-text-secondary">{goal.targetDate ? `ภายใน ${formatDate(goal.targetDate)}` : "ไม่กำหนดวันที่"}</p>
+                      <p className="mt-1 text-xs text-text-secondary">{goal.targetDate ? `By ${formatDate(goal.targetDate)}` : "No target date"}</p>
                     </div>
                     <div className="flex shrink-0 items-center gap-1">
-                      {p.done ? <StatusBadge tone="success">ครบแล้ว</StatusBadge> : p.overdue ? <StatusBadge tone="danger">เลยกำหนด</StatusBadge> : null}
-                      <ActionMenu label={`ตัวเลือกของเป้าหมาย ${goal.name}`} items={[
-                        { label: "แก้ไข", icon: <EditIcon />, onSelect: () => { setEditing(goal); setFormOpen(true); } },
-                        { label: goal.isArchived ? "เปิดกลับมาเก็บต่อ" : "ปิดเป้าหมาย", icon: <BookmarkIcon />, onSelect: () => void api.archive(goal.id, !goal.isArchived).then(() => { notify.success(goal.isArchived ? `เปิด “${goal.name}” กลับมาเก็บต่อแล้ว` : `ปิดเป้าหมาย “${goal.name}” แล้ว`); return load(); }, error => notify.error(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ")) },
-                        { label: "ลบเป้าหมาย", icon: <TrashIcon />, destructive: true, onSelect: () => confirmation.request({ title: `ลบเป้าหมาย “${goal.name}”?`, description: "ลบแล้วกู้คืนไม่ได้ ยอดที่บันทึกไว้ในเป้าหมายนี้จะหายไป (ไม่กระทบรายรับรายจ่าย)", confirmLabel: "ลบเป้าหมาย", destructive: true, successMessage: "ลบเป้าหมายแล้ว", action: async () => { await api.remove(goal.id); await load(); } }) },
+                      {p.done ? <StatusBadge tone="success">Complete</StatusBadge> : p.overdue ? <StatusBadge tone="danger">Past target date</StatusBadge> : null}
+                      <ActionMenu label={`Options for ${goal.name}`} items={[
+                        { label: "Edit", icon: <EditIcon />, onSelect: () => { setEditing(goal); setFormOpen(true); } },
+                        { label: goal.isArchived ? "Reopen" : "Close goal", icon: <BookmarkIcon />, onSelect: () => void api.archive(goal.id, !goal.isArchived).then(() => { notify.success(goal.isArchived ? `“${goal.name}” reopened` : `“${goal.name}” closed`); return load(); }, error => notify.error(error instanceof Error ? error.message : "Could not save")) },
+                        { label: "Delete goal", icon: <TrashIcon />, destructive: true, onSelect: () => confirmation.request({ title: `Delete “${goal.name}”?`, description: "This cannot be undone. The amount saved in this goal will be lost (income and expenses are not affected)", confirmLabel: "Delete goal", destructive: true, successMessage: "Goal deleted", action: async () => { await api.remove(goal.id); await load(); } }) },
                       ]} />
                     </div>
                   </div>
                   <div className="space-y-2">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="text-heading-md tabular-nums">{formatCurrency(goal.savedAmount)}</span>
-                      <span className="text-sm tabular-nums text-text-secondary">จาก {formatCurrency(goal.targetAmount)}</span>
+                      <span className="text-sm tabular-nums text-text-secondary">of {formatCurrency(goal.targetAmount)}</span>
                     </div>
-                    <UsageMeter label={`เก็บได้ ${Math.round(p.percent)}% ของ ${goal.name}`} labelHidden value={Math.min(100, Math.max(0, p.percent))} max={100} tone={p.done ? "success" : "brand"} />
+                    <UsageMeter label={`${Math.round(p.percent)}% saved for ${goal.name}`} labelHidden value={Math.min(100, Math.max(0, p.percent))} max={100} tone={p.done ? "success" : "brand"} />
                     <p className="text-xs tabular-nums text-text-secondary">
-                      {Math.round(p.percent)}% · {p.done ? "ถึงเป้าหมายแล้ว" : `เหลือ ${formatCurrency(p.remaining)}`}
-                      {!p.done && p.perMonth !== null ? ` · ต้องเก็บเดือนละ ${formatCurrency(p.perMonth)}${p.monthsLeft && p.monthsLeft > 1 ? ` (${p.monthsLeft} เดือน)` : ""}` : ""}
+                      {Math.round(p.percent)}% · {p.done ? "Goal reached" : `${formatCurrency(p.remaining)} to go`}
+                      {!p.done && p.perMonth !== null ? ` · save ${formatCurrency(p.perMonth)} a month${p.monthsLeft && p.monthsLeft > 1 ? ` (${p.monthsLeft} months)` : ""}` : ""}
                     </p>
                     {runway !== null ? (
                       <p className="text-xs tabular-nums text-text-secondary">
-                        อยู่ได้ ~{runway.toFixed(1)} เดือน (จากรายจ่ายเฉลี่ย {formatCurrency(avgMonthlyExpense)}/เดือน)
+                        Covers about {runway.toFixed(1)} months (at average spending of {formatCurrency(avgMonthlyExpense)}/month)
                       </p>
                     ) : null}
                   </div>
                   {!goal.isArchived ? (
                     <div className="mt-auto flex flex-wrap gap-2">
-                      <Button variant="outline" onClick={() => setMoving({ goal, direction: "add" })}><PlusIcon className="size-4" aria-hidden="true" />เพิ่มเงิน</Button>
-                      <Button variant="outline" disabled={goal.savedAmount <= 0} onClick={() => setMoving({ goal, direction: "withdraw" })}><MinusIcon className="size-4" aria-hidden="true" />ถอนเงิน</Button>
+                      <Button variant="outline" onClick={() => setMoving({ goal, direction: "add" })}><PlusIcon className="size-4" aria-hidden="true" />Add money</Button>
+                      <Button variant="outline" disabled={goal.savedAmount <= 0} onClick={() => setMoving({ goal, direction: "withdraw" })}><MinusIcon className="size-4" aria-hidden="true" />Take out money</Button>
                     </div>
                   ) : null}
                 </li>
@@ -185,14 +186,14 @@ export function GoalsContent() {
             })}
           </ul>
         )}
-        <p className="mt-4 text-xs text-text-secondary">ยอดเก็บแล้วเป็นตัวเลขที่คุณบันทึกเอง ไม่ได้ดึงจากธนาคาร และไม่ถูกนับเป็นรายจ่าย · เงินออมที่ต้องกันไว้ก่อนใช้จ่ายตั้งได้ที่ <Link href="/settings/finance" className="text-text-link underline">ตั้งค่า · ข้อมูลการเงิน</Link></p>
+        <p className="mt-4 text-xs text-text-secondary">The amount saved is a figure you record yourself. It does not come from your bank and is not counted as an expense · Set savings to put aside before spending in <Link href="/settings/finance" className="text-text-link underline">Settings · Finances</Link></p>
       </>}
 
     <GoalForm open={formOpen} onOpenChange={setFormOpen} goal={editing} onSubmit={save} />
     {moving ? <MoveMoneyDialog goal={moving.goal} direction={moving.direction} onClose={() => setMoving(null)} onSave={async savedAmount => {
       const { goal } = moving;
       await api.update(goal.id, { name: goal.name, targetAmount: goal.targetAmount, targetDate: goal.targetDate, savedAmount });
-      notify.success("บันทึกยอดเป้าหมายแล้ว");
+      notify.success("Goal amount saved");
       await load();
     }} /> : null}
     {confirmation.confirmation}
@@ -204,14 +205,14 @@ type MoveDirection = "add" | "withdraw";
 function MigrationNotice() {
   return (
     <div role="status" className="space-y-2 rounded-container-md border border-feedback-warning-border/40 bg-feedback-warning-background p-5 text-sm text-feedback-warning-foreground">
-      <p className="font-medium">ฐานข้อมูลยังไม่มีตารางเป้าหมายออม</p>
-      <p>ระบบยังไม่พร้อมใช้ส่วนนี้ กรุณาแจ้งผู้ดูแลระบบให้อัปเดตฐานข้อมูล แล้วรีเฟรชหน้านี้</p>
+      <p className="font-medium">The database has no savings goals table yet</p>
+      <p>This section is not ready yet. Ask your administrator to update the database, then refresh this page</p>
     </div>
   );
 }
 
 /**
- * Add to or take money out of a goal; stores the new saved total. The card's "เพิ่มเงิน" / "ถอนเงิน" button picks the
+ * Add to or take money out of a goal; stores the new saved total. The card's "Add money" / "Take out money" button picks the
  * direction, so the dialog has no switch of its own: a withdrawal can't be saved as a deposit by a missed toggle.
  */
 function MoveMoneyDialog({ goal, direction, onClose, onSave }: { goal: SavingsGoal; direction: MoveDirection; onClose: () => void; onSave: (savedAmount: number) => Promise<void> }) {
@@ -223,24 +224,24 @@ function MoveMoneyDialog({ goal, direction, onClose, onSave }: { goal: SavingsGo
     event.preventDefault();
     if (lock.current) return;
     const value = Number(amount);
-    if (!amount.trim() || !Number.isFinite(value) || value <= 0 || !hasAtMostTwoDecimals(value)) { setError("กรุณาระบุจำนวนเงินมากกว่า 0 ทศนิยมไม่เกิน 2 ตำแหน่ง"); return; }
+    if (!amount.trim() || !Number.isFinite(value) || value <= 0 || !hasAtMostTwoDecimals(value)) { setError("Enter an amount above 0 with up to 2 decimal places"); return; }
     const next = (Math.round(goal.savedAmount * 100) + (direction === "add" ? 1 : -1) * Math.round(value * 100)) / 100;
-    if (next < 0) { setError(`ถอนได้ไม่เกิน ${formatCurrency(goal.savedAmount)}`); return; }
-    try { validateGoal({ name: goal.name, targetAmount: goal.targetAmount, savedAmount: next, targetDate: goal.targetDate }); } catch (cause) { setError(cause instanceof Error ? cause.message : "ข้อมูลไม่ถูกต้อง"); return; }
+    if (next < 0) { setError(`You can take out up to ${formatCurrency(goal.savedAmount)}`); return; }
+    try { validateGoal({ name: goal.name, targetAmount: goal.targetAmount, savedAmount: next, targetDate: goal.targetDate }); } catch (cause) { setError(cause instanceof Error ? cause.message : "Some details are not valid"); return; }
     lock.current = true; setBusy(true); setError("");
     try { await onSave(next); onClose(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save. Please try again"); }
     finally { lock.current = false; setBusy(false); }
   }
   return (
     <Dialog open onOpenChange={next => { if (!next && !busy) onClose(); }}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>{direction === "add" ? "เพิ่มเงิน" : "ถอนเงิน"} · {goal.name}</DialogTitle>
+          <DialogTitle>{direction === "add" ? "Add money" : "Take out money"}</DialogTitle>
           <DialogDescription>
             {direction === "add"
-              ? `ตอนนี้เก็บแล้ว ${formatCurrency(goal.savedAmount)} จาก ${formatCurrency(goal.targetAmount)}`
-              : `ตอนนี้เก็บแล้ว ${formatCurrency(goal.savedAmount)} ถอนได้ไม่เกินยอดนี้`}
+              ? `${goal.name} · ${formatCurrency(goal.savedAmount)} saved so far of ${formatCurrency(goal.targetAmount)}`
+              : `${goal.name} · ${formatCurrency(goal.savedAmount)} saved so far. You can take out up to this amount`}
           </DialogDescription>
         </DialogHeader>
         <DialogForm
@@ -249,13 +250,13 @@ function MoveMoneyDialog({ goal, direction, onClose, onSave }: { goal: SavingsGo
           disabled={busy}
           footer={
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={onClose}>ยกเลิก</Button>
-              <Button type="submit">{busy ? "กำลังบันทึก…" : direction === "add" ? "เพิ่มเงิน" : "ถอนเงิน"}</Button>
+              <Button type="button" variant="ghost" onClick={onClose}>Cancel</Button>
+              <Button type="submit">{busy ? "Saving…" : direction === "add" ? "Add money" : "Take out money"}</Button>
             </DialogFooter>
           }
         >
           {error ? <Alert tone="danger" title={error} /> : null}
-          <Field label={direction === "add" ? "จำนวนเงินที่เพิ่ม (บาท)" : "จำนวนเงินที่ถอน (บาท)"} id="goal-move-amount">
+          <Field label={direction === "add" ? "Amount to add (baht)" : "Amount to take out (baht)"} id="goal-move-amount">
             <AmountInput autoFocus placeholder="0.00" value={amount} onValueChange={({ value }) => setAmount(value)} />
           </Field>
         </DialogForm>

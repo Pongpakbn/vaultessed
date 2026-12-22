@@ -14,26 +14,26 @@ export const CARD_CHARACTERS = [
   { id: "vesper", label: "Vesper" },
   { id: "zara", label: "Zara" },
   { id: "quill", label: "Quill" },
-  { id: "none", label: "ไม่ใส่ตัวละคร" },
+  { id: "none", label: "None" },
 ] as const;
 export const CARD_TONES = [
-  { id: "blue", label: "น้ำเงิน", slot: 1 },
-  { id: "violet", label: "ม่วง", slot: 5 },
-  { id: "amber", label: "ส้มทอง", slot: 3 },
-  { id: "green", label: "เขียว", slot: 2 },
-  { id: "red", label: "แดง", slot: 4 },
-  { id: "slate", label: "เทาเข้ม", slot: 6 },
+  { id: "blue", label: "Blue", slot: 1 },
+  { id: "violet", label: "Purple", slot: 5 },
+  { id: "amber", label: "Amber", slot: 3 },
+  { id: "green", label: "Green", slot: 2 },
+  { id: "red", label: "Red", slot: 4 },
+  { id: "slate", label: "Charcoal", slot: 6 },
 ] as const;
 export const CARD_PATTERNS = [
-  { id: "arcs", label: "เส้นพลัง" },
-  { id: "halo", label: "วงแหวน" },
-  { id: "rays", label: "รัศมี" },
-  { id: "facets", label: "เหลี่ยมเกราะ" },
-  { id: "hex", label: "รังผึ้ง" },
-  { id: "stripes", label: "แถบเฉียง" },
-  { id: "contour", label: "เส้นชั้น" },
-  { id: "stars", label: "หมู่ดาว" },
-  { id: "none", label: "พื้นเรียบ" },
+  { id: "arcs", label: "Energy lines" },
+  { id: "halo", label: "Rings" },
+  { id: "rays", label: "Burst" },
+  { id: "facets", label: "Armor facets" },
+  { id: "hex", label: "Honeycomb" },
+  { id: "stripes", label: "Diagonal stripes" },
+  { id: "contour", label: "Contours" },
+  { id: "stars", label: "Constellation" },
+  { id: "none", label: "Plain" },
 ] as const;
 
 export type CardCharacter = typeof CARD_CHARACTERS[number]["id"];

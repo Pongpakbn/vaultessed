@@ -10,7 +10,6 @@
 // readable Thai error; successes show a brief confirmation toast.
 
 import { withDemoAccount } from "@/lib/demo-accounts";
-import { DEMO_INCOME_DAY } from "@/lib/demo-finance";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, ListIcon, PlusIcon } from "@pongpakbn/icons";
 import { RollingCounter } from "@/components/shared/rolling-counter";
@@ -22,10 +21,10 @@ import { useQueryFilter } from "@/hooks/use-query-filter";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { AccountFilter } from "@/components/shared/account-filter";
 import { useEntryAccounts } from "@/hooks/use-accounts";
+import { useIncomeDay } from "@/hooks/use-income-day";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { analysisForNewEntry, expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
-import { getFinancialSettings } from "@/lib/data/financial-settings";
 import { currentCycleMonthStart, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, type PaydayCycleRange } from "@/lib/payday-cycle";
 
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
@@ -62,15 +61,16 @@ import {
   toBangkokISODate,
   type ExpenseScope,
 } from "@/lib/finance-calc";
-import { formatMonthLabel, getStatusLabel } from "@/lib/format";
+import { formatMonthLabel, getStatusLabel, formatCategory } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
+import { plural } from "@/lib/plural";
 
 const EXPENSE_SORT_VALUES: Record<ExpenseSortColumn, (expense: Expense) => string | number> = {
   date: expense => expense.expenseDate,
   merchant: expense => expense.merchantName ?? "",
-  category: expense => expenseCategory(expense),
+  category: expense => formatCategory(expenseCategory(expense)),
   amount: expense => expense.amount,
   status: expense => getStatusLabel(expense.status),
 };
@@ -99,22 +99,15 @@ export function ExpensesContent({
 }) {
   const router = useRouter();
   const { authConfigured } = useAuth();
-  const [incomeDay, setIncomeDay] = useState<number | null>(authConfigured ? null : DEMO_INCOME_DAY);
-  const effectiveIncomeDay = authConfigured ? incomeDay : DEMO_INCOME_DAY;
-  useEffect(() => {
-    if (!authConfigured) return;
-    let active = true;
-    getFinancialSettings().then(s => s?.incomeDay ?? null, () => null).then(day => { if (active) setIncomeDay(day); });
-    return () => { active = false; };
-  }, [authConfigured]);
+  const { incomeDay, ready: incomeDayReady } = useIncomeDay(!authConfigured);
   const months = useMemo(
     () => recentMonthOptions(new Date(), { back: 11, ahead: 1 }),
     []
   );
   // Same default as the dashboard and reports: the current payday cycle (or calendar month when no payday is set).
   const currentMonth = useMemo(
-    () => currentCycleMonthStart(toBangkokISODate(new Date()), effectiveIncomeDay),
-    [effectiveIncomeDay]
+    () => currentCycleMonthStart(toBangkokISODate(new Date()), incomeDay),
+    [incomeDay]
   );
   const [month, setMonth] = useQueryFilter<string>("month", currentMonth);
   // The month the page opened on when this month had nothing, so the page can say why it moved.
@@ -128,40 +121,41 @@ export function ExpensesContent({
   const [accountFilter, setAccountFilter] = useAccountScope();
   const cycle = useMemo(
     () =>
-      month !== "all" && statusFilter !== "pending" && effectiveIncomeDay != null && effectiveIncomeDay > 1
-        ? getPaydayCycleRange(Number(month.slice(0, 4)), Number(month.slice(5, 7)), effectiveIncomeDay)
+      month !== "all" && statusFilter !== "pending" && incomeDay != null && incomeDay > 1
+        ? getPaydayCycleRange(Number(month.slice(0, 4)), Number(month.slice(5, 7)), incomeDay)
         : null,
-    [month, statusFilter, effectiveIncomeDay]
+    [month, statusFilter, incomeDay]
   );
-  // A payday cycle spans two calendar months, so load all rows when slicing by cycle.
-  const fetchScope: ExpenseScope =
-    statusFilter === "pending" ? "pending" : cycle ? "all" : (month as ExpenseScope);
   const scope: ExpenseScope =
     statusFilter === "pending" ? "pending" : (month as ExpenseScope);
 
   const {
     mode,
-    status,
+    status: loadStatus,
     expenses,
     setExpenses,
     loadError,
     retryLoad,
     switchToMock,
     switchToReal,
-  } = useExpensesSource(fetchScope);
+  } = useExpensesSource(scope);
+  // The payday decides which rows belong to the month, so the list waits for it instead of drawing twice.
+  const status = loadStatus === "ready" && !incomeDayReady ? "loading" : loadStatus;
+  // A month's load includes the month before it; without a payday only the month itself counts.
+  const periodIsEmpty = !expenses.some(row => cycle || expenseInScope(row, scope));
   // Imported older months and left this one empty: open the newest month that has rows (once, and only when no month was chosen).
   useEffect(() => {
-    if (hasMonthParam || mode !== "real" || status !== "ready" || expenses.length > 0 || triedFallback.current) return;
+    if (hasMonthParam || mode !== "real" || status !== "ready" || !periodIsEmpty || triedFallback.current) return;
     triedFallback.current = true;
     getExpenses("all").then(all => {
       const latest = all.map(row => row.expenseDate).sort().at(-1);
       if (!latest || latest.slice(0, 7) === currentMonth.slice(0, 7)) return;
       const key = `${latest.slice(0, 7)}-01`;
       setMonth(months.includes(key) ? key : "all");
-      setMovedTo(months.includes(key) ? formatMonthLabel(latest.slice(0, 7)) : "ทุกเดือน");
+      setMovedTo(months.includes(key) ? formatMonthLabel(latest.slice(0, 7)) : "All months");
     }).catch(() => { /* staying on the empty month is harmless */ });
   // eslint-disable-next-line react-hooks/exhaustive-deps -- setMonth only rewrites the URL; it is not a dependency of the check
-  }, [hasMonthParam, mode, status, expenses.length, currentMonth, months]);
+  }, [hasMonthParam, mode, status, periodIsEmpty, currentMonth, months]);
   // sample data → the shell shows the demo banner (one place, every page)
   useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
 
@@ -208,10 +202,10 @@ export function ExpensesContent({
   );
 
   const filterChips: ActiveFilterChip[] = [
-    ...(category !== "all" ? [{ key: "category", label: `หมวด: ${category}`, onRemove: () => { setCategory("all"); } }] : []),
-    ...(statusFilter !== "all" ? [{ key: "status", label: `สถานะ: ${getStatusLabel(statusFilter)}`, onRemove: () => { setStatusFilter("all"); } }] : []),
-    ...(accountFilter !== "all" ? [{ key: "account", label: `บัญชี: ${accountFilter === ACCOUNT_FILTER_NONE ? "ยังไม่ระบุบัญชี" : allAccounts.find(a => a.id === accountFilter)?.name ?? "บัญชีนี้"}`, onRemove: () => { setAccountFilter("all"); } }] : []),
-    ...(search.trim() !== "" ? [{ key: "search", label: `ค้นหา: ${search.trim()}`, onRemove: () => { setSearch(""); } }] : []),
+    ...(category !== "all" ? [{ key: "category", label: `Category: ${formatCategory(category)}`, onRemove: () => { setCategory("all"); } }] : []),
+    ...(statusFilter !== "all" ? [{ key: "status", label: `Status: ${getStatusLabel(statusFilter)}`, onRemove: () => { setStatusFilter("all"); } }] : []),
+    ...(accountFilter !== "all" ? [{ key: "account", label: `Account: ${accountFilter === ACCOUNT_FILTER_NONE ? "No account" : allAccounts.find(a => a.id === accountFilter)?.name ?? "This account"}`, onRemove: () => { setAccountFilter("all"); } }] : []),
+    ...(search.trim() !== "" ? [{ key: "search", label: `Search: ${search.trim()}`, onRemove: () => { setSearch(""); } }] : []),
   ];
 
   function resetFilters() {
@@ -256,7 +250,7 @@ export function ExpensesContent({
       const mockId = newId("exp");
       setExpenses((prev) => [{ ...withDemoAccount(values), id: mockId, userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...prev]);
       revealSaved(mockId, values.expenseDate);
-      notify.success("เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
+      notify.success("Entry added (demo mode)");
       return;
     }
     try {
@@ -264,7 +258,7 @@ export function ExpensesContent({
       const created = { ...createdRow, analysis: createdRow.analysis ?? analysisForNewEntry(allAccounts.find(a => a.id === values.accountId)) };
       setExpenses((prev) => [created, ...prev]);
       revealSaved(created.id, created.expenseDate);
-      notify.success("เพิ่มรายจ่ายเรียบร้อย");
+      notify.success("Expense added");
     } catch (error) {
       throw new Error(expensesErrorMessage(error)); // form keeps values and shows inline error
     }
@@ -275,8 +269,8 @@ export function ExpensesContent({
   return (
     <>
       <PageHeader
-        title="รายการ"
-        description="ดู เพิ่ม และแก้ไขรายการรายจ่ายทั้งหมด"
+        title="Transactions"
+        description="View, add and edit all your expenses"
         tabs={<SectionNavigation />}
         action={
           <div className="hidden flex-wrap gap-2 sm:flex">
@@ -286,19 +280,19 @@ export function ExpensesContent({
               disabled={status !== "ready" || filtered.length === 0}
             >
               <DownloadIcon className="size-4" />
-              ส่งออก CSV
+              Export CSV
             </Button>
             <Button variant="outline" onClick={openAddForm}>
               <PlusIcon className="size-4" />
-              บันทึกเงินสด
+              Add cash entry
             </Button>
           </div>
         }
       />
 
 
-      {cycle ? <p className="mb-3 text-sm text-text-secondary">รอบ {formatCycleRangeLabel(cycle)}</p> : null}
-      {movedTo ? <p role="status" className="text-sm text-text-secondary">เดือนนี้ยังไม่มีรายการ จึงเปิดที่ {movedTo} ซึ่งมีรายการล่าสุด เลือกเดือนอื่นได้จากตัวกรอง</p> : null}
+      {cycle ? <p className="mb-3 text-sm text-text-secondary">Cycle {formatCycleRangeLabel(cycle)}</p> : null}
+      {movedTo ? <p role="status" className="text-sm text-text-secondary">Nothing recorded this month yet, so this opened on {movedTo}, the latest month with entries. Use the filter to choose another month</p> : null}
       <ExpenseFilters
         search={search}
         onSearchChange={value => { setSearch(value); }}
@@ -319,23 +313,23 @@ export function ExpensesContent({
         <ListLoadingCard rows={6} />
       ) : status === "error" ? (
         <ListErrorCard
-          title="โหลดรายจ่ายไม่สำเร็จ"
+          title="Could not load expenses"
           description={loadError}
           onRetry={retryLoad}
           onUseMock={CAN_FALLBACK_TO_MOCK ? switchToMock : undefined}
         />
       ) : filtered.length > 0 ? (
         <DataTableCard
-          title="รายจ่าย"
+          title="Expenses"
           icon={<ArrowUpRightIcon />}
           summary={
             <>
-              พบ {filtered.length} รายการ · เงินออกรวมตามรายการ (
+              {plural(filtered.length, "entry", "entries")} · total money out (
               {getStatusLabel(listTotal.status)}){" "}
               <span className="font-medium text-text-primary">
                 <RollingCounter value={listTotal.total} />
               </span>
-              {hasTransfersInFiltered ? " · รวมเงินโอนระหว่างบัญชี" : null}
+              {hasTransfersInFiltered ? " · includes transfers between accounts" : null}
             </>
           }
         >
@@ -354,15 +348,15 @@ export function ExpensesContent({
               variant={hasActiveFilters ? "no-results" : "first-use"}
               illustration={hasActiveFilters ? <NoResultsIllustration /> : <EmptyBoxIllustration />}
               icon={hasActiveFilters ? undefined : <ListIcon className="size-6 text-text-secondary" aria-hidden="true" />}
-              title={hasActiveFilters ? "ไม่พบรายการที่ตรงกับเงื่อนไข" : "ยังไม่มีรายจ่าย"}
-              description={hasActiveFilters ? "ลองปรับคำค้นหาหรือตัวกรองใหม่" : "บันทึกรายการแรก หรือนำเข้าจาก Statement"}
+              title={hasActiveFilters ? "No matching entries" : "No expenses yet"}
+              description={hasActiveFilters ? "Try a different search or filter" : "Add your first entry, or import a statement"}
               action={
                 hasActiveFilters ? (
                   <Button variant="outline" onClick={resetFilters}>
-                    ล้างตัวกรอง
+                    Clear filters
                   </Button>
                 ) : (
-                  <Button variant="outline" onClick={openAddForm}>บันทึกเงินสดจ่าย</Button>
+                  <Button variant="outline" onClick={openAddForm}>Add cash expense</Button>
                 )
               }
             />

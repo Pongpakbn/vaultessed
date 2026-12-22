@@ -2,6 +2,8 @@
 
 import { EditIcon, HistoryIcon, TrashIcon } from "@pongpakbn/icons";
 import { ActionMenu } from "@pongpakbn/ui";
+import { ColumnHeader } from "@/components/shared/column-header";
+import { MobileSort } from "@/components/shared/mobile-sort";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -25,18 +27,28 @@ import {
   formatDate,
   formatDueIn,
 } from "@/lib/format";
+import type { BillSortColumn } from "@/lib/bill-filter";
 import { billDueTone } from "@/lib/status-tone";
+import type { SortState } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
 import type { RecurringBill } from "@/types/finance";
 
-/** "ถัดไป <date>", with a due-soon or overdue pill in front when the
+const BILL_COLUMNS: { column: BillSortColumn; label: string; align?: "right" }[] = [
+  { column: "name", label: "Bill name" },
+  { column: "amount", label: "Amount", align: "right" },
+  { column: "due", label: "Due day" },
+  { column: "category", label: "Category" },
+  { column: "status", label: "Track" },
+];
+
+/** "Next <date>", with a due-soon or overdue pill in front when the
  *  date is close or past. */
 function NextDue({ bill, now }: { bill: RecurringBill; now: Date }) {
-  if (!bill.isActive) return <>พักติดตาม · ไม่แจ้งเตือนและไม่กันเงิน</>;
+  if (!bill.isActive) return <>Paused · no reminders, no money set aside</>;
   const due = nextDueDateISO(bill, now);
   const daysUntil = daysBetweenISO(toBangkokISODate(now), due);
   const tone = billDueTone(daysUntil);
-  if (tone === "neutral") return <>ถัดไป {formatDate(due)}</>;
+  if (tone === "neutral") return <>Next {formatDate(due)}</>;
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5">
       <StatusBadge tone={tone}>{formatDueIn(daysUntil)}</StatusBadge>
@@ -52,6 +64,8 @@ function NextDue({ bill, now }: { bill: RecurringBill; now: Date }) {
 export function BillTable({
   bills,
   now,
+  sort,
+  onSort,
   togglingId,
   onEdit,
   onDelete,
@@ -61,6 +75,8 @@ export function BillTable({
 }: {
   bills: RecurringBill[];
   now: Date;
+  sort: SortState<BillSortColumn>;
+  onSort: (column: BillSortColumn) => void;
   /** id of the bill whose active toggle is being written, if any —
    *  switches are disabled while a toggle is in flight. */
   togglingId?: string | null;
@@ -79,20 +95,20 @@ export function BillTable({
         variant="outline"
         size="sm"
         onClick={() => onPay(bill, nextDueDateISO(bill, now))}
-        aria-label={`บันทึกจ่ายบิล ${bill.name} งวด ${formatDate(nextDueDateISO(bill, now))}`}
+        aria-label={`Mark ${bill.name} due ${formatDate(nextDueDateISO(bill, now))} as paid`}
       >
-        บันทึกจ่าย
+        Mark paid
       </Button>
     ) : keepSpace ? (
-      <span aria-hidden="true" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "invisible")}>บันทึกจ่าย</span>
+      <span aria-hidden="true" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "invisible")}>Mark paid</span>
     ) : null;
   const menu = (bill: RecurringBill) => (
     <ActionMenu
-      label={`ตัวเลือกของบิล ${bill.name}`}
+      label={`Options for ${bill.name}`}
       items={[
-        { label: "ประวัติการจ่าย", icon: <HistoryIcon />, onSelect: () => onHistory(bill) },
-        { label: "แก้ไขบิล", icon: <EditIcon />, onSelect: () => onEdit(bill) },
-        { label: "ลบบิล", icon: <TrashIcon />, destructive: true, onSelect: () => onDelete(bill) },
+        { label: "Payment history", icon: <HistoryIcon />, onSelect: () => onHistory(bill) },
+        { label: "Edit bill", icon: <EditIcon />, onSelect: () => onEdit(bill) },
+        { label: "Delete bill", icon: <TrashIcon />, destructive: true, onSelect: () => onDelete(bill) },
       ]}
     />
   );
@@ -101,15 +117,13 @@ export function BillTable({
     <>
       {/* Desktop table */}
       <div className="hidden md:block">
-        <Table caption="รายการบิล">
+        <Table caption="Bill list">
           <TableHeader>
             <TableRow>
-              <TableHead>ชื่อบิล</TableHead>
-              <TableHead className="text-right">จำนวนเงิน</TableHead>
-              <TableHead>วันที่ครบกำหนด</TableHead>
-              <TableHead>หมวดหมู่</TableHead>
-              <TableHead>ติดตาม</TableHead>
-              <TableHead className="w-40 text-right"><span className="sr-only">จัดการ</span></TableHead>
+              {BILL_COLUMNS.map(({ column, label, align }) => (
+                <ColumnHeader key={column} label={label} align={align} sortDirection={sort.column === column ? sort.direction : null} onSort={() => onSort(column)} />
+              ))}
+              <TableHead className="w-40 text-right"><span className="sr-only">Actions</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -118,7 +132,7 @@ export function BillTable({
                 key={bill.id}
                 className={cn(!bill.isActive && "[&>td]:text-text-secondary")}
               >
-                <TableCell className="font-medium">{bill.name}{bill.cardAccountId ? <span className="block text-xs font-normal text-text-secondary">ค่าบัตรเครดิต จ่ายด้วยเงินโอนเข้าบัตร</span> : null}</TableCell>
+                <TableCell className="font-medium">{bill.name}{bill.cardAccountId ? <span className="block text-xs font-normal text-text-secondary">Credit card payment, paid by transfer to the card</span> : null}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">
                   {formatCurrency(bill.amount)}
                 </TableCell>
@@ -136,7 +150,7 @@ export function BillTable({
                     onCheckedChange={(checked) =>
                       onToggleActive(bill, Boolean(checked))
                     }
-                    aria-label={`${bill.isActive ? "พักติดตาม" : "เปิดติดตาม"}บิล ${bill.name}`}
+                    aria-label={`${bill.isActive ? "Pause tracking" : "Resume tracking"} ${bill.name}`}
                   />
                 </TableCell>
                 <TableCell className="text-right">
@@ -152,6 +166,7 @@ export function BillTable({
       </div>
 
       {/* Mobile cards */}
+      {bills.length > 0 ? <MobileSort columns={BILL_COLUMNS} sort={sort} onSort={onSort} /> : null}
       <ul className="divide-y md:hidden">
         {bills.map((bill) => (
           <li
@@ -161,7 +176,7 @@ export function BillTable({
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium">{bill.name}</p>
-                {bill.cardAccountId ? <p className="mt-0.5 text-xs text-text-secondary">ค่าบัตรเครดิต จ่ายด้วยเงินโอนเข้าบัตร</p> : null}
+                {bill.cardAccountId ? <p className="mt-0.5 text-xs text-text-secondary">Credit card payment, paid by transfer to the card</p> : null}
                 <p className="mt-0.5 text-xs text-text-secondary">
                   {formatBillSchedule(bill)} · {formatCategory(bill.category)}
                 </p>
@@ -182,10 +197,10 @@ export function BillTable({
                   onCheckedChange={(checked) =>
                     onToggleActive(bill, Boolean(checked))
                   }
-                  aria-label={`${bill.isActive ? "พักติดตาม" : "เปิดติดตาม"}บิล ${bill.name}`}
+                  aria-label={`${bill.isActive ? "Pause tracking" : "Resume tracking"} ${bill.name}`}
                 />
                 <span className="text-xs whitespace-nowrap text-text-secondary">
-                  {bill.isActive ? "เปิดติดตาม" : "พักติดตาม"}
+                  {bill.isActive ? "Tracking on" : "Tracking paused"}
                 </span>
               </div>
               <div className="flex items-center gap-2">

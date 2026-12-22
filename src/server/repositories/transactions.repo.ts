@@ -76,7 +76,7 @@ export async function updateExpense(tx: Db, userId: string, id: string, patch: E
   if (!columns.length) return null;
   const [current] = await rows<{ r: ExpenseRow }>(tx, sql`select to_jsonb(e) as r from public.expenses e where id = ${id} and user_id = ${userId}`);
   if (!current) throw AppError.notFound("Expense not found (or not owned by the current user)");
-  if (isStatementRecord(mapExpenseRow(current.r))) throw AppError.badRequest("รายการจาก Statement แก้ไขไม่ได้");
+  if (isStatementRecord(mapExpenseRow(current.r))) throw AppError.badRequest("Statement entries cannot be edited");
   const [row] = await rows<{ r: ExpenseRow }>(tx, sql`with up as (update public.expenses set ${set(columns)} where id = ${id} and user_id = ${userId} returning *) select to_jsonb(up) as r from up`);
   return mapExpenseRow(row.r);
 }
@@ -119,7 +119,7 @@ export async function updateIncome(tx: Db, userId: string, id: string, patch: In
   if (!columns.length) return null;
   const [current] = await rows<{ r: IncomeRow }>(tx, sql`select to_jsonb(i) as r from public.incomes i where id = ${id} and user_id = ${userId}`);
   if (!current) throw AppError.notFound("Income not found (or not owned by the current user)");
-  if (isStatementRecord(mapIncomeRow(current.r))) throw AppError.badRequest("รายการจาก Statement แก้ไขไม่ได้");
+  if (isStatementRecord(mapIncomeRow(current.r))) throw AppError.badRequest("Statement entries cannot be edited");
   const [row] = await rows<{ r: IncomeRow }>(tx, sql`with up as (update public.incomes set ${set(columns)} where id = ${id} and user_id = ${userId} returning *) select to_jsonb(up) as r from up`);
   return mapIncomeRow(row.r);
 }

@@ -36,7 +36,7 @@ import { cardDesign, presetDesign, useWalletCardDesigns } from "@/lib/wallet-car
 
 
 type Tab = "overview" | "transactions" | "bills";
-const TAB_OPTIONS = [["overview", "ภาพรวม"], ["transactions", "รายการ"], ["bills", "บิลและผ่อน"]] as const;
+const TAB_OPTIONS = [["overview", "Overview"], ["transactions", "Transactions"], ["bills", "Bills & installments"]] as const;
 
 /** One card on its own page: the card itself, its facts, this month's figures and where to go next. */
 // Loaded on demand (recharts is heavy) and only drawn once the month has enough entries to make a trend.
@@ -65,12 +65,12 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
     return () => { active = false; };
   }, [mode]);
 
-  if (status === "loading" && !data) return <PageSkeleton layout="dashboard" title="รายละเอียดบัตร" />;
-  if (status === "error") return <><PageHeader title="รายละเอียดบัตร" /><DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /></>;
+  if (status === "loading" && !data) return <PageSkeleton layout="dashboard" title="Card details" />;
+  if (status === "error") return <><PageHeader title="Card details" /><DashboardLoadError error={source.loadError} onRetry={retryLoad} /></>;
   if (!data) return null;
   if (!account) return <>
-    <PageHeader title="รายละเอียดบัตร" back={{ href: "/wallet", label: "บัญชีและบัตร" }} />
-    <Card><CardContent><EmptyState title="ไม่พบบัญชีหรือบัตรนี้" description="บัญชีอาจถูกลบหรือซ่อนไว้ กลับไปเลือกจากรายการบัตรได้" action={<Link href="/wallet" className={buttonVariants({})}>กลับไปบัญชีและบัตร</Link>} /></CardContent></Card>
+    <PageHeader title="Card details" back={{ href: "/wallet", label: "Accounts & cards" }} />
+    <Card><CardContent><EmptyState title="This account or card was not found" description="It may have been deleted or hidden. Go back and choose from your cards" action={<Link href="/wallet" className={buttonVariants({})}>Back to accounts & cards</Link>} /></CardContent></Card>
   </>;
 
   const expenses = data.expenses, incomes = data.incomes, transfers = data.transfers ?? [];
@@ -80,7 +80,7 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   const monthExpenses = expenses.filter(row => row.analysis?.accountId === account.id);
   const trendNow = new Date();
   const showTrend = countableExpensesInMonth(monthExpenses, trendNow).length >= TREND_MIN_ENTRIES;
-  const accountName = (id: string) => (data.accounts ?? []).find(other => other.id === id)?.name ?? "บัญชีอื่น";
+  const accountName = (id: string) => (data.accounts ?? []).find(other => other.id === id)?.name ?? "Other accounts";
   const accountBills = billsForAccount(data.bills ?? [], account.id);
   const billCount = accountBills.length + (installments ? plansForAccount(installments.plans, account.id).length : 0);
   const netTransfer = view.transferIn - view.transferOut;
@@ -94,33 +94,33 @@ export function WalletDetailContent({ accountId }: { accountId: string }) {
   const ribbon = dailyBalanceSeries(account, expenses, incomes, transfers, data.monthStart, today, summary.variant === "credit");
 
   return <>
-    <PageHeader title={account.name} description="รายละเอียดและความเคลื่อนไหวของบัตรใบนี้" back={{ href: "/wallet", label: "บัญชีและบัตร" }} />
+    <PageHeader title={account.name} description="Details and activity for this card" back={{ href: "/wallet", label: "Accounts & cards" }} />
     <div className="space-y-6">
       <div className="grid gap-6 lg:grid-cols-12 lg:items-stretch">
         <div className="rounded-container-md border bg-surface-card p-4 sm:p-5 lg:col-span-8">
           <div className="mx-auto w-full max-w-md">
             <TiltCard key={account.id} front={<WalletCard account={account} summary={summary} design={design} />} back={back} />
           </div>
-          <p className="mt-4 text-center"><Button variant="outline" size="sm" onClick={() => setCustomizing(true)}>ปรับแต่งบัตรใบนี้</Button></p>
+          <p className="mt-4 text-center"><Button variant="outline" size="sm" onClick={() => setCustomizing(true)}>Customize this card</Button></p>
         </div>
         <div className="lg:col-span-4"><CardInfoPanel account={account} summary={summary} detail={detail} /></div>
       </div>
 
-      <StatGrid columns={4} label={`สรุปของ ${account.name}`}>
-        <StatCard label={summary.variant === "credit" ? "ยอดค้าง" : "ยอดคงเหลือ"} icon={<CardsIcon className="size-4" aria-hidden="true" />} value={summary.variant === "credit" ? (summary.owed === null ? "ยังไม่ตั้งยอด" : formatCurrency(summary.owed)) : summary.balance === null ? "ยังไม่ตั้งยอด" : formatCurrency(summary.balance)} />
+      <StatGrid columns={4} label={`Summary of ${account.name}`}>
+        <StatCard label={summary.variant === "credit" ? "Owed" : "Current balance"} icon={<CardsIcon className="size-4" aria-hidden="true" />} value={summary.variant === "credit" ? (summary.owed === null ? "No balance set" : formatCurrency(summary.owed)) : summary.balance === null ? "No balance set" : formatCurrency(summary.balance)} />
         {summary.variant === "credit"
-          ? <StatCard label="ต้องจ่ายรอบนี้" icon={<CalendarClockIcon className="size-4" aria-hidden="true" />} value={statement ? formatCurrency(statement.outstanding) : "ยังไม่พร้อม"} hint={statement ? `ภายใน ${formatDate(statement.dueDate)}` : "ตั้งวันตัดรอบและวันครบกำหนด"} />
-          : <StatCard label="รายรับเดือนนี้" icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={formatCurrency(view.monthlyIncome)} />}
-        <StatCard label="รายจ่ายเดือนนี้" icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={formatCurrency(view.monthlyExpense)} />
-        <StatCard label="เงินโอนเดือนนี้" icon={<ShuffleIcon className="size-4" aria-hidden="true" />} value={netTransfer === 0 ? formatCurrency(0) : `${netTransfer > 0 ? "+" : "−"}${formatCurrency(Math.abs(netTransfer))}`} hint={<><span className="whitespace-nowrap">เข้า {formatCurrency(view.transferIn)}</span> · <span className="whitespace-nowrap">ออก {formatCurrency(view.transferOut)}</span></>} />
+          ? <StatCard label="Due this cycle" icon={<CalendarClockIcon className="size-4" aria-hidden="true" />} value={statement ? formatCurrency(statement.outstanding) : "Not ready yet"} hint={statement ? `By ${formatDate(statement.dueDate)}` : "Set the statement and due days"} />
+          : <StatCard label="Income this month" icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={formatCurrency(view.monthlyIncome)} />}
+        <StatCard label="Expenses this month" icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={formatCurrency(view.monthlyExpense)} />
+        <StatCard label="Transfers this month" icon={<ShuffleIcon className="size-4" aria-hidden="true" />} value={netTransfer === 0 ? formatCurrency(0) : `${netTransfer > 0 ? "+" : "−"}${formatCurrency(Math.abs(netTransfer))}`} hint={<><span className="whitespace-nowrap">In {formatCurrency(view.transferIn)}</span> · <span className="whitespace-nowrap">Out {formatCurrency(view.transferOut)}</span></>} />
       </StatGrid>
 
       {/* Card and figures stay above the tabs, so switching tabs never hides the balance or what is due. */}
       <Tabs value={tab} onValueChange={value => setTab(value as Tab)}>
-        <TabsList aria-label="ส่วนของบัตรนี้">
+        <TabsList aria-label="Sections of this card">
           {TAB_OPTIONS.map(([value, label]) => <TabsTrigger key={value} value={value}>{value === "bills" && billCount ? `${label} (${billCount})` : label}</TabsTrigger>)}
         </TabsList>
-        <TabsContent value="overview" className="mt-6">{ribbon.length >= 2 ? <section aria-label="ยอดคงเหลือรายวัน" className="mb-6 rounded-container-md border bg-surface-card p-4 sm:p-5"><h2 className="mb-3 text-heading-sm">{summary.variant === "credit" ? "ยอดค้างรายวัน" : "ยอดคงเหลือรายวัน"}</h2><ActivityRibbon data={ribbon} label={summary.variant === "credit" ? "แนวโน้มยอดค้างของบัตรเดือนนี้" : "แนวโน้มยอดคงเหลือของบัญชีเดือนนี้"} /></section> : null}<CardSections accountId={account.id} summary={summary} detail={detail} bills={[]} parts={["statement", "categories", "recent"]} onShowAllTransactions={() => setTab("transactions")} />{showTrend ? <div className="mt-6"><DailyExpenseTrendChart data={dailyExpenseSeries(monthExpenses, trendNow)} /></div> : null}</TabsContent>
+        <TabsContent value="overview" className="mt-6">{ribbon.length >= 2 ? <section aria-label="Daily balance" className="mb-6 rounded-container-md border bg-surface-card p-4 sm:p-5"><h2 className="mb-3 text-heading-sm">{summary.variant === "credit" ? "Daily amount owed" : "Daily balance"}</h2><ActivityRibbon data={ribbon} label={summary.variant === "credit" ? "Trend of what is owed on the card this month" : "Trend of the account balance this month"} /></section> : null}<CardSections accountId={account.id} summary={summary} detail={detail} bills={[]} parts={["statement", "categories", "recent"]} onShowAllTransactions={() => setTab("transactions")} />{showTrend ? <div className="mt-6"><DailyExpenseTrendChart data={dailyExpenseSeries(monthExpenses, trendNow)} /></div> : null}</TabsContent>
         <TabsContent value="transactions" className="mt-6"><CardTransactionsTab accountId={account.id} expenses={expenses} incomes={incomes} transfers={transfers} accountName={accountName} demo={mode === "mock"} onChanged={retryLoad} /></TabsContent>
         <TabsContent value="bills" className="mt-6"><CardBillsTab accountId={account.id} bills={accountBills} plans={mode === "mock" ? { plans: [], payments: [] } : installments && { ...installments, plans: plansForAccount(installments.plans, account.id) }} /></TabsContent>
       </Tabs>

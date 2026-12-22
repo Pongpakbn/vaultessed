@@ -121,7 +121,7 @@ describe("SCB statement text tables", () => {
   it("does not guess a two-digit year without document context, or silently discard invalid dates", () => {
     const result = parseScbStatement([{ number: 1, items: [item("SCB", 10, 800), item("01/09/69 Transfer 100.00", 10, 700), item("31/02/69 Transfer 50.00", 10, 680)] }]);
     expect(result.rows).toHaveLength(0);
-    expect(result.warnings.join(" ")).toContain("2 แถว");
+    expect(result.warnings.join(" ")).toContain("2 rows");
     expect(result.text).toContain("31/02/69");
   });
 

@@ -72,11 +72,11 @@ export function TiltCard({ front, back, className, active = true, flipped: contr
         {back ? side(back, !flipped, styles.back) : null}
       </div>
     </div>
-    {active && back ? <button type="button" aria-pressed={flipped} aria-label="พลิกบัตร" data-hint={showFlipHint ? "" : undefined}
+    {active && back ? <button type="button" aria-pressed={flipped} aria-label="Flip card" data-hint={showFlipHint ? "" : undefined}
       // The stage already flips on a click; the button must not flip it a second time through the bubble.
       onClick={event => { event.stopPropagation(); toggle(); }}
       className={cn("wds-focus-ring", showFlipHint ? cn(styles.hint, "border border-border-default bg-surface-card/90 text-text-primary dark:border-disabled-border") : "sr-only rounded-full border border-border-strong bg-surface-card px-3 py-1 text-caption text-text-primary focus-visible:not-sr-only focus-visible:absolute focus-visible:right-2 focus-visible:bottom-2")}>
-      {showFlipHint ? <RotateCcwIcon className="size-4" aria-hidden="true" /> : "พลิกบัตร"}
+      {showFlipHint ? <RotateCcwIcon className="size-4" aria-hidden="true" /> : "Flip card"}
     </button> : null}
   </div>;
 }

@@ -74,8 +74,8 @@ describe("financial settings", () => {
   });
   it("rejects bad settings with the form's messages", async () => {
     for (const [over, message] of [
-      [{ currentBalance: 1_000_000_000 }, "ยอดเงินปัจจุบัน"], [{ safetyBuffer: -1 }, "เงินสำรองขั้นต่ำ"], [{ plannedSavings: -1 }, "เงินออมตามแผน"], [{ incomeDay: 32 }, "1–31"],
-      [{ nextIncomeAmount: 0 }, "รายรับครั้งถัดไป"], [{ balanceAsOf: new Date(Date.now() + 3_600_000).toISOString() }, "ไม่อยู่ในอนาคต"], [{ balanceAsOf: "2026-02-30T10:00:00Z" }, "เวลาที่ตรวจยอด"],
+      [{ currentBalance: 1_000_000_000 }, "Current balance"], [{ safetyBuffer: -1 }, "Minimum reserve"], [{ plannedSavings: -1 }, "Planned savings"], [{ incomeDay: 32 }, "1 to 31"],
+      [{ nextIncomeAmount: 0 }, "next income"], [{ balanceAsOf: new Date(Date.now() + 3_600_000).toISOString() }, "not in the future"], [{ balanceAsOf: "2026-02-30T10:00:00Z" }, "time checked"],
     ] as const) {
       const res = await call(ALICE, "PUT", "/settings", input(over));
       expect(res.status).toBe(400);

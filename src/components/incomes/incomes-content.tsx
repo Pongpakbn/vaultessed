@@ -10,7 +10,6 @@
 // readable Thai error; successes show a brief confirmation toast.
 
 import { withDemoAccount } from "@/lib/demo-accounts";
-import { DEMO_INCOME_DAY } from "@/lib/demo-finance";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, PlusIcon } from "@pongpakbn/icons";
 import { RollingCounter } from "@/components/shared/rolling-counter";
@@ -22,10 +21,10 @@ import { useAccountScope } from "@/hooks/use-account-scope";
 import { useRouter } from "next/navigation";
 import { AccountFilter } from "@/components/shared/account-filter";
 import { useEntryAccounts } from "@/hooks/use-accounts";
+import { useIncomeDay } from "@/hooks/use-income-day";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { analysisForNewEntry, incomeCategory, isInternalTransfer, isRefund } from "@/lib/transaction-analysis";
-import { getFinancialSettings } from "@/lib/data/financial-settings";
 import { currentCycleMonthStart, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, type PaydayCycleRange } from "@/lib/payday-cycle";
 
 import { EmptyState } from "@/components/shared/empty-state";
@@ -60,6 +59,8 @@ import { recentMonthOptions, sortIncomesByDateDesc, toBangkokISODate } from "@/l
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { Income, IncomeInput } from "@/types/finance";
+import { formatCategory } from "@/lib/format";
+import { plural } from "@/lib/plural";
 
 type ListFilters = { typeFilter: string; monthFilter: string; cycle: PaydayCycleRange | null; search: string; accountFilter: string };
 
@@ -79,7 +80,7 @@ function incomeMatchesFilters(income: Income, { typeFilter, monthFilter, cycle, 
 const INCOME_SORT_VALUES: Record<IncomeSortColumn, (income: Income) => string | number> = {
   date: income => income.incomeDate,
   detail: income => incomeDetail(income) ?? "",
-  category: income => incomeCategory(income),
+  category: income => formatCategory(incomeCategory(income)),
   amount: income => income.amount,
 };
 
@@ -87,7 +88,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   const router = useRouter();
   const {
     mode,
-    status,
+    status: loadStatus,
     incomes,
     setIncomes,
     loadError,
@@ -103,29 +104,24 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   const [search, setSearch] = useQueryFilter<string>("q", "");
   const { accounts: allAccounts } = useEntryAccounts(true);
   const [accountFilter, setAccountFilter] = useAccountScope();
-  const [incomeDay, setIncomeDay] = useState<number | null>(mode === "mock" ? DEMO_INCOME_DAY : null);
-  const effectiveIncomeDay = mode === "mock" ? DEMO_INCOME_DAY : incomeDay;
-  useEffect(() => {
-    if (mode === "mock") return;
-    let active = true;
-    getFinancialSettings().then(s => s?.incomeDay ?? null, () => null).then(day => { if (active) setIncomeDay(day); });
-    return () => { active = false; };
-  }, [mode]);
-  // The same month list and "YYYY-MM-01" format as /expenses. Default: current payday cycle; "ทุกเดือน" is ?month=all.
+  const { incomeDay, ready: incomeDayReady } = useIncomeDay(mode === "mock");
+  // The payday decides which rows belong to the month, so the list waits for it instead of drawing twice.
+  const status = loadStatus === "ready" && !incomeDayReady ? "loading" : loadStatus;
+  // The same month list and "YYYY-MM-01" format as /expenses. Default: current payday cycle; "All months" is ?month=all.
   const monthOptions = useMemo(() => recentMonthOptions(new Date(), { back: 11, ahead: 1 }), []);
   const currentMonth = useMemo(
-    () => currentCycleMonthStart(toBangkokISODate(new Date()), effectiveIncomeDay),
-    [effectiveIncomeDay]
+    () => currentCycleMonthStart(toBangkokISODate(new Date()), incomeDay),
+    [incomeDay]
   );
   const [rawMonth, setMonthFilter] = useQueryFilter<string>("month", currentMonth);
   // An older link may carry "YYYY-MM"; read it as that month's first day.
   const monthFilter = /^\d{4}-\d{2}$/.test(rawMonth) ? `${rawMonth}-01` : rawMonth;
   const cycle = useMemo(
     () =>
-      monthFilter !== "all" && effectiveIncomeDay != null && effectiveIncomeDay > 1
-        ? getPaydayCycleRange(Number(monthFilter.slice(0, 4)), Number(monthFilter.slice(5, 7)), effectiveIncomeDay)
+      monthFilter !== "all" && incomeDay != null && incomeDay > 1
+        ? getPaydayCycleRange(Number(monthFilter.slice(0, 4)), Number(monthFilter.slice(5, 7)), incomeDay)
         : null,
-    [monthFilter, effectiveIncomeDay]
+    [monthFilter, incomeDay]
   );
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
@@ -158,9 +154,9 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   const pagination = usePagination(filtered, `${typeFilter}|${monthFilter}|${search}|${accountFilter}|${sort.column}${sort.direction}|${savedId}|${savedRevision}`, filtered.findIndex(row => row.id === savedId));
 
   const filterChips: ActiveFilterChip[] = [
-    ...(typeFilter !== "all" ? [{ key: "type", label: `ประเภท: ${typeFilter}`, onRemove: () => { setTypeFilter("all"); } }] : []),
-    ...(accountFilter !== "all" ? [{ key: "account", label: `บัญชี: ${accountFilter === ACCOUNT_FILTER_NONE ? "ยังไม่ระบุบัญชี" : allAccounts.find(a => a.id === accountFilter)?.name ?? "บัญชีนี้"}`, onRemove: () => { setAccountFilter("all"); } }] : []),
-    ...(search.trim() !== "" ? [{ key: "search", label: `ค้นหา: ${search.trim()}`, onRemove: () => { setSearch(""); } }] : []),
+    ...(typeFilter !== "all" ? [{ key: "type", label: `Type: ${formatCategory(typeFilter)}`, onRemove: () => { setTypeFilter("all"); } }] : []),
+    ...(accountFilter !== "all" ? [{ key: "account", label: `Account: ${accountFilter === ACCOUNT_FILTER_NONE ? "No account" : allAccounts.find(a => a.id === accountFilter)?.name ?? "This account"}`, onRemove: () => { setAccountFilter("all"); } }] : []),
+    ...(search.trim() !== "" ? [{ key: "search", label: `Search: ${search.trim()}`, onRemove: () => { setSearch(""); } }] : []),
   ];
 
   function resetFilters() {
@@ -195,7 +191,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
       const mockId = newId("inc");
       setIncomes((prev) => [{ ...withDemoAccount(values), source: "web", id: mockId, userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...prev]);
       revealSaved(mockId, values.incomeDate);
-      notify.success("เพิ่มรายการแล้ว (โหมดตัวอย่าง)");
+      notify.success("Entry added (demo mode)");
       return;
     }
     try {
@@ -203,7 +199,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
       const created = { ...createdRow, analysis: createdRow.analysis ?? analysisForNewEntry(allAccounts.find(a => a.id === values.accountId)) };
       setIncomes((prev) => [created, ...prev]);
       revealSaved(created.id, created.incomeDate);
-      notify.success("เพิ่มรายรับเรียบร้อย");
+      notify.success("Income added");
     } catch (error) {
       throw new Error(incomesErrorMessage(error)); // form keeps values and shows inline error
     }
@@ -214,8 +210,8 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   return (
     <>
       <PageHeader
-        title="รายการ"
-        description="ดู เพิ่ม และแก้ไขรายการรายรับทั้งหมด"
+        title="Transactions"
+        description="View, add and edit all your income"
         tabs={<SectionNavigation />}
         action={
           <div className="flex flex-wrap gap-2">
@@ -230,18 +226,18 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
               disabled={status !== "ready" || filtered.length === 0}
             >
               <DownloadIcon className="size-4" />
-              ส่งออก CSV
+              Export CSV
             </Button>
             <Button variant="outline" onClick={openAddForm}>
               <PlusIcon className="size-4" />
-              บันทึกเงินสด
+              Add cash entry
             </Button>
           </div>
         }
       />
 
 
-      {cycle ? <p className="mb-3 text-sm text-text-secondary">รอบ {formatCycleRangeLabel(cycle)}</p> : null}
+      {cycle ? <p className="mb-3 text-sm text-text-secondary">Cycle {formatCycleRangeLabel(cycle)}</p> : null}
       <IncomeFilters
         search={search}
         onSearchChange={value => { setSearch(value); }}
@@ -258,22 +254,22 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         <ListLoadingCard rows={6} />
       ) : status === "error" ? (
         <ListErrorCard
-          title="โหลดรายรับไม่สำเร็จ"
+          title="Could not load income"
           description={loadError}
           onRetry={retryLoad}
           onUseMock={CAN_FALLBACK_TO_INCOME_MOCK ? switchToMock : undefined}
         />
       ) : filtered.length > 0 ? (
         <DataTableCard
-          title="รายรับ"
+          title="Income"
           icon={<ArrowDownLeftIcon />}
           summary={
             <>
-              พบ {filtered.length} รายการ · เงินเข้ารวมตามรายการ{" "}
+              {plural(filtered.length, "entry", "entries")} · total money in{" "}
               <span className="font-bold text-feedback-success-foreground">
                 <RollingCounter value={filteredTotal} />
               </span>
-              {hasTransfersOrRefunds ? " · รวมเงินโอน/เงินคืน" : null}
+              {hasTransfersOrRefunds ? " · includes transfers/refunds" : null}
             </>
           }
         >
@@ -292,15 +288,15 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
               variant={hasActiveFilters ? "no-results" : "first-use"}
               illustration={hasActiveFilters ? <NoResultsIllustration /> : <EmptyBoxIllustration />}
               icon={hasActiveFilters ? undefined : <ArrowDownLeftIcon className="size-6 text-text-secondary" aria-hidden="true" />}
-              title={hasActiveFilters ? "ไม่พบรายการที่ตรงกับเงื่อนไข" : "ยังไม่มีรายรับ"}
-              description={hasActiveFilters ? "ลองปรับตัวกรองใหม่" : "บันทึกรายการแรก หรือนำเข้าจาก Statement"}
+              title={hasActiveFilters ? "No matching entries" : "No income yet"}
+              description={hasActiveFilters ? "Try a different filter" : "Add your first entry, or import a statement"}
               action={
                 hasActiveFilters ? (
                   <Button variant="outline" onClick={resetFilters}>
-                    ล้างตัวกรอง
+                    Clear filters
                   </Button>
                 ) : (
-                  <Button variant="outline" onClick={openAddForm}>บันทึกเงินสดรับ</Button>
+                  <Button variant="outline" onClick={openAddForm}>Add cash income</Button>
                 )
               }
             />

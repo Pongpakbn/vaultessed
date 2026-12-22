@@ -71,7 +71,7 @@ function assertValid(fields: Partial<BillInput>): void {
   ) {
     throw new RecurringBillsError(
       "invalid_input",
-      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
+      "The amount is too high (up to 10,000,000 baht)"
     );
   }
   if (
@@ -82,7 +82,7 @@ function assertValid(fields: Partial<BillInput>): void {
   ) {
     throw new RecurringBillsError(
       "invalid_input",
-      "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
+      "Amounts can have up to 2 decimal places"
     );
   }
   if ("dueDay" in fields) {
@@ -97,15 +97,15 @@ function assertValid(fields: Partial<BillInput>): void {
       throw new RecurringBillsError(
         "invalid_input",
         frequency === "weekly"
-          ? "วันในสัปดาห์ต้องอยู่ระหว่าง 1 (จันทร์) ถึง 7 (อาทิตย์)"
-          : "วันที่ครบกำหนดต้องอยู่ระหว่าง 1–31"
+          ? "The day of the week must be from 1 (Monday) to 7 (Sunday)"
+          : "The due day must be from 1 to 31"
       );
     }
   }
   if (fields.frequency === "yearly") {
     const month = fields.dueMonth;
     if (typeof month !== "number" || !Number.isInteger(month) || month < 1 || month > 12) {
-      throw new RecurringBillsError("invalid_input", "บิลรายปีต้องระบุเดือน 1–12");
+      throw new RecurringBillsError("invalid_input", "A yearly bill needs a month from 1 to 12");
     }
   }
   if ("category" in fields && !fields.category?.trim()) {
@@ -130,9 +130,9 @@ async function ok<R extends Response>(res: R): Promise<R> { if (!res.ok) throw a
 
 /** Errors that come from the bill's accounts (migration 047). */
 function billAccountMessage(error: ApiError): string | null {
-  if (error.pgCode === "42703" || error.pgCode === "PGRST204" || /column .*(account_id|card_account_id).* does not exist/i.test(error.message)) return "ยังผูกบิลกับบัญชีไม่ได้ ต้องติดตั้ง migration 047 ก่อน";
-  if (/account_not_found/.test(error.message)) return "ไม่พบบัญชีนี้ กรุณาเลือกบัญชีใหม่";
-  if (/card_account_invalid/.test(error.message)) return "บัตรที่เลือกต้องเป็นบัญชีประเภทบัตรเครดิต";
+  if (error.pgCode === "42703" || error.pgCode === "PGRST204" || /column .*(account_id|card_account_id).* does not exist/i.test(error.message)) return "Bills cannot be linked to an account yet. Migration 047 must be installed first";
+  if (/account_not_found/.test(error.message)) return "This account was not found. Please choose another account";
+  if (/card_account_invalid/.test(error.message)) return "The chosen card must be a credit card account";
   return null;
 }
 
@@ -177,19 +177,19 @@ export type BillPaymentInput =
   | { kind: "new"; amount: number; paidOn: string; accountId?: string | null };
 
 export async function recordBillPayment(id: string, dueDate: string, input: BillPaymentInput): Promise<Expense> {
-  if (input.kind === "new" && (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > 10_000_000 || Math.round(input.amount * 100) / 100 !== input.amount || !/^\d{4}-\d{2}-\d{2}$/.test(input.paidOn))) throw new RecurringBillsError("invalid_input", "กรุณาตรวจสอบยอดและวันที่จ่ายจริง");
+  if (input.kind === "new" && (!Number.isFinite(input.amount) || input.amount <= 0 || input.amount > 10_000_000 || Math.round(input.amount * 100) / 100 !== input.amount || !/^\d{4}-\d{2}-\d{2}$/.test(input.paidOn))) throw new RecurringBillsError("invalid_input", "Check the amount and date paid");
   const withAccount = input.kind === "new" && !!input.accountId;
   const json = input.kind === "new" ? { kind: "new" as const, dueDate, amount: input.amount, paidOn: input.paidOn, accountId: input.accountId ?? null } : { kind: "existing" as const, dueDate, expenseId: input.expenseId };
   return call(async () => (await (await ok(await api.bills[":id"].payments.$post({ param: { id }, json }))).json()) as Expense, (error) => {
     const accountReason = withAccount ? accountWriteError({ code: error.pgCode, message: error.message }) : null;
     if (accountReason) return accountReason;
     const text = error.message + (error.pgCode ?? "");
-    return text.includes("already_paid") ? "บิลงวดนี้บันทึกว่าจ่ายแล้ว"
-      : /expense_already_linked|expense_not_available|23505/.test(text) || error.status === 409 ? "รายจ่ายนี้ถูกใช้กับบิลแล้ว หรือไม่ใช่รายการยืนยันของคุณ"
-      : text.includes("invalid_payment") ? "กรุณาตรวจสอบยอดและวันที่จ่ายจริง"
-      : /card_bill_needs_transfer/.test(text) ? "ค่าบัตรเครดิตจ่ายด้วยเงินโอนเข้าบัตร กรุณาเลือกรายการโอนเข้าบัตรใบนี้ที่บันทึกไว้แล้ว"
-      : /transfer_cannot_pay_bill/.test(text) ? "รายการโอนระหว่างบัญชีใช้จ่ายบิลทั่วไปไม่ได้ (ใช้ได้เฉพาะโอนเข้าบัตรกับบิลค่าบัตร)"
-      : "บันทึกการจ่ายไม่สำเร็จ กรุณาตรวจสอบการเชื่อมต่อและ migration 032";
+    return text.includes("already_paid") ? "This bill is already marked as paid for this due date"
+      : /expense_already_linked|expense_not_available|23505/.test(text) || error.status === 409 ? "This expense is already used for a bill, or is not one of your confirmed entries"
+      : text.includes("invalid_payment") ? "Check the amount and date paid"
+      : /card_bill_needs_transfer/.test(text) ? "A credit card bill is paid by a transfer to the card. Choose a transfer to this card that you already recorded"
+      : /transfer_cannot_pay_bill/.test(text) ? "A transfer between accounts cannot pay a regular bill (only a transfer to a card can pay a card bill)"
+      : "Could not record the payment. Check your connection and migration 032";
   });
 }
 
@@ -199,7 +199,7 @@ export async function recordBillPayment(id: string, dueDate: string, input: Bill
  * - A credit-card bill: only transfer legs into that card (paying a card is a transfer, not spending).
  */
 export async function getBillPaymentCandidates(billId: string, dueDate: string, bill?: { accountId?: string | null; cardAccountId?: string | null }): Promise<Expense[]> {
-  if (!/^[a-f0-9-]{36}$/i.test(billId)) throw new RecurringBillsError("invalid_input", "ไม่พบบิลนี้");
+  if (!/^[a-f0-9-]{36}$/i.test(billId)) throw new RecurringBillsError("invalid_input", "This bill was not found");
   const query = { dueDate, ...(bill?.accountId ? { accountId: bill.accountId } : {}), ...(bill?.cardAccountId ? { cardAccountId: bill.cardAccountId } : {}) };
   return call(async () => (await (await ok(await api.bills[":id"]["payment-candidates"].$get({ param: { id: billId }, query }))).json()) as Expense[]);
 }

@@ -42,11 +42,11 @@ const checkSchedule = (v: { frequency?: string; dueDay?: number; dueMonth?: numb
   if (v.dueDay !== undefined) {
     const weekly = (v.frequency ?? "monthly") === "weekly";
     if (!Number.isInteger(v.dueDay) || v.dueDay < 1 || v.dueDay > (weekly ? 7 : 31)) {
-      ctx.addIssue({ code: "custom", path: ["dueDay"], message: weekly ? "วันในสัปดาห์ต้องอยู่ระหว่าง 1 (จันทร์) ถึง 7 (อาทิตย์)" : "วันที่ครบกำหนดต้องอยู่ระหว่าง 1–31" });
+      ctx.addIssue({ code: "custom", path: ["dueDay"], message: weekly ? "The day of the week must be from 1 (Monday) to 7 (Sunday)" : "The due day must be from 1 to 31" });
     }
   }
   if (v.frequency === "yearly" && !(Number.isInteger(v.dueMonth) && (v.dueMonth as number) >= 1 && (v.dueMonth as number) <= 12)) {
-    ctx.addIssue({ code: "custom", path: ["dueMonth"], message: "บิลรายปีต้องระบุเดือน 1–12" });
+    ctx.addIssue({ code: "custom", path: ["dueMonth"], message: "A yearly bill needs a month from 1 to 12" });
   }
 };
 
@@ -79,8 +79,8 @@ export const installmentStateSchema = z.object({
 });
 export const installmentPlanInputSchema = z.object({
   id: idSchema.nullable(),
-  name: z.string().trim().min(1, "กรุณาระบุชื่อแผนไม่เกิน 100 ตัวอักษร").max(100, "กรุณาระบุชื่อแผนไม่เกิน 100 ตัวอักษร"),
-  terms: z.array(termSchema).min(1, "ข้อมูลแผนไม่ถูกต้อง"),
+  name: z.string().trim().min(1, "Enter a plan name of up to 100 characters").max(100, "Enter a plan name of up to 100 characters"),
+  terms: z.array(termSchema).min(1, "The plan details are not valid"),
   isActive: z.boolean(),
   accountId: idSchema.nullable(),
 });

@@ -3,9 +3,11 @@
 import { Button, DataTableToolbar } from "@pongpakbn/ui";
 import type { ReactNode } from "react";
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
+import { LIST_TOOLBAR_CLASS } from "@/components/shared/list-toolbar-class";
 import { CATEGORIES } from "@/lib/constants";
 import { formatMonthLabel, getStatusLabel } from "@/lib/format";
 import type { ExpenseStatus } from "@/types/finance";
+import { storedLabel } from "@/lib/stored-labels";
 
 const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
 
@@ -46,41 +48,41 @@ export function ExpenseFilters({
   onReset: () => void;
 }) {
   const allMonths = status === "pending";
-  const allMonthsOption = { value: "all", label: "ทุกเดือน" };
+  const allMonthsOption = { value: "all", label: "All months" };
   return (
     <DataTableToolbar
-      className="mb-4 sm:[&_[data-slot=data-table-toolbar-active]]:hidden"
-      label="ค้นหาและกรองรายจ่าย"
+      className={LIST_TOOLBAR_CLASS}
+      label="Search and filter expenses"
       foldFilters
-      search={{ value: search, onChange: onSearchChange, label: "ค้นหาร้าน ผู้รับเงิน หรือหมายเหตุ", placeholder: "ค้นหาร้าน ผู้รับเงิน หรือหมายเหตุ…" }}
+      search={{ value: search, onChange: onSearchChange, label: "Search merchant, payee or note", placeholder: "Search expenses…" }}
       filters={[
         {
           id: "month",
-          label: "เดือน",
+          label: "Month",
           value: allMonths ? "all" : month,
           onChange: onMonthChange,
           options: allMonths ? [allMonthsOption] : [allMonthsOption, ...monthOptions.filter((m) => m !== "all").map((m) => ({ value: m, label: formatMonthLabel(m.slice(0, 7)) }))],
         },
         {
           id: "category",
-          label: "หมวดหมู่",
+          label: "Category",
           value: category,
           onChange: onCategoryChange,
-          options: [{ value: "all", label: "ทุกหมวดหมู่" }, ...CATEGORIES.map((c) => ({ value: c, label: c === "อื่น ๆ" ? "อื่น ๆ (ยังไม่จัดหมวด)" : c }))],
+          options: [{ value: "all", label: "All categories" }, ...CATEGORIES.map((c) => ({ value: c, label: c === "อื่น ๆ" ? "Other (uncategorized)" : storedLabel(c) }))],
         },
         ...(showStatusFilter ? [{
           id: "status",
-          label: "สถานะ",
+          label: "Status",
           value: status,
           onChange: (value: string) => onStatusChange(value as ExpenseStatus | "all"),
-          options: [{ value: "all", label: "ทุกสถานะ" }, ...STATUS_OPTIONS.map((s) => ({ value: s, label: getStatusLabel(s) }))],
+          options: [{ value: "all", label: "All statuses" }, ...STATUS_OPTIONS.map((s) => ({ value: s, label: getStatusLabel(s) }))],
         }] : []),
       ]}
       activeFilters={chips.map((chip) => ({ id: chip.key, label: chip.label, onRemove: chip.onRemove }))}
       onResetFilters={chips.length > 1 ? onReset : undefined}
       actions={<>
         {accountFilter}
-        {chips.length > 0 ? <Button type="button" variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={onReset}>ล้างตัวกรอง</Button> : null}
+        {chips.length > 0 ? <Button type="button" variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={onReset}>Clear filters</Button> : null}
       </>}
     />
   );

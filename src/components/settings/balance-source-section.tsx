@@ -12,6 +12,7 @@ import { todayInBangkok } from "@/lib/dates";
 import { formatCurrency } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import type { BalanceSource } from "@/types/finance";
+import { plural } from "@/lib/plural";
 
 /**
  * Chooses whether Safe-to-Spend uses the balance typed in below or the total of the accounts. The user switches
@@ -30,28 +31,28 @@ export function BalanceSourceSection({ source, manualBalance, ledger, onChanged 
   async function choose(next: BalanceSource) {
     if (busy) return;
     setBusy(true); setError("");
-    try { await updateBalanceSource(next); notify.success(next === "accounts" ? "ใช้ยอดรวมจากบัญชีแล้ว" : "ใช้ยอดที่กรอกเองแล้ว"); onChanged(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "เปลี่ยนแหล่งยอดเงินไม่สำเร็จ กรุณาลองใหม่"); }
+    try { await updateBalanceSource(next); notify.success(next === "accounts" ? "Now using the total of your accounts" : "Now using the balance you entered"); onChanged(); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not change the balance source. Please try again"); }
     finally { setBusy(false); }
   }
   const ready = total.status === "ready" ? total : null;
   const blocked = total.status === "missing"
-    ? `ตั้งยอดตั้งต้นอีก ${total.missing.length} บัญชี: ${total.missing.map(a => a.name).join(", ")}`
-    : total.status === "none" ? "ยังไม่มีบัญชี เพิ่มบัญชีและตั้งยอดตั้งต้นก่อน" : null;
-  return <SettingsSection title="แหล่งยอดเงิน" description="เลือกว่าเงินที่ใช้ได้จะคำนวณจากยอดที่คุณกรอกเอง หรือจากยอดรวมของบัญชีทั้งหมด">
+    ? `Set the opening balance of ${plural(total.missing.length, "more account")}: ${total.missing.map(a => a.name).join(", ")}`
+    : total.status === "none" ? "No accounts yet. Add an account and set its opening balance first" : null;
+  return <SettingsSection title="Balance source" description="Choose if safe to spend is worked out from a balance you enter, or from the total of all your accounts">
     <div className="space-y-3 text-sm">
-      <p>ตอนนี้ใช้: <span className="font-medium">{source === "accounts" ? "ยอดรวมจากบัญชี" : "ยอดที่กรอกเอง"}</span></p>
+      <p>Now using: <span className="font-medium">{source === "accounts" ? "Total of accounts" : "Balance you entered"}</span></p>
       {ready ? <div className="rounded-container-sm border p-3 tabular-nums">
-        <p>ยอดที่กรอกเอง (คำนวณถึงตอนนี้) {manualBalance == null ? "—" : formatCurrency(manualBalance)}</p>
-        <p>ยอดรวมจากบัญชี {ready.accounts} บัญชี {formatCurrency(ready.total)}</p>
-        {manualBalance != null ? <p className="text-text-secondary">ต่างกัน {formatCurrency(Math.abs(ready.total - manualBalance))}</p> : null}
+        <p>Balance you entered (updated to now) {manualBalance == null ? "—" : formatCurrency(manualBalance)}</p>
+        <p>Total of {plural(ready.accounts, "account")} {formatCurrency(ready.total)}</p>
+        {manualBalance != null ? <p className="text-text-secondary">difference {formatCurrency(Math.abs(ready.total - manualBalance))}</p> : null}
       </div> : null}
-      {ready && ready.ambiguous > 0 ? <p className="text-feedback-warning-foreground">มี {ready.ambiguous} รายการที่ยังไม่ระบุบัญชีและวันที่อยู่ระหว่างวันตั้งยอดของบัญชี จึงยังไม่นับในยอดรวม <Link href="/expenses?account=none" className="underline">ระบุบัญชี</Link></p> : null}
-      {blocked && source === "manual" ? <p className="text-text-secondary">{blocked} <Link href="/wallet?view=manage" className="text-text-link underline">ไปที่หน้าบัญชี</Link></p> : null}
+      {ready && ready.ambiguous > 0 ? <p className="text-feedback-warning-foreground">{plural(ready.ambiguous, "entry", "entries")} without an account, dated between your accounts’ opening balances, not in the total yet <Link href="/expenses?account=none" className="underline">Tag accounts</Link></p> : null}
+      {blocked && source === "manual" ? <p className="text-text-secondary">{blocked} <Link href="/wallet?view=manage" className="text-text-link underline">Go to accounts</Link></p> : null}
       {error ? <Alert role="alert" tone="danger" title={error} /> : null}
       {source === "manual"
-        ? <Button type="button" variant="outline" disabled={busy || !ready} onClick={() => void choose("accounts")}>{busy ? "กำลังบันทึก…" : "ใช้ยอดรวมจากบัญชี"}</Button>
-        : <Button type="button" variant="outline" disabled={busy} onClick={() => void choose("manual")}>{busy ? "กำลังบันทึก…" : "กลับไปใช้ยอดที่กรอกเอง"}</Button>}
+        ? <Button type="button" variant="outline" disabled={busy || !ready} onClick={() => void choose("accounts")}>{busy ? "Saving…" : "Use total of accounts"}</Button>
+        : <Button type="button" variant="outline" disabled={busy} onClick={() => void choose("manual")}>{busy ? "Saving…" : "Go back to the balance you entered"}</Button>}
     </div>
   </SettingsSection>;
 }

@@ -5,7 +5,8 @@ description: Drive the finance-dashboard web app (Next.js, localhost:4000) like 
 
 # Verify the finance dashboard
 
-The app: Next.js 16 + Supabase, Thai-language personal finance UI.
+The app: Next.js 16 + Supabase, English-only personal finance UI; categories, payment methods and income types
+are stored in Thai and translated for display by `src/lib/stored-labels.ts`.
 Surface: the web UI at `http://localhost:4000` (dev).
 
 ## Launch
@@ -56,12 +57,12 @@ the failing step and leave `evidence/failure-*.png`.
 
 What it asserts (the user path, not internals):
 1. `/login` accepts the verify account and lands on `/`.
-2. The dashboard's month cards ("รายรับเดือนนี้" …) hold real amounts
+2. The dashboard's month cards ("Income this month" …) hold real amounts
    (seed data), not skeletons.
-3. `/reports` (sidebar link "รายงาน") shows the "สุทธิ" card and at
+3. `/reports` (sidebar link "Reports") shows the "Net" card and at
    least two recharts SVGs (`svg.recharts-surface`).
-4. Creating an expense via the real form (sidebar link "รายการ", button
-   "เพิ่มรายจ่าย", fields `#expense-amount`, `#expense-merchant`, category
+4. Creating an expense via the real form (sidebar link "Transactions", button
+   "Add expense", fields `#expense-amount`, `#expense-merchant`, category
    via the Select trigger `#expense-category`, which starts empty) shows
    the success toast and the new row "verify drive" in `/expenses`.
 5. Zero console errors (React DevTools notice excluded).
@@ -98,7 +99,7 @@ never deletes `evidence/`.
 - `helpers/drive-toasts.mjs` — action results as toasts (wrong login,
   expense add/delete, a failed delete over its dialog, profile save) at
   1440/375 in light and dark: top right (full width at the top on phones),
-  overlay surface, tone stripe, Thai close button, reduced motion, CSP.
+  overlay surface, tone stripe, English close button, reduced motion, CSP.
   Works against production too: pass `https://vaultessed.vercel.app`.
   Run: `node .claude/skills/verify/helpers/drive-toasts.mjs [baseUrl]`
 

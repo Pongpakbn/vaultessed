@@ -3,7 +3,7 @@ import type { StatementRow } from "./types";
 /**
  * Suggests a category for a statement row from words in its description. Everything runs in the browser from this
  * table: no network and no AI. The first group with a matching word wins, so list the narrower groups first. The owner
- * can still change the category after the import (or with a saved rule), and anything unknown stays "อื่น ๆ".
+ * can still change the category after the import (or with a saved rule), and anything unknown stays "Other".
  */
 const EXPENSE_WORDS: readonly (readonly [string, readonly string[]])[] = [
   ["อาหาร", ["grabfood", "grab food", "lineman", "line man", "foodpanda", "shopeefood", "7-eleven", "7eleven", "7-11", "kfc", "mcdonald", "starbucks", "amazon cafe", "cafe", "coffee", "คาเฟ่", "กาแฟ", "ร้านอาหาร", "อาหาร", "ข้าว", "ก๋วยเตี๋ยว", "ชาบู", "หมูกระทะ", "ขนม", "เบเกอรี่", "bakery", "pizza", "sushi", "kaprao", "ชานม", "น้ำดื่ม", "น้ำผลไม้"]],

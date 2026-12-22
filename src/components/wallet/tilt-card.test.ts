@@ -17,9 +17,9 @@ describe("tilting a card", () => {
   });
   it("offers to flip only a card with a back, and hides the side facing away", () => {
     const html = renderToStaticMarkup(createElement(TiltCard, { front: "front", back: "back" }));
-    expect(html).toContain("พลิกบัตร");
+    expect(html).toContain("Flip card");
     expect(html.split('aria-hidden="true"').length).toBe(4);
-    expect(renderToStaticMarkup(createElement(TiltCard, { front: "front" }))).not.toContain("พลิกบัตร");
+    expect(renderToStaticMarkup(createElement(TiltCard, { front: "front" }))).not.toContain("Flip card");
   });
   it("shows a visible, pressable flip button when asked, and follows a controlled state", () => {
     const html = renderToStaticMarkup(createElement(TiltCard, { front: "front", back: "back", flipped: true, showFlipHint: true }));

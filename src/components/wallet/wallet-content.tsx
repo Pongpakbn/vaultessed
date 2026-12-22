@@ -44,20 +44,20 @@ function WalletCards() {
   const accounts = useMemo(() => sortAccounts((data?.accounts ?? []).filter(a => !a.archivedAt)), [data?.accounts]);
   const [designs] = useWalletCardDesigns();
 
-  if (legacyAccountId || (status === "loading" && !data)) return <PageSkeleton layout="dashboard" title={WALLET_TITLE} description="บัญชีและบัตรทั้งหมดของคุณ เลือกใบที่อยากดู" />;
-  if (status === "error") return <><PageHeader {...TITLE_PROPS} /><DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /></>;
+  if (legacyAccountId || (status === "loading" && !data)) return <PageSkeleton layout="dashboard" title={WALLET_TITLE} description="All your accounts and cards. Pick one to see it" />;
+  if (status === "error") return <><PageHeader {...TITLE_PROPS} /><DashboardLoadError error={source.loadError} onRetry={retryLoad} /></>;
   if (!data) return null;
 
   const expenses = data.expenses, incomes = data.incomes, transfers = data.transfers ?? [];
   return <>
-    <PageHeader {...TITLE_PROPS} description="เลือกบัตรหรือบัญชีเพื่อดูยอดและรายละเอียดของใบนั้น" />
-    {!accounts.length ? <Card><CardContent><EmptyState title="ยังไม่มีบัญชีหรือบัตร" description="เพิ่มบัญชีธนาคาร บัตรเครดิต หรือเงินสด แล้วจะแสดงเป็นบัตรที่นี่" action={<Link href="/wallet?view=manage&add=1" className={buttonVariants({})}>เพิ่มบัญชี</Link>} /></CardContent></Card>
+    <PageHeader {...TITLE_PROPS} description="Pick a card or account to see its balance and details" />
+    {!accounts.length ? <Card><CardContent><EmptyState title="No accounts or cards yet" description="Add a bank account, credit card or cash and it will appear here as a card" action={<Link href="/wallet?view=manage&add=1" className={buttonVariants({})}>Add account</Link>} /></CardContent></Card>
       : <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
         {accounts.map(account => {
           // Keyed on the stored order, not the sorted one, so making a card the default does not repaint it.
           const design = cardDesign(designs, account.id, presetDesign((data.accounts ?? []).findIndex(other => other.id === account.id)));
           return <li key={account.id}>
-            <Link href={`/wallet/${encodeURIComponent(account.id)}`} aria-label={`ดูรายละเอียด ${account.name}`} className="block rounded-container-md transition-transform hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+            <Link href={`/wallet/${encodeURIComponent(account.id)}`} aria-label={`View details of ${account.name}`} className="block rounded-container-md transition-transform hover:-translate-y-0.5 motion-reduce:transition-none motion-reduce:hover:translate-y-0">
               <WalletCard account={account} summary={walletCardSummary(account, expenses, incomes, transfers, today)} design={design} />
             </Link>
           </li>;

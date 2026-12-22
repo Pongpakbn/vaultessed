@@ -32,7 +32,7 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
   function requestClose() {
     if (lock.current || confirmation.busy) return;
     if (draft !== initialDraft) {
-      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: onClose });
+      confirmation.request({ title: "Discard unsaved changes?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: onClose });
     } else onClose();
   }
 
@@ -41,14 +41,14 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
     if (lock.current) return;
     const value = Number(amount);
     if (!amount.trim() || !Number.isFinite(value) || Math.abs(value) > 10_000_000 || !hasAtMostTwoDecimals(value)) {
-      setError("กรุณาระบุยอดระหว่าง −10,000,000 ถึง 10,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง");
+      setError("Enter an amount between −10,000,000 and 10,000,000 baht with up to 2 decimal places");
       return;
     }
-    if (!date) { setError("กรุณาเลือกวันที่ของยอดนี้"); return; }
-    if (date > todayInBangkok()) { setError("วันที่ของยอดต้องไม่เกินวันนี้"); return; }
+    if (!date) { setError("Choose the date of this balance"); return; }
+    if (date > todayInBangkok()) { setError("The balance date cannot be in the future"); return; }
     lock.current = true; setBusy(true); setError("");
     try { await onSave(value, date); onClose(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save. Please try again"); }
     finally { lock.current = false; setBusy(false); }
   }
 
@@ -57,8 +57,8 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
     <Dialog open onOpenChange={next => { if (!next) requestClose(); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>ยอดตั้งต้นของ {account.name}</DialogTitle>
-          <DialogDescription>ใส่ยอดเงินในบัญชี ณ สิ้นวันที่เลือก (ดูจากแอปธนาคารหรือ Statement) รายการที่ระบุบัญชีนี้และเงินโอนหลังวันนั้นจะถูกนำมาคำนวณยอดคงเหลือ</DialogDescription>
+          <DialogTitle>Opening balance</DialogTitle>
+          <DialogDescription>{account.name} · enter the balance at the end of the chosen day (see your bank app or statement). Entries tagged to this account and transfers after that day are added to work out the current balance</DialogDescription>
         </DialogHeader>
         <DialogForm
           onSubmit={submit}
@@ -66,16 +66,16 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
           disabled={busy}
           footer={
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={requestClose}>ยกเลิก</Button>
-              <Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกยอด"}</Button>
+              <Button type="button" variant="ghost" onClick={requestClose}>Cancel</Button>
+              <Button type="submit">{busy ? "Saving…" : "Save balance"}</Button>
             </DialogFooter>
           }
         >
           {error ? <Alert tone="danger" title={error} /> : null}
-          <Field label="ยอดเงิน (บาท)" id="opening-balance-amount" hint="บัตรเครดิตหรือยอดค้างจ่าย ใส่เป็นค่าติดลบ เช่น -2500">
+          <Field label="Balance (baht)" id="opening-balance-amount" hint="For a credit card or money owed, enter a negative amount, e.g. -2500">
             <AmountInput autoFocus allowNegative placeholder="0.00" value={amount} onValueChange={({ value }) => setAmount(value)} />
           </Field>
-          <Field label="ยอดนี้ ณ สิ้นวันที่" id="opening-balance-date">
+          <Field label="Balance at the end of" id="opening-balance-date">
             <DatePicker id="opening-balance-date" value={date} onChange={setDate} />
           </Field>
         </DialogForm>

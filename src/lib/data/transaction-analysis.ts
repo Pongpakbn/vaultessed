@@ -24,18 +24,18 @@ export function mapAccountRow(r: AccountRow): FinancialAccount {
 /** Trimmed, validated account details. Throws a Thai message on bad input. */
 export function cleanAccountDetails(input: AccountDetails): AccountDetails {
   const name = input.name.trim(), institution = input.institution?.trim() || null, numberLast4 = input.numberLast4?.trim() || null;
-  if (!name || name.length > 60) throw new Error("ชื่อบัญชีต้องยาว 1–60 ตัวอักษร");
-  if (institution && institution.length > 40) throw new Error("ชื่อธนาคารหรือผู้ให้บริการต้องไม่เกิน 40 ตัวอักษร");
-  if (numberLast4 && !/^\d{4}$/.test(numberLast4)) throw new Error("เลขบัญชีใส่เฉพาะ 4 ตัวท้าย เป็นตัวเลข 4 หลัก");
-  if (!numberLast4 && (input.kind === "bank" || input.kind === "credit_card")) throw new Error("บัญชีธนาคารและบัตรต้องใส่เลข 4 ตัวท้าย");
+  if (!name || name.length > 60) throw new Error("The account name must be 1–60 characters");
+  if (institution && institution.length > 40) throw new Error("The bank or provider name can be up to 40 characters");
+  if (numberLast4 && !/^\d{4}$/.test(numberLast4)) throw new Error("Enter only the last 4 digits of the account number");
+  if (!numberLast4 && (input.kind === "bank" || input.kind === "credit_card")) throw new Error("Bank accounts and cards need their last 4 digits");
   const day = (value: number | null | undefined, label: string) => {
     if (value == null) return null;
-    if (!Number.isInteger(value) || value < 1 || value > 31) throw new Error(`${label}ต้องเป็นวันที่ 1–31`);
+    if (!Number.isInteger(value) || value < 1 || value > 31) throw new Error(`${label} must be a day from 1 to 31`);
     return value;
   };
   // Cycle days belong to credit cards only; any other kind clears them.
   const isCard = input.kind === "credit_card";
-  return { name, kind: input.kind, institution, numberLast4, statementDay: isCard ? day(input.statementDay, "วันตัดรอบ") : null, dueDay: isCard ? day(input.dueDay, "วันครบกำหนดชำระ") : null };
+  return { name, kind: input.kind, institution, numberLast4, statementDay: isCard ? day(input.statementDay, "Statement day") : null, dueDay: isCard ? day(input.dueDay, "Payment due day") : null };
 }
 export type TransferRow = { id: string; from_account_id: string; to_account_id: string; amount: number | string; transfer_date: string; expense_id: string | null; income_id: string | null };
 export function mapTransferRow(r: TransferRow): AccountTransfer {
@@ -52,10 +52,10 @@ const missingFunction = (e: Failure) => e.code === "PGRST202" || e.code === "428
 async function run<T>(fn: () => Promise<T>, translate: (failure: Failure) => Error): Promise<T> {
   try { return await fn(); } catch (error) {
     if (error instanceof ApiError) {
-      if (error.status === 401) throw new Error("กรุณาเข้าสู่ระบบและเชื่อมต่อฐานข้อมูลก่อน");
+      if (error.status === 401) throw new Error("Please sign in and connect to the database first");
       throw translate({ code: error.pgCode, message: error.message, status: error.status });
     }
-    throw new Error("เชื่อมต่อไม่สำเร็จ กรุณาลองใหม่");
+    throw new Error("Could not connect. Please try again");
   }
 }
 /** Throws the ApiError for a failed response, otherwise returns the response typed as successful. */
@@ -63,15 +63,15 @@ async function ok<R extends Response>(res: R): Promise<R> { if (!res.ok) throw a
 
 function analysisMessage(error: Failure): Error {
   const m = error.message;
-  return new Error(m.includes("refund_exceeds_expense") ? "ยอดคืนรวมต้องไม่เกินรายจ่ายเดิม"
-    : /invalid_refund/.test(m) ? "ระบุยอดเงินคืนมากกว่า 0 และวันที่รับคืนตั้งแต่วันซื้อจนถึงวันนี้"
-    : /transaction_already_linked|invalid_transfer_leg/.test(m) ? "รายการถูกเชื่อมแล้ว หรือยอด/วันที่ไม่ตรงกับรายการโอน"
-    : /invalid_accounts|account_not_found/.test(m) ? "เลือกบัญชีต้นทางและปลายทางของคุณให้ต่างกัน"
-    : m.includes("balance_not_configured") ? "ตั้งยอดเงินจริงก่อนระบุจุดตัดยอด"
-    : /batch_linked_or_cancelled/.test(m) ? "บางรายการถูกเชื่อมหรือยกเลิกแล้ว กรุณาโหลดใหม่และเลือกอีกครั้ง"
-    : /missing_rule_identity/.test(m) ? "บางรายการไม่มีชื่อร้านหรือรายละเอียด กรุณาปิดการจำกฎแล้วลองใหม่"
-    : /invalid_batch/.test(m) ? "เลือก 1–500 รายการและหมวดที่ต้องการ"
-    : "บันทึกไม่สำเร็จ กรุณาลองใหม่หรือติดต่อผู้ดูแลระบบ");
+  return new Error(m.includes("refund_exceeds_expense") ? "Total refunds cannot be more than the original expense"
+    : /invalid_refund/.test(m) ? "Enter a refund above 0 and a date from the purchase date up to today"
+    : /transaction_already_linked|invalid_transfer_leg/.test(m) ? "The entry is already linked, or its amount or date does not match the transfer"
+    : /invalid_accounts|account_not_found/.test(m) ? "Choose two different accounts of yours for from and to"
+    : m.includes("balance_not_configured") ? "Set your actual balance before marking entries"
+    : /batch_linked_or_cancelled/.test(m) ? "Some entries were already linked or cancelled. Reload and choose again"
+    : /missing_rule_identity/.test(m) ? "Some entries have no merchant or details. Turn off remembering the rule and try again"
+    : /invalid_batch/.test(m) ? "Choose 1–500 entries and a category"
+    : "Could not save. Please try again or contact your administrator");
 }
 
 export async function getFinancialAccounts(): Promise<FinancialAccount[]> {
@@ -80,41 +80,41 @@ export async function getFinancialAccounts(): Promise<FinancialAccount[]> {
 }
 
 const needs: Record<string, string> = {
-  needs_047: "ยังเก็บวันตัดรอบและวันครบกำหนดของบัตรไม่ได้ ต้องติดตั้ง migration 047 ก่อน",
-  needs_041: "ยังเก็บประเภท ธนาคาร และเลขบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน",
+  needs_047: "A card’s statement and due days cannot be saved yet. Migration 047 must be installed first",
+  needs_041: "The account type, bank and number cannot be saved yet. Migration 041 must be installed first",
 };
 const details = (d: AccountDetails) => ({ name: d.name, kind: d.kind, institution: d.institution, numberLast4: d.numberLast4, statementDay: d.statementDay ?? null, dueDay: d.dueDay ?? null });
 
 /** Set (or clear, with null) an account's balance as of the end of `date`. Needs migration 037. */
 export async function setAccountOpeningBalance(id: string, balance: number | null, date: string | null): Promise<void> {
-  if (balance !== null && (!Number.isFinite(balance) || Math.abs(balance) > 10_000_000 || Math.round(balance * 100) / 100 !== balance)) throw new Error("ยอดเงินต้องอยู่ระหว่าง −10,000,000 ถึง 10,000,000 บาท และมีทศนิยมไม่เกิน 2 ตำแหน่ง");
-  if (balance !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) throw new Error("กรุณาเลือกวันที่ของยอดเงิน");
+  if (balance !== null && (!Number.isFinite(balance) || Math.abs(balance) > 10_000_000 || Math.round(balance * 100) / 100 !== balance)) throw new Error("The balance must be between −10,000,000 and 10,000,000 baht with up to 2 decimal places");
+  if (balance !== null && !/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) throw new Error("Choose the date of the balance");
   await run(async () => { await ok(await api.accounts[":id"]["opening-balance"].$put({ param: { id }, json: { balance, date: balance === null ? null : date } })); },
-    e => new Error(e.code === "42703" ? "ยังตั้งยอดเงินต่อบัญชีไม่ได้ ต้องติดตั้ง migration 037 ก่อน" : "บันทึกยอดเงินของบัญชีไม่สำเร็จ กรุณาลองใหม่"));
+    e => new Error(e.code === "42703" ? "A balance per account cannot be set yet. Migration 037 must be installed first" : "Could not save the account balance. Please try again"));
 }
 export async function createFinancialAccount(input: AccountDetails): Promise<void> {
   const d = cleanAccountDetails(input);
   await run(async () => { await ok(await api.accounts.$post({ json: details(d) })); },
-    e => new Error(needs[e.message] ?? (e.code === "23505" ? "มีบัญชีชื่อนี้แล้ว" : "เพิ่มบัญชีไม่สำเร็จ กรุณาลองใหม่")));
+    e => new Error(needs[e.message] ?? (e.code === "23505" ? "An account with this name already exists" : "Could not add the account. Please try again")));
 }
 export async function updateFinancialAccount(id: string, input: AccountDetails): Promise<void> {
   const d = cleanAccountDetails(input);
   await run(async () => { await ok(await api.accounts[":id"].$patch({ param: { id }, json: details(d) })); },
-    e => new Error(e.message.includes("account_is_bill_card") ? "บัตรใบนี้ถูกบิลค่าบัตรผูกอยู่ เปลี่ยนประเภทไม่ได้ ให้ยกเลิกการผูกที่บิลก่อน"
-      : needs[e.message] ?? (e.code === "42703" ? "ยังแก้ไขบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน" : e.code === "23505" ? "มีบัญชีชื่อนี้แล้ว" : "บันทึกบัญชีไม่สำเร็จ กรุณาลองใหม่")));
+    e => new Error(e.message.includes("account_is_bill_card") ? "This card is linked to a card payment bill, so its type cannot be changed. Unlink it from the bill first"
+      : needs[e.message] ?? (e.code === "42703" ? "Accounts cannot be edited yet. Migration 041 must be installed first" : e.code === "23505" ? "An account with this name already exists" : "Could not save the account. Please try again")));
 }
 /** Deletes an unused account, or hides one that has history. Needs migration 041. */
 export async function removeFinancialAccount(id: string): Promise<"deleted" | "archived"> {
   return run(async () => (await (await ok(await api.accounts[":id"].$delete({ param: { id } }))).json()).result,
-    e => new Error(missingFunction(e) ? "ยังลบบัญชีไม่ได้ ต้องติดตั้ง migration 041 ก่อน" : "ลบบัญชีไม่สำเร็จ กรุณาลองใหม่"));
+    e => new Error(missingFunction(e) ? "Accounts cannot be deleted yet. Migration 041 must be installed first" : "Could not delete the account. Please try again"));
 }
 /** Marks one account as the default for new entries. Needs migration 042. */
 export async function setDefaultAccount(id: string): Promise<void> {
   await run(async () => { await ok(await api.accounts[":id"].default.$post({ param: { id } })); },
-    e => new Error(missingFunction(e) ? "ยังตั้งบัญชีหลักไม่ได้ ต้องติดตั้ง migration 042 ก่อน" : /account_not_found/.test(e.message) ? "ไม่พบบัญชีนี้ หรือบัญชีถูกซ่อนอยู่" : "ตั้งบัญชีหลักไม่สำเร็จ กรุณาลองใหม่"));
+    e => new Error(missingFunction(e) ? "A default account cannot be set yet. Migration 042 must be installed first" : /account_not_found/.test(e.message) ? "This account was not found or is hidden" : "Could not set the default account. Please try again"));
 }
 export async function restoreFinancialAccount(id: string): Promise<void> {
-  await run(async () => { await ok(await api.accounts[":id"].restore.$post({ param: { id } })); }, () => new Error("แสดงบัญชีกลับไม่สำเร็จ กรุณาลองใหม่"));
+  await run(async () => { await ok(await api.accounts[":id"].restore.$post({ param: { id } })); }, () => new Error("Could not show the account again. Please try again"));
 }
 export async function getAccountTransfers(): Promise<AccountTransfer[]> {
   return run(async () => (await (await ok(await api.transfers.$get())).json()) as AccountTransfer[], e => new Error(e.message));
@@ -125,11 +125,11 @@ export async function saveTransactionAnalysis(direction: "expense" | "income", i
 /** Sets (or clears, with null) the account of many entries in one transaction. Needs migration 044. */
 export async function bulkSetAccount(direction: "expense" | "income", ids: string[], accountId: string | null): Promise<number> {
   return run(async () => (await (await ok(await api.transactions[":direction"]["bulk-account"].$post({ param: { direction }, json: { ids, accountId } }))).json()).count,
-    e => new Error(missingFunction(e) ? "ยังระบุบัญชีหลายรายการไม่ได้ ต้องติดตั้ง migration 044 ก่อน"
-      : /batch_linked_or_cancelled/.test(e.message) ? "บางรายการถูกเชื่อมเป็นเงินโอนหรือถูกยกเลิกแล้ว กรุณาโหลดใหม่และเลือกอีกครั้ง"
-      : /account_not_found/.test(e.message) ? "ไม่พบบัญชีนี้ หรือบัญชีถูกซ่อนอยู่ กรุณาเลือกบัญชีใหม่"
-      : /invalid_batch/.test(e.message) || e.status === 400 ? "เลือก 1–500 รายการ"
-      : "ระบุบัญชีไม่สำเร็จ กรุณาลองใหม่"));
+    e => new Error(missingFunction(e) ? "Several entries cannot be tagged at once yet. Migration 044 must be installed first"
+      : /batch_linked_or_cancelled/.test(e.message) ? "Some entries were linked as transfers or cancelled. Reload and choose again"
+      : /account_not_found/.test(e.message) ? "This account was not found or is hidden. Please choose another account"
+      : /invalid_batch/.test(e.message) || e.status === 400 ? "Choose 1–500 entries"
+      : "Could not set the account. Please try again"));
 }
 /** What the transfer suggestions need besides the entries: expenses that pay a bill or installment, and rejected suggestions. */
 export async function getTransferMatchData(): Promise<{ paidExpenseIds: Set<string>; dismissals: { expenseId: string | null; incomeId: string | null }[]; dismissalsAvailable: boolean }> {
@@ -137,11 +137,11 @@ export async function getTransferMatchData(): Promise<{ paidExpenseIds: Set<stri
   return { paidExpenseIds: new Set(data.paidExpenseIds), dismissals: data.dismissals, dismissalsAvailable: data.dismissalsAvailable };
 }
 function transferMessage(e: Failure): Error {
-  return new Error(missingFunction(e) ? "ยังทำส่วนนี้ไม่ได้ ต้องติดตั้ง migration 046 ก่อน"
-    : /transaction_already_linked|invalid_transfer_leg/.test(e.message) ? "บางรายการถูกเชื่อมแล้ว หรือยอด/วันที่ไม่ตรงกัน กรุณาโหลดใหม่แล้วตรวจอีกครั้ง ยังไม่มีคู่ใดถูกบันทึก"
-    : /invalid_accounts|account_not_found/.test(e.message) ? "เลือกบัญชีต้นทางและปลายทางของคุณให้ต่างกัน"
-    : /invalid_batch/.test(e.message) || (e.status === 400 && !e.code) ? "เลือกได้ครั้งละ 1–200 คู่"
-    : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+  return new Error(missingFunction(e) ? "This is not available yet. Migration 046 must be installed first"
+    : /transaction_already_linked|invalid_transfer_leg/.test(e.message) ? "Some entries are already linked, or their amounts or dates do not match. Reload and check again. No pairs have been saved"
+    : /invalid_accounts|account_not_found/.test(e.message) ? "Choose two different accounts of yours for from and to"
+    : /invalid_batch/.test(e.message) || (e.status === 400 && !e.code) ? "Choose 1–200 pairs at a time"
+    : "Could not save. Please try again");
 }
 export type TransferPairInput = { from: string; to: string; amount: number; date: string; expenseId: string | null; incomeId: string | null };
 /** Links every pair or none. Needs migration 046. */

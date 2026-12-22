@@ -104,9 +104,9 @@ function assertLooks(t, label) {
   assert(t.stripe >= 4, `${label}: toast has the tone stripe on its start edge (${t.stripe}px)`);
   assert(!t.font.startsWith("ui-sans-serif"), `${label}: toast uses the app fonts (${t.font.slice(0, 40)})`);
   assert(t.fontSize >= 16, `${label}: toast title is ${t.fontSize}px (label-lg)`);
-  assert(t.regionLabel?.startsWith("การแจ้งเตือน"), `${label}: toast sits in the notifications region "${t.regionLabel}"`);
+  assert(t.regionLabel?.startsWith("Notifications"), `${label}: toast sits in the notifications region "${t.regionLabel}"`);
   assert((!t.hiddenFromAT || t.announced) && t.onTop, `${label}: toast reaches assistive tech${t.hiddenFromAT ? " (announced through the live region; the list is aria-hidden behind the open modal)" : ""} and is drawn on top${t.onTop ? "" : ` (covered by ${t.hitBy})`}`);
-  assert(t.closeLabel === "ปิดการแจ้งเตือน", `${label}: toast has the Thai close button`);
+  assert(t.closeLabel === "Dismiss notification", `${label}: toast has the English close button`);
   if (t.viewport >= 1024) {
     assert(t.left > t.viewport / 2 && t.viewport - t.right < 64 && t.listTop < 64, `${label}: toast is top-right (${Math.round(t.left)}-${Math.round(t.right)} of ${t.viewport}, list top ${Math.round(t.listTop)})`);
   } else {
@@ -117,19 +117,19 @@ function assertLooks(t, label) {
 
 async function addExpense(page, merchant) {
   await page.goto(`${BASE}/expenses`, { waitUntil: "networkidle" });
-  await page.locator("button:visible", { hasText: /^เพิ่มรายจ่าย$/ }).first().click();
+  await page.locator("button:visible", { hasText: /^Add expense$/ }).first().click();
   await page.fill("#expense-amount", "1");
   await page.fill("#expense-merchant", merchant);
   await page.click("#expense-category");
-  await page.click("[role=option]:has-text('อาหาร')");
+  await page.click("[role=option]:has-text('Food')");
   await page.click("div[role=dialog] button[type=submit]");
 }
 
 /** Rows open a detail dialog; delete is in there, then a confirmation. */
 async function deleteExpense(page, merchant) {
-  await page.locator(`button[aria-label^='ดูรายละเอียดรายจ่าย ${merchant} ']:visible`).first().click();
-  await page.locator("div[role=dialog] button", { hasText: "ลบรายการ" }).click();
-  await page.click("div[role=alertdialog] button:has-text('ลบ')");
+  await page.locator(`button[aria-label^='View expense ${merchant} ']:visible`).first().click();
+  await page.locator("div[role=dialog] button", { hasText: "Delete entry" }).click();
+  await page.click("div[role=alertdialog] button:has-text('Delete')");
 }
 
 const surfaces = { light: {}, dark: {} };
@@ -147,13 +147,13 @@ try {
       await page.setViewportSize({ width, height: width > 1000 ? 900 : 812 });
       const merchant = `${MERCHANT} ${++n}`;
       await addExpense(page, merchant);
-      const added = await inspectToast(page, "success", "เพิ่มรายจ่ายเรียบร้อย");
+      const added = await inspectToast(page, "success", "Expense added");
       assert(added.dark === (theme === "dark"), `expense ${theme} ${width}: page is in ${theme}`);
       assertLooks(added, `expense added ${theme} ${width}`);
       surfaces[theme].success = added.bg;
       await page.screenshot({ path: `${EVIDENCE}/toast-success-${theme}-${width}.png` });
       await deleteExpense(page, merchant);
-      const deleted = await inspectToast(page, "success", "ลบรายจ่ายเรียบร้อย");
+      const deleted = await inspectToast(page, "success", "Expense deleted");
       assertLooks(deleted, `expense deleted ${theme} ${width}`);
     }
   }
@@ -164,7 +164,7 @@ try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   const calm = `${MERCHANT} ${++n}`;
   await addExpense(page, calm);
-  const still = await inspectToast(page, "success", "เพิ่มรายจ่ายเรียบร้อย");
+  const still = await inspectToast(page, "success", "Expense added");
   // Reduced motion sets durations to 0.01ms (instant, while animation events still fire), not to 0.
   assert(still.motion.split(",").every((d) => parseFloat(d) < 0.001), `reduced motion: toast does not animate (${still.motion})`);
   await page.emulateMedia({ reducedMotion: null });
@@ -178,14 +178,14 @@ try {
   assertLooks(failedDelete, "failed delete over its open dialog");
   await page.screenshot({ path: `${EVIDENCE}/toast-error-over-dialog.png` });
   await page.unroute("**/rest/v1/expenses**");
-  await page.click("div[role=alertdialog] button:has-text('ลบ')");
-  await inspectToast(page, "success", "ลบรายจ่ายเรียบร้อย");
+  await page.click("div[role=alertdialog] button:has-text('Delete')");
+  await inspectToast(page, "success", "Expense deleted");
   assert(true, "retrying the delete succeeds");
 
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
-  await page.waitForFunction(() => !["", "แม็กซ์"].includes(document.querySelector("#display-name")?.value ?? ""), null, { timeout: 30_000 });
+  await page.waitForFunction(() => !["", "Max"].includes(document.querySelector("#display-name")?.value ?? ""), null, { timeout: 30_000 });
   await page.click("form:has(#display-name) button[type=submit]");
-  assertLooks(await inspectToast(page, "success", "บันทึกชื่อที่แสดงแล้ว"), "profile saved unchanged");
+  assertLooks(await inspectToast(page, "success", "Display name saved"), "profile saved unchanged");
 
   assert(problems.length === 0, `no console errors or CSP reports${problems.length ? `:\n  ${problems.join("\n  ")}` : ""}`);
 } catch (e) {

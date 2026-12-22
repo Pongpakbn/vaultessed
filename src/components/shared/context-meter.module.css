@@ -6,6 +6,11 @@
     opacity var(--wds-motion-duration-fast) var(--wds-motion-easing-standard);
 }
 
+/* Neighbours can share a tone, so a hairline keeps them apart. */
+.segment + .segment {
+  box-shadow: inset 1px 0 0 var(--wds-color-surface-card);
+}
+
 .segment[data-state="dim"] {
   opacity: 0.4;
 }

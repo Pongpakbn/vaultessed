@@ -28,14 +28,14 @@ export async function POST(request: Request) {
     service = getSupabaseServiceRoleClient();
   } catch {
     return NextResponse.json(
-      { error: "not_configured", message: "ระบบยังไม่ได้เชื่อมต่อฐานข้อมูล" },
+      { error: "not_configured", message: "The app is not connected to a database yet" },
       { status: 503 }
     );
   }
 
   if (!user) {
     return NextResponse.json(
-      { error: "not_authenticated", message: "กรุณาเข้าสู่ระบบก่อน" },
+      { error: "not_authenticated", message: "Please sign in first" },
       { status: 401 }
     );
   }
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   const typed = typeof body?.email === "string" ? body.email : "";
   if (!deleteConfirmationMatches(typed, user.email)) {
     return NextResponse.json(
-      { error: "confirmation_mismatch", message: "อีเมลที่พิมพ์ไม่ตรงกับบัญชีนี้" },
+      { error: "confirmation_mismatch", message: "The email you typed does not match this account" },
       { status: 400 }
     );
   }
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   if (error) {
     await captureException(error, { path: "account_delete" });
     return NextResponse.json(
-      { error: "database", message: "ลบบัญชีไม่สำเร็จ โปรดลองอีกครั้ง" },
+      { error: "database", message: "Could not delete the account. Please try again" },
       { status: 500 }
     );
   }

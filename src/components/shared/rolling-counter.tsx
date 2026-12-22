@@ -23,7 +23,7 @@ export type RollingChar = { char: string; digit: number | null };
 
 /** The full text a screen reader gets, e.g. "−฿1,250.00". An amount that rounds to zero is never shown as negative. */
 export function formatRolling(value: number, { signed = false, decimals = 2, currency = "฿" }: Pick<RollingCounterProps, "signed" | "decimals" | "currency"> = {}): string {
-  const digits = new Intl.NumberFormat("th-TH", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Math.abs(value));
+  const digits = new Intl.NumberFormat("en-GB", { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(Math.abs(value));
   const zero = Number(digits.replace(/,/g, "")) === 0;
   const sign = value < 0 && !zero ? "−" : signed && value > 0 && !zero ? "+" : "";
   return `${sign}${currency}${digits}`;

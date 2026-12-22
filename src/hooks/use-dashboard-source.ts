@@ -9,14 +9,13 @@
 //
 // The month selector lives here: switching months reloads the metrics.
 
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
-import { createExpense } from "@/lib/data/expenses";
-import { createIncome } from "@/lib/data/incomes";
-import { demoAnalysisFor, getDemoAccounts, getDemoTransfers } from "@/lib/demo-accounts";
-import { getDemoLedger, subscribeDemoLedger, setDemoExpenses, setDemoIncomes } from "@/lib/demo-ledger";
+import { useMemo, useState, useSyncExternalStore } from "react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getDemoAccounts, getDemoTransfers } from "@/lib/demo-accounts";
+import { getDemoLedger, subscribeDemoLedger } from "@/lib/demo-ledger";
+import { financeKeys, sourceStatus, type SourceStatus } from "@/lib/finance-queries";
 import { MOCK_USER_ID } from "@/lib/mock-data";
-import type { Expense, FinancialSettings, Income, ExpenseInput, IncomeInput } from "@/types/finance";
+import type { Expense, FinancialSettings, Income } from "@/types/finance";
 import { accountsTotal } from "@/lib/account-activity";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
 
@@ -24,6 +23,7 @@ import {
   getDashboardData,
   type DashboardData,
 } from "@/lib/data/dashboard";
+import { getFinancialSettings } from "@/lib/data/financial-settings";
 import { billsErrorMessage } from "@/hooks/use-bills-source";
 import { budgetsErrorMessage } from "@/hooks/use-budgets-source";
 import { expensesErrorMessage } from "@/hooks/use-expenses-source";
@@ -39,7 +39,7 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { describeError } from "@/lib/supabase/client";
 
 export type DashboardMode = "real" | "mock";
-export type DashboardStatus = "loading" | "error" | "ready";
+export type DashboardStatus = SourceStatus;
 
 /** Demo fallback is a development aid only — never offered in production. */
 export const CAN_FALLBACK_TO_DASHBOARD_MOCK =
@@ -136,124 +136,46 @@ function mockDashboardData(monthStart: string, expenses: Expense[] = getDemoLedg
   };
 }
 
-/** Dashboard metrics for the selected month + source state. */
+/** Dashboard metrics for the selected month + source state. The page and the bell in the top bar share one load. */
 export function useDashboardSource() {
   const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
   const { authConfigured } = useAuth();
-  const initialMode: DashboardMode = authConfigured ? "real" : "mock";
-  const [mode, setMode] = useState<DashboardMode>(initialMode);
-  const writes = useEntryWrites(mode === "mock");
-  const writeStore = writes.store;
-  const writeRevision = writes.revision;
-  const [monthStart, setMonthStart] = useState(() => currentMonthStart(new Date(), initialMode === "mock" ? DEMO_INCOME_DAY : null));
-  // Once the user picks a month, a later load must not move them back to the current cycle.
-  const monthPicked = useRef(false);
-  const [data, setData] = useState<DashboardData | null>(() =>
-    initialMode === "mock" ? mockDashboardData(monthStart) : null
-  );
-  const [status, setStatus] = useState<DashboardStatus>(
-    initialMode === "mock" ? "ready" : "loading"
-  );
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [lastLoadedAt, setLastLoadedAt] = useState<Date | null>(null);
-  const [loadedWriteRevision, setLoadedWriteRevision] = useState(-1);
+  const [mode, setMode] = useState<DashboardMode>(authConfigured ? "real" : "mock");
+  const queryClient = useQueryClient();
+  // Read only (enabled: false): the payday arrives with the dashboard itself, below, or from another page's load.
+  const { data: settings } = useQuery({ queryKey: financeKeys.settings, queryFn: getFinancialSettings, enabled: false });
+  const incomeDay = mode === "mock" ? DEMO_INCOME_DAY : settings?.incomeDay ?? null;
+  // Until the user picks a month, the page follows the current cycle: once the payday is known and today already belongs
+  // to the next cycle, that one opens instead.
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  const monthStart = pickedMonth ?? currentMonthStart(new Date(), incomeDay);
+  const query = useQuery({
+    queryKey: financeKeys.dashboard(monthStart),
+    queryFn: async () => {
+      const dashboard = await getDashboardData(monthStart);
+      queryClient.setQueryData(financeKeys.settings, dashboard.financialSettings);
+      return dashboard;
+    },
+    enabled: mode === "real",
+    // While another month loads, the page keeps its frame (status is "loading", so the figures are skeletons).
+    placeholderData: keepPreviousData,
+  });
+  const { dataUpdatedAt } = query;
+  const lastLoadedAt = useMemo(() => (dataUpdatedAt ? new Date(dataUpdatedAt) : null), [dataUpdatedAt]);
 
-  // Every setState below happens after the await, never synchronously
-  // inside the effect body (react-hooks/set-state-in-effect).
-  useEffect(() => {
-    if (mode !== "real") return;
-    let cancelled = false;
-    const revision = writeRevision;
-    getDashboardData(monthStart)
-      .then((dashboard) => {
-        if (cancelled || revision !== writeStore.getSnapshot().revision) return;
-        // The income day is only known once Settings are read: if today already belongs to the next cycle, open that one.
-        const currentMonth = currentMonthStart(new Date(), dashboard.financialSettings?.incomeDay ?? null);
-        if (!monthPicked.current && currentMonth !== monthStart) { setMonthStart(currentMonth); return; }
-        setData(dashboard);
-        setLastLoadedAt(new Date());
-        setStatus("ready");
-        setLoadError(null);
-        setLoadedWriteRevision(revision);
-      })
-      .catch((error) => {
-        if (cancelled || revision !== writeStore.getSnapshot().revision) return;
-        setData(null);
-        setStatus("error");
-        setLoadError(dashboardErrorMessage(error));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, monthStart, reloadKey, writeStore, writeRevision]);
-
-  function retryLoad() {
-    if (mode !== "real") {
-      setData(mockDashboardData(monthStart));
-      setStatus("ready");
-      setLoadError(null);
-      return;
-    }
-    setStatus("loading");
-    setLoadError(null);
-    setReloadKey((key) => key + 1);
-  }
-
-  function switchMonth(next: string) {
-    monthPicked.current = true;
-    setMonthStart(next);
-    if (mode === "mock") {
-      setData(mockDashboardData(next));
-      return;
-    }
-    setStatus("loading"); // monthStart is in the effect deps
-  }
-
-  function switchToMock() {
-    setMode("mock");
-    setData(mockDashboardData(monthStart));
-    setStatus("ready");
-    setLoadError(null);
-  }
-
-  function switchToReal() {
-    setStatus("loading");
-    setLoadError(null);
-    setMode("real");
-  }
-
-  async function recordExpense(input: ExpenseInput) {
-    if (mode === "mock") {
-      { const { accountId, ...rest } = input; const analysis = demoAnalysisFor(accountId); setDemoExpenses(rows => [{ ...rest, ...(analysis ? { analysis } : {}), id: crypto.randomUUID(), userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...rows]); }
-    } else {
-      try { await createExpense(input); } catch (error) { throw new Error(expensesErrorMessage(error)); }
-      setStatus("loading");
-      setReloadKey((key) => key + 1);
-    }
-  }
-  async function recordIncome(input: IncomeInput) {
-    if (mode === "mock") {
-      { const { accountId, ...rest } = input; const analysis = demoAnalysisFor(accountId); setDemoIncomes(rows => [{ ...rest, ...(analysis ? { analysis } : {}), source: "web", id: crypto.randomUUID(), userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...rows]); }
-    } else {
-      try { await createIncome(input); } catch (error) { throw new Error(incomesErrorMessage(error)); }
-      setStatus("loading");
-      setReloadKey((key) => key + 1);
-    }
-  }
   return {
     mode,
-    status: mode === "real" && status === "ready" && loadedWriteRevision < writeRevision ? ("loading" as const) : status,
+    status: mode === "mock" ? ("ready" as const) : sourceStatus(query),
     monthStart,
-    switchMonth,
-    data: mode === "mock" ? mockDashboardData(monthStart, demo.expenses, demo.incomes) : data,
-    recordExpense,
-    recordIncome,
+    switchMonth: setPickedMonth,
+    data: mode === "mock" ? mockDashboardData(monthStart, demo.expenses, demo.incomes) : query.data ?? null,
     lastLoadedAt,
-    lastSavedRecord: mode === "real" && loadedWriteRevision < writeRevision ? writes.lastSaved : null,
-    loadError,
-    retryLoad,
-    switchToMock,
-    switchToReal,
+    /** True during any load, including a quiet one behind figures already on screen. */
+    refreshing: query.isFetching,
+    loadError: query.error ? dashboardErrorMessage(query.error) : null,
+    // A refresh already on its way (a save starts one) is joined, not repeated.
+    retryLoad: () => { if (mode === "real") void query.refetch({ cancelRefetch: false }); },
+    switchToMock: () => setMode("mock"),
+    switchToReal: () => setMode("real"),
   };
 }

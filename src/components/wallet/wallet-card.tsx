@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import type { FinancialAccount } from "@/types/finance";
 import styles from "./wallet-card.module.css";
 import { WalletCardPattern } from "./wallet-card-pattern";
+import { plural } from "@/lib/plural";
 
 // Card faces mix the app's own accent tokens into the dark surface; no bank logos or bank colours.
 const money = (value: number) => `${value < 0 ? "−" : ""}${formatCurrency(Math.abs(value))}`;
@@ -44,22 +45,22 @@ export function WalletCard({ account, summary, design = presetDesign(0), classNa
       </div>
     </div>
     <div className={styles.identity}>
-      {account.numberLast4 ? <span className="flex min-w-0 items-center gap-3 font-mono text-body-md tabular-nums" aria-label={`เลขท้ายบัตร ${account.numberLast4}`}>
+      {account.numberLast4 ? <span className="flex min-w-0 items-center gap-3 font-mono text-body-md tabular-nums" aria-label={`Card ending ${account.numberLast4}`}>
         <span aria-hidden="true" className={styles.numberMask}>{Array.from({ length: 4 }, (_, i) => <span key={i} />)}</span>
         <span className="tracking-widest">{account.numberLast4}</span>
       </span> : null}
     </div>
     <div className={styles.footer}>
       <div className="min-w-0">
-        <span className="mb-1 flex items-center gap-2 text-caption wallet-text-muted">{credit ? "บัตรเครดิต" : "บัตรเดบิต"}{account.isDefault ? <span className={styles.defaultBadge}>หลัก</span> : null}</span>
+        <span className="mb-1 flex items-center gap-2 text-caption wallet-text-muted">{credit ? "Credit card" : "Debit card"}{account.isDefault ? <span className={styles.defaultBadge}>Default</span> : null}</span>
         <span className="block truncate text-label-sm font-semibold" title={account.name}>{account.name}</span>
       </div>
       <div className={cn("min-w-0 text-right tabular-nums", styles.balance)}>
-        <span className="mb-1 block text-caption wallet-text-muted">{credit ? "ยอดค้างชำระ" : "ยอดคงเหลือ"}</span>
-        <span className="block truncate text-heading-md font-semibold tracking-tight" title={amount ?? undefined}>{amountValue === null ? "ยังไม่ระบุยอด" : <RollingCounter value={amountValue} />}</span>
+        <span className="mb-1 block text-caption wallet-text-muted">{credit ? "Balance owed" : "Current balance"}</span>
+        <span className="block truncate text-heading-md font-semibold tracking-tight" title={amount ?? undefined}>{amountValue === null ? "No balance yet" : <RollingCounter value={amountValue} />}</span>
       </div>
     </div>
-    {credit && statement && statement.outstanding > 0 ? <span className={cn("block truncate text-caption wallet-text-muted", styles.statement)} title={`รอบบิล ${formatCurrency(statement.outstanding)} · ครบกำหนด ${formatDate(statement.dueDate)}`}>รอบบิล {formatCurrency(statement.outstanding)} · ครบกำหนด {formatDate(statement.dueDate)}</span> : null}
+    {credit && statement && statement.outstanding > 0 ? <span className={cn("block truncate text-caption wallet-text-muted", styles.statement)} title={`Billing cycle ${formatCurrency(statement.outstanding)} · due ${formatDate(statement.dueDate)}`}>Billing cycle {formatCurrency(statement.outstanding)} · due {formatDate(statement.dueDate)}</span> : null}
   </Face>;
   return <Face design={design} variant={summary.variant} className={className} style={style}>
     <span className="flex items-start justify-between gap-3">
@@ -72,13 +73,13 @@ export function WalletCard({ account, summary, design = presetDesign(0), classNa
     <span className="flex items-end justify-between gap-3 tabular-nums">
       <span className="flex min-w-0 items-center gap-2">
         <span className="truncate text-sm font-semibold">{account.name}</span>
-        {account.isDefault ? <span className="shrink-0 rounded-full border border-current/30 px-1.5 text-xs">หลัก</span> : null}
+        {account.isDefault ? <span className="shrink-0 rounded-full border border-current/30 px-1.5 text-xs">Default</span> : null}
       </span>
       <span className="min-w-0 shrink-0 text-right">
-        {amount === null ? <span className="block text-caption wallet-text-muted">ยังไม่ตั้งยอดตั้งต้น</span> : <>
-          <span className="block text-caption wallet-text-muted">{credit ? "ยอดค้าง" : "ยอดคงเหลือ"}</span>
+        {amount === null ? <span className="block text-caption wallet-text-muted">No opening balance set</span> : <>
+          <span className="block text-caption wallet-text-muted">{credit ? "Owed" : "Current balance"}</span>
           <span className="block truncate text-heading-md font-semibold leading-tight"><RollingCounter value={amountValue!} /></span></>}
-        {credit && statement && statement.outstanding > 0 ? <span className="block text-caption wallet-text-muted">จ่ายรอบนี้ {formatCurrency(statement.outstanding)} · ภายใน {formatDate(statement.dueDate)}</span> : null}
+        {credit && statement && statement.outstanding > 0 ? <span className="block text-caption wallet-text-muted">Paid this cycle {formatCurrency(statement.outstanding)} · by {formatDate(statement.dueDate)}</span> : null}
       </span>
     </span>
   </Face>;
@@ -97,14 +98,14 @@ export function WalletCardBack({ account, summary, month, design = presetDesign(
     <span aria-hidden="true" className={styles.magstripe} />
     <span className={styles.backFigures}>
       {summary.variant !== "credit" ? <>
-        <Row label="รายรับเดือนนี้" value={formatCurrency(month.monthlyIncome)} strong />
-        <Row label="รายจ่ายเดือนนี้" value={formatCurrency(month.monthlyExpense)} strong />
+        <Row label="Income this month" value={formatCurrency(month.monthlyIncome)} strong />
+        <Row label="Expenses this month" value={formatCurrency(month.monthlyExpense)} strong />
       </> : statement?.status === "ready" ? <>
-        <Row label="ต้องจ่ายรอบนี้" value={formatCurrency(statement.outstanding)} strong />
-        <Row label="วันตัดรอบ" value={formatDate(statement.statementDate)} />
-        <Row label="ครบกำหนด" value={formatDate(statement.dueDate)} />
+        <Row label="Due this cycle" value={formatCurrency(statement.outstanding)} strong />
+        <Row label="Statement day" value={formatDate(statement.statementDate)} />
+        <Row label="Due" value={formatDate(statement.dueDate)} />
       </> : <span className="text-caption">{statement ? cardSetupHint(statement.missing) : null}</span>}
-      {billCount !== undefined || planCount !== undefined ? <Row label="บิลและงวดผ่อน" value={`${billCount ?? 0} บิล · ${planCount ?? 0} งวดผ่อน`} /> : null}
+      {billCount !== undefined || planCount !== undefined ? <Row label="Bills and installments" value={`${plural(billCount ?? 0, "bill")} · ${plural(planCount ?? 0, "installment")}`} /> : null}
     </span>
     <span className={cn("flex items-end justify-between gap-3 text-caption wallet-text-muted", styles.backName)}>
       <span className="truncate">{account.name}</span>
@@ -118,13 +119,13 @@ export function AllAccountsCard({ total, count, design = ALL_ACCOUNTS_DESIGN, cl
   return <Face design={design} className={className} style={style}>
     <span className="flex items-start justify-between gap-3">
       <span className="min-w-0">
-        <span className="block truncate text-caption font-semibold uppercase tracking-wide">ทุกบัญชี</span>
-        <span className="block truncate text-caption wallet-text-muted">รวม {count} บัญชี</span>
+        <span className="block truncate text-caption font-semibold uppercase tracking-wide">All accounts</span>
+        <span className="block truncate text-caption wallet-text-muted">Total of {plural(count, "account")}</span>
       </span>
     </span>
     <span className="flex items-end justify-between gap-3 tabular-nums">
-      <span className="shrink-0 text-caption wallet-text-muted">{count} บัญชี</span>
-      {total === null ? <span className="min-w-0 text-right text-sm wallet-text-muted">ตั้งยอดตั้งต้นให้ครบเพื่อดูยอดรวม</span> : <span className="min-w-0 text-right"><span className="block text-caption wallet-text-muted">ยอดรวม</span><span className="block truncate text-heading-md font-semibold leading-tight sm:text-heading-lg">{money(total)}</span></span>}
+      <span className="shrink-0 text-caption wallet-text-muted">{plural(count, "account")}</span>
+      {total === null ? <span className="min-w-0 text-right text-sm wallet-text-muted">Set every opening balance to see the total</span> : <span className="min-w-0 text-right"><span className="block text-caption wallet-text-muted">Total</span><span className="block truncate text-heading-md font-semibold leading-tight sm:text-heading-lg">{money(total)}</span></span>}
     </span>
   </Face>;
 }

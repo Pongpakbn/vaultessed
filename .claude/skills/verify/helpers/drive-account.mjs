@@ -53,7 +53,7 @@ try {
   await page.fill("#reset-password", newPassword);
   await page.fill("#reset-password-confirm", newPassword + "x");
   await page.click("button[type=submit]");
-  await page.waitForSelector("#reset-password-confirm-error:has-text('รหัสผ่านทั้งสองช่องไม่ตรงกัน')");
+  await page.waitForSelector("#reset-password-confirm-error:has-text('The two passwords do not match')");
   await page.fill("#reset-password-confirm", newPassword);
   await page.click("button[type=submit]");
   await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
@@ -62,12 +62,12 @@ try {
   assert(oldLogin.error && !newLogin.error, "new password works and the old one no longer does");
 
   await page.goto(`${BASE}/settings/security`, { waitUntil: "networkidle" });
-  await page.click("text=ลบบัญชีนี้");
+  await page.click("text=Delete account");
   await page.fill("#delete-account-email", "someone.else@e2etest.local");
-  assert(await page.locator("button:has-text('ลบบัญชีถาวร')").isDisabled(), "delete stays disabled for another email");
+  assert(await page.locator("button:has-text('Delete account permanently')").isDisabled(), "delete stays disabled for another email");
   await page.fill("#delete-account-email", email.toUpperCase());
   await page.screenshot({ path: `${EVIDENCE}/account-delete-dialog.png` });
-  await page.click("button:has-text('ลบบัญชีถาวร')");
+  await page.click("button:has-text('Delete account permanently')");
   await page.waitForURL(`${BASE}/login`, { timeout: 30_000 });
   const gone = await admin.auth.admin.getUserById(userId);
   const { data: rows } = await admin.from("expenses").select("id").eq("user_id", userId);
@@ -77,7 +77,7 @@ try {
   const fresh = await browser.newContext();
   const out = await fresh.newPage();
   await out.goto(`${BASE}/reset-password`, { waitUntil: "networkidle" });
-  await out.waitForSelector("text=ลิงก์ใช้ไม่ได้แล้ว", { timeout: 15_000 });
+  await out.waitForSelector("text=This sign-in link no longer works", { timeout: 15_000 });
   assert(true, "reset page without a session points to a new link");
   await out.goto(`${BASE}/forgot-password`, { waitUntil: "networkidle" });
   await out.click("button[type=submit]");

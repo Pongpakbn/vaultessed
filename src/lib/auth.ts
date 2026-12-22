@@ -3,19 +3,19 @@
 // Supabase is not configured the UI says so instead.
 
 /** Same text for an unknown username and a wrong password. */
-export const INVALID_LOGIN_MESSAGE = "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง";
+export const INVALID_LOGIN_MESSAGE = "Wrong username or password";
 
-export const USERNAME_TAKEN_MESSAGE = "ชื่อผู้ใช้นี้ถูกใช้แล้ว กรุณาเลือกชื่ออื่น";
+export const USERNAME_TAKEN_MESSAGE = "This username is taken. Please choose another";
 
-export const WRONG_CURRENT_PASSWORD_MESSAGE = "รหัสผ่านปัจจุบันไม่ถูกต้อง";
+export const WRONG_CURRENT_PASSWORD_MESSAGE = "The current password is wrong";
 
-export const SAME_PASSWORD_MESSAGE = "รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม";
+export const SAME_PASSWORD_MESSAGE = "The new password must be different from the old one";
 
 export const MIN_PASSWORD_LENGTH = 8;
 
-export const PASSWORD_TOO_SHORT_MESSAGE = `รหัสผ่านต้องมีความยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`;
+export const PASSWORD_TOO_SHORT_MESSAGE = `The password must be at least ${MIN_PASSWORD_LENGTH} characters`;
 
-export const PASSWORD_MISMATCH_MESSAGE = "รหัสผ่านทั้งสองช่องไม่ตรงกัน";
+export const PASSWORD_MISMATCH_MESSAGE = "The two passwords do not match";
 
 /** Must stay identical to the CHECK in 030_profile_username.sql. */
 export const USERNAME_PATTERN = /^[a-z0-9_.]{3,20}$/;
@@ -27,14 +27,14 @@ export type UsernameParse =
 /** Usernames are stored lowercase; input is trimmed and lowercased first. */
 export function parseUsername(raw: string): UsernameParse {
   const username = raw.trim().toLowerCase();
-  if (!username) return { ok: false, message: "กรุณากรอกชื่อผู้ใช้" };
+  if (!username) return { ok: false, message: "Enter a username" };
   if (username.length < 3 || username.length > 20) {
-    return { ok: false, message: "ชื่อผู้ใช้ต้องยาว 3–20 ตัวอักษร" };
+    return { ok: false, message: "The username must be 3–20 characters" };
   }
   if (!USERNAME_PATTERN.test(username)) {
     return {
       ok: false,
-      message: "ชื่อผู้ใช้ใช้ได้เฉพาะ a–z ตัวเลข ขีดล่าง (_) และจุด (.)",
+      message: "The username can only use a–z, numbers, underscores (_) and periods (.)",
     };
   }
   return { ok: true, username };
@@ -56,12 +56,12 @@ export function validateRegistration(input: RegistrationInput): RegistrationErro
   const username = parseUsername(input.username);
   if (!username.ok) errors.username = username.message;
   if (!input.displayName.trim()) {
-    errors.displayName = "กรุณาระบุชื่อที่ต้องการแสดง";
+    errors.displayName = "Enter a display name";
   } else if (input.displayName.trim().length > 100) {
-    errors.displayName = "ชื่อที่แสดงยาวได้ไม่เกิน 100 ตัวอักษร";
+    errors.displayName = "The display name can be up to 100 characters";
   }
   if (!input.email.trim() || !input.email.includes("@")) {
-    errors.email = "กรุณากรอกอีเมลที่ถูกต้อง";
+    errors.email = "Enter a valid email";
   }
   if (input.password.length < MIN_PASSWORD_LENGTH) {
     errors.password = PASSWORD_TOO_SHORT_MESSAGE;
@@ -84,7 +84,7 @@ export type PasswordChangeErrors = Partial<Record<keyof PasswordChangeInput, str
 export function validatePasswordChange(input: PasswordChangeInput): PasswordChangeErrors {
   const errors: PasswordChangeErrors = {};
   if (!input.currentPassword) {
-    errors.currentPassword = "กรุณากรอกรหัสผ่านปัจจุบัน";
+    errors.currentPassword = "Enter your current password";
   }
   if (input.newPassword.length < MIN_PASSWORD_LENGTH) {
     errors.newPassword = PASSWORD_TOO_SHORT_MESSAGE;
@@ -105,33 +105,33 @@ export function authErrorMessage(error: unknown): string {
     return INVALID_LOGIN_MESSAGE;
   }
   if (/email not confirmed/i.test(message)) {
-    return "กรุณายืนยันอีเมลก่อนเข้าสู่ระบบ (ตรวจสอบกล่องจดหมายของคุณ)";
+    return "Confirm your email before signing in (check your inbox)";
   }
   if (/already (registered|been registered)/i.test(message)) {
-    return "อีเมลนี้ถูกใช้สมัครสมาชิกแล้ว ลองเข้าสู่ระบบแทน";
+    return "This email is already registered. Try signing in instead";
   }
   if (/should be different from the old password/i.test(message)) {
     return SAME_PASSWORD_MESSAGE;
   }
   if (/password should be at least/i.test(message)) {
-    return `รหัสผ่านสั้นเกินไป (ต้องมีอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร)`;
+    return `The password is too short (at least ${MIN_PASSWORD_LENGTH} characters)`;
   }
   if (/known to be weak|easy to guess|password should contain/i.test(message)) {
-    return "รหัสผ่านนี้คาดเดาง่ายเกินไป กรุณาใช้รหัสผ่านที่ยาวขึ้นหรือผสมตัวอักษร ตัวเลข และสัญลักษณ์";
+    return "This password is too easy to guess. Use a longer one or mix letters, numbers and symbols";
   }
   if (/reauthenticat/i.test(message)) {
-    return "เพื่อความปลอดภัย กรุณาออกจากระบบแล้วเข้าสู่ระบบใหม่ก่อนเปลี่ยนรหัสผ่าน";
+    return "For your security, sign out and sign in again before changing your password";
   }
   if (/unable to validate email/i.test(message)) {
-    return "รูปแบบอีเมลไม่ถูกต้อง";
+    return "The email format is not valid";
   }
   if (/rate limit|too many/i.test(message)) {
-    return "พยายามเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่แล้วลองอีกครั้ง";
+    return "Too many sign-in attempts. Wait a moment and try again";
   }
   if (/failed to fetch|networkerror|fetch failed/i.test(message)) {
-    return "เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาตรวจสอบอินเทอร์เน็ตแล้วลองใหม่";
+    return "Could not reach the server. Check your internet connection and try again";
   }
-  return `เกิดข้อผิดพลาด: ${message}`;
+  return `Something went wrong: ${message}`;
 }
 
 /** Deleting an account needs the user to type their own email. */

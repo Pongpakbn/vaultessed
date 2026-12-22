@@ -20,10 +20,10 @@ describe("groupByDate", () => {
   });
   it("labels today, yesterday, then the date", () => {
     const labels = group().map(g => g.label);
-    expect(labels[0]).toBe("วันนี้");
-    expect(labels[1]).toBe("เมื่อวาน");
-    expect(labels[2]).not.toMatch(/วันนี้|เมื่อวาน/);
-    expect(dateGroupLabel("2026-12-10", "2026-12-11")).toBe("เมื่อวาน");
+    expect(labels[0]).toBe("Today");
+    expect(labels[1]).toBe("Yesterday");
+    expect(labels[2]).not.toMatch(/Today|Yesterday/);
+    expect(dateGroupLabel("2026-12-10", "2026-12-11")).toBe("Yesterday");
   });
   it("returns no groups for no rows", () => {
     expect(groupByDate([], () => "", () => 0)).toEqual([]);

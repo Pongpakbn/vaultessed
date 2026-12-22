@@ -8,6 +8,6 @@ import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 
 type Props = Omit<ComponentProps<typeof ConfirmActionDialog>, "variant">;
 
-export function ConfirmDeleteDialog({ confirmLabel = "ลบ", busyLabel = "กำลังลบ…", ...props }: Props) {
+export function ConfirmDeleteDialog({ confirmLabel = "Delete", busyLabel = "Deleting…", ...props }: Props) {
   return <ConfirmActionDialog variant="destructive" confirmLabel={confirmLabel} busyLabel={busyLabel} {...props} />;
 }

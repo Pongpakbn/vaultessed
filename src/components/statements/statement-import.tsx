@@ -1,7 +1,8 @@
 "use client";
 
 import { CardsIcon, CheckIcon, CopyIcon, InfoIcon, LockIcon, UploadIcon } from "@pongpakbn/icons";
-import { Checkbox, Disclosure, SignedAmount, FileDropzone, Alert } from "@pongpakbn/ui";
+import { Checkbox, Disclosure, FileDropzone, Alert } from "@pongpakbn/ui";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LockedLink as Link, useLockNavigation } from "@/components/layout/navigation-lock";
 import { useAuth } from "@/components/providers/auth-provider";
@@ -25,7 +26,7 @@ import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
 import { transferSuggestionCount } from "@/lib/transfer-matching";
 import { importStatementRows, type ImportableStatementRow } from "@/lib/data/statement-import";
 import { findStatementDuplicates, type StatementDuplicates } from "@/lib/data/statement-duplicates";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, formatDate, formatCategory } from "@/lib/format";
 import { MAX_STATEMENT_BYTES, readStatementPdf, StatementPasswordError } from "@/lib/statements/read-pdf";
 import type { StatementPreview } from "@/lib/statements/scb";
 import { createFinancialAccount, getFinancialAccounts, updateFinancialAccount } from "@/lib/data/transaction-analysis";
@@ -33,6 +34,7 @@ import { accountOptionLabel, accountsMatchingStatement, hasStatementAccount } fr
 import { addDemoAccount, getDemoAccounts, updateDemoAccount } from "@/lib/demo-accounts";
 import type { FinancialAccount } from "@/types/finance";
 import { suggestCategory } from "@/lib/statements/suggest-category";
+import { plural } from "@/lib/plural";
 
 type ReviewRow = Readonly<ImportableStatementRow> & { selected: boolean; outcome?: "saved" | "duplicate" };
 type Preview = StatementPreview & { fingerprint: string };
@@ -124,7 +126,7 @@ export function StatementImport() {
     try {
       setPossibleDuplicates(await findStatementDuplicates(preview.fingerprint, rows.filter(row => !row.outcome), preview.bank));
       setCheckedOwner(user.id);
-    } catch { setCheckedOwner(null); setError("ตรวจรายการซ้ำไม่สำเร็จ กรุณาลองตรวจอีกครั้งก่อนบันทึก"); }
+    } catch { setCheckedOwner(null); setError("Could not check for duplicates. Please check again before saving"); }
     finally { busyRef.current = false; setSaving(false); }
   }
 
@@ -143,21 +145,21 @@ export function StatementImport() {
   /** Throwing away rows that were read but not saved asks first. */
   function requestReset() {
     if (!unsavedRows) { resetAll(); return; }
-    leave.request({ title: "อ่านไฟล์อื่น?", description: "รายการที่ยังไม่ได้บันทึกจะหายไป และต้องเลือกไฟล์กับใส่รหัสใหม่อีกครั้ง", confirmLabel: "อ่านไฟล์อื่น", destructive: true, action: resetAll });
+    leave.request({ title: "Read another file?", description: "Entries you have not saved will be lost, and you will need to choose the file and enter its password again", confirmLabel: "Read another file", destructive: true, action: resetAll });
   }
 
   async function runRead(submittedPassword: string, target: File | null = file) {
     if (!target || busyRef.current) return;
-    if (target.size > MAX_STATEMENT_BYTES) { setUnlockOpen(false); setError("ไฟล์ใหญ่เกิน 20 MB"); return; }
+    if (target.size > MAX_STATEMENT_BYTES) { setUnlockOpen(false); setError("The file is larger than 20 MB"); return; }
     busyRef.current = true;
     setReading(true); setError(""); setUnlockError(""); setPreview(null); setRows([]); setConfirmed(false);
     setPossibleDuplicates({}); setCheckedOwner(null);
     setFilter("all"); setFocusRowKey(""); setPickedAccountId(null); setChangingAccount(false);
-    setProgress("กำลังเปิด PDF…");
+    setProgress("Opening PDF…");
     const abort = new AbortController();
     controller.current = abort;
     try {
-      const result = await readStatementPdf(target, submittedPassword, abort.signal, (n, total) => setProgress(`อ่านหน้า ${n}/${total}`));
+      const result = await readStatementPdf(target, submittedPassword, abort.signal, (n, total) => setProgress(`Reading page ${n}/${total}`));
       if (abort.signal.aborted) return;
       setUnlockOpen(false);
       setPreview(result);
@@ -165,25 +167,25 @@ export function StatementImport() {
       // taken back out below, once they are known.
       const clean = result.validation?.status === "matched" && result.validation.canImport;
       setRows(result.rows.map(r => ({ ...r, selected: clean && r.direction !== "unknown", category: suggestCategory(r) })));
-      setProgress(`อ่านแล้ว ${result.pages} หน้า พบ ${result.rows.length} รายการ`);
+      setProgress(`Read ${plural(result.pages, "page")} and found ${plural(result.rows.length, "entry", "entries")}`);
       if (user) {
         try {
           const found = await findStatementDuplicates(result.fingerprint, result.rows.map(row => ({ ...row, category: suggestCategory(row) })), result.bank);
           setPossibleDuplicates(found);
           setRows(current => current.map(r => found[r.key]?.length ? { ...r, selected: false } : r));
           setCheckedOwner(user.id);
-        } catch { setError("อ่านไฟล์แล้ว แต่ตรวจรายการซ้ำไม่สำเร็จ กรุณาลองตรวจอีกครั้งก่อนบันทึก"); }
+        } catch { setError("The file was read, but duplicates could not be checked. Please check again before saving"); }
       }
       requestAnimationFrame(() => reviewRef.current?.focus());
     } catch (cause) {
-      if (abort.signal.aborted) { setUnlockOpen(false); setProgress("ยกเลิกการอ่านแล้ว"); return; }
+      if (abort.signal.aborted) { setUnlockOpen(false); setProgress("Reading stopped"); return; }
       setProgress("");
       if (cause instanceof StatementPasswordError) {
         // The file asked for a password: ask for it. A rejected attempt keeps the dialog open to retry right away.
         setUnlockError(submittedPassword ? cause.message : ""); setFailureCount(n => n + 1); setUnlockOpen(true);
       } else {
         setUnlockOpen(false);
-        setError(cause instanceof Error && !/PDF|Worker|fetch|Font/i.test(cause.message) ? cause.message : "อ่าน PDF ไม่สำเร็จ ไฟล์อาจเสียหายหรือไม่รองรับ กรุณาตรวจสอบแล้วลองใหม่");
+        setError(cause instanceof Error && !/PDF|Worker|fetch|Font/i.test(cause.message) ? cause.message : "Could not read the PDF. It may be damaged or not supported. Check the file and try again");
       }
     } finally {
       busyRef.current = false; setReading(false); controller.current = null;
@@ -199,13 +201,13 @@ export function StatementImport() {
       setPossibleDuplicates(current => ({ ...current, ...latest }));
       if (selected.some(row => latest[row.key]?.length)) {
         setConfirmed(false);
-        setError("มีรายการที่เพิ่งถูกบันทึกจากช่องทางอื่น ระบบตัดออกจากรายการให้แล้ว กรุณาตรวจอีกครั้งแล้วกดบันทึก");
+        setError("Some entries were just saved from somewhere else, so they were taken out of the list. Please review again, then save");
         return;
       }
       await importStatementRows(preview.fingerprint, selected, (key, outcome) => {
         setRows(current => current.map(r => r.key === key ? { ...r, outcome, selected: false } : r));
       }, accountId, preview.bank ?? "SCB", (done, total) => setSaveProgress({ done, total }));
-    } catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); }
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save. Please try again"); }
     finally { busyRef.current = false; setSaving(false); setConfirmed(false); setSaveProgress(null); }
   }
 
@@ -213,12 +215,12 @@ export function StatementImport() {
     const details = { name, kind: "bank" as const, institution: bankLabel, numberLast4: preview?.accountLast4 ?? null };
     if (user) await createFinancialAccount(details); else addDemoAccount(details);
     const made = (await loadAccounts()).find(a => a.name === name);
-    if (!made) throw new Error("สร้างบัญชีแล้ว แต่หาบัญชีที่สร้างไม่พบ กรุณาเลือกจากรายการบัญชี");
+    if (!made) throw new Error("The account was created but could not be found. Please choose it from the account list");
     return made.id;
   }
   async function attachStatementNumber(id: string): Promise<string> {
     const account = accounts.find(a => a.id === id);
-    if (!account) throw new Error("ไม่พบบัญชีนี้ กรุณาเลือกใหม่");
+    if (!account) throw new Error("This account was not found. Please choose again");
     const details = { name: account.name, kind: account.kind ?? "bank", institution: account.institution ?? bankLabel, numberLast4: preview?.accountLast4 ?? account.numberLast4 ?? null, statementDay: account.statementDay ?? null, dueDay: account.dueDay ?? null };
     if (user) await updateFinancialAccount(id, details); else updateDemoAccount(id, details);
     await loadAccounts();
@@ -229,13 +231,13 @@ export function StatementImport() {
 
   return (
     <>
-      <PageHeader title="รายการ" tabs={<SectionNavigation />} description="อ่านรายการจาก PDF ของ SCB EASY แล้วเลือกบันทึกเฉพาะที่ต้องการ" />
+      <PageHeader title="Transactions" tabs={<SectionNavigation />} description="Reads the entries in an SCB EASY PDF, then saves only the ones you choose" />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start">
       <div className="min-w-0 space-y-6">
         {needsBankAccount ? (
           <Card>
             <CardContent>
-              <EmptyState title="ต้องมีบัญชีธนาคารก่อนนำเข้า" description="เพิ่มบัญชีธนาคารที่หน้าบัญชี แล้วกลับมาเลือกไฟล์ Statement" action={<Link href="/wallet?view=manage" className={buttonVariants({})}>เพิ่มบัญชี</Link>} />
+              <EmptyState title="You need a bank account before importing" description="Add a bank account on the accounts page, then come back to choose your statement" action={<Link href="/wallet?view=manage" className={buttonVariants({})}>Add account</Link>} />
             </CardContent>
           </Card>
         ) : preview && file && !reading ? (
@@ -246,20 +248,20 @@ export function StatementImport() {
                 <LockIcon className="size-5 shrink-0 text-text-secondary" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="truncate text-sm font-medium">{file.name}</p>
-                  <p className="text-xs text-text-secondary">อ่านแล้ว {preview.pages} หน้า · พบ {rows.length} รายการ</p>
+                  <p className="text-xs text-text-secondary">Read {plural(preview.pages, "page")} · found {plural(rows.length, "entry", "entries")}</p>
                 </div>
               </div>
-              <Button type="button" variant="outline" disabled={saving} onClick={requestReset}>อ่านไฟล์อื่น</Button>
+              <Button type="button" variant="outline" disabled={saving} onClick={requestReset}>Read another file</Button>
             </CardContent>
           </Card>
         ) : (
         <Card>
-          <CardHeader><CardTitle className="flex items-center gap-2"><LockIcon className="size-5" aria-hidden="true" /> เปิด Statement</CardTitle></CardHeader>
+          <CardHeader><CardTitle className="flex items-center gap-2"><LockIcon className="size-5" aria-hidden="true" /> Open statement</CardTitle></CardHeader>
           <CardContent>
             <div className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="statement-file">ไฟล์ PDF จาก SCB EASY</Label>
-                <FileDropzone id="statement-file" accept=".pdf,application/pdf" file={file} hint="PDF ไม่เกิน 20 MB / 100 หน้า" disabled={checkingAccounts || reading || saving} onFileChange={picked => {
+                <Label htmlFor="statement-file">PDF from SCB EASY</Label>
+                <FileDropzone id="statement-file" accept=".pdf,application/pdf" file={file} hint="PDF up to 20 MB / 100 pages" disabled={checkingAccounts || reading || saving} onFileChange={picked => {
                   setFile(picked); setUnlockError("");
                   setPreview(null); setRows([]); setError(""); setProgress(""); setConfirmed(false);
                   setPossibleDuplicates({}); setCheckedOwner(null);
@@ -268,7 +270,7 @@ export function StatementImport() {
                 }} />
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button type="button" variant={preview ? "outline" : "default"} disabled={!file || reading || saving} onClick={() => void runRead("")}><UploadIcon className="size-4" aria-hidden="true" />{reading ? "กำลังอ่าน…" : "อ่าน Statement"}</Button>
+                <Button type="button" variant={preview ? "outline" : "default"} disabled={!file || reading || saving} onClick={() => void runRead("")}><UploadIcon className="size-4" aria-hidden="true" />{reading ? "Reading…" : "Read statement"}</Button>
               </div>
             </div>
           </CardContent>
@@ -277,8 +279,8 @@ export function StatementImport() {
         <StatementPinDialog open={unlockOpen && !!file} fileName={file?.name ?? ""} reading={reading} progress={progress} error={unlockError} failureCount={failureCount}
           onOpenChange={setUnlockOpen} onSubmit={pw => void runRead(pw)} />
         {/* Reading without the password dialog (most files) and saving block the page with their own progress. */}
-        <BlockingProgressDialog open={reading && !unlockOpen} title="กำลังอ่าน Statement" message={progress || "กำลังเปิด PDF…"} onCancel={() => controller.current?.abort()} />
-        <BlockingProgressDialog open={saving} title="กำลังบันทึก Statement" message={saveProgress ? `กำลังบันทึก ${saveProgress.done} / ${saveProgress.total} รายการ` : "กำลังตรวจรายการซ้ำก่อนบันทึก…"} value={saveProgress ? Math.round(saveProgress.done / saveProgress.total * 100) : null} />
+        <BlockingProgressDialog open={reading && !unlockOpen} title="Reading statement" message={progress || "Opening PDF…"} onCancel={() => controller.current?.abort()} />
+        <BlockingProgressDialog open={saving} title="Saving statement" message={saveProgress ? `Saving ${saveProgress.done} of ${plural(saveProgress.total, "entry", "entries")}` : "Checking for duplicates before saving…"} value={saveProgress ? Math.round(saveProgress.done / saveProgress.total * 100) : null} />
         {leave.confirmation}
         {(accountDialogOpen || promptForAccount) && preview ? <StatementAccountDialog bank={bankLabel} last4={preview.accountLast4} canCreate={matches.length === 0}
           candidates={accounts.filter(a => ((a.kind ?? "bank") === "bank" || a.kind === "credit_card") && (!preview.accountLast4 || !a.numberLast4))}
@@ -291,8 +293,8 @@ export function StatementImport() {
           <>
             <div className="space-y-3">
               {/* wds-allow: focused only by script after reading, never reachable by Tab, so it needs no ring */}
-              <h2 ref={reviewRef} tabIndex={-1} className="text-heading-sm outline-none">ตรวจสอบรายการ{newRows.length ? ` (${newRows.length})` : ""}</h2>
-              <p className="text-sm text-text-secondary">รายการแสดงตามข้อมูลจาก Statement และแก้ไขไม่ได้ เลือกเฉพาะรายการที่ต้องการนำเข้า เงินโอนระหว่างบัญชีของคุณอาจไม่ใช่รายรับหรือรายจ่าย</p>
+              <h2 ref={reviewRef} tabIndex={-1} className="text-heading-sm outline-none">Review entries{newRows.length ? ` (${newRows.length})` : ""}</h2>
+              <p className="text-sm text-text-secondary">Entries are shown as they appear on the statement and cannot be edited. Choose only the ones you want to import. Transfers between your accounts may not be income or spending</p>
               {preview.warnings.map(w => <p key={w} className="rounded-container-sm bg-feedback-warning-background p-3 text-sm text-feedback-warning-foreground">{w}</p>)}
             </div>
             {user ? <Card><CardContent className="space-y-3">
@@ -300,50 +302,50 @@ export function StatementImport() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2">
                     <CheckIcon className="size-4 shrink-0 text-feedback-success-foreground" aria-hidden="true" />
-                    <p className="min-w-0 text-sm font-medium"><span className="break-words">{accountOptionLabel(chosenAccount)}</span> <span className="font-normal text-text-secondary">— {!pickedAccountId && autoAccount ? "จับคู่อัตโนมัติ" : "เลือกเอง"}</span></p>
+                    <p className="min-w-0 text-sm font-medium"><span className="break-words">{accountOptionLabel(chosenAccount)}</span> <span className="font-normal text-text-secondary">— {!pickedAccountId && autoAccount ? "Matched automatically" : "Chosen by you"}</span></p>
                   </div>
-                  <Button type="button" variant="outline" size="sm" disabled={saving || reading} onClick={() => setChangingAccount(true)}>เปลี่ยน</Button>
+                  <Button type="button" variant="outline" size="sm" disabled={saving || reading} onClick={() => setChangingAccount(true)}>Change</Button>
                 </div>
               ) : (
                 <div className="space-y-3">
                   <div className="grid gap-1.5">
-                    <Label htmlFor="statement-account">Statement นี้เป็นของบัญชี</Label>
-                    <FieldSelect id="statement-account" className="w-full sm:max-w-sm" disabled={saving || reading} value={accountId} onValueChange={id => { setPickedAccountId(id); setChangingAccount(false); }} placeholder="เลือกบัญชี" options={accounts.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} />
+                    <Label htmlFor="statement-account">This statement is for</Label>
+                    <FieldSelect id="statement-account" className="w-full sm:max-w-sm" disabled={saving || reading} value={accountId} onValueChange={id => { setPickedAccountId(id); setChangingAccount(false); }} placeholder="Choose account" options={accounts.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" variant="outline" size="sm" disabled={saving || reading} onClick={() => setAccountDialogOpen(true)}><CardsIcon className="size-4" aria-hidden="true" />สร้างหรือผูกบัญชี</Button>
-                    {changingAccount && chosenAccount ? <Button type="button" variant="ghost" size="sm" onClick={() => setChangingAccount(false)}>ยกเลิก</Button> : null}
+                    <Button type="button" variant="outline" size="sm" disabled={saving || reading} onClick={() => setAccountDialogOpen(true)}><CardsIcon className="size-4" aria-hidden="true" />Create or link account</Button>
+                    {changingAccount && chosenAccount ? <Button type="button" variant="ghost" size="sm" onClick={() => setChangingAccount(false)}>Cancel</Button> : null}
                   </div>
-                  {!accountId ? <p role="status" className="text-sm text-feedback-warning-foreground">ต้องระบุบัญชีก่อนบันทึก</p> : null}
+                  {!accountId ? <p role="status" className="text-sm text-feedback-warning-foreground">Choose an account before saving</p> : null}
                 </div>
               )}
               <p className="text-xs text-text-secondary">{statementAccountHint(preview.accountLast4, bankLabel, matches.length)}</p>
             </CardContent></Card> : null}
-            {preview.validation ? <div className="text-sm"><Disclosure summary={<span className="flex flex-wrap items-center justify-between gap-2"><span className="flex flex-wrap items-center gap-2 font-medium">ผลตรวจรายการ <StatusBadge tone={preview.validation.status === "matched" ? "success" : preview.validation.status === "mismatch" ? "danger" : "warning"}>{preview.validation.status === "matched" ? "ยอดที่ตรวจได้ตรงกัน" : preview.validation.status === "mismatch" ? "พบข้อมูลไม่ตรงกัน" : "ยังตรวจยอดได้ไม่ครบ"}</StatusBadge></span>
-                <span className="text-xs tabular-nums text-text-secondary">อ่านได้ {rows.length}/{preview.validation.detectedRows} แถว · ยอดไม่ตรง {preview.validation.mismatchedBalances} จุด</span></span>}>
+            {preview.validation ? <div className="text-sm"><Disclosure summary={<span className="flex flex-wrap items-center justify-between gap-2"><span className="flex flex-wrap items-center gap-2 font-medium">Check results <StatusBadge tone={preview.validation.status === "matched" ? "success" : preview.validation.status === "mismatch" ? "danger" : "warning"}>{preview.validation.status === "matched" ? "All checked balances match" : preview.validation.status === "mismatch" ? "Some data does not match" : "Balances could not be fully checked"}</StatusBadge></span>
+                <span className="text-xs tabular-nums text-text-secondary">Read {rows.length}/{preview.validation.detectedRows} rows · balance mismatches {preview.validation.mismatchedBalances} </span></span>}>
               <div className="mt-3 space-y-3">
-                <p>พบแถวรายการ {preview.validation.detectedRows} แถว · อ่านได้ {rows.length} แถว · อ่านไม่ได้ {preview.validation.unreadRows} แถว</p>
-                <p>ตรวจยอดคงเหลือรายแถวได้ {preview.validation.checkedBalances} แถว · ยอดไม่ตรง {preview.validation.mismatchedBalances} จุด · ยังแยกเงินเข้า–ออกไม่ได้ {preview.validation.unknownRows} แถว</p>
+                <p>Found {preview.validation.detectedRows} rows · read {rows.length} rows · could not read {preview.validation.unreadRows} rows</p>
+                <p>Running balances checked: {preview.validation.checkedBalances} rows · balance mismatches {preview.validation.mismatchedBalances} · direction unclear {preview.validation.unknownRows} rows</p>
                 <div className="grid gap-3 tabular-nums sm:grid-cols-2">
-                  <p>เงินเข้ารวมที่อ่านได้ {formatCurrency(preview.validation.incomeTotal)}</p>
-                  <p>เงินออกรวมที่อ่านได้ {formatCurrency(preview.validation.expenseTotal)}</p>
-                  <p>ยอดยกมา {preview.validation.openingBalance === null ? "ไม่พบในไฟล์" : formatCurrency(preview.validation.openingBalance)}</p>
-                  <p>ยอดยกไปตามไฟล์ {preview.validation.closingBalance === null ? "ไม่พบในไฟล์" : formatCurrency(preview.validation.closingBalance)}</p>
-                  <p>ยอดปลายงวดที่คำนวณได้ {preview.validation.expectedClosingBalance === null ? "ยังคำนวณไม่ได้" : formatCurrency(preview.validation.expectedClosingBalance)}</p>
+                  <p>Total money in {formatCurrency(preview.validation.incomeTotal)}</p>
+                  <p>Total money out {formatCurrency(preview.validation.expenseTotal)}</p>
+                  <p>Balance brought forward {preview.validation.openingBalance === null ? "Not found in the file" : formatCurrency(preview.validation.openingBalance)}</p>
+                  <p>Balance carried forward in the file {preview.validation.closingBalance === null ? "Not found in the file" : formatCurrency(preview.validation.closingBalance)}</p>
+                  <p>Calculated closing balance {preview.validation.expectedClosingBalance === null ? "Cannot be calculated yet" : formatCurrency(preview.validation.expectedClosingBalance)}</p>
                 </div>
-                <p className="text-xs text-text-secondary">ผลตรวจครอบคลุมข้อความและรูปแบบตารางที่ตัวอ่านรองรับ ยังต้องตรวจเทียบกับ PDF ต้นฉบับ โดยเฉพาะเมื่อไม่พบยอดยกมาหรือยอดยกไป</p>
+                <p className="text-xs text-text-secondary">This covers the text and table formats the reader supports. Still compare it with the original PDF, especially if the balance brought or carried forward was not found</p>
               </div>
             </Disclosure></div> : null}
-            {existingCount > 0 && newRows.length === 0 ? <EmptyState variant="cleared" title="ไม่มีรายการใหม่ในไฟล์นี้" description={`รายการทั้ง ${existingCount} รายการมีอยู่ในระบบแล้ว ไม่ต้องนำเข้าซ้ำ`} /> : null}
-            {existingCount > 0 && newRows.length > 0 ? <p role="status" className="text-sm text-text-secondary">{`ข้ามอัตโนมัติ ${existingCount} รายการที่มีอยู่ในระบบแล้ว เหลือรายการใหม่ ${newRows.length} รายการ`}</p> : null}
+            {existingCount > 0 && newRows.length === 0 ? <EmptyState variant="cleared" title="Nothing new in this file" description={`All ${plural(existingCount, "entry", "entries")} are already saved, so there is nothing to import`} /> : null}
+            {existingCount > 0 && newRows.length > 0 ? <p role="status" className="text-sm text-text-secondary">{`${plural(existingCount, "entry", "entries")} already saved and skipped. ${plural(newRows.length, "new entry", "new entries")} left`}</p> : null}
             {newRows.length ? <Card className="gap-0 py-0">
               <div className="border-b p-4">
-                <SegmentedControl<typeof filter> label="แสดงรายการ" className="mb-3" scrollable disabled={saving || reading} value={filter} onChange={value => { setFilter(value); setFocusRowKey(""); }} options={[
-                  ["all", "ทั้งหมด", { count: newRows.filter(row => !row.outcome).length }],
-                  ["unselected", "ยังไม่เลือก", { count: newRows.filter(row => !row.outcome && !row.selected).length }],
-                  ["saved", "ดำเนินการแล้ว", { count: saved + duplicates }],
+                <SegmentedControl<typeof filter> label="Show entries" className="mb-3" scrollable disabled={saving || reading} value={filter} onChange={value => { setFilter(value); setFocusRowKey(""); }} options={[
+                  ["all", "All", { count: newRows.filter(row => !row.outcome).length }],
+                  ["unselected", "Not selected", { count: newRows.filter(row => !row.outcome && !row.selected).length }],
+                  ["saved", "Done", { count: saved + duplicates }],
                 ]} />
-                <Checkbox className="min-h-11" label={<>เลือกทั้งหมดที่แยกเงินเข้า–ออกได้ ({eligible.length})</>} disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected) ? true : eligible.some(r => r.selected) ? "indeterminate" : false} onCheckedChange={value => {
+                <Checkbox className="min-h-11" label={<>Select all with a clear direction ({eligible.length})</>} disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected) ? true : eligible.some(r => r.selected) ? "indeterminate" : false} onCheckedChange={value => {
                   const checked = value === true;
                   setConfirmed(false); setRows(current => current.map(r => !r.outcome && r.direction !== "unknown" ? { ...r, selected: checked } : r));
                 }} />
@@ -351,54 +353,54 @@ export function StatementImport() {
               <ul className="divide-y">{pagination.rows.map(row => (
                 <li key={row.key} className="space-y-3 p-4">
                   <div className="flex items-start gap-3">
-                    <Checkbox className="min-h-11 min-w-11 pt-1" label={<span className="sr-only">{`เลือกรายการ ${formatDate(row.date)} ${row.description}`}</span>} checked={row.selected} disabled={!canImport || saving || !!row.outcome || row.direction === "unknown"} onCheckedChange={value => selectRow(row.key, value === true)} />
-                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{row.description}</p><p className="text-xs text-text-secondary">{formatDate(row.date)} · หน้า {row.page} · หมวด {row.category}</p></div>
+                    <Checkbox className="min-h-11 min-w-11" label={<span className="sr-only">{`Select ${formatDate(row.date)} ${row.description}`}</span>} checked={row.selected} disabled={!canImport || saving || !!row.outcome || row.direction === "unknown"} onCheckedChange={value => selectRow(row.key, value === true)} />
+                    <div className="min-w-0 flex-1"><p className="break-words text-sm font-medium">{row.description}</p><p className="text-xs text-text-secondary">{formatDate(row.date)} · page {row.page} · category {formatCategory(row.category)}</p></div>
                     <p className={`shrink-0 text-sm font-bold tabular-nums ${row.direction === "income" ? "text-feedback-success-foreground" : row.direction === "expense" ? "text-feedback-danger-foreground" : "text-text-secondary"}`}><SignedAmount sign={row.direction === "income" ? "+" : row.direction === "expense" ? "-" : "auto"} amount={row.amount} /></p>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <StatusBadge tone={row.direction === "income" ? "success" : row.direction === "expense" ? "danger" : "warning"}>{row.direction === "income" ? "เงินเข้า" : row.direction === "expense" ? "เงินออก" : "ยังแยกเงินเข้า–ออกไม่ได้"}</StatusBadge>
-                    {row.balance !== null ? <p className="text-xs text-text-secondary tabular-nums">ยอดคงเหลือ {formatCurrency(row.balance)}</p> : null}
+                    <StatusBadge tone={row.direction === "income" ? "success" : row.direction === "expense" ? "danger" : "warning"}>{row.direction === "income" ? "Money in" : row.direction === "expense" ? "Money out" : "Direction unclear"}</StatusBadge>
+                    {row.balance !== null ? <p className="text-xs text-text-secondary tabular-nums">Current balance {formatCurrency(row.balance)}</p> : null}
                   </div>
-                  {row.outcome ? <p className="text-sm text-feedback-success-foreground">{row.outcome === "saved" ? "บันทึกสำเร็จ" : "ข้ามรายการที่เคยนำเข้าจากไฟล์นี้แล้ว"}</p> : null}
+                  {row.outcome ? <p className="text-sm text-feedback-success-foreground">{row.outcome === "saved" ? "Saved" : "Skipped, already imported from this file"}</p> : null}
                 </li>
               ))}</ul>
-              {visibleRows.length === 0 ? <EmptyState size="sm" variant="no-results" title="ไม่มีรายการในตัวกรองนี้" description="ลองเลือกการแสดงรายการแบบอื่น" /> : null}
+              {visibleRows.length === 0 ? <EmptyState size="sm" variant="no-results" title="No entries in this filter" description="Try showing different entries" /> : null}
               <TablePagination pagination={pagination} />
             </Card> : null}
           </>
         ) : null}
       </div>
-      <aside aria-label="สรุปการนำเข้า" className="space-y-4 lg:sticky lg:top-6">
+      <aside aria-label="Import summary" className="space-y-4 lg:sticky lg:top-6">
         {preview && newRows.length ? <>
               {newRows.length ? <Card><CardContent className="space-y-3">
                 {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /auth/login is a route handler that redirects off-site */}
-                {!user && ready ? <p className="text-sm text-text-secondary">อ่านตัวอย่างได้โดยไม่เข้าสู่ระบบ หากต้องการบันทึกให้ <a href="/auth/login?next=/statements" className="text-text-link underline">เข้าสู่ระบบ</a> แล้วเลือกไฟล์อีกครั้ง</p> : null}
-                <p role="status" className="text-sm">บันทึกสำเร็จ {saved} รายการ · ข้ามรายการเดิม {duplicates} รายการ · เลือกไว้ {selected.length} รายการ</p>
-                <p className="text-sm tabular-nums">รายรับที่เลือก {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · รายจ่ายที่เลือก {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
-                <Checkbox className="min-h-11" label="ตรวจสอบวันที่ จำนวนเงิน และเงินเข้า–ออกเทียบกับ PDF แล้ว" checked={confirmed} disabled={saving || !selected.length} onCheckedChange={value => setConfirmed(value === true)} />
-                <p className="text-xs text-text-secondary">รายการที่มีอยู่ในระบบแล้วจะถูกตัดออกให้เอง (วันที่ ทิศทางเงิน ยอด และเวลาตรงกัน) ระบบตรวจนี้อาจไม่พบรายการที่ลงวันที่ต่างจาก Statement</p>
-                {user && checkedOwner !== user.id ? <div className="space-y-2"><p className="text-sm text-feedback-warning-foreground">ต้องตรวจรายการซ้ำก่อนบันทึก</p><Button variant="outline" disabled={saving || reading} onClick={() => void checkDuplicates()}>ตรวจรายการซ้ำ</Button></div> : null}
-                <div className="grid gap-2"><SlideCommit disabled={!canImport || !user || !accountId || checkedOwner !== user.id || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} busy={saving} label={`เลื่อนเพื่อบันทึก ${selected.length} รายการ`} busyLabel="กำลังตรวจและบันทึก…" onCommit={save} />{user && !accountId ? <p role="status" className="text-xs text-feedback-warning-foreground">เลือกหรือสร้างบัญชีของ Statement นี้ก่อนจึงจะบันทึกได้</p> : null}</div>
+                {!user && ready ? <p className="text-sm text-text-secondary">You can read a sample without signing in. To save, <a href="/auth/login?next=/statements" className="text-text-link underline">sign in</a> and choose the file again</p> : null}
+                <p role="status" className="text-sm">Saved {plural(saved, "entry", "entries")} · skipped {duplicates} existing · {selected.length} selected</p>
+                <p className="text-sm tabular-nums">Income selected {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · expenses selected {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
+                <Checkbox className="min-h-11" label="I checked the dates, amounts and directions against the PDF" checked={confirmed} disabled={saving || !selected.length} onCheckedChange={value => setConfirmed(value === true)} />
+                <p className="text-xs text-text-secondary">Entries already saved are left out automatically (same date, direction, amount and time). This check may miss entries recorded on a different date than the statement</p>
+                {user && checkedOwner !== user.id ? <div className="space-y-2"><p className="text-sm text-feedback-warning-foreground">Check for duplicates before saving</p><Button variant="outline" disabled={saving || reading} onClick={() => void checkDuplicates()}>Check duplicates</Button></div> : null}
+                <div className="grid gap-2"><SlideCommit disabled={!canImport || !user || !accountId || checkedOwner !== user.id || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} busy={saving} label={`Slide to save ${plural(selected.length, "entry", "entries")}`} busyLabel="Checking and saving…" onCommit={save} />{user && !accountId ? <p role="status" className="text-xs text-feedback-warning-foreground">Choose or create the account for this statement before saving</p> : null}</div>
               </CardContent></Card> : null}
               {saved > 0 && !saving ? <Card>
-                <CardHeader><CardTitle>ขั้นตอนถัดไป</CardTitle></CardHeader>
+                <CardHeader><CardTitle>Next steps</CardTitle></CardHeader>
                 <CardContent className="grid gap-2">
-                  <Link href={`/expenses?category=${encodeURIComponent("อื่น ๆ")}${accountId ? `&account=${accountId}` : ""}&month=${savedMonth}`} className={buttonVariants({ variant: "outline", className: "justify-start" })}>จัดหมวดรายการ “อื่น ๆ” ของเดือนนี้</Link>
-                  {accounts.length >= 2 ? <Link href="/accounts/transfers-review" className={buttonVariants({ variant: "outline", className: "justify-start" })}>ตรวจรายการโอน{hintCount > 0 ? ` (${hintCount} รายการ)` : ""}</Link> : null}
-                  <Link href="/balance-review" className={buttonVariants({ variant: "outline", className: "justify-start" })}>ตรวจยอดเงิน</Link>
-                  <Button type="button" variant="outline" className="justify-start" onClick={requestReset}>นำเข้าไฟล์ถัดไป</Button>
+                  <Link href={`/expenses?category=${encodeURIComponent("อื่น ๆ")}${accountId ? `&account=${accountId}` : ""}&month=${savedMonth}`} className={buttonVariants({ variant: "outline", className: "justify-start" })}>Categorize this month’s “Other” entries</Link>
+                  {accounts.length >= 2 ? <Link href="/accounts/transfers-review" className={buttonVariants({ variant: "outline", className: "justify-start" })}>Check transfers{hintCount > 0 ? ` (${plural(hintCount, "entry", "entries")})` : ""}</Link> : null}
+                  <Link href="/balance-review" className={buttonVariants({ variant: "outline", className: "justify-start" })}>Check balance</Link>
+                  <Button type="button" variant="outline" className="justify-start" onClick={requestReset}>Import another file</Button>
                 </CardContent>
               </Card> : null}
         </> : (
           <Card>
-            <CardHeader><CardTitle>ก่อนเริ่ม</CardTitle></CardHeader>
+            <CardHeader><CardTitle>Before you start</CardTitle></CardHeader>
             <CardContent>
               <ul className="space-y-4 text-sm">
-                <li className="flex gap-3"><LockIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>ไฟล์และรหัสผ่านใช้เปิด PDF ในเบราว์เซอร์เท่านั้น ระบบส่งเฉพาะรายการที่คุณเลือกบันทึก</span></li>
-                <li className="flex gap-3"><InfoIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>ใช้ PDF Statement จากแอป SCB EASY รหัสเปิดไฟล์คือรหัสที่ธนาคารแจ้ง ไม่ใช่ PIN เข้าแอป</span></li>
-                <li className="flex gap-3"><CopyIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>นำเข้าไฟล์เดิมซ้ำได้ รายการที่เคยบันทึกจะถูกข้าม และรายการที่อาจซ้ำกับช่องทางอื่นจะแจ้งให้ตรวจก่อน</span></li>
+                <li className="flex gap-3"><LockIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>The file and password are only used to open the PDF in your browser. Only the entries you choose to save are sent</span></li>
+                <li className="flex gap-3"><InfoIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>Use a statement PDF from the SCB EASY app. The file password is the one the bank gives you, not your app PIN</span></li>
+                <li className="flex gap-3"><CopyIcon className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" /><span>You can import the same file again. Entries already saved are skipped, and possible duplicates from elsewhere are flagged for you to check</span></li>
               </ul>
-              <p className="mt-4 border-t pt-4 text-xs text-text-secondary">ใส่เลข 4 ตัวท้ายให้บัญชีที่ <Link href="/wallet?view=manage" className="text-text-link underline">หน้าบัญชี</Link> แล้วระบบจะเลือกบัญชีให้เองเมื่ออ่านไฟล์ของบัญชีนั้น</p>
+              <p className="mt-4 border-t pt-4 text-xs text-text-secondary">Add the last 4 digits to an account on the <Link href="/wallet?view=manage" className="text-text-link underline">accounts page</Link> and it will be picked automatically when you read its statement</p>
             </CardContent>
           </Card>
         )}
@@ -410,9 +412,9 @@ export function StatementImport() {
 
 /** Explains how the account was (or was not) found from what the statement prints. */
 function statementAccountHint(last4: string | null, bank: string, matchCount: number): string {
-  const suffix = "รายการที่บันทึกจะระบุบัญชีนี้ให้ และนับในยอดคงเหลือของบัญชี";
-  if (!last4) return `ไม่พบเลขบัญชีในไฟล์ เลือกบัญชีเองได้ ${suffix}`;
-  if (matchCount === 1) return `จับคู่จากเลขบัญชีลงท้าย ${last4} และธนาคาร ${bank} ในไฟล์ ${suffix}`;
-  if (matchCount > 1) return `มีหลายบัญชีที่ตรงกับ ${bank} ลงท้าย ${last4} กรุณาเลือกเอง ${suffix}`;
-  return `ยังไม่มีบัญชีที่ตรงกับ ${bank} ลงท้าย ${last4} สร้างบัญชีใหม่หรือผูกเลขนี้กับบัญชีเดิมได้ที่นี่ โดยไม่ต้องออกจากหน้านี้`;
+  const suffix = "Saved entries are tagged to this account and count in its balance";
+  if (!last4) return `No account number was found in the file, so you can choose the account yourself. ${suffix}`;
+  if (matchCount === 1) return `Matched by the account ending ${last4} and the bank ${bank} in the file. ${suffix}`;
+  if (matchCount > 1) return `Several accounts match ${bank} ending ${last4}. Please choose one. ${suffix}`;
+  return `No account matches ${bank} ending ${last4} yet. Create one or link this number to an existing account here, without leaving this page`;
 }

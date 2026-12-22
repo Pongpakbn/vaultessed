@@ -90,7 +90,7 @@ function assertValid(fields: Partial<BudgetInput>): void {
   ) {
     throw new BudgetsError(
       "invalid_input",
-      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
+      "The amount is too high (up to 10,000,000 baht)"
     );
   }
   if (
@@ -101,7 +101,7 @@ function assertValid(fields: Partial<BudgetInput>): void {
   ) {
     throw new BudgetsError(
       "invalid_input",
-      "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
+      "Amounts can have up to 2 decimal places"
     );
   }
 }
@@ -115,7 +115,7 @@ async function call<T>(fn: () => Promise<T>): Promise<T> {
     if (error.status === 401) throw new BudgetsError("not_authenticated", "Real budget CRUD requires a signed-in user (auth session missing)");
     if (error.status === 404) throw new BudgetsError("not_found", "Budget not found (or not owned by the current user)");
     // 23505 = unique_violation → duplicate category in the same month.
-    if (error.status === 409 || error.pgCode === "23505") throw new BudgetsError("duplicate", "หมวดหมู่นี้ตั้งงบไว้แล้วในเดือนนี้ — แก้ไขงบที่มีอยู่แทนการสร้างใหม่");
+    if (error.status === 409 || error.pgCode === "23505") throw new BudgetsError("duplicate", "This category already has a budget this month. Edit that one instead of creating another");
     throw new BudgetsError(error.status === 400 && !error.pgCode ? "invalid_input" : "database", error.message);
   }
 }
@@ -147,7 +147,7 @@ export async function createBudget(input: BudgetInput): Promise<Budget> {
 
 /** Copy missing categories only; the RPC writes the whole copy atomically. */
 export async function copyPreviousMonthBudgets(monthStart: string): Promise<number> {
-  if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(monthStart)) throw new BudgetsError("invalid_input", "เดือนปลายทางไม่ถูกต้อง");
+  if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(monthStart)) throw new BudgetsError("invalid_input", "The target month is not valid");
   return call(async () => (await (await ok(await api.budgets["copy-previous"].$post({ json: { month: monthStart } }))).json()).count);
 }
 
@@ -247,15 +247,14 @@ export async function getBudgetsWithSummaries(
   monthStart: string,
   incomeDay: number | null = null
 ): Promise<{ budgets: Budget[]; summaries: BudgetSummary[] }> {
-  const budgets = await getBudgets(monthStart);
-  let summaries: BudgetSummary[] = [];
-  if (budgets.length) {
-    // One request per table for the cycle's own dates; the calendar month keeps the month-scoped reads.
-    const cycle = getPaydayCycleRange(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), incomeDay);
-    const [expenses, incomes] = incomeDay && incomeDay > 1
-      ? await Promise.all([getExpensesBetween(cycle.start, cycle.end), getIncomesBetween(cycle.start, cycle.end)])
-      : await Promise.all([getExpenses(monthStart as `${number}-${number}-01`), getIncomes(monthStart)]);
-    summaries = computeBudgetSummaries(budgets, expenses, monthStart, incomes, incomeDay);
-  }
-  return { budgets, summaries };
+  // One request per table for the cycle's own dates; the calendar month keeps the month-scoped reads.
+  const cycle = getPaydayCycleRange(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), incomeDay);
+  const usesCycle = incomeDay !== null && incomeDay > 1;
+  // All three at once: waiting for the budgets first made the page a full round trip slower.
+  const [budgets, expenses, incomes] = await Promise.all([
+    getBudgets(monthStart),
+    usesCycle ? getExpensesBetween(cycle.start, cycle.end) : getExpenses(monthStart as `${number}-${number}-01`),
+    usesCycle ? getIncomesBetween(cycle.start, cycle.end) : getIncomes(monthStart),
+  ]);
+  return { budgets, summaries: computeBudgetSummaries(budgets, expenses, monthStart, incomes, incomeDay) };
 }

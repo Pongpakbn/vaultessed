@@ -7,7 +7,7 @@ import { api, toApiError } from "@/lib/api-client";
 /** Thrown when the database has not had migration 037 yet; the page shows install steps instead of an error. */
 export class GoalsMigrationMissingError extends Error {
   constructor() {
-    super("ยังไม่ได้ติดตั้ง migration 037 (เป้าหมายออม)");
+    super("Migration 037 (savings goals) is not installed yet");
     this.name = "GoalsMigrationMissingError";
   }
 }
@@ -17,7 +17,7 @@ export type SavingsGoalInput = { name: string; targetAmount: number; savedAmount
 /** Same rules as the API (src/domain/schemas/goals.ts), in Thai, before a round trip. */
 export function validateGoal(input: SavingsGoalInput): SavingsGoalInput {
   const result = goalInputSchema.safeParse(input);
-  if (!result.success) throw new Error(result.error.issues[0]?.message ?? "ข้อมูลเป้าหมายไม่ถูกต้อง");
+  if (!result.success) throw new Error(result.error.issues[0]?.message ?? "The goal details are not valid");
   return result.data;
 }
 

@@ -4,6 +4,8 @@
 // Rule: the cycle is NAMED after the month it closes in. With incomeDay = 25, "December 2026" is
 // 25 Nov 2026 - 24 Dec 2026. With incomeDay null or 1 it is the calendar month, 1 - 31.
 
+import { SHORT_MONTHS } from "@/lib/format";
+
 export type PaydayCycleRange = {
   /** YYYY-MM-DD, first day of the cycle (inclusive). */
   start: string;
@@ -12,8 +14,6 @@ export type PaydayCycleRange = {
 };
 
 const DAY_MS = 86_400_000;
-const THAI_SHORT_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
-const BUDDHIST_YEAR_OFFSET = 543;
 
 const isoOf = (date: Date) => date.toISOString().slice(0, 10);
 const daysInMonth = (year: number, month: number) => new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -73,15 +73,14 @@ export function currentCycleMonthStart(todayISO: string, incomeDay: number | nul
   return `${year}-${String(month).padStart(2, "0")}-01`;
 }
 
-const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${THAI_SHORT_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
-const buddhistYear = (iso: string) => Number(iso.slice(0, 4)) + BUDDHIST_YEAR_OFFSET;
+const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${SHORT_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 
-/** "25 พ.ย. – 24 ธ.ค. 2569"; the first year is shown too when the cycle crosses a year end. */
+/** "25 Nov – 24 Dec 2026"; the first year is shown too when the cycle crosses a year end. */
 export function formatCycleRangeLabel(range: PaydayCycleRange): string {
   const startYear = range.start.slice(0, 4);
   const endYear = range.end.slice(0, 4);
-  const startLabel = startYear === endYear ? dayMonth(range.start) : `${dayMonth(range.start)} ${buddhistYear(range.start)}`;
-  return `${startLabel} – ${dayMonth(range.end)} ${buddhistYear(range.end)}`;
+  const startLabel = startYear === endYear ? dayMonth(range.start) : `${dayMonth(range.start)} ${startYear}`;
+  return `${startLabel} – ${dayMonth(range.end)} ${endYear}`;
 }
 
 /**

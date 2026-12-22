@@ -10,11 +10,11 @@ export function createGoalsService(scope: Scope) {
     create: (userId: string, input: GoalInput): Promise<Goal> => scope(userId, (tx) => createGoalsRepo(tx).create(userId, input)),
     update: (userId: string, id: string, patch: GoalPatch): Promise<Goal> => scope(userId, async (tx) => {
       const goal = await createGoalsRepo(tx).update(userId, id, patch);
-      if (!goal) throw AppError.notFound("ไม่พบเป้าหมายนี้");
+      if (!goal) throw AppError.notFound("This goal was not found");
       return goal;
     }),
     remove: (userId: string, id: string): Promise<void> => scope(userId, async (tx) => {
-      if (!(await createGoalsRepo(tx).remove(userId, id))) throw AppError.notFound("ไม่พบเป้าหมายนี้");
+      if (!(await createGoalsRepo(tx).remove(userId, id))) throw AppError.notFound("This goal was not found");
     }),
   };
 }

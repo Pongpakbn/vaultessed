@@ -1,13 +1,13 @@
 import type { AccountKind, FinancialAccount } from "@/types/finance";
 
 export const ACCOUNT_KINDS: readonly { value: AccountKind; label: string }[] = [
-  { value: "bank", label: "บัญชีธนาคาร" },
-  { value: "credit_card", label: "บัตรเครดิต" },
-  { value: "ewallet", label: "e-wallet" },
-  { value: "cash", label: "เงินสด" },
-  { value: "savings", label: "บัญชีออม/เงินฉุกเฉิน" },
-  { value: "investment", label: "บัญชีลงทุน" },
-  { value: "other", label: "อื่น ๆ" },
+  { value: "bank", label: "Bank account" },
+  { value: "credit_card", label: "Credit card" },
+  { value: "ewallet", label: "E-wallet" },
+  { value: "cash", label: "Cash" },
+  { value: "savings", label: "Savings/emergency fund" },
+  { value: "investment", label: "Investment account" },
+  { value: "other", label: "Other" },
 ];
 
 /** Savings and investment accounts count toward Net Worth but are excluded from Safe-to-Spend liquid cash. */
@@ -19,7 +19,7 @@ export const accountKindLabel = (kind: AccountKind | undefined) => ACCOUNT_KINDS
 /** Cash has no institution or number to match a statement against. */
 export const kindHasNumber = (kind: AccountKind) => kind !== "cash";
 
-/** "บัญชีธนาคาร · SCB · ••1234", leaving out what is not set. */
+/** "Bank account · SCB · ••1234", leaving out what is not set. */
 export function accountDetailLine(account: FinancialAccount): string {
   if (!account.kind) return "";
   return [account.kind !== "other" ? accountKindLabel(account.kind) : "", account.institution ?? "", account.numberLast4 ? `••${account.numberLast4}` : ""]
@@ -66,7 +66,7 @@ export const sortAccounts = (accounts: FinancialAccount[]): FinancialAccount[] =
 export const defaultAccount = (accounts: FinancialAccount[]): FinancialAccount | null =>
   accounts.find(a => a.isDefault && !a.archivedAt) ?? null;
 
-/** "SCB ออมทรัพย์ ••4821" - the name, plus the last 4 digits when set. */
+/** "SCB Savings ••4821" - the name, plus the last 4 digits when set. */
 export const accountOptionLabel = (a: FinancialAccount) =>
   a.numberLast4 && !a.name.includes(a.numberLast4) ? `${a.name} ••${a.numberLast4}` : a.name;
 
@@ -77,8 +77,8 @@ export const paymentMethodForKind = (kind: AccountKind | undefined): string | nu
 /** Message for errors from the create-with-account RPCs (migration 043). */
 export function accountWriteError(error: { code?: string; message?: string } | null): string | null {
   if (!error) return null;
-  if (error.code === "PGRST202" || error.code === "42883") return "ยังระบุบัญชีตอนบันทึกไม่ได้ ต้องติดตั้ง migration 043 ก่อน ข้อมูลที่กรอกยังอยู่ครบ";
-  if (/account_not_found/.test(error.message ?? "")) return "ไม่พบบัญชีนี้ หรือบัญชีถูกซ่อนอยู่ กรุณาเลือกบัญชีใหม่";
+  if (error.code === "PGRST202" || error.code === "42883") return "An account cannot be set while saving yet. Migration 043 must be installed first. What you entered is still here";
+  if (/account_not_found/.test(error.message ?? "")) return "This account was not found or is hidden. Please choose another account";
   return null;
 }
 

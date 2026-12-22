@@ -35,7 +35,7 @@ export function useConfirmedAction() {
       if (pending.successMessage) notify.success(pending.successMessage);
       setPending(null);
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่";
+      const message = cause instanceof Error ? cause.message : "Could not save. Please try again";
       setError(message);
       notify.error(message, { id: "confirmed-action-error" });
     } finally { lock.current = false; setBusy(false); }
@@ -49,7 +49,7 @@ export function useConfirmedAction() {
         <AlertDialogDescription className="whitespace-pre-line">{pending?.description}</AlertDialogDescription>
       </AlertDialogHeader>
         {error && <Alert role="alert" tone="danger" title={error} />}
-        <AlertDialogFooter><AlertDialogCancel variant="ghost" disabled={busy}>ยกเลิก</AlertDialogCancel><Button type="button" variant={pending?.destructive ? "destructive" : "default"} disabled={busy} onClick={() => void confirm()}>{busy ? "กำลังดำเนินการ…" : pending?.confirmLabel ?? "ยืนยันบันทึก"}</Button></AlertDialogFooter>
+        <AlertDialogFooter><AlertDialogCancel variant="ghost" disabled={busy}>Cancel</AlertDialogCancel><Button type="button" variant={pending?.destructive ? "destructive" : "default"} disabled={busy} onClick={() => void confirm()}>{busy ? "Working…" : pending?.confirmLabel ?? "Confirm and save"}</Button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>,
   };

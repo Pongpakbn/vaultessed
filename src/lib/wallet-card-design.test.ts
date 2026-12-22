@@ -37,15 +37,15 @@ describe("the back of a card", () => {
   const back = (summary: Parameters<typeof WalletCardBack>[0]["summary"]) => renderToStaticMarkup(createElement(WalletCardBack, { account, summary, month: { monthlyIncome: 700, monthlyExpense: 300 } }));
   it("shows this month's money on a debit card", () => {
     const html = back({ variant: "debit", balance: 1, owed: null, statement: null });
-    expect(html).toContain("รายรับเดือนนี้");
+    expect(html).toContain("Income this month");
     expect(html).toContain("700.00");
     expect(html).toContain("300.00");
   });
   it("shows the cycle of a credit card, or what to set up first", () => {
     const ready = back({ variant: "credit", balance: -500, owed: 500, statement: { status: "ready", statementDate: "2026-12-05", dueDate: "2026-12-25", statementAmount: 500, paid: 0, outstanding: 500 } });
-    expect(ready).toContain("ครบกำหนด");
+    expect(ready).toContain("Due");
     expect(ready).toContain("500.00");
-    expect(back({ variant: "credit", balance: null, owed: null, statement: { status: "needs_setup", missing: ["due_day"] } })).toContain("วันครบกำหนดชำระ");
+    expect(back({ variant: "credit", balance: null, owed: null, statement: { status: "needs_setup", missing: ["due_day"] } })).toContain("Payment due day");
   });
 });
 

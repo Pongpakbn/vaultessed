@@ -60,10 +60,10 @@ describe("isDateInCycle, cycleDays, formatCycleRangeLabel", () => {
     expect(days.at(-1)).toBe("2026-12-24");
   });
 
-  it("labels in Buddhist years", () => {
-    expect(formatCycleRangeLabel(range)).toBe("25 พ.ย. – 24 ธ.ค. 2569");
-    expect(formatCycleRangeLabel(getPaydayCycleRange(2027, 1, 25))).toBe("25 ธ.ค. 2569 – 24 ม.ค. 2570");
-    expect(formatCycleRangeLabel(getPaydayCycleRange(2026, 12, null))).toBe("1 ธ.ค. – 31 ธ.ค. 2569");
+  it("labels in Gregorian years", () => {
+    expect(formatCycleRangeLabel(range)).toBe("25 Nov – 24 Dec 2026");
+    expect(formatCycleRangeLabel(getPaydayCycleRange(2027, 1, 25))).toBe("25 Dec 2026 – 24 Jan 2027");
+    expect(formatCycleRangeLabel(getPaydayCycleRange(2026, 12, null))).toBe("1 Dec – 31 Dec 2026");
   });
 });
 

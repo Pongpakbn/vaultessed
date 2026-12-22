@@ -4,18 +4,19 @@ import { CalendarClockIcon } from "@pongpakbn/icons";
 import { formatCompactBaht, type CalendarDaySummary, type CalendarFilter } from "@/lib/calendar";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { plural } from "@/lib/plural";
 
-const WEEKDAYS = ["อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส."];
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /** What a screen reader hears for a day: the date, today, the figures the filter shows, and what falls due. */
 function dayLabel(day: CalendarDaySummary, filter: CalendarFilter): string {
   const parts = [formatDate(day.date)];
-  if (day.isToday) parts.push("วันนี้");
-  if (filter !== "income" && day.expense > 0) parts.push(`รายจ่าย ${formatCurrency(day.expense)}`);
-  if (filter !== "expense" && day.income > 0) parts.push(`รายรับ ${formatCurrency(day.income)}`);
-  if (day.billDues.length > 0) parts.push(`บิลครบกำหนด ${day.billDues.length} รายการ`);
-  if (day.installmentDues.length > 0) parts.push(`งวดผ่อนครบกำหนด ${day.installmentDues.length} งวด`);
-  if (parts.length === 1 || (parts.length === 2 && day.isToday)) parts.push("ไม่มีรายการ");
+  if (day.isToday) parts.push("Today");
+  if (filter !== "income" && day.expense > 0) parts.push(`expenses ${formatCurrency(day.expense)}`);
+  if (filter !== "expense" && day.income > 0) parts.push(`income ${formatCurrency(day.income)}`);
+  if (day.billDues.length > 0) parts.push(`${plural(day.billDues.length, "bill")} due`);
+  if (day.installmentDues.length > 0) parts.push(`${plural(day.installmentDues.length, "installment")} due`);
+  if (parts.length === 1 || (parts.length === 2 && day.isToday)) parts.push("no entries");
   return parts.join(" ");
 }
 
@@ -89,15 +90,12 @@ function WeekTile({ number, week, filter }: { number: number; week: CalendarDayS
   return (
     <div
       role="group"
-      aria-label={`สัปดาห์ที่ ${number} วันที่ ${first} ถึง ${last} สุทธิ ${formatCurrency(net)}`}
-      className="flex w-9 shrink-0 flex-col items-center justify-center gap-1 rounded-container-sm border border-border-subtle bg-background-subtle px-0.5 py-2 text-center sm:w-24 sm:rounded-container-md sm:px-2"
+      aria-label={`Week ${number}, ${first} to ${last}, net ${formatCurrency(net)}`}
+      className="flex w-24 shrink-0 flex-col max-sm:hidden items-center justify-center gap-1 rounded-container-sm border border-border-subtle bg-background-subtle px-2 py-2 text-center sm:rounded-container-md"
     >
-      {/* A quarter-turn of a horizontal label inside a tall, narrow box, so the tile keeps its width. */}
-      <span className="relative block h-20 w-4">
-        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 -rotate-90 whitespace-nowrap text-xs font-medium text-text-secondary">สัปดาห์ที่ {number}</span>
-      </span>
+      <span className="whitespace-nowrap text-xs font-medium text-text-secondary">Week {number}</span>
       {net !== 0 && (
-        <span className={cn("text-xs font-medium tabular-nums max-sm:hidden", net > 0 ? "text-feedback-success-foreground" : "text-feedback-danger-foreground")}>
+        <span className={cn("text-xs font-medium tabular-nums", net > 0 ? "text-feedback-success-foreground" : "text-feedback-danger-foreground")}>
           {net > 0 ? "+" : "-"}{formatCompactBaht(Math.abs(net))}
         </span>
       )}
@@ -120,9 +118,9 @@ export function CalendarGrid({
   const weeks = Array.from({ length: cells.length / 7 }, (_, index) => cells.slice(index * 7, index * 7 + 7));
   return (
     <div>
-      <div role="group" aria-label="ปฏิทินรายรับรายจ่ายตามรอบเงินเดือน" className="space-y-1 sm:space-y-2">
+      <div role="group" aria-label="Calendar of income and expenses by payday cycle" className="space-y-1 sm:space-y-2">
         <div className="flex gap-1 sm:gap-2">
-          <div className="w-9 shrink-0 sm:w-24" aria-hidden="true" />
+          <div className="w-24 shrink-0 max-sm:hidden" aria-hidden="true" />
           <div className="grid min-w-0 flex-1 grid-cols-7 gap-1 sm:gap-2">
             {WEEKDAYS.map(name => (
               <div key={name} className="py-1 text-center text-xs font-medium text-text-secondary">{name}</div>
@@ -141,9 +139,9 @@ export function CalendarGrid({
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-1 pt-3 text-xs text-text-secondary">
-        <span><span className="font-medium text-feedback-success-foreground">+</span> รายรับ</span>
-        <span><span className="font-medium text-feedback-danger-foreground">-</span> รายจ่าย</span>
-        <span className="inline-flex items-center gap-1"><CalendarClockIcon className="size-4 text-feedback-warning-foreground" aria-hidden="true" />มีบิลหรืองวดผ่อนครบกำหนด</span>
+        <span><span className="font-medium text-feedback-success-foreground">+</span> Income</span>
+        <span><span className="font-medium text-feedback-danger-foreground">-</span> Expenses</span>
+        <span className="inline-flex items-center gap-1"><CalendarClockIcon className="size-4 text-feedback-warning-foreground" aria-hidden="true" />Bill or installment due</span>
       </div>
     </div>
   );

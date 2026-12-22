@@ -32,7 +32,7 @@ export function TransferDialog({ accounts, onClose, onSave }: {
   function requestClose() {
     if (lock.current || confirmation.busy) return;
     if (draft !== initialDraft) {
-      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: onClose });
+      confirmation.request({ title: "Discard unsaved changes?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: onClose });
     } else onClose();
   }
 
@@ -40,14 +40,14 @@ export function TransferDialog({ accounts, onClose, onSave }: {
     event.preventDefault();
     if (lock.current) return;
     const value = Number(amount);
-    if (!from || !to || from === to) { setError("เลือกบัญชีต้นทางและปลายทางให้ต่างกัน"); return; }
+    if (!from || !to || from === to) { setError("Choose two different accounts for from and to"); return; }
     if (!amount.trim() || !Number.isFinite(value) || value <= 0 || value > 10_000_000 || !hasAtMostTwoDecimals(value)) {
-      setError("ระบุจำนวนเงินมากกว่า 0 ไม่เกิน 10,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง"); return;
+      setError("Enter an amount above 0, up to 10,000,000 baht, with up to 2 decimal places"); return;
     }
-    if (!date) { setError("กรุณาเลือกวันที่โอน"); return; }
+    if (!date) { setError("Choose the transfer date"); return; }
     lock.current = true; setBusy(true); setError("");
     try { await onSave(from, to, value, date); onClose(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save. Please try again"); }
     finally { lock.current = false; setBusy(false); }
   }
 
@@ -57,8 +57,8 @@ export function TransferDialog({ accounts, onClose, onSave }: {
     <Dialog open onOpenChange={next => { if (!next) requestClose(); }}>
       <DialogContent className="sm:max-w-md" showCloseButton={!busy}>
         <DialogHeader>
-          <DialogTitle>บันทึกเงินโอนระหว่างบัญชี</DialogTitle>
-          <DialogDescription>เก็บประวัติการโอนโดยไม่สร้างรายรับหรือรายจ่าย ภายหลังเชื่อมรายการจาก Statement เข้าการโอนนี้ได้</DialogDescription>
+          <DialogTitle>Record a transfer</DialogTitle>
+          <DialogDescription>Money moved between your own accounts. It is recorded without creating income or an expense. You can link statement entries to it later</DialogDescription>
         </DialogHeader>
         <DialogForm
           onSubmit={submit}
@@ -66,25 +66,25 @@ export function TransferDialog({ accounts, onClose, onSave }: {
           disabled={busy}
           footer={
             <DialogFooter>
-              <Button type="button" variant="ghost" onClick={requestClose}>ยกเลิก</Button>
-              <Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกเงินโอน"}</Button>
+              <Button type="button" variant="ghost" onClick={requestClose}>Cancel</Button>
+              <Button type="submit">{busy ? "Saving…" : "Record transfer"}</Button>
             </DialogFooter>
           }
         >
           {error ? <Alert tone="danger" title={error} /> : null}
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="จากบัญชี" id="transfer-from">
-              <FieldSelect id="transfer-from" className="w-full" value={from} onValueChange={value => { setFrom(value); if (value === to) setTo(""); }} placeholder="เลือกต้นทาง" options={options} />
+            <Field label="From account" id="transfer-from">
+              <FieldSelect id="transfer-from" className="w-full" value={from} onValueChange={value => { setFrom(value); if (value === to) setTo(""); }} placeholder="Choose source" options={options} />
             </Field>
-            <Field label="ไปบัญชี" id="transfer-to">
-              <FieldSelect id="transfer-to" className="w-full" value={to} onValueChange={setTo} placeholder="เลือกปลายทาง" options={options.filter(o => o.value !== from)} />
+            <Field label="To account" id="transfer-to">
+              <FieldSelect id="transfer-to" className="w-full" value={to} onValueChange={setTo} placeholder="Choose destination" options={options.filter(o => o.value !== from)} />
             </Field>
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="จำนวนเงิน (บาท)" id="transfer-amount">
+            <Field label="Amount (baht)" id="transfer-amount">
               <AmountInput className="tabular-nums" placeholder="0.00" value={amount} onValueChange={({ value }) => setAmount(value)} />
             </Field>
-            <Field label="วันที่โอน" id="transfer-date">
+            <Field label="Transfer date" id="transfer-date">
               <DatePicker id="transfer-date" value={date} onChange={setDate} />
             </Field>
           </div>

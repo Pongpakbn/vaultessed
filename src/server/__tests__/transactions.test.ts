@@ -41,7 +41,7 @@ describe("expenses", () => {
 
   it("accepts 19.99 and rejects bad input with the form's messages", async () => {
     expect((await call(ALICE, "POST", "/expenses", { ...expense, amount: 19.99 })).status).toBe(201);
-    for (const [patch, message] of [[{ amount: 0 }, "amount must be greater than 0"], [{ amount: 10.005 }, "ทศนิยม"], [{ amount: 10_000_001 }, "สูงเกินไป"], [{ category: " " }, "category is required"], [{ expenseDate: "2026-02-31" }, "วันที่"], [{ note: "x".repeat(201) }, "โน้ตยาวเกินไป"]] as const) {
+    for (const [patch, message] of [[{ amount: 0 }, "amount must be greater than 0"], [{ amount: 10.005 }, "decimal"], [{ amount: 10_000_001 }, "too high"], [{ category: " " }, "category is required"], [{ expenseDate: "2026-02-31" }, "date"], [{ note: "x".repeat(201) }, "note is too long"]] as const) {
       const res = await call(ALICE, "POST", "/expenses", { ...expense, ...patch });
       expect(res.status).toBe(400);
       expect((await res.json()).error.message).toContain(message);
@@ -139,12 +139,12 @@ describe("statement import", () => {
   });
 
   it.each([
-    [{ rows: [row(1), row(1)] }, "ซ้ำ"],
-    [{ rows: [row(1, { direction: "unknown" })] }, "แยกเงินเข้า–ออก"],
-    [{ rows: [row(1, { category: "ไม่มีหมวดนี้" })] }, "หมวดรายจ่าย"],
-    [{ rows: [row(1, { key: "2:1" })] }, "ไม่ครบถ้วน"],
-    [{ rows: [] }, "ข้อมูลนำเข้า"],
-    [{ fingerprint: "xyz", rows: [row(1)] }, "ข้อมูลนำเข้า"],
+    [{ rows: [row(1), row(1)] }, "duplicate"],
+    [{ rows: [row(1, { direction: "unknown" })] }, "direction"],
+    [{ rows: [row(1, { category: "ไม่มีหมวดนี้" })] }, "expense category"],
+    [{ rows: [row(1, { key: "2:1" })] }, "incomplete"],
+    [{ rows: [] }, "import"],
+    [{ fingerprint: "xyz", rows: [row(1)] }, "import"],
   ])("rejects %o", async (over, message) => {
     const res = await call(ALICE, "POST", "/statements/import", { fingerprint, ...over });
     expect(res.status).toBe(400);

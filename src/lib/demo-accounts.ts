@@ -10,10 +10,10 @@ function lastDayOfPreviousMonth() {
 }
 
 let accounts: FinancialAccount[] = [
-  { id: "acc-demo-1", name: "SCB ออมทรัพย์", isDefault: true, kind: "bank", institution: "SCB", numberLast4: "4821", openingBalance: 25_000, openingBalanceDate: lastDayOfPreviousMonth() },
-  { id: "acc-demo-2", name: "กสิกร เงินเดือน", kind: "bank", institution: "กสิกรไทย", numberLast4: null, openingBalance: 12_000, openingBalanceDate: lastDayOfPreviousMonth() },
-  { id: "acc-demo-3", name: "เงินสด", kind: "cash", institution: null, numberLast4: null, openingBalance: 1_500, openingBalanceDate: lastDayOfPreviousMonth() },
-  { id: "acc-demo-4", name: "บัตรเครดิต", kind: "credit_card", institution: "SCB", numberLast4: "9012", openingBalance: 0, openingBalanceDate: lastDayOfPreviousMonth() },
+  { id: "acc-demo-1", name: "SCB Savings", isDefault: true, kind: "bank", institution: "SCB", numberLast4: "4821", openingBalance: 25_000, openingBalanceDate: lastDayOfPreviousMonth() },
+  { id: "acc-demo-2", name: "KBank Salary", kind: "bank", institution: "KBank", numberLast4: null, openingBalance: 12_000, openingBalanceDate: lastDayOfPreviousMonth() },
+  { id: "acc-demo-3", name: "Cash", kind: "cash", institution: null, numberLast4: null, openingBalance: 1_500, openingBalanceDate: lastDayOfPreviousMonth() },
+  { id: "acc-demo-4", name: "Credit card", kind: "credit_card", institution: "SCB", numberLast4: "9012", openingBalance: 0, openingBalanceDate: lastDayOfPreviousMonth() },
 ];
 let transfers: AccountTransfer[] = [
   { id: "trf-demo-1", fromAccountId: "acc-demo-2", toAccountId: "acc-demo-1", amount: 10_000, date: todayInBangkok().slice(0, 8) + "01", expenseId: null, incomeId: null },
@@ -22,11 +22,11 @@ let transfers: AccountTransfer[] = [
 export const getDemoAccounts = () => accounts;
 export const getDemoTransfers = () => transfers;
 export function addDemoAccount(details: AccountDetails) {
-  if (accounts.some(a => a.name === details.name)) throw new Error("มีบัญชีชื่อนี้แล้ว");
+  if (accounts.some(a => a.name === details.name)) throw new Error("An account with this name already exists");
   accounts = [...accounts, { id: `acc-demo-${crypto.randomUUID().slice(0, 8)}`, ...details, archivedAt: null, isDefault: !accounts.some(a => a.isDefault && !a.archivedAt) }];
 }
 export function updateDemoAccount(id: string, details: AccountDetails) {
-  if (accounts.some(a => a.id !== id && a.name === details.name)) throw new Error("มีบัญชีชื่อนี้แล้ว");
+  if (accounts.some(a => a.id !== id && a.name === details.name)) throw new Error("An account with this name already exists");
   accounts = accounts.map(a => a.id === id ? { ...a, ...details } : a);
 }
 export function setDemoDefaultAccount(id: string) {

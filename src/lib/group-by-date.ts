@@ -4,7 +4,7 @@ import { formatDate } from "@/lib/format";
 export type DateGroup<T> = {
   /** YYYY-MM-DD */
   date: string;
-  /** "วันนี้", "เมื่อวาน" or the formatted date. */
+  /** "Today", "Yesterday" or the formatted date. */
   label: string;
   rows: T[];
   /** Sum of the rows that count (see `counts`), in baht rounded to the satang. */
@@ -13,10 +13,10 @@ export type DateGroup<T> = {
 
 const dayBefore = (isoDate: string) => new Date(Date.parse(`${isoDate}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
 
-/** Header text for a day: relative for today and yesterday, otherwise the Thai date. */
+/** Header text for a day: relative for today and yesterday, otherwise the date. */
 export function dateGroupLabel(date: string, today: string = todayInBangkok()): string {
-  if (date === today) return "วันนี้";
-  if (date === dayBefore(today)) return "เมื่อวาน";
+  if (date === today) return "Today";
+  if (date === dayBefore(today)) return "Yesterday";
   return formatDate(date);
 }
 

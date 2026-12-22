@@ -41,7 +41,7 @@ function MonthChange({
 }
 
 /** Thin wrapper: the app's one StatCard (components/shared/stat-card) with this view's money format and
- *  "ตัวอย่าง" badge, so Reports, Overview and Bills share the same card. */
+ *  "Sample" badge, so Reports, Overview and Bills share the same card. */
 function StatCard({
   className,
   label,
@@ -67,7 +67,7 @@ function StatCard({
       tone={hero ? "inverse" : "default"}
       icon={icon}
       label={label}
-      badge={mock && !loading ? <StatusBadge tone="warning">ตัวอย่าง</StatusBadge> : undefined}
+      badge={mock && !loading ? <StatusBadge tone="warning">Sample</StatusBadge> : undefined}
       value={<RollingCounter value={amount} />}
       hint={subtitle}
       loading={loading}
@@ -76,9 +76,9 @@ function StatCard({
 }
 
 /**
- * Month overview: the hero "สุทธิ" (income − confirmed expense of the
+ * Month overview: the hero "Net" (income − confirmed expense of the
  * selected month; called net, never a balance, so it is not mistaken for the
- * money in the accounts or the dashboard's "เงินที่ยังใช้ได้"), then the month's income and expense with their percent change
+ * money in the accounts or the dashboard's "Safe to spend"), then the month's income and expense with their percent change
  * against the month before.
  */
 export function SummaryCards({
@@ -107,19 +107,19 @@ export function SummaryCards({
   loading?: boolean;
 }) {
   return (
-    <StatGrid label="สรุปเดือนนี้" className="sm:grid-cols-2 xl:grid-cols-3">
+    <StatGrid label="This month’s summary" className="sm:grid-cols-2 xl:grid-cols-3">
       <StatCard
         hero
         className="sm:col-span-2 xl:col-span-1"
-        label={periodLabel ? `สุทธิ · ${periodLabel}` : "สุทธิเดือนนี้"}
+        label={periodLabel ? `Net · ${periodLabel}` : "Net this month"}
         amount={monthBalance}
-        subtitle={savingsRate != null ? `ออมได้ ${savingsRate.toFixed(1)}% ของรายรับ · รายรับ − รายจ่าย` : "รายรับ − รายจ่าย · ไม่ใช่ยอดในบัญชีจริง"}
+        subtitle={savingsRate != null ? `${savingsRate.toFixed(1)}% of income saved · income − expenses` : "Income − expenses · not your actual account balance"}
         icon={<CardsIcon />}
         mock={mock}
         loading={loading}
       />
       <StatCard
-        label={periodLabel ? `รายรับ · ${periodLabel}` : "รายรับเดือนนี้"}
+        label={periodLabel ? `Income · ${periodLabel}` : "Income this month"}
         amount={monthIncome}
         subtitle={<MonthChange flow={incomeFlow} goodWhen="up" />}
         icon={<ArrowDownLeftIcon />}
@@ -127,9 +127,9 @@ export function SummaryCards({
         loading={loading}
       />
       <StatCard
-        label={monthRefund > 0 ? `รายจ่ายสุทธิ${periodLabel ? ` · ${periodLabel}` : "เดือนนี้"}` : periodLabel ? `รายจ่าย · ${periodLabel}` : "รายจ่ายเดือนนี้"}
+        label={monthRefund > 0 ? `Net expenses${periodLabel ? ` · ${periodLabel}` : " this month"}` : periodLabel ? `Expenses · ${periodLabel}` : "Expenses this month"}
         amount={monthExpense}
-        subtitle={monthRefund > 0 ? `จ่ายจริง ${formatCurrency(monthGrossExpense ?? monthExpense + monthRefund)} − เงินคืน ${formatCurrency(monthRefund)}` : <MonthChange flow={expenseFlow} goodWhen="down" />}
+        subtitle={monthRefund > 0 ? `${formatCurrency(monthGrossExpense ?? monthExpense + monthRefund)} paid − ${formatCurrency(monthRefund)} refunded` : <MonthChange flow={expenseFlow} goodWhen="down" />}
         icon={<ArrowUpRightIcon />}
         mock={mock}
         loading={loading}

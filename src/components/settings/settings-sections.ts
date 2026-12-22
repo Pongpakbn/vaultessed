@@ -12,33 +12,33 @@ export type SettingsSection = {
 export const SETTINGS = {
   profile: {
     href: "/settings",
-    label: "โปรไฟล์และบัญชี",
-    description: "บัญชีที่ใช้อยู่และชื่อที่แสดงบนแดชบอร์ด",
+    label: "Profile and account",
+    description: "Your account and the name shown on the dashboard",
     icon: UserIcon,
   },
   security: {
     href: "/settings/security",
-    label: "ความปลอดภัย",
-    description: "เปลี่ยนรหัสผ่านและลบบัญชี",
+    label: "Security",
+    description: "Change your password or delete your account",
     icon: LockIcon,
   },
   finance: {
     href: "/settings/finance",
-    label: "ข้อมูลการเงิน",
+    label: "Finances",
     description:
-      "ข้อมูลสำหรับคำนวณยอดที่ใช้ได้อย่างปลอดภัย (Safe to Spend) — กรอกเอง ไม่มีการเชื่อมต่อบัญชีธนาคาร",
+      "What is needed to work out safe to spend. You enter it yourself; no bank account is connected",
     icon: DatabaseIcon,
   },
   appearance: {
     href: "/settings/appearance",
-    label: "การแสดงผล",
-    description: "ธีมสว่าง มืด หรือตามอุปกรณ์",
+    label: "Appearance",
+    description: "Light, dark or device theme",
     icon: SunIcon,
   },
   about: {
     href: "/settings/about",
-    label: "เกี่ยวกับระบบ",
-    description: "ที่เก็บข้อมูล การส่งออก และวิธีตรวจสอบเมื่อข้อมูลไม่ตรง",
+    label: "About",
+    description: "Where data is kept, exporting, and what to check when something looks wrong",
     icon: InfoIcon,
   },
 } satisfies Record<string, SettingsSection>;

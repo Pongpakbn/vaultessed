@@ -19,5 +19,5 @@ async function save(changes: { displayName?: string; avatar?: string | null }): 
 
 /** Manage the profile: name and picture are saved in the Workspace account (so they change in every project); the password is changed on the Workspace. */
 export function ProfileManager({ open, onOpenChange, user }: { open: boolean; onOpenChange: (open: boolean) => void; user: AuthUser }) {
-  return <ProfileDialog open={open} onOpenChange={onOpenChange} user={user} avatars={avatars} lang="th" onSave={save} accountHref={`${HUB_URL}/account`} />;
+  return <ProfileDialog open={open} onOpenChange={onOpenChange} user={user} avatars={avatars} lang="en" onSave={save} accountHref={`${HUB_URL}/account`} />;
 }

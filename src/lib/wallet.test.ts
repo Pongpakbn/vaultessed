@@ -63,7 +63,7 @@ describe("account feed", () => {
   it("lists tagged entries and unlinked transfers newest first", () => {
     const feed = accountFeed("card", [spend(100, "2026-10-20", "card"), spend(50, "2026-10-21", "scb")], [], transfers, name);
     expect(feed.map(entry => [entry.date, entry.direction, entry.transfer])).toEqual([["2026-10-22", "in", true], ["2026-10-20", "out", false]]);
-    expect(feed[0]).toMatchObject({ label: "โอนจาก SCB", amount: 3000 });
+    expect(feed[0]).toMatchObject({ label: "Transfer from SCB", amount: 3000 });
   });
   it("does not list a transfer twice once its leg is a linked expense or income", () => {
     const linked: AccountTransfer[] = [{ ...transfers[0], incomeId: "income-1" }];

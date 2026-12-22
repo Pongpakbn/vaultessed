@@ -6,9 +6,9 @@ const BOM = String.fromCharCode(0xfeff);
 
 describe("toCsv", () => {
   it("starts with a BOM and ends every record with CRLF", () => {
-    const csv = toCsv(["วันที่", "จำนวนเงิน"], [["2026-10-01", 120]]);
+    const csv = toCsv(["Date", "Amount"], [["2026-10-01", 120]]);
     expect(csv.charCodeAt(0)).toBe(0xfeff);
-    expect(csv).toBe(`${BOM}วันที่,จำนวนเงิน\r\n2026-10-01,120\r\n`);
+    expect(csv).toBe(`${BOM}Date,Amount\r\n2026-10-01,120\r\n`);
   });
 
   it("quotes fields holding a comma, quote or line break and doubles inner quotes", () => {

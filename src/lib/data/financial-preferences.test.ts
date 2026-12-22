@@ -28,7 +28,7 @@ describe("independent financial settings writes", () => {
   });
   it("rejects future, missing, malformed and impossible balance times before writing", async () => {
     for (const time of ["", "not-a-date", "2099-01-01T00:00:00Z", "2020-02-31T12:00:00+07:00", "2020-01-01"]) {
-      await expect(updateActualBalance(1500, time)).rejects.toThrow("เวลาที่ตรวจยอด");
+      await expect(updateActualBalance(1500, time)).rejects.toThrow("time checked");
     }
     expect(balance).not.toHaveBeenCalled();
   });

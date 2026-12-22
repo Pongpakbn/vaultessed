@@ -40,14 +40,14 @@ describe("formatShare", () => {
 
 describe("<ContextMeter>", () => {
   const segments = [
-    { id: "a", label: "ใช้ได้", value: 750, tone: "success" as const },
-    { id: "b", label: "บิล", value: 250, tone: "warning" as const },
+    { id: "a", label: "Safe to spend", value: 750, tone: "success" as const },
+    { id: "b", label: "Bills", value: 250, tone: "warning" as const },
   ];
   it("names the group and offers one focusable button per segment with its amount and share", () => {
-    const html = renderToStaticMarkup(createElement(ContextMeter, { segments, label: "สัดส่วนเงิน" }));
-    expect(html).toContain('aria-label="สัดส่วนเงิน"');
+    const html = renderToStaticMarkup(createElement(ContextMeter, { segments, label: "Share of money" }));
+    expect(html).toContain('aria-label="Share of money"');
     expect(html.match(/<button type="button"/g)).toHaveLength(2);
-    expect(html).toContain("ใช้ได้ ฿750.00 (75.0%)");
+    expect(html).toContain("Safe to spend ฿750.00 (75.0%)");
     expect(html).toContain("width:75%");
   });
   it("can hide the legend", () => {

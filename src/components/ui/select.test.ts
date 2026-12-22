@@ -7,10 +7,10 @@ describe("Select server render", () => {
   it("shows the chosen item's label before the browser mounts the list", () => {
     const html = renderToStaticMarkup(
       h(Select, { value: "food", onValueChange: () => {} },
-        h(SelectTrigger, { "aria-label": "หมวด" }, h(SelectValue)),
-        h(SelectContent, null, h(SelectItem, { value: "all" }, "ทุกหมวด"), h(SelectItem, { value: "food" }, "อาหาร"))),
+        h(SelectTrigger, { "aria-label": "Category" }, h(SelectValue)),
+        h(SelectContent, null, h(SelectItem, { value: "all" }, "All categories"), h(SelectItem, { value: "food" }, "อาหาร"))),
     );
     expect(html).toContain("อาหาร");
-    expect(html).not.toContain("ทุกหมวด");
+    expect(html).not.toContain("All categories");
   });
 });

@@ -1,5 +1,6 @@
 // Single source of truth for categories and option lists used across the app.
-// Display text is Thai; do not duplicate these strings elsewhere.
+// These are the values the database stores (its CHECK constraints list them), so they stay in Thai; the screen shows
+// storedLabel() from stored-labels.ts.
 
 export const CATEGORIES = [
   "อาหาร",

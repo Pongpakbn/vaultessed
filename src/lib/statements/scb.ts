@@ -1,4 +1,5 @@
 import type { StatementParser, StatementPage, StatementPreview, StatementRow, StatementText, StatementValidation } from "./types";
+import { plural } from "@/lib/plural";
 export type { StatementPage, StatementPreview, StatementRow, StatementText, StatementValidation } from "./types";
 
 const MONEY = /[+-]?(?:\d{1,3}(?:,\d{3})+|\d+)\.\d{2}/g;
@@ -60,10 +61,10 @@ export function findAccountLast4(text: string): string | null {
 
 export function parseScbStatement(pages: StatementPage[]): StatementPreview {
   const allLines = pages.map(p => ({ number: p.number, lines: linesOf(p.items) }));
-  const text = allLines.map(p => `หน้า ${p.number}\n${p.lines.map(l => l.map(i => i.text).join(" ")).join("\n")}`).join("\n\n");
-  if (allLines.every(p => p.lines.length === 0)) throw new Error("ไฟล์นี้ไม่มีข้อความที่อ่านได้ อาจเป็นภาพสแกน กรุณาใช้ PDF ต้นฉบับจาก SCB EASY");
+  const text = allLines.map(p => `Page ${p.number}\n${p.lines.map(l => l.map(i => i.text).join(" ")).join("\n")}`).join("\n\n");
+  if (allLines.every(p => p.lines.length === 0)) throw new Error("This file has no readable text. It may be a scan. Use the original PDF from SCB EASY");
   if (!/\bSCB\b|ไทยพาณิชย์|Siam\s+Commercial/i.test(text)) {
-    throw new Error("ไม่พบข้อมูล SCB ในไฟล์ กรุณาเลือก Statement ของธนาคารไทยพาณิชย์");
+    throw new Error("No SCB data was found in the file. Choose a statement from Siam Commercial Bank");
   }
   const years = [...new Set((text.match(/\b(?:20\d{2}|25\d{2})\b/g) ?? []).map(y => Number(y) > 2400 ? Number(y) - 543 : Number(y)))];
   const rows: StatementRow[] = [];
@@ -165,15 +166,15 @@ export function parseScbStatement(pages: StatementPage[]): StatementPreview {
       const afterDate = raw.slice(match[0].length + (time ? time[0].length : 0));
       const description = afterDate.replace(MONEY, "").replace(/\s+/g, " ").trim();
       const occurredAt = time ? new Date(`${date}T${time[1]}:${time[2]}:${time[3] ?? "00"}+07:00`).toISOString() : undefined;
-      const row: StatementRow = { key: `${page.number}:${index}`, page: page.number, date, description: description || "รายการจาก SCB Statement", amount, direction, balance, rawText: raw, ...(occurredAt ? { occurredAt } : {}) };
+      const row: StatementRow = { key: `${page.number}:${index}`, page: page.number, date, description: description || "SCB statement entry", amount, direction, balance, rawText: raw, ...(occurredAt ? { occurredAt } : {}) };
       rows.push(row);
       continuation = { row, descriptionX: descriptionColumnX(line, match[0]) };
     }
   }
   const warnings: string[] = [];
-  if (unread) warnings.push(`อ่านวันที่หรือจำนวนเงินไม่ได้ ${unread} แถว กรุณาเทียบกับข้อความต้นฉบับก่อนนำเข้า`);
-  if (rows.some(r => r.direction === "unknown")) warnings.push("มีรายการที่ยังแยกเงินเข้า–ออกไม่ได้ รายการเหล่านี้จะแสดงไว้แต่ยังนำเข้าไม่ได้ กรุณาตรวจสอบกับ PDF ต้นฉบับ");
-  if (!rows.length) warnings.push("ยังไม่รองรับรูปแบบตารางนี้ หรือไฟล์เป็นภาพสแกน ตรวจสอบข้อความที่อ่านได้ด้านล่าง ยังไม่มีรายการถูกบันทึก");
+  if (unread) warnings.push(`Could not read the date or amount in ${plural(unread, "row")}. Compare with the original text before importing`);
+  if (rows.some(r => r.direction === "unknown")) warnings.push("Some entries have no clear direction. They are shown but cannot be imported yet. Check them against the original PDF");
+  if (!rows.length) warnings.push("This table format is not supported yet, or the file is a scan. Check the text below. Nothing has been saved");
   const incomeCents = rows.filter(r => r.direction === "income").reduce((sum, r) => sum + cents(r.amount), 0);
   const expenseCents = rows.filter(r => r.direction === "expense").reduce((sum, r) => sum + cents(r.amount), 0);
   const unknownRows = rows.filter(r => r.direction === "unknown").length;
@@ -182,8 +183,8 @@ export function parseScbStatement(pages: StatementPage[]): StatementPreview {
     (declaredExpenseTotal !== null && cents(declaredExpenseTotal) !== expenseCents) ||
     (expectedClosingBalance !== null && closingBalance !== null && cents(expectedClosingBalance) !== cents(closingBalance));
   const mismatch = mismatchedBalances > 0 || totalMismatch || outOfOrder;
-  if (mismatch) warnings.push("ยอดคงเหลือ ยอดรวม หรือลำดับวันที่ไม่สอดคล้องกับรายการที่อ่านได้ จึงยังบันทึกไฟล์นี้ไม่ได้");
-  if (unread) warnings.push("มีแถวที่อ่านไม่ครบ จึงยังบันทึกไฟล์นี้ไม่ได้");
+  if (mismatch) warnings.push("The balances, totals or date order do not match the entries that were read, so this file cannot be saved yet");
+  if (unread) warnings.push("Some rows could not be fully read, so this file cannot be saved yet");
   const validation: StatementValidation = {
     status: mismatch ? "mismatch" : rows.length > 0 && !unread && !unknownRows && checkedBalances === rows.length && openingBalance !== null && closingBalance !== null ? "matched" : "partial",
     detectedRows, unreadRows: unread, unknownRows, checkedBalances, mismatchedBalances,

@@ -10,11 +10,11 @@ import { RECORD_LINKS, isActivePath } from "@/lib/navigation";
 type SectionLink = { href: string; label: string; icon?: ComponentType<IconProps> };
 
 /**
- * Sub-section switch, passed to PageHeader `tabs`. By default the expense / income switch of the "รายการ" pages;
+ * Sub-section switch, passed to PageHeader `tabs`. By default the expense / income switch of the "Transactions" pages;
  * pass `links` for another section. They are separate pages, so this is the design system's
  * SegmentedNav (links, aria-current) in the same subtle look and sliding pill as the app's SegmentedControl.
  */
-export function SectionNavigation({ links = RECORD_LINKS, label = "หมวดรายการ" }: { links?: SectionLink[]; label?: string }) {
+export function SectionNavigation({ links = RECORD_LINKS, label = "Transaction sections" }: { links?: SectionLink[]; label?: string }) {
   const pathname = usePathname();
   if (links === RECORD_LINKS && !isActivePath(pathname, "/expenses")) return null;
   return (

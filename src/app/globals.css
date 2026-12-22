@@ -118,6 +118,26 @@ button[data-slot="control"][data-disabled] {
   color: var(--wds-color-disabled-foreground);
 }
 
+/* The entry drawer's tabs differ in height: keep room for the scrollbar in all of them, or the content shifts sideways
+   when switching between a tab that scrolls and one that does not. */
+.drawer-scroll {
+  scrollbar-gutter: stable;
+}
+
+/* Checkbox and radio labels are 16px in the design system, larger than every other label and field text in a form.
+   Give them the small body size, and drop the control's top margin so its 20px box is level with the text line.
+   ~ and not +: inside a form, Radix puts a hidden native input between the control and its label. */
+[data-slot="checkbox"] ~ div > label,
+button[role="radio"] ~ span > label {
+  font-size: var(--wds-typography-body-sm-font-size);
+  line-height: var(--wds-typography-body-sm-line-height);
+}
+
+[data-slot="checkbox"],
+[role="radiogroup"] button[role="radio"]:has(~ span > label) {
+  margin-top: 0;
+}
+
 /* A horizontally scrolling strip (the settings section nav) that hides its scrollbar but still scrolls. */
 .scrollbar-hidden {
   scrollbar-width: none;
@@ -127,14 +147,12 @@ button[data-slot="control"][data-disabled] {
   display: none;
 }
 
-/* Dialog body scrollbar. The design system already gives dialogs a thin, faded scrollbar (thumb, transparent track,
-   darker on hover; see "Thin scrollbars" in @pongpakbn/ui styles.css), so only two things are ours: it is 4px instead
-   of 6px, and the body reaches out to the dialog's right edge so the bar sits on the edge instead of inside the
-   content. ModalBody already pulls its other sides out by its padding (room for focus rings). The scrollbar's own
-   width is taken off the right padding to keep the gap even. Firefox keeps the design system's "thin" bar. */
+/* Dialog body scrollbar. The body reaches out to the dialog's right edge so the bar sits on the edge instead of inside
+   the content, and gives the same distance back as padding, so fields end exactly where the title and the footer
+   buttons end. ModalBody already pulls its other sides out by its padding (room for focus rings). */
 .dialog-scroll {
   margin-right: calc(var(--wds-dialog-padding) * -1);
-  padding-right: calc(var(--wds-dialog-padding) - 10px);
+  padding-right: var(--wds-dialog-padding);
 }
 
 /* Focus ring room. A focused field draws a 2px outline 2px outside its box (4px), and the scroll area clips
@@ -148,11 +166,28 @@ button[data-slot="control"][data-disabled] {
   padding-block: 4px;
 }
 
-/* The bar looks 4px wide, but its grab area is 10px: a 4px target was too thin to catch with the mouse, so dragging
-   the bar did not work. The visible thumb is 4px (the rest is a transparent border clipped out of the background),
-   and 10px is taken off the right padding so the content does not move. */
-.dialog-scroll::-webkit-scrollbar {
-  width: 10px;
+/* With a mouse, the bar looks 4px wide but its grab area is 10px: a 4px target was too thin to catch, so dragging the
+   bar did not work. The visible thumb is 4px (the rest is a transparent border clipped out of the background).
+   Those 10px are always reserved (stable) and taken off the padding. Taking them off without reserving them made the
+   fields of every dialog too short to scroll stick out 10px past the buttons. */
+@media (pointer: fine) {
+  @supports selector(::-webkit-scrollbar) {
+    .dialog-scroll {
+      padding-right: calc(var(--wds-dialog-padding) - 10px);
+      scrollbar-gutter: stable;
+    }
+
+    .dialog-scroll::-webkit-scrollbar {
+      width: 10px;
+    }
+  }
+}
+
+/* On touch screens nobody drags the bar, and one that takes up width would push the fields out of line. */
+@media (pointer: coarse) {
+  .dialog-scroll::-webkit-scrollbar {
+    width: 0;
+  }
 }
 
 /* The design system's thumb colour (border-default) is the same grey as the dark dialog surface, so the bar is
@@ -223,6 +258,31 @@ button[data-slot="control"][data-disabled] {
 [data-slot="sidebar"] [aria-current="page"] {
   background-color: var(--wds-color-surface-card);
   box-shadow: inset 0 0 0 1px var(--wds-color-border-subtle);
+}
+
+/* Compact controls: with a mouse, fields, dropdowns and the sidebar are 32px high (sidebar rows 36px) with 14px text, the
+   same as the app's normal button (see components/ui/button.tsx). Table text is 14px too, to match the controls around it. Only the size tokens change, and only inside those
+   parts, so body text and headings keep their size. Touch screens keep the system's 40px and 16px: smaller targets are
+   hard to tap, and iOS zooms the page when a field's text is under 16px. */
+@media (pointer: fine) {
+  :root {
+    --wds-size-control-md: 2rem;
+  }
+
+  [data-slot="control"],
+  [data-slot="button"],
+  [data-slot="select-content"],
+  [data-slot="combobox-content"],
+  [data-slot="sidebar"],
+  [data-slot="table"],
+  [role="menu"] {
+    --wds-typography-body-md-font-size: var(--wds-typography-body-sm-font-size);
+    --wds-typography-label-lg-font-size: var(--wds-typography-label-md-font-size);
+  }
+
+  [data-slot="sidebar"] {
+    --wds-size-control-lg: 2.25rem;
+  }
 }
 
 /* A gap keeps the selected and hovered options of a Select list apart (the list takes no className). */

@@ -133,7 +133,7 @@ describe("buildCycleCalendar payday cycle", () => {
 
   it("labels the first day of the cycle and the 1st of the new month", () => {
     const labels = Object.values(build().byDate).filter(day => day.boundaryLabel).map(day => [day.date, day.boundaryLabel]);
-    expect(labels).toEqual([["2026-11-25", "25 พ.ย."], ["2026-12-01", "1 ธ.ค."]]);
+    expect(labels).toEqual([["2026-11-25", "25 Nov"], ["2026-12-01", "1 Dec"]]);
   });
 
   it("sizes the spend bar against the biggest day", () => {
@@ -192,7 +192,7 @@ describe("buildCycleCalendar payday cycle", () => {
       { id: "card-1", name: "SCB Card", dueDate: "2026-12-15", amount: 4200, daysUntil: 5 },
     ]);
     expect(data.byDate["2026-12-15"].billDues).toHaveLength(1);
-    expect(data.byDate["2026-12-15"].billDues[0]).toMatchObject({ amount: 4200, bill: { name: "ยอดบัตร SCB Card", cardAccountId: "card-1" } });
+    expect(data.byDate["2026-12-15"].billDues[0]).toMatchObject({ amount: 4200, bill: { name: "SCB Card balance", cardAccountId: "card-1" } });
     expect(data.totalExpense).toBe(0);
   });
 });

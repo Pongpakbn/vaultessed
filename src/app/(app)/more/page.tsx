@@ -6,14 +6,14 @@ import { MobileLogoutButton } from "@/components/auth/LogoutButton";
 import { PageHeader } from "@/components/layout/page-header";
 import { MORE_ITEMS, SETTINGS_NAV_ITEM } from "@/lib/navigation";
 
-export const metadata: Metadata = { title: "เพิ่มเติม" };
+export const metadata: Metadata = { title: "More" };
 
 /** Mobile hub for everything that is not a bottom tab. */
 export default function MorePage() {
   const Settings = SETTINGS_NAV_ITEM.icon;
   return (
     <div>
-      <PageHeader title="เพิ่มเติม" description="งบ รายงาน แผน และข้อมูลบัญชี" />
+      <PageHeader title="More" description="Budgets, reports, plans and accounts" />
       <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
         {MORE_ITEMS.map(item => (
           <li key={item.href}>
