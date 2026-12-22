@@ -1,5 +1,5 @@
 // Idempotent verify account: ensures the Supabase user exists with
-// the known password, is email-confirmed, has a profile name and the
+// the password in VERIFY_PASSWORD (.env.local), is email-confirmed, has a profile name and the
 // login username, and has seed data for the current Bangkok month.
 // Prints credentials JSON. Never depends on hand-set passwords — it
 // resets them via the admin API when they drift.
@@ -7,7 +7,6 @@ import { readFileSync } from "node:fs";
 
 const EMAIL = "verify.bot@e2etest.local";
 const USERNAME = "verify.bot";
-const PASSWORD = "VerifyBot1234!";
 const NAME = "ตัวตรวจสอบระบบ";
 
 const env = Object.fromEntries(
@@ -23,6 +22,12 @@ const BASE = env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE = env.SUPABASE_SERVICE_ROLE_KEY;
 if (!BASE || !SERVICE) {
   console.error("missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local");
+  process.exit(1);
+}
+// Never in the code: this repo is public at times, and the account is on the project .env.local points at.
+const PASSWORD = env.VERIFY_PASSWORD;
+if (!PASSWORD) {
+  console.error("missing VERIFY_PASSWORD in .env.local (any long random value; this script sets it on the account)");
   process.exit(1);
 }
 const userHeaders = {
