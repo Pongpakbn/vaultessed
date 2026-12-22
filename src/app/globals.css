@@ -166,6 +166,24 @@ button[role="radio"] ~ span > label {
   padding-block: 4px;
 }
 
+/* The Manage profile dialog (@pongpakbn/auth) wraps its header, body and footer in one plain <form>, so the dialog's own
+   gap never reaches them: the password box touched the Cancel and Save buttons. Give the form the dialog's column and
+   gap; min-height lets the body scroll on short screens while the buttons stay in view. Drop this when auth does it. */
+[role="dialog"] > form:has([name="displayName"]) {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--wds-dialog-gap);
+}
+
+/* Its password link never wraps, and at 290px it pushed the whole dialog past the right edge of a phone. */
+[role="dialog"] > form:has([name="displayName"]) a[data-slot="button"] {
+  height: auto;
+  min-height: var(--wds-size-control-sm);
+  padding-block: 4px;
+  white-space: normal;
+}
+
 /* With a mouse, the bar looks 4px wide but its grab area is 10px: a 4px target was too thin to catch, so dragging the
    bar did not work. The visible thumb is 4px (the rest is a transparent border clipped out of the background).
    Those 10px are always reserved (stable) and taken off the padding. Taking them off without reserving them made the
@@ -318,6 +336,13 @@ button[role="radio"] ~ span > label {
 :root[data-theme="light"][data-control-border="soft"] [data-slot="control"],
 :root[data-theme="light"][data-control-border="soft"] [data-slot="button"][data-variant="secondary"] {
   box-shadow: var(--wds-elevation-raised);
+}
+
+/* Focused fields: the system draws the ring 2px outside the field, which left a second outline floating around it and
+   made a 32px field look 40px tall beside its button. Here the ring sits on the field's own border. Buttons and links
+   keep the offset ring. */
+[data-slot="control"] {
+  --wds-focus-offset: -1px;
 }
 
 /* Sidebar: with no group labels the gap between menu blocks is the only divider, and the system's 16px read as too
