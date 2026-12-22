@@ -1,0 +1,169 @@
+/* A fixed 330 x 220 picture. Its outer 14% is empty on both sides, so a narrow phone card can clip it safely. */
+.stage {
+  flex-shrink: 0;
+  width: 20.625rem;
+  height: 13.75rem;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* One ground for every scene. A faint tint of the card's own text color, so it suits the dark hero card and a light card. */
+.ground {
+  position: absolute;
+  top: 73.5%;
+  left: 13.5%;
+  width: 73%;
+  height: 15%;
+  border-radius: 50%;
+  background-color: currentcolor;
+  opacity: 0.1;
+}
+
+.scene,
+.layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.layer {
+  max-width: none;
+}
+
+/* The pictures were drawn at slightly different heights: this puts every cat on the same ground. */
+[data-cat-scene="setup"] > .scene {
+  transform: translateY(8.8%);
+}
+
+[data-cat-scene="careful"] > .scene {
+  transform: translateY(1.5%);
+}
+
+[data-cat-scene="overspent"] > .scene {
+  transform: translateY(-1%);
+}
+
+.sleep {
+  position: absolute;
+  top: 12%;
+  left: 43%;
+  font-weight: 700;
+  opacity: 0;
+  animation: sleep 4.5s linear infinite;
+}
+
+.sleep:nth-of-type(2) {
+  animation-delay: -1.5s;
+}
+
+.sleep:nth-of-type(3) {
+  animation-delay: -3s;
+}
+
+.bubble {
+  position: absolute;
+  top: 46%;
+  left: 32%;
+  width: 9px;
+  height: 9px;
+  border: 1px solid currentcolor;
+  border-radius: 50%;
+  opacity: 0;
+  animation: rise 6s cubic-bezier(0.3, 0, 0.6, 1) infinite;
+}
+
+.bubble:nth-of-type(2) {
+  left: 68%;
+  width: 7px;
+  height: 7px;
+  animation-delay: -1.7s;
+}
+
+.bubble:nth-of-type(3) {
+  left: 73%;
+  width: 11px;
+  height: 11px;
+  animation-delay: -3.4s;
+}
+
+.bubble:nth-of-type(4) {
+  left: 37%;
+  width: 6px;
+  height: 6px;
+  animation-delay: -4.4s;
+}
+
+.drop {
+  position: absolute;
+  top: 22%;
+  left: 56%;
+  width: 7px;
+  height: 10px;
+  border-radius: 50% / 65% 65% 38% 38%;
+  background-color: var(--wds-color-chart-categorical-1);
+  opacity: 0;
+  animation: drip 4.4s cubic-bezier(0.5, 0, 0.8, 0.6) infinite;
+}
+
+/* Flies up out of the empty jar. */
+.moth {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  overflow: visible;
+  fill: currentcolor;
+  offset-path: path("M88 176C60 150 40 120 70 96S130 92 104 62 60 40 78 6");
+  offset-rotate: 0deg;
+  opacity: 0;
+  animation: fly 7s cubic-bezier(0.35, 0.1, 0.6, 0.9) infinite;
+}
+
+.wing {
+  opacity: 0.6;
+  animation: flap 0.16s ease-in-out infinite alternate;
+}
+
+@keyframes sleep {
+  0% { transform: translate(0, 14px) scale(0.5); opacity: 0; }
+  25% { opacity: 0.7; }
+  50% { transform: translate(12px, -4px) scale(0.85) rotate(8deg); }
+  75% { opacity: 0.5; }
+  100% { transform: translate(8px, -24px) scale(1.15) rotate(-6deg); opacity: 0; }
+}
+
+@keyframes rise {
+  0% { transform: translate(0, 0) scale(0.4); opacity: 0; }
+  15% { opacity: 0.5; }
+  40% { transform: translate(5px, -28px); }
+  70% { transform: translate(-4px, -58px); opacity: 0.4; }
+  100% { transform: translate(3px, -88px) scale(1.1); opacity: 0; }
+}
+
+@keyframes drip {
+  0%, 30% { transform: translateY(0) scale(0.2); opacity: 0; }
+  45% { transform: translateY(0) scale(1); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translateY(34px); opacity: 0; }
+}
+
+@keyframes flap {
+  to { transform: scaleX(0.35); }
+}
+
+@keyframes fly {
+  0% { offset-distance: 0%; opacity: 0; }
+  12%, 85% { opacity: 1; }
+  100% { offset-distance: 100%; opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sleep,
+  .bubble,
+  .drop,
+  .moth,
+  .wing {
+    animation: none;
+  }
+}

@@ -45,6 +45,22 @@ describe("safe-to-spend hero", () => {
     expect(html).toContain("How is this calculated?");
   });
 
+  it.each([
+    ["safe", 8420, "on-track", "On track"],
+    ["caution", 2000, "careful", "Be careful"],
+    ["at_risk", -1200, "overspent", "Risk of overspending"],
+  ] as const)("shows the cat that matches the %s status, with the status in words", (status, safeToSpend, scene, label) => {
+    const html = render({ ...result, safeToSpend, status });
+    expect(html).toContain(`data-cat-scene="${scene}"`);
+    expect(html.match(/data-cat-scene/g)).toHaveLength(1);
+    expect(html).toContain(label);
+  });
+
+  it("shows the sleeping cat before setup and no cat while loading", () => {
+    expect(render(null)).toContain('data-cat-scene="setup"');
+    expect(render(null, true)).not.toContain("data-cat-scene");
+  });
+
   it("asks for setup instead of showing a number when there is no balance", () => {
     const html = render(null);
     expect(html).toContain("Set up your finances");
