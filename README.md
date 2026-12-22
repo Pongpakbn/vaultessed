@@ -1,40 +1,20 @@
-<div align="center">
-
-<img src="src/app/apple-icon.png" alt="" width="96" height="96">
-
 # vaultessed
 
-แอปการเงินส่วนบุคคลที่ตอบคำถามเดียวให้ชัด: **ตอนนี้ใช้เงินได้อีกเท่าไร**
+แอปการเงินส่วนตัว ใช้เอง repo นี้เป็น private และเปิด public แค่ชั่วคราวตอนแก้ไข
 
-[![CI](https://github.com/Pongpakbn/vaultessed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Pongpakbn/vaultessed/actions/workflows/ci.yml)
+[![CI](https://github.com/Pongpakbn/vaultessed/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/Pongpakbn/vaultessed/actions/workflows/ci.yml) · [เปิดแอป](https://vaultessed.vercel.app) · [คู่มือการทำงาน](docs/app-guide.md) · [Deploy](DEPLOY.md) · [ดีไซน์](DESIGN.md)
 
-[เปิดแอป](https://vaultessed.vercel.app) · [คู่มือการทำงาน](docs/app-guide.md) · [Deploy](DEPLOY.md) · [ดีไซน์](DESIGN.md)
-
-</div>
+> [!IMPORTANT]
+> ตอนเปิด public ทุกคนเห็นทั้งโค้ดและประวัติ git ห้าม commit รหัสผ่าน token หรือข้อมูลการเงินจริง แม้จะลบออกใน commit ถัดไป
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.webp">
   <img src="docs/images/overview-light.webp" alt="หน้า Overview แสดงเงินที่ใช้ได้ รายรับ รายจ่าย และบิลที่ใกล้ครบกำหนด">
 </picture>
 
-ภาพทั้งหมดในหน้านี้ใช้ข้อมูลตัวอย่าง
+ภาพนี้ใช้ข้อมูลตัวอย่าง
 
-## ทำอะไรได้บ้าง
-
-- **Safe to spend:** ยอดเงินปัจจุบัน หักบิลและงวดผ่อนถึงวันรับเงินรอบถัดไป เงินสำรอง และเงินที่ตั้งใจออม แมวบนการ์ดเปลี่ยนฉากตามสถานะ
-- **นำเข้า Statement:** อ่าน PDF จาก SCB EASY ในเบราว์เซอร์ ไฟล์และรหัสผ่านไม่ถูกส่งออกจากเครื่อง ตรวจยอดและรายการที่อาจซ้ำก่อนบันทึก
-- **บัญชีและบัตร:** แยกยอดแต่ละบัญชี จับคู่เงินโอนระหว่างบัญชี และแต่งบัตรด้วยรูป สี หรือลาย
-- **บิล งวดผ่อน และงบ:** เห็นยอดค้างและยอดที่ใกล้ครบกำหนด ตั้งงบต่อหมวด และตั้งเป้าหมายออม
-- **รายงาน:** มูลค่าสุทธิ รายรับรายจ่ายรายเดือน สัดส่วนตามหมวด และส่งออก CSV
-
-<table>
-  <tr>
-    <td width="50%"><img src="docs/images/reports.webp" alt="หน้า Reports แสดงมูลค่าสุทธิและกราฟรายเดือน"></td>
-    <td width="50%"><img src="docs/images/cards.webp" alt="หน้า Accounts & cards แสดงบัตรและยอดของแต่ละบัญชี"></td>
-  </tr>
-</table>
-
-## เริ่มใช้งานบนเครื่อง
+## กลับมาทำงานต่อ
 
 ต้องมี Node.js 22.12 ขึ้นไป และ GitHub token สิทธิ์ `read:packages` ที่เข้าถึงแพ็กเกจ `@pongpakbn/*` ได้ เพราะ design system เป็นแพ็กเกจ private
 
@@ -70,7 +50,12 @@
 | `npm run build` | สร้าง production build |
 | `npm run db -- <คำสั่ง>` | เรียก Supabase CLI กับฐานที่เชื่อมไว้ |
 
-CI รันชุดเดียวกันนี้ทุก pull request การ merge เข้า `master` จะ deploy ขึ้น production ผ่าน Vercel ทันที
+## ส่งขึ้นเว็บจริง
+
+1. แตก branch แล้วเปิด pull request
+2. รอ CI ผ่าน (typecheck, lint, check:workspace, test, build) และดู preview ของ Vercel
+3. ถ้ามี migration ใหม่ ดูลำดับการติดตั้งใน [DEPLOY.md](DEPLOY.md) ก่อน merge
+4. merge เข้า `master` แล้ว Vercel จะ deploy ขึ้น production ทันที
 
 ## โครงสร้าง
 
@@ -85,18 +70,15 @@ CI รันชุดเดียวกันนี้ทุก pull request ก
 
 ตอนพัฒนา เปิดเอกสาร API ได้ที่ `/api/v1/docs`
 
-## ข้อมูลและความเป็นส่วนตัว
+## เรื่องที่ลืมง่าย
 
-- ทุกตารางการเงินใช้ RLS แยกข้อมูลตามผู้ใช้ และ API กรองตามผู้ใช้อีกชั้น
-- ไม่เก็บไฟล์ PDF หรือรหัสเปิด Statement
-- รูปบนบัตรเก็บในเบราว์เซอร์ของเครื่องนั้น ไม่ส่งขึ้นเซิร์ฟเวอร์ เปิดจากเครื่องอื่นจึงไม่เห็นรูป
+- **เงินที่ใช้ได้** = ยอดเงินปัจจุบัน หักบิลและงวดผ่อนถึงวันรับเงินรอบถัดไป เงินสำรอง และเงินที่ตั้งใจออม สูตรอยู่ใน `src/lib/finance/safe-to-spend.ts`
+- **Statement** อ่านในเบราว์เซอร์ ได้เฉพาะ SCB และไม่รองรับไฟล์ภาพสแกน ไม่เก็บ PDF หรือรหัสเปิดไฟล์
+- **หมวด วิธีชำระ และประเภทรายรับ** เก็บเป็นภาษาไทย แล้วแปลตอนแสดงผลที่ `src/lib/stored-labels.ts`
+- **รูปบนบัตร** เก็บในเบราว์เซอร์ของเครื่องนั้น เปิดจากเครื่องอื่นจึงไม่เห็นรูป
+- **วันที่** ใช้เวลาไทย และสกุลเงินเป็นบาท
 
-## ข้อจำกัดตอนนี้
-
-- อ่าน Statement ได้เฉพาะ SCB และยังไม่รองรับไฟล์ภาพสแกน
-- หน้าจอเป็นภาษาอังกฤษ สกุลเงินบาท และใช้เวลาไทย
-
-## เอกสารเพิ่มเติม
+## เอกสาร
 
 - [คู่มือการทำงานของแอป](docs/app-guide.md)
 - [กติกาการเงิน บิล และงวดผ่อน](docs/finance-workflows.md)
