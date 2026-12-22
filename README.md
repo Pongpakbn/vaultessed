@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="public/brand/logo.png" alt="" width="96" height="96">
+<img src="src/app/apple-icon.png" alt="" width="96" height="96">
 
 # vaultessed
 
@@ -29,9 +29,8 @@
 
 <table>
   <tr>
-    <td width="38%"><img src="docs/images/reports.webp" alt="หน้า Reports แสดงมูลค่าสุทธิและกราฟรายเดือน"></td>
-    <td width="38%"><img src="docs/images/cards.webp" alt="หน้า Accounts & cards แสดงบัตรและยอดของแต่ละบัญชี"></td>
-    <td width="24%"><img src="docs/images/phone.webp" alt="หน้า Overview บนมือถือ"></td>
+    <td width="50%"><img src="docs/images/reports.webp" alt="หน้า Reports แสดงมูลค่าสุทธิและกราฟรายเดือน"></td>
+    <td width="50%"><img src="docs/images/cards.webp" alt="หน้า Accounts & cards แสดงบัตรและยอดของแต่ละบัญชี"></td>
   </tr>
 </table>
 
