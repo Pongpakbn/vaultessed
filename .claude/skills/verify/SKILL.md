@@ -94,8 +94,7 @@ never deletes `evidence/`.
 - `drive-income-day.mjs [--save]` — payday settings; `--save` stores them and puts the old ones back.
 - `drive-settings.mjs` — every settings category at 1440/375 and the theme switch.
 - `drive-profile-fallback.mjs` — the name in the sidebar when the profile request fails.
-- `drive-a11y.mjs` — skip link, contrast, focus, field errors, tap areas. Fails today on real gaps in the app: the skip link comes
-  after the sidebar, and several controls on `/bills` answer taps on less than 44px.
+- `drive-a11y.mjs` — skip link, contrast, focus, field errors, tap areas on `/bills` (44px, measured by what answers a tap).
 - `drive-account.mjs`, `drive-pending.mjs` — for pages this app no longer has; they do not run.
 
 Action results (saved, deleted, server errors) are toasts from
