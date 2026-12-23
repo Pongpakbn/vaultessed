@@ -186,6 +186,29 @@ try {
   await inspectToast(page, "success", "Expense deleted");
   assert(true, "retrying the delete succeeds");
 
+  // On a touch screen the close button's tap area is larger than the button, and must not reach over the message.
+  const touch = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+  const phone = await newPage(touch);
+  await signIn(phone);
+  await addExpense(phone, `${MERCHANT} ${++n}`);
+  await inspectToast(phone, "success", "Expense added");
+  const open = phone.locator(`${TOAST}[data-tone=success][data-state=open]`);
+  const middle = async (target) => { const b = await target.boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  await phone.touchscreen.tap(...await middle(open.first()));
+  await phone.waitForTimeout(500);
+  assert((await open.count()) === 1, "touch: tapping the message keeps the toast");
+  const closeButton = open.locator("button[aria-label='Dismiss notification']");
+  const area = await closeButton.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const reach = (dx, dy) => { let k = 0; while (k < 400 && el.contains(document.elementFromPoint(r.x + r.width / 2 + dx * (k + 0.5), r.y + r.height / 2 + dy * (k + 0.5)))) k += 0.5; return k; };
+    return { w: Math.round(reach(-1, 0) + reach(1, 0)), h: Math.round(reach(0, -1) + reach(0, 1)) };
+  });
+  assert(area.w >= 44 && area.h >= 44 && area.w < 60, `touch: the close button answers taps on ${area.w}x${area.h}px`);
+  await phone.touchscreen.tap(...await middle(closeButton));
+  await phone.waitForTimeout(800);
+  assert((await open.count()) === 0, "touch: tapping the close button dismisses it");
+  await touch.close();
+
   assert(problems.length === 0, `no console errors or CSP reports${problems.length ? `:\n  ${problems.join("\n  ")}` : ""}`);
 } catch (e) {
   console.error("FAILED:", e.message);

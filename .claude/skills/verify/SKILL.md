@@ -88,7 +88,7 @@ never deletes `evidence/`.
 - `local-stack.mjs`, `ensure-user.mjs`, `drive.mjs` — above.
 - `drive-pages.mjs` — every page loads under the CSP, by address and by sidebar link; prints timings.
 - `drive-toasts.mjs` — action results as toasts (add, delete, a failed delete over its dialog) at 1440/375 in light and dark:
-  top right (full width at the top on phones), overlay surface, hairline edge, close button, reduced motion, CSP.
+  top right (full width at the top on phones), overlay surface, hairline edge, close button, tap areas on a touch screen, reduced motion, CSP.
 - `drive-expenses-month.mjs` — month filter, paging, form limits.
 - `drive-bill-pay.mjs`, `drive-bill-schedules.mjs` — paying a bill; weekly and yearly bills and the payment history.
 - `drive-income-day.mjs [--save]` — payday settings; `--save` stores them and puts the old ones back.
