@@ -13,13 +13,6 @@ export function isSatangSafe(value: number): boolean {
 
 export const MAX_MONEY = 100_000_000;
 
-/** Baht with at most 2 decimals, 0 to 100,000,000. Use `.refine` for stricter bounds (e.g. positive). */
-export const moneySchema = z
-  .number({ error: "Must be a number" })
-  .refine(isSatangSafe, "Use up to 2 decimal places")
-  .min(0, "Cannot be negative")
-  .max(MAX_MONEY, "Cannot be more than 100,000,000 baht");
-
 /** Calendar day, `YYYY-MM-DD`, and a real date (rejects 2027-02-31). */
 export const isoDateSchema = z
   .string()

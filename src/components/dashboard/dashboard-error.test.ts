@@ -34,11 +34,10 @@ vi.mock("@/components/providers/finance-provider", () => ({
 }));
 
 import DashboardPage from "@/app/(app)/page";
-import { EntryDraftsProvider } from "@/components/providers/entry-drafts-provider";
 
 describe("dashboard load failure", () => {
   it("offers retry without reporting zero money or requesting financial setup", () => {
-    const html = renderToStaticMarkup(createElement(EntryDraftsProvider, null, createElement(DashboardPage)));
+    const html = renderToStaticMarkup(createElement(DashboardPage));
     expect(html).toContain("Could not load the dashboard");
     expect(html).toContain("Try again");
     expect(html).not.toContain("฿0.00");

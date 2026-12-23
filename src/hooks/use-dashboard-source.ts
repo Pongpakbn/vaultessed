@@ -13,7 +13,7 @@ import { useMemo, useState, useSyncExternalStore } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDemoAccounts, getDemoTransfers } from "@/lib/demo-accounts";
 import { getDemoLedger, subscribeDemoLedger } from "@/lib/demo-ledger";
-import { financeKeys, sourceStatus, type SourceStatus } from "@/lib/finance-queries";
+import { financeKeys, sourceStatus } from "@/lib/finance-queries";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { Expense, FinancialSettings, Income } from "@/types/finance";
 import { accountsTotal } from "@/lib/account-activity";
@@ -40,7 +40,6 @@ import { useAuth } from "@/components/providers/auth-provider";
 import { describeError } from "@/lib/supabase/client";
 
 export type DashboardMode = "real" | "mock";
-export type DashboardStatus = SourceStatus;
 
 /** Demo fallback is a development aid only — never offered in production. */
 export const CAN_FALLBACK_TO_DASHBOARD_MOCK =

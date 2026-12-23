@@ -1,4 +1,3 @@
-import { CardsIcon, DatabaseIcon, EditIcon, UploadIcon } from "@pongpakbn/icons";
 import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
@@ -24,13 +23,4 @@ export function SourceTag({ label, icon, variant = "default", className }: {
       {label}
     </span>
   );
-}
-
-/** Small icon for a record source: statement imports, manual entry, chat/bot, or other. */
-export function SourceIcon({ source }: { source?: string | null }) {
-  const className = "size-3.5 shrink-0";
-  if (source === "import_scb" || source === "import_csv") return <UploadIcon className={className} aria-hidden="true" />;
-  if (source === "web") return <EditIcon className={className} aria-hidden="true" />;
-  if (source) return <DatabaseIcon className={className} aria-hidden="true" />;
-  return <CardsIcon className={className} aria-hidden="true" />;
 }

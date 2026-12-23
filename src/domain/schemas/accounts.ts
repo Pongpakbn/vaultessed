@@ -57,10 +57,7 @@ export const countSchema = z.object({ count: z.number() });
 
 export const directionSchema = z.enum(["expense", "income"]);
 export const analysisInputSchema = z.object({ category: z.string().nullable(), accountId: idSchema.nullable(), balanceTreatment: z.enum(["auto", "included", "after"]).nullable().optional() });
-export const bulkAccountSchema = z.object({ ids: z.array(idSchema).min(1, "Choose 1–500 entries").max(500, "Choose 1–500 entries"), accountId: idSchema.nullable() });
-export const bulkCategorySchema = z.object({ ids: z.array(idSchema).min(1, "Choose 1–500 entries and a category").max(500, "Choose 1–500 entries and a category"), category: z.string().min(1), remember: z.boolean() });
 export const refundSchema = z.object({ expenseId: idSchema, incomeId: idSchema.nullable().optional(), amount: z.number().nullable().optional(), date: isoDateSchema.nullable().optional() });
-export const categoryRuleSchema = z.object({ id: idSchema, direction: directionSchema, match_text: z.string(), category: z.string() });
 
 export type AccountDetailsIn = z.infer<typeof accountDetailsSchema>;
 export type TransferIn = z.infer<typeof transferInputSchema>;

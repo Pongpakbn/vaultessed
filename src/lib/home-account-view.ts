@@ -2,17 +2,11 @@ import { summarizeMonth, type MonthSummary } from "@/lib/data/dashboard-core";
 import { isInternalTransfer } from "@/lib/transaction-analysis";
 import type { AccountTransfer, Expense, FinancialAccount, Income } from "@/types/finance";
 
-export const ALL_ACCOUNTS = "all";
-
 /** The tabs: visible accounts in the order used everywhere. Fewer than two accounts means no tabs. */
 export const homeTabAccounts = (accounts: FinancialAccount[], sort: (list: FinancialAccount[]) => FinancialAccount[]): FinancialAccount[] => {
   const visible = sort(accounts.filter(a => !a.archivedAt));
   return visible.length >= 2 ? visible : [];
 };
-
-/** The remembered tab if it still points at a visible account; otherwise all accounts. */
-export const resolveHomeAccount = (remembered: string | null, tabs: FinancialAccount[]): string =>
-  remembered && tabs.some(a => a.id === remembered) ? remembered : ALL_ACCOUNTS;
 
 export type AccountMonthView = MonthSummary & { transferIn: number; transferOut: number };
 

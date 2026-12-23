@@ -28,21 +28,15 @@ describe("shared demo ledger", () => {
     return { ledger, accounts };
   }
 
-  it("saves an analysis, bulk categorizes and bulk sets accounts, skipping linked rows", async () => {
+  it("saves an analysis and tells the subscribers", async () => {
     const { ledger } = await load();
-    const [a, b] = ledger.getDemoLedger().expenses;
+    const [a] = ledger.getDemoLedger().expenses;
     const notify = vi.fn();
     ledger.subscribeDemoLedger(notify);
     ledger.saveDemoTransactionAnalysis("expense", a.id, "ของใช้", "acc-demo-3", "after");
     const saved = ledger.getDemoLedger().expenses.find(r => r.id === a.id)!.analysis!;
     expect(saved).toMatchObject({ category: "ของใช้", accountId: "acc-demo-3", accountName: "Cash", balanceTreatment: "after", kind: "normal" });
     expect(notify).toHaveBeenCalled();
-    expect(ledger.bulkDemoCategorize("expense", [a.id, b.id, "missing"], "อาหาร")).toBe(2);
-    expect(ledger.bulkDemoSetAccount("expense", [a.id, b.id], "acc-demo-1")).toBe(2);
-    const rows = ledger.getDemoLedger().expenses.filter(r => [a.id, b.id].includes(r.id));
-    expect(rows.every(r => r.analysis?.category === "อาหาร" && r.analysis.accountName === "SCB Savings")).toBe(true);
-    ledger.recordDemoTransferLink("acc-demo-2", "acc-demo-1", 10, "2026-01-01", a.id, null);
-    expect(ledger.bulkDemoCategorize("expense", [a.id], "x")).toBe(0);
   });
 
   it("links and unlinks a transfer on both ledger rows and the demo account", async () => {

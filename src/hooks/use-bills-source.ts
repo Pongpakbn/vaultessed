@@ -15,7 +15,7 @@ import {
   getRecurringBills,
   isRecurringBillsError,
 } from "@/lib/data/recurring-bills";
-import { financeKeys, sourceStatus, type SourceStatus } from "@/lib/finance-queries";
+import { financeKeys, sourceStatus } from "@/lib/finance-queries";
 import { mockRecurringBills } from "@/lib/mock-data";
 import { useAuth } from "@/components/providers/auth-provider";
 import { describeError } from "@/lib/supabase/client";
@@ -23,7 +23,6 @@ import type { RecurringBill } from "@/types/finance";
 import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 
 export type BillsMode = "real" | "mock";
-export type BillsStatus = SourceStatus;
 
 /** Demo fallback is a development aid only — never offered in production. */
 export const CAN_FALLBACK_TO_BILL_MOCK =

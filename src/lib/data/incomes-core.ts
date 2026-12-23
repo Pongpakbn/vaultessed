@@ -1,21 +1,14 @@
-// Income domain core — the SINGLE source of truth for the income
-// write path, consumed by incomes.ts (signed-in user's browser client,
-// RLS re-checks ownership via auth.uid()).
+// Income domain core — the validation and error messages of the income
+// write path, consumed by incomes.ts.
 //
-// Rules for this module:
-//   • NO Next.js imports, NO "@/..." aliases — relative imports only
-//   • NO client construction — every function takes an injected
-//     SupabaseClient; ownership is never caller-supplied
+// NO Next.js imports, NO "@/..." aliases — relative imports only.
 //
 // `source` is the recording channel — the CALLER sets it ("web");
 // it is never taken from a form.
-//
-// The database speaks snake_case; the app keeps the camelCase domain
-// types from ../../types/finance. Row mapping happens here, once.
 
 import { describeError } from "../supabase/env";
 import { MAX_TRANSACTION_AMOUNT } from "../constants";
-import type { Income, IncomeInput } from "../../types/finance";
+import type { IncomeInput } from "../../types/finance";
 
 // ---------- Errors ----------
 
@@ -39,50 +32,6 @@ export class IncomesError extends Error {
 /** Narrows an unknown thrown value to IncomesError. */
 export function isIncomesError(error: unknown): error is IncomesError {
   return error instanceof IncomesError;
-}
-
-// ---------- Row mapping (snake_case DB ↔ camelCase domain) ----------
-
-/** Row shape of the `incomes` table. */
-export type IncomeRow = {
-  id: string;
-  user_id: string;
-  amount: number | string;
-  income_date: string;
-  income_type: string;
-  source: string;
-  note: string | null;
-  created_at: string;
-  updated_at: string;
-  statement_origin?: Income["statementOrigin"];
-  occurred_at?: string | null;
-};
-
-/** Insert payload (subset of columns). */
-export type IncomePayload = {
-  user_id?: string;
-  amount?: number;
-  income_date?: string;
-  income_type?: string;
-  source?: string;
-  note?: string | null;
-  occurred_at?: string | null;
-};
-
-export function mapRow(row: IncomeRow): Income {
-  return {
-    id: row.id,
-    userId: row.user_id,
-    amount: Number(row.amount),
-    incomeDate: row.income_date,
-    incomeType: row.income_type,
-    source: row.source,
-    ...(row.statement_origin ? { statementOrigin: row.statement_origin } : {}),
-    ...(row.occurred_at ? { occurredAt: row.occurred_at } : {}),
-    note: row.note,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
 }
 
 // ---------- Validation ----------
@@ -144,6 +93,3 @@ export function toIncomesError(error: unknown): IncomesError {
   }
   return new IncomesError("database", describeError(error));
 }
-
-// ---------- Write path (client injected — never constructed here) ----------
-

@@ -49,13 +49,11 @@ export function createSettingsRoutes(s: SettingsService, verify: VerifyAuth) {
 
 // ---------- /profile ----------
 const Pt = ["profile"];
-const getP = createRoute({ method: "get", path: "/", tags: Pt, summary: "The signed-in user's profile (null when missing)", responses: { 200: { description: "Profile", content: json(profileSchema.nullable()) }, ...common } });
 const ensureP = createRoute({ method: "post", path: "/", tags: Pt, summary: "The profile, created from the account's name when missing", responses: { 200: { description: "Profile", content: json(profileSchema) }, ...common } });
 const patchP = createRoute({ method: "patch", path: "/", tags: Pt, summary: "Change the display name", request: { body: body(profilePatchSchema) }, responses: { 200: { description: "Saved", content: json(profileSchema) }, ...common, 404: err("No profile") } });
 
 export function createProfileRoutes(s: SettingsService, verify: VerifyAuth) {
   return router(verify)
-    .openapi(getP, async (c) => c.json(await s.getProfile(c.get("user").id), 200))
     .openapi(ensureP, async (c) => c.json(await s.ensureProfile(c.get("user")), 200))
     .openapi(patchP, async (c) => c.json(await s.updateProfile(c.get("user").id, c.req.valid("json").displayName), 200));
 }

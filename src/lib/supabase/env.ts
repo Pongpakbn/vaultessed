@@ -27,10 +27,6 @@ export function getSupabaseEnv(): SupabaseEnv | null {
   return { url: url!, publishableKey: publishableKey! };
 }
 
-/** Error shown when a Supabase-dependent path runs without credentials. */
-export const SUPABASE_NOT_CONFIGURED_MESSAGE =
-  "Supabase is not configured — set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local";
-
 /** Human-readable message from an unknown thrown error. */
 export function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;

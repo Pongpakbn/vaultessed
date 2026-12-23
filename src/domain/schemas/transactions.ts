@@ -155,8 +155,6 @@ export const statementDuplicatesQuerySchema = z.object({
 export const duplicateCandidateSchema = z.object({ id: z.string(), date: z.string(), amount: z.number(), description: z.string(), source: z.string() });
 export const statementDuplicatesSchema = z.record(z.string(), z.array(duplicateCandidateSchema));
 
-export type ExpenseOut = z.infer<typeof expenseSchema>;
-export type IncomeOut = z.infer<typeof incomeSchema>;
 export type ExpenseCreate = z.infer<typeof expenseInputSchema>;
 export type ExpenseChange = z.infer<typeof expensePatchSchema>;
 export type IncomeCreate = z.infer<typeof incomeInputSchema>;

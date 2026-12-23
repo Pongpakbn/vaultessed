@@ -1,7 +1,7 @@
 import { createRoute, OpenAPIHono, z } from "@hono/zod-openapi";
 
 import {
-  accountDetailsSchema, accountSchema, analysisInputSchema, bulkAccountSchema, bulkCategorySchema, categoryRuleSchema, countSchema, directionSchema, dismissSchema,
+  accountDetailsSchema, accountSchema, analysisInputSchema, countSchema, directionSchema, dismissSchema,
   matchDataSchema, openingBalanceSchema, refundSchema, removeAccountResultSchema, transferInputSchema, transferLegSchema, transferPairsSchema, transferSchema,
 } from "../../domain/schemas/accounts";
 import { errorSchema, uuidParamSchema } from "../../domain/schemas/common";
@@ -62,32 +62,20 @@ export function createTransfersRoutes(s: AccountsService, verify: VerifyAuth) {
     .openapi(removeT, async (c) => { await s.removeTransfer(c.get("user").id, c.req.valid("param").id); return c.body(null, 204); });
 }
 
-// ---------- /transactions (analysis, bulk edits) ----------
+// ---------- /transactions (analysis) ----------
 const X = ["transactions"];
 const analysis = createRoute({ method: "put", path: "/{direction}/{id}/analysis", tags: X, summary: "Set an entry's analysis category, account and balance treatment", request: { params: directionParams, body: body(analysisInputSchema) }, responses: ok });
-const bulkAccount = createRoute({ method: "post", path: "/{direction}/bulk-account", tags: X, summary: "Set (or clear) the account of many entries in one transaction", request: { params: z.object({ direction: directionSchema }), body: body(bulkAccountSchema) }, responses: { 200: { description: "Entries changed", content: json(countSchema) }, ...common } });
-const bulkCategory = createRoute({ method: "post", path: "/{direction}/bulk-category", tags: X, summary: "Categorise many entries, optionally remembering the rule", request: { params: z.object({ direction: directionSchema }), body: body(bulkCategorySchema) }, responses: { 200: { description: "Entries changed", content: json(countSchema) }, ...common } });
 
 export function createTransactionsAnalysisRoutes(s: AccountsService, verify: VerifyAuth) {
   return router(verify)
-    .openapi(analysis, async (c) => { const p = c.req.valid("param"), b = c.req.valid("json"); await s.saveAnalysis(c.get("user").id, p.direction, p.id, b.category, b.accountId, b.balanceTreatment ?? null); return c.body(null, 204); })
-    .openapi(bulkAccount, async (c) => { const b = c.req.valid("json"); return c.json({ count: await s.bulkSetAccount(c.get("user").id, c.req.valid("param").direction, b.ids, b.accountId) }, 200); })
-    .openapi(bulkCategory, async (c) => { const b = c.req.valid("json"); return c.json({ count: await s.bulkCategorize(c.get("user").id, c.req.valid("param").direction, b.ids, b.category, b.remember) }, 200); });
+    .openapi(analysis, async (c) => { const p = c.req.valid("param"), b = c.req.valid("json"); await s.saveAnalysis(c.get("user").id, p.direction, p.id, b.category, b.accountId, b.balanceTreatment ?? null); return c.body(null, 204); });
 }
 
-// ---------- /refunds and /category-rules ----------
+// ---------- /refunds ----------
 const recordRefund = createRoute({ method: "post", path: "/", tags: ["refunds"], summary: "Link an income as a refund, or record one", request: { body: body(refundSchema) }, responses: { 201: { description: "Recorded" }, ...common } });
 const clearRefund = createRoute({ method: "delete", path: "/{id}", tags: ["refunds"], summary: "Unlink a refund (the id is the income)", request: { params: idParam }, responses: ok });
 export function createRefundsRoutes(s: AccountsService, verify: VerifyAuth) {
   return router(verify)
     .openapi(recordRefund, async (c) => { await s.recordRefund(c.get("user").id, c.req.valid("json")); return c.body(null, 201); })
     .openapi(clearRefund, async (c) => { await s.clearRefundLink(c.get("user").id, c.req.valid("param").id); return c.body(null, 204); });
-}
-
-const listRules = createRoute({ method: "get", path: "/", tags: ["category-rules"], summary: "List saved category rules", responses: { 200: { description: "Rules", content: json(z.array(categoryRuleSchema)) }, ...common } });
-const removeRule = createRoute({ method: "delete", path: "/{id}", tags: ["category-rules"], summary: "Forget a category rule", request: { params: idParam }, responses: ok });
-export function createCategoryRulesRoutes(s: AccountsService, verify: VerifyAuth) {
-  return router(verify)
-    .openapi(listRules, async (c) => c.json(await s.listCategoryRules(c.get("user").id), 200))
-    .openapi(removeRule, async (c) => { await s.removeCategoryRule(c.get("user").id, c.req.valid("param").id); return c.body(null, 204); });
 }

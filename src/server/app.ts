@@ -8,7 +8,7 @@ import { errorHandler, notFoundHandler, validationHook } from "./middleware/erro
 import { verifyAuth, type VerifyAuth } from "./middleware/auth";
 import { healthRoutes } from "./routes/health";
 import { createGoalsRoutes } from "./routes/goals";
-import { createAccountsRoutes, createCategoryRulesRoutes, createRefundsRoutes, createTransactionsAnalysisRoutes, createTransfersRoutes } from "./routes/accounts";
+import { createAccountsRoutes, createRefundsRoutes, createTransactionsAnalysisRoutes, createTransfersRoutes } from "./routes/accounts";
 import { createDashboardRoutes } from "./routes/dashboard";
 import { createBudgetsRoutes, createProfileRoutes, createSettingsRoutes } from "./routes/settings";
 import { createBillsRoutes, createInstallmentsRoutes } from "./routes/bills";
@@ -62,7 +62,6 @@ export function createApp(deps: AppDeps) {
     .route("/transfers", createTransfersRoutes(deps.accounts, deps.verifyAuth))
     .route("/transactions", createTransactionsAnalysisRoutes(deps.accounts, deps.verifyAuth))
     .route("/refunds", createRefundsRoutes(deps.accounts, deps.verifyAuth))
-    .route("/category-rules", createCategoryRulesRoutes(deps.accounts, deps.verifyAuth))
     .route("/bills", createBillsRoutes(deps.bills, deps.verifyAuth))
     .route("/installments", createInstallmentsRoutes(deps.bills, deps.verifyAuth))
     .route("/budgets", createBudgetsRoutes(deps.settings, deps.verifyAuth))

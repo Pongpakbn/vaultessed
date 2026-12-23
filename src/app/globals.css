@@ -245,10 +245,6 @@ button[role="radio"] ~ span > label {
 .wallet-card-slot-5 { --wallet-accent: var(--wds-color-chart-categorical-5); }
 .wallet-card-slot-6 { --wallet-accent: var(--wds-color-chart-categorical-6); }
 
-.wallet-accent-dot {
-  background-color: var(--wallet-accent);
-}
-
 /* color-mix is banned by the design-system stylelint config, so tints are token-coloured layers with opacity. */
 .wallet-accent-glow {
   background-image: radial-gradient(circle at 92% 10%, var(--wallet-accent), transparent 58%);

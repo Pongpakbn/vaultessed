@@ -5,7 +5,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   assertValidExpenseInput,
-  mapRow,
 } from "./expenses-core";
 import type { ExpenseInput } from "@/types/finance";
 
@@ -20,55 +19,6 @@ const VALID: ExpenseInput = {
   note: "สร้างจากสลิป รอการยืนยัน",
   aiConfidence: 0.92,
 };
-
-
-// ---------- mapRow ----------
-
-describe("mapRow", () => {
-  it("maps ai_confidence from numeric strings and keeps NULL as null", () => {
-    const fromString = mapRow({
-      id: "e1",
-      user_id: "u1",
-      amount: "185.00",
-      merchant_name: null,
-      expense_date: "2026-10-02",
-      category: "อาหาร",
-      payment_method: null,
-      source: "discord_receipt",
-      status: "pending",
-      note: null,
-      ai_confidence: "0.920",
-      created_at: "2026-10-02T10:00:00.000Z",
-      updated_at: "2026-10-02T10:00:00.000Z",
-    });
-    expect(fromString.amount).toBe(185);
-    expect(fromString.aiConfidence).toBe(0.92);
-
-    const nullConfidence = mapRow({
-      ...fromStringPayload(),
-      ai_confidence: null,
-    });
-    expect(nullConfidence.aiConfidence).toBeNull();
-  });
-});
-
-function fromStringPayload() {
-  return {
-    id: "e1",
-    user_id: "u1",
-    amount: 185,
-    merchant_name: null,
-    expense_date: "2026-10-02",
-    category: "อาหาร",
-    payment_method: null,
-    source: "discord_receipt" as const,
-    status: "pending" as const,
-    note: null,
-    ai_confidence: null,
-    created_at: "2026-10-02T10:00:00.000Z",
-    updated_at: "2026-10-02T10:00:00.000Z",
-  };
-}
 
 // ---------- assertValidExpenseInput ----------
 

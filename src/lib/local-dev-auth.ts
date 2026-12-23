@@ -79,9 +79,3 @@ export async function getLocalDevToken(): Promise<LocalDevToken> {
     });
   return inFlight;
 }
-
-/** Test seam: forget the cached token. */
-export function resetLocalDevToken(): void {
-  cached = null;
-  inFlight = null;
-}

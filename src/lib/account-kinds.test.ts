@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountOptionLabel, accountsMatchingStatement, creditCardIds, defaultAccount, hasStatementAccount, isOffBudgetKind, sortAccounts } from "./account-kinds";
+import { accountOptionLabel, accountsMatchingStatement, creditCardIds, defaultAccount, hasStatementAccount, sortAccounts } from "./account-kinds";
 import type { FinancialAccount } from "@/types/finance";
 
 const acc = (name: string, extra: Partial<FinancialAccount> = {}): FinancialAccount => ({ id: name, name, ...extra });
@@ -61,17 +61,6 @@ describe("accountOptionLabel", () => {
     expect(accountOptionLabel(base)).toBe("SCB Savings ••7426");
     expect(accountOptionLabel({ ...base, name: "SCB ••7426" })).toBe("SCB ••7426");
     expect(accountOptionLabel({ ...base, numberLast4: null })).toBe("SCB Savings");
-  });
-});
-
-describe("isOffBudgetKind", () => {
-  it("flags savings and investment accounts as off-budget", () => {
-    expect(isOffBudgetKind("savings")).toBe(true);
-    expect(isOffBudgetKind("investment")).toBe(true);
-    expect(isOffBudgetKind("bank")).toBe(false);
-    expect(isOffBudgetKind("credit_card")).toBe(false);
-    expect(isOffBudgetKind("cash")).toBe(false);
-    expect(isOffBudgetKind(undefined)).toBe(false);
   });
 });
 

@@ -9,7 +9,7 @@ afterAll(async () => { await t.pg.close(); });
 beforeEach(async () => { await t.reset(); await t.pg.exec("truncate budgets, financial_settings, profiles cascade"); });
 
 describe("auth", () => {
-  it.each([["GET", "/budgets?month=2026-10-01"], ["GET", "/settings"], ["GET", "/profile"], ["PUT", "/settings"]])("%s %s without a session is 401", async (m, p) => {
+  it.each([["GET", "/budgets?month=2026-10-01"], ["GET", "/settings"], ["POST", "/profile"], ["PUT", "/settings"]])("%s %s without a session is 401", async (m, p) => {
     expect((await call(null, m, p, m === "PUT" ? {} : undefined)).status).toBe(401);
   });
 });
@@ -106,8 +106,7 @@ describe("financial settings", () => {
 
 describe("profile", () => {
   const ME = { id: ALICE, email: "somchai@example.com", displayName: "  " };
-  it("is null until ensured, then named from the account, and never overwritten", async () => {
-    expect(await (await call(ALICE, "GET", "/profile")).json()).toBeNull();
+  it("is named from the account when missing, and never overwritten", async () => {
     const made = await (await call(ALICE, "POST", "/profile", undefined, ME)).json();
     expect(made).toMatchObject({ id: ALICE, displayName: "somchai", username: null });
     expect(await (await call(ALICE, "POST", "/profile", undefined, { ...ME, displayName: "Other" })).json()).toMatchObject({ displayName: "somchai" });
@@ -117,6 +116,6 @@ describe("profile", () => {
     await call(ALICE, "POST", "/profile", undefined, ME);
     expect(await (await call(ALICE, "PATCH", "/profile", { displayName: "  Somchai  " })).json()).toMatchObject({ displayName: "Somchai" });
     for (const displayName of ["  ", "x".repeat(101)]) expect((await call(ALICE, "PATCH", "/profile", { displayName })).status).toBe(400);
-    expect(await (await call(BOB, "GET", "/profile")).json()).toBeNull();
+    expect((await call(BOB, "PATCH", "/profile", { displayName: "x" })).status).toBe(404);
   });
 });

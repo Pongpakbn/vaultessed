@@ -5,7 +5,7 @@ import type { CSSProperties } from "react";
 import { cardSetupHint } from "@/lib/card-statement";
 import { RollingCounter } from "@/components/shared/rolling-counter";
 import { formatCurrency, formatDate } from "@/lib/format";
-import { ALL_ACCOUNTS_DESIGN, cardColor, presetDesign, toneSlot, type WalletCardDesign } from "@/lib/wallet-card-design";
+import { cardColor, presetDesign, toneSlot, type WalletCardDesign } from "@/lib/wallet-card-design";
 import { CARD_TYPE_LABEL, type CardAccentSlot, type CardVariant, type WalletCardSummary } from "@/lib/wallet";
 import { cn } from "@/lib/utils";
 import type { FinancialAccount } from "@/types/finance";
@@ -113,22 +113,6 @@ export function WalletCardBack({ account, summary, month, design = presetDesign(
     <span className={cn("flex items-end justify-between gap-3 text-caption wallet-text-muted", styles.backName)}>
       <span className="truncate">{account.name}</span>
       {account.numberLast4 ? <span className="shrink-0 font-mono tracking-widest tabular-nums">•••• {account.numberLast4}</span> : null}
-    </span>
-  </Face>;
-}
-
-/** The "all accounts" card: no number, just the total when every account has a balance. */
-export function AllAccountsCard({ total, count, design = ALL_ACCOUNTS_DESIGN, className, style }: { total: number | null; count: number; design?: WalletCardDesign; className?: string; style?: CSSProperties }) {
-  return <Face design={design} className={className} style={style}>
-    <span className="flex items-start justify-between gap-3">
-      <span className="min-w-0">
-        <span className="block truncate text-caption font-semibold uppercase tracking-wide">All accounts</span>
-        <span className="block truncate text-caption wallet-text-muted">Total of {plural(count, "account")}</span>
-      </span>
-    </span>
-    <span className="flex items-end justify-between gap-3 tabular-nums">
-      <span className="shrink-0 text-caption wallet-text-muted">{plural(count, "account")}</span>
-      {total === null ? <span className="min-w-0 text-right text-sm wallet-text-muted">Set every opening balance to see the total</span> : <span className="min-w-0 text-right"><span className="block text-caption wallet-text-muted">Total</span><span className="block truncate text-heading-md font-semibold leading-tight sm:text-heading-lg">{money(total)}</span></span>}
     </span>
   </Face>;
 }

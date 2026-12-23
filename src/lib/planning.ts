@@ -1,16 +1,11 @@
 import { addDaysISO, billDueDatesISO, nextDueDateISO, toBangkokISODate, unpaidBillStartISO } from "@/lib/finance-calc";
-import { unpaidInstallments, type InstallmentState, type UnpaidInstallment } from "@/lib/installments";
+import type { UnpaidInstallment } from "@/lib/installments";
 import type { RecurringBill } from "@/types/finance";
 
 export type PlannedPayment = { id: string; name: string; dueDate: string; amount: number };
 export const paymentTotal = (rows: PlannedPayment[]) => rows.reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
 
 /** Count all unpaid occurrences, including arrears from earlier months. */
-export function planPayments(bills: RecurringBill[], installments: InstallmentState, now: Date) {
-  return planPaymentsFromTerms(bills, unpaidInstallments(installments), now);
-}
-
-/** Same as planPayments, for callers that already hold the unpaid installment terms (the dashboard). */
 export function planPaymentsFromTerms(bills: RecurringBill[], unpaidTerms: UnpaidInstallment[], now: Date) {
   const today = toBangkokISODate(now);
   const through = addDaysISO(today, 14);

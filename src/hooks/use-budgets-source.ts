@@ -13,7 +13,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getDemoLedger, setDemoMonthBudgets, subscribeDemoLedger } from "@/lib/demo-ledger";
 import { demoBudgetSummaries } from "@/lib/demo-finance";
 import { useIncomeDay } from "@/hooks/use-income-day";
-import { financeKeys, sourceStatus, type SourceStatus } from "@/lib/finance-queries";
+import { financeKeys, sourceStatus } from "@/lib/finance-queries";
 import { currentCycleMonthStart, getPaydayCycleRange } from "@/lib/payday-cycle";
 
 import {
@@ -27,7 +27,6 @@ import type { Budget, BudgetSummary } from "@/types/finance";
 import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 
 export type BudgetsMode = "real" | "mock";
-export type BudgetsStatus = SourceStatus;
 
 /** Demo fallback is a development aid only — never offered in production. */
 export const CAN_FALLBACK_TO_BUDGET_MOCK =
@@ -58,11 +57,6 @@ export function budgetsErrorMessage(error: unknown): string {
 export function currentMonthStart(now: Date = new Date(), incomeDay: number | null = null): string {
   return incomeDay ? currentCycleMonthStart(toBangkokISODate(now), incomeDay) : `${monthKeyOf(now)}-01`;
 }
-
-/** Mock-mode summaries — the same computation as the real data layer,
- *  over the demo dataset, so demo cards can never drift from real
- *  ones. */
-export const mockBudgetSummaries = demoBudgetSummaries;
 
 /**
  * Budgets for the selected month + their summaries, with the

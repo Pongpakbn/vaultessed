@@ -4,17 +4,12 @@
 // dark, and system themes without re-rendering. The values are design-system
 // tokens (@pongpakbn/tokens), so the palette is owned there.
 
-import type { BudgetStatus } from "@/lib/finance-calc";
-
 /** Income series: the chart accent, calm in both themes. */
 export const CHART_INCOME = "var(--wds-color-chart-categorical-1)";
 /** Expense series: categorical-3 (amber), warm and distinguishable from the income blue without neon red. */
 export const CHART_EXPENSE = "var(--wds-color-chart-categorical-3)";
 /** Single-series accent for line/area charts. */
 export const CHART_ACCENT = "var(--wds-color-chart-categorical-1)";
-
-/** Normal-state fill of every progress/meter bar (Progress, UsageMeter, budget and category bars): the action primary, so they all match. */
-export const CHART_METER = "var(--wds-color-action-primary-default)";
 
 /** Categorical series palette (six distinguishable hues), in order. */
 export const CHART_CATEGORICAL = [
@@ -26,14 +21,6 @@ export const CHART_CATEGORICAL = [
   "var(--wds-color-chart-categorical-6)",
 ] as const;
 
-/** Budget usage bars: status colors, always paired with a visible label. */
-// "ok" uses the same primary as Progress/UsageMeter; warning and over keep their semantic feedback colours.
-export const CHART_BUDGET_STATUS: Record<BudgetStatus, string> = {
-  ok: CHART_METER,
-  warning: "var(--wds-color-feedback-warning-icon)",
-  over: "var(--wds-color-feedback-danger-icon)",
-};
-
 /** Recessive grid lines: axis neutral at low opacity so lines stay visible on dark cards without dominating light ones. */
 export const CHART_GRID = "var(--wds-color-chart-grid)";
 /** Gridline stroke for CartesianGrid: readable in both light and dark themes when paired with strokeOpacity. */
@@ -44,8 +31,6 @@ export const CHART_AXIS_INK = "var(--wds-color-chart-label)";
 export const CHART_CURSOR = "var(--wds-color-chart-axis)";
 /** Bar hover cursor: soft translucent interactive hover tint with no harsh border. */
 export const CHART_BAR_CURSOR = "var(--wds-color-interactive-hover)";
-/** Budget track fill: the same borderless background-subtle track as Progress/UsageMeter. */
-export const CHART_TRACK = "var(--wds-color-background-subtle)";
 
 /** Shared tooltip shell, styled like a popover. */
 export const CHART_TOOLTIP_STYLE = {

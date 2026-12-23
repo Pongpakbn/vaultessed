@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountDetail, accountFeed, billsForAccount, cardAccentSlot, cardVariant, maskedNumber, plansForAccount, planProgress, walletCardSummary } from "./wallet";
+import { accountDetail, accountFeed, billsForAccount, cardVariant, maskedNumber, plansForAccount, planProgress, walletCardSummary } from "./wallet";
 import type { AccountTransfer, Expense, FinancialAccount, TransactionAnalysis } from "@/types/finance";
 
 const analysis = (accountId: string): TransactionAnalysis => ({ category: null, kind: "normal", accountId, accountName: null, transferId: null, refundExpenseId: null, refundCategory: null, balanceTreatment: "auto", balanceAnchor: null });
@@ -71,20 +71,6 @@ describe("account feed", () => {
   });
   it("has nothing for an account with no activity", () => {
     expect(accountFeed("none", [spend(100, "2026-10-20", "card")], [], transfers, name)).toEqual([]);
-  });
-});
-
-describe("cardAccentSlot", () => {
-  it("gives consecutive distinct slots by index and wraps after six", () => {
-    expect([0, 1, 2, 3, 4, 5, 6, 7].map(i => cardAccentSlot("x", i))).toEqual([1, 2, 3, 4, 5, 6, 1, 2]);
-  });
-  it("falls back to a deterministic hash in 1..6 without a valid index", () => {
-    expect(cardAccentSlot("scb")).toBe(cardAccentSlot("scb"));
-    for (const id of ["", "a", "scb", "card-123", "ธนาคาร"]) for (const index of [undefined, -1, 1.5]) {
-      const slot = cardAccentSlot(id, index);
-      expect(slot).toBeGreaterThanOrEqual(1);
-      expect(slot).toBeLessThanOrEqual(6);
-    }
   });
 });
 

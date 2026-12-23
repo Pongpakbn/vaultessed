@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { AllAccountsCard, WalletCard, WalletCardBack } from "@/components/wallet/wallet-card";
+import { WalletCard, WalletCardBack } from "@/components/wallet/wallet-card";
 import { CARD_PATTERNS, CARD_PRESETS, CARD_TONES, cardColor, cardDesign, colorLuminance, designColor, presetColor, presetDesign, resolveCardDesigns, type WalletCardDesign } from "./wallet-card-design";
 import { CARD_RATIO, cardImage, coverCrop } from "./wallet-card-images";
 
@@ -69,7 +69,6 @@ describe("a card face", () => {
   });
   it("is scoped to the dark tokens in either app theme", () => {
     expect(card(fallback)).toContain('data-brand="default" data-theme="dark"');
-    expect(renderToStaticMarkup(createElement(AllAccountsCard, { total: null, count: 1 }))).toContain('data-theme="dark"');
   });
 });
 
