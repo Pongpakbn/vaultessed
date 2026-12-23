@@ -6,11 +6,10 @@ when this map lists others.
 
 | Feature | File | Primary surface |
 |---|---|---|
-| สมัคร/เข้าสู่ระบบ (auth) | [auth.md](auth.md) | /login, /register |
+| เข้าสู่ระบบ (auth) | [auth.md](auth.md) | /auth/login (Workspace) |
 | แดชบอร์ด (overview + charts) | [dashboard-overview.md](dashboard-overview.md) | / |
 | รายจ่าย (expenses CRUD) | [expense-tracking.md](expense-tracking.md) | /expenses |
-| การตั้งค่า (หมวดซ้าย เนื้อหาขวา, เปลี่ยนรหัสผ่าน) | [settings.md](settings.md) | /settings/* |
+| การตั้งค่า (หมวดซ้าย เนื้อหาขวา) | [settings.md](settings.md) | /settings/* |
 | หลายบัญชี (แท็บ บัญชีหลัก เงินโอน บัตรเครดิต) | [multi-account.md](multi-account.md) | /, /accounts |
 
-ไม่ได้ทำแผนที่ไว้ (ยังไม่มี driver เฉพาะ): รายรับ, บิลประจำ, งบ
-ประมาณ — drive ด้วยวิธีเดียวกับ expense-tracking (ฟอร์ม + ตาราง)
+บิลประจำมี `drive-bill-pay.mjs` และ `drive-bill-schedules.mjs` แต่ยังไม่มีหน้าแผนที่ · ยังไม่มี driver เฉพาะ: รายรับ, งบประมาณ — drive ด้วยวิธีเดียวกับ expense-tracking (ฟอร์ม + ตาราง)

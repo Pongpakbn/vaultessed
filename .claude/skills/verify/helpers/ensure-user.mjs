@@ -1,23 +1,18 @@
 // Idempotent verify account: ensures the Supabase user exists with
 // the password in VERIFY_PASSWORD (.env.local), is email-confirmed, has a profile name and the
 // login username, and has seed data for the current Bangkok month.
-// Prints credentials JSON. Never depends on hand-set passwords — it
+// Writes to the project NEXT_PUBLIC_SUPABASE_URL names (the hosted one in .env.local).
+// Prints the account as JSON, without the password. Never depends on hand-set passwords — it
 // resets them via the admin API when they drift.
-import { readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 
 const EMAIL = "verify.bot@e2etest.local";
 const USERNAME = "verify.bot";
 const NAME = "ตัวตรวจสอบระบบ";
 
-const env = Object.fromEntries(
-  readFileSync(".env.local", "utf8")
-    .split("\n")
-    .filter((l) => l.includes("=") && !l.trim().startsWith("#"))
-    .map((l) => [
-      l.slice(0, l.indexOf("=")).trim(),
-      l.slice(l.indexOf("=") + 1).trim(),
-    ])
-);
+// Variables that are already set win over the file, so the script can be pointed at another project.
+if (existsSync(".env.local")) process.loadEnvFile(".env.local");
+const env = process.env;
 const BASE = env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE = env.SUPABASE_SERVICE_ROLE_KEY;
 if (!BASE || !SERVICE) {
@@ -54,7 +49,7 @@ const signIn = await j(`${BASE}/auth/v1/token?grant_type=password`, {
 });
 if (signIn.res.ok) {
   await seed(signIn.body.user.id);
-  console.log(JSON.stringify({ username: USERNAME, email: EMAIL, password: PASSWORD, userId: signIn.body.user.id, repaired: false }));
+  console.log(JSON.stringify({ username: USERNAME, email: EMAIL, userId: signIn.body.user.id, repaired: false }));
   process.exit(0);
 }
 
@@ -66,7 +61,7 @@ const create = await j(`${BASE}/auth/v1/admin/users`, {
 });
 if (create.res.status === 201) {
   await seed(create.body.id, create.res.ok);
-  console.log(JSON.stringify({ username: USERNAME, email: EMAIL, password: PASSWORD, userId: create.body.id, repaired: "created" }));
+  console.log(JSON.stringify({ username: USERNAME, email: EMAIL, userId: create.body.id, repaired: "created" }));
   process.exit(0);
 }
 
@@ -87,7 +82,7 @@ if (!reset.res.ok) {
   process.exit(1);
 }
 await seed(found.id, true);
-console.log(JSON.stringify({ username: USERNAME, email: EMAIL, password: PASSWORD, userId: found.id, repaired: "password" }));
+console.log(JSON.stringify({ username: USERNAME, email: EMAIL, userId: found.id, repaired: "password" }));
 
 // Older seeds left copies of the seed bills, and an old helper left
 // "verify bill…" rows; both inflate the bill totals every check reads.
@@ -160,7 +155,7 @@ async function seed(userId) {
   if (!(await has("incomes", "income_date"))) await post("incomes", [{ user_id: userId, income_type: "เงินเดือน", source: "web", amount: 45000, income_date: `${month}-01` }]);
   await post("expenses", [
     ["อาหาร", 120, "ก๋วยเตี๋ยว", "confirmed", "เงินสด"],
-    ["เดินทาง", 45, "รถไฟฟ้า", "confirmed", "บัตร"],
+    ["เดินทาง", 45, "รถไฟฟ้า", "confirmed", "บัตรเดบิต"],
     ["อาหาร", 380, "ซูชิ", "confirmed", "โอนเงิน"],
   ].map(([category, amount, merchant, status, payment], i) => ({
     user_id: userId, category, amount, merchant_name: merchant,

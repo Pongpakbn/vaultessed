@@ -6,11 +6,10 @@ import { execSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { signIn } from "./session.mjs";
+import { BASE, signIn } from "./session.mjs";
 
 const PORT = 9343;
 const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? ".claude/skills/verify/evidence";
-const BASE = "http://localhost:4000";
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `va11y-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
 let failed = false;
 const errors = [];
@@ -40,7 +39,7 @@ try {
 
   const contrast = await page.evaluate(() => {
     const el = document.createElement("p");
-    el.className = "text-muted-foreground bg-muted";
+    el.className = "text-text-secondary bg-background-canvas";
     document.body.append(el);
     const { color, backgroundColor } = getComputedStyle(el);
     el.remove();
@@ -49,15 +48,16 @@ try {
     const [a, b] = [lum(color), lum(backgroundColor)].sort((x, y) => y - x);
     return Math.round(((a + 0.05) / (b + 0.05)) * 100) / 100;
   });
-  assert(contrast >= 4.5, `muted text on bg-muted ${contrast}:1`);
+  assert(contrast >= 4.5, `secondary text on the canvas ${contrast}:1`);
 
-  await page.click("button:has-text('Add income')");
+  await page.goto(`${BASE}/incomes`, { waitUntil: "networkidle" }); // Enter above may have followed a link
+  await page.click("button:has-text('Add cash entry'):visible");
   await page.waitForSelector("#income-amount");
   await page.click("div[role=dialog] button[type=submit]");
   const described = await page.evaluate(() => {
     const field = document.querySelector("#income-amount");
     const id = field?.getAttribute("aria-describedby");
-    return { id, text: id ? document.getElementById(id)?.textContent : null, invalid: field?.getAttribute("aria-invalid") };
+    return { id, text: (id ?? "").split(/\s+/).map((one) => document.getElementById(one)?.textContent ?? "").join(" ").trim(), invalid: field?.getAttribute("aria-invalid") };
   });
   assert(described.invalid === "true" && described.text?.length > 0, `an invalid field announces its error (${JSON.stringify(described)})`);
 
@@ -86,21 +86,22 @@ try {
   await phone.goto(`${BASE}/bills`, { waitUntil: "networkidle" });
   await phone.waitForSelector("ul li button", { timeout: 30_000 });
   const coarse = await phone.evaluate(() => matchMedia("(pointer: coarse)").matches);
-  const sizes = await phone.evaluate(() =>
-    [...document.querySelectorAll("main button")].filter((b) => b.offsetParent).map((b) => {
-      const r = b.getBoundingClientRect();
-      return { label: b.getAttribute("aria-label") ?? b.textContent?.trim(), w: Math.round(r.width), h: Math.round(r.height) };
-    })
-  );
-  const small = sizes.filter((s) => s.h < 44 || s.w < 44);
-  assert(coarse && sizes.length > 0 && small.length === 0, `touch screen: ${sizes.length} buttons, all ≥44px (too small: ${JSON.stringify(small.slice(0, 3))})`);
-  const switchHit = await phone.evaluate(() => {
-    const sw = [...document.querySelectorAll("main [data-slot=switch]")].find((el) => el.getBoundingClientRect().width > 0);
-    const after = getComputedStyle(sw, "::after");
-    const r = sw.getBoundingClientRect();
-    return { w: Math.round(r.width - 2 * parseFloat(after.left)), h: Math.round(r.height - 2 * parseFloat(after.top)) };
+  // The area that really answers a tap, which can be larger than what is drawn (IconButton adds an invisible margin).
+  const sizes = await phone.evaluate(() => {
+    const reach = (el, dx, dy) => {
+      const r = el.getBoundingClientRect();
+      const hits = (n) => { const at = document.elementFromPoint(r.x + r.width / 2 + dx * n, r.y + r.height / 2 + dy * n); return !!at && (el.contains(at) || [...(el.labels ?? [])].some((label) => label.contains(at))); };
+      let n = 0;
+      while (n < 400 && hits(n + 0.5)) n += 0.5;
+      return n;
+    };
+    return [...document.querySelectorAll("main button")].filter((b) => b.offsetParent && !b.disabled).map((el) => {
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      return { label: el.getAttribute("aria-label") ?? el.textContent?.trim(), role: el.getAttribute("role"), w: Math.round(reach(el, -1, 0) + reach(el, 1, 0)), h: Math.round(reach(el, 0, -1) + reach(el, 0, 1)) };
+    });
   });
-  assert(switchHit.w >= 44 && switchHit.h >= 44, `switch tap area ${switchHit.w}x${switchHit.h}px`);
+  const small = sizes.filter((s) => s.h < 44 || s.w < 44);
+  assert(coarse && sizes.length > 0 && small.length === 0, `touch screen: ${sizes.length} buttons and switches, tap area ≥44px (too small: ${JSON.stringify(small)})`);
   await phone.screenshot({ path: `${EVIDENCE}/a11y-touch-bills.png` });
   const navFont = await phone.evaluate(() => {
     const link = [...document.querySelectorAll("a[href='/bills']")].find((a) => a.offsetParent);

@@ -14,7 +14,7 @@
 
 ## Driving it with the harness
 
-`drive.mjs` ขั้น 2-3 ครอบคลุม: รอข้อความ "สุทธิ"
+`drive.mjs` ขั้น 2-3 ครอบคลุม: รอการ์ด "Income this cycle" มียอดเงิน แล้วไป /reports รอการ์ด "Net"
 นับ `svg.recharts-surface` ≥ 2 แล้วถ่ายภาพ `evidence/dashboard-*.png`
 
 เปลี่ยนเดือน: คลิก trigger ของ Select เดือน (ใน PageHeader action)

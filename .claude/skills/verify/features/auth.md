@@ -1,46 +1,28 @@
-# Auth — สมัคร/เข้าสู่ระบบ
+# Auth — เข้าสู่ระบบผ่าน Workspace
 
 ## Sub-features
 
-- เข้าสู่ระบบด้วยชื่อผู้ใช้+รหัสผ่าน (server action หาอีเมลด้วย service role แล้ว sign in กับ Supabase Auth, confirm-email ปิดอยู่) · บัญชี verify ใช้ชื่อผู้ใช้ `verify.bot` (ต้องรัน migration 030 ก่อน)
-- สมัครสมาชิกใหม่ (`/register`) — ได้ session ทันที
-- ไม่มี session → redirect ไป `/login` (proxy + layout guard)
-- Supabase ไม่ตั้งค่า → ฟอร์มแสดงข้อความอธิบาย ไม่แกล้งสำเร็จ
-- ลืมรหัสผ่าน `/forgot-password` → อีเมล → `/auth/callback?next=/reset-password` → ตั้งรหัสใหม่
-- เปลี่ยนรหัสผ่าน (`/settings/security`, ต้องกรอกรหัสปัจจุบัน) — ดู [settings.md](settings.md)
-- ลบบัญชี (กรอบแดงบน `/settings/security`, พิมพ์อีเมลยืนยัน)
-
-## How to get to it (user POV)
-
-เปิด `/login` → กรอกชื่อผู้ใช้/รหัส → เข้าสู่ระบบ → ไปหน้าแดชบอร์ด
+- ไม่มี session → ทุกหน้า redirect ไป `/auth/login` → หน้าเข้าสู่ระบบของ Workspace (`wds-workspace.vercel.app/login/`) → กลับมาที่แอป
+- สมัคร ลืมรหัสผ่าน และเปลี่ยนรหัสผ่าน อยู่ที่ Workspace ทั้งหมด · `/settings/security` มีลิงก์ `/auth/account` ไปหน้านั้น
+- `/auth/token` (header `x-wds-auth: 1`) ให้ token ของ session: 200 = เข้าสู่ระบบแล้ว, 401 = ยัง
+- ไม่ได้ตั้งค่า sign-in → แอปแสดงข้อมูลตัวอย่าง
+- ลบบัญชี (กรอบแดงบน `/settings/security`, พิมพ์อีเมลยืนยัน) — ยังไม่มี driver
 
 ## Driving it with the harness
 
-`drive.mjs` ขั้นแรกคือ login (บัญชี verify.bot จาก ensure-user.mjs):
+`signIn(page)` ใน `session.mjs` ใช้ร่วมกันทุก helper:
+
+- `local-stack.mjs`: `LOCAL_DEV_AUTH=1` ทุกคนเข้าสู่ระบบเป็นผู้ใช้ทดสอบทันที ไม่มีหน้า login และไม่ใช้รหัสผ่าน
+- แอปที่ deploy แล้ว: กรอกฟอร์มของ Workspace ด้วย `verify.bot` + `VERIFY_PASSWORD` · เขียนข้อมูลลง production จริง ต้องถามผู้ใช้ก่อน
+
+ตรวจ redirect แบบไม่ต้องเข้าสู่ระบบ:
 
 ```bash
-node .claude/skills/verify/helpers/ensure-user.mjs
-node .claude/skills/verify/helpers/drive.mjs   # ขั้น 1 = login → /
-```
-
-รีเซ็ตรหัส + ลบบัญชี บนผู้ใช้ทิ้ง (ไม่ส่งอีเมลจริง):
-
-```bash
-node .claude/skills/verify/helpers/drive-account.mjs [baseUrl]
-```
-
-เปลี่ยนรหัสบัญชี verify แล้วเปลี่ยนกลับ (`drive-settings.mjs`, ดู settings.md)
-
-ตรวจ redirect แบบไม่ต้อง login:
-
-```bash
-curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" http://localhost:4000/
-# คาดหวัง: 307 .../login
+curl -s -o /dev/null -w "%{http_code} %{redirect_url}\n" https://vaultessed.vercel.app/
+# คาดหวัง: 307 .../auth/login
 ```
 
 ## Gotchas
 
-- Supabase rate-limit การส่งอีเมล ~2 ครั้ง/ชม. — แต่ confirm-email ปิดอยู่
-  จึงไม่มีการส่งอีเมลตอนสมัคร
-- บัญชี verify ถ้ารหัสเพี้ยน รัน `ensure-user.mjs` แล้วมันจะ reset ให้เอง
-  (นี่คือบทเรียนจากบัญชี e2e เก่าที่รหัสใช้ไม่ได้แล้ว)
+- บัญชี verify รหัสเพี้ยน → รัน `ensure-user.mjs` แล้วมันจะ reset ให้เอง (เขียนลงโปรเจกต์ที่ `.env.local` ชี้อยู่)
+- `/auth/login` บน `npm run dev` เปล่า ๆ ไปที่ `/auth/error?reason=unconfigured` เพราะไม่มีค่า `WDS_AUTH_*`

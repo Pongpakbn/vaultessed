@@ -7,12 +7,12 @@ import { accessSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { signIn, VERIFY } from "./session.mjs";
+import { api, BASE, signIn } from "./session.mjs";
 import { fileURLToPath } from "node:url";
 
-const BASE = process.env.VERIFY_BASE_URL ?? "http://localhost:4000";
 const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const EDGE_PORT = 9333;
+const MERCHANT = "verify drive";
 
 mkdirSync(EVIDENCE, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -79,17 +79,20 @@ try {
   });
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // 1. Signed out, the app sends the browser to sign-in; after SSO it lands on the dashboard.
+  // 1. Signed out, a hosted app sends the browser to sign-in. On local-stack.mjs everyone is signed in already.
   const signedOut = await fetch(`${BASE}/`, { redirect: "manual" });
-  if (!signedOut.headers.get("location")?.includes("/auth/login")) fail(`signed out: / answered ${signedOut.status}, not a redirect to /auth/login`);
-  ok("signed out: / redirects to /auth/login");
-  await signIn(page, BASE);
-  ok("SSO sign-in → /");
+  if (signedOut.headers.get("location")?.includes("/auth/login")) ok("signed out: / redirects to /auth/login");
+  else if (new URL(BASE).hostname === "localhost") console.log("SKIP signed out: this local app has no sign-in page");
+  else fail(`signed out: / answered ${signedOut.status}, not a redirect to /auth/login`);
+  await signIn(page);
+  ok("signed in, on the dashboard with a session");
+  await removeOwnExpenses(); // left behind by a run that was cut short
 
-  // 2. Real data on the dashboard (not skeletons): the month cards hold amounts.
-  await page.waitForSelector("[data-stat-card]:has-text('Income this month')", { timeout: 30_000 });
+  // 2. Real data on the dashboard (not skeletons): the income card holds an amount.
   await page.waitForFunction(() => !document.querySelector("[aria-busy=true], [data-slot=skeleton]"), null, { timeout: 30_000 });
-  if (!(await page.locator("[data-stat-card]:has-text('Income this month')").innerText()).includes("฿")) fail("dashboard: month income card has no amount");
+  const income = page.locator("[data-slot=stat-card]", { hasText: "Income this cycle" });
+  await income.waitFor({ timeout: 30_000 });
+  if (!(await income.innerText()).includes("฿")) fail("dashboard: the income card has no amount");
   ok("dashboard: month cards rendered with amounts");
   await page.screenshot({ path: `${EVIDENCE}/dashboard-${stamp}.png` });
 
@@ -111,9 +114,9 @@ try {
   // 4. Create an expense through the real form.
   await page.click("a[href='/expenses']:visible");
   await page.waitForURL("**/expenses", { timeout: 30_000 });
-  await page.click("text=Add expense");
+  await page.click("button:has-text('Add cash entry'):visible");
   await page.fill("#expense-amount", "77");
-  await page.fill("#expense-merchant", "verify drive");
+  await page.fill("#expense-merchant", MERCHANT);
   await page.click("#expense-category");
   await page.click("[role=option]:has-text('Food')");
   await page.click("div[role=dialog] button[type=submit]");
@@ -121,7 +124,7 @@ try {
   // 5. The write landed: success message + the row is visible.
   await page.waitForSelector("li[data-tone]:has-text('Expense added')", { timeout: 10_000 });
   ok("expense form: success message shown");
-  await page.waitForSelector("text=verify drive", { timeout: 10_000 });
+  await page.waitForSelector(`text=${MERCHANT}`, { timeout: 10_000 });
   ok("expense table: new row visible");
   await page.screenshot({ path: `${EVIDENCE}/expenses-${stamp}.png` });
 
@@ -131,15 +134,15 @@ try {
   }
   ok("console: no errors");
 
-  await page.close();
-  browser.close();
 } catch (error) {
   if (page) {
     await page.screenshot({ path: `${EVIDENCE}/failure-${stamp}.png` }).catch(() => {});
   }
   console.error("FAILED:", error.message);
+  failed = true; // a step that timed out counts too, not only the ones that called fail()
 } finally {
-  await deleteDriveExpenses().catch((error) => console.warn(`cleanup: ${error.message}`));
+  // Before the browser goes: the delete runs in its signed-in page.
+  await removeOwnExpenses().then((n) => console.log(`cleanup: removed ${n} "${MERCHANT}" expense(s)`)).catch((error) => { console.error(`FAIL cleanup: ${error.message}`); failed = true; });
   killEdge();
   await new Promise((r) => setTimeout(r, 500));
   try {
@@ -149,24 +152,12 @@ try {
   }
 }
 
-// Removes the expenses this helper creates (and any an earlier run
-// left behind) as the verify user, so RLS limits the delete to it.
-async function deleteDriveExpenses() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  const auth = await fetch(`${url}/auth/v1/token?grant_type=password`, {
-    method: "POST",
-    headers: { apikey, "Content-Type": "application/json" },
-    body: JSON.stringify(VERIFY),
-  });
-  if (!auth.ok) throw new Error(`sign-in for cleanup failed (${auth.status})`);
-  const { access_token } = await auth.json();
-  const res = await fetch(`${url}/rest/v1/expenses?merchant_name=eq.verify%20drive`, {
-    method: "DELETE",
-    headers: { apikey, Authorization: `Bearer ${access_token}`, Prefer: "return=representation" },
-  });
-  if (!res.ok) throw new Error(`delete failed (${res.status})`);
-  console.log(`cleanup: removed ${(await res.json()).length} "verify drive" expense(s)`);
+/** Deletes the expenses this helper creates, through the app and as the signed-in user. Returns how many. */
+async function removeOwnExpenses() {
+  if (!page) return 0;
+  const own = (await api(page, "GET", "/expenses?scope=all")).filter((row) => row.merchantName === MERCHANT);
+  for (const row of own) await api(page, "DELETE", `/expenses/${row.id}`);
+  return own.length;
 }
 
 // On Windows the headless browser detaches from the launcher, so

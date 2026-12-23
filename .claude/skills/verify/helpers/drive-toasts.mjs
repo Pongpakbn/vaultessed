@@ -2,19 +2,18 @@
 // an expense added then deleted as the verify user (success), at 1440 and 375
 // in light and dark. Asserts placement (top right;
 // full width at the top on phones, clear of the bottom navigation), the overlay
-// surface token, the tone stripe, the named notifications region, the Thai close
+// surface token, the hairline edge, the named notifications region, the English close
 // button, a failed delete toasting above its open confirm dialog, reduced motion,
-// the profile toast, and zero CSP violations. Removes every expense it adds.
+// and zero CSP violations. Removes every expense it adds.
 //   node .claude/skills/verify/helpers/drive-toasts.mjs [baseUrl]
 import { execSync, spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { signIn, VERIFY } from "./session.mjs";
+import { api, BASE, signIn } from "./session.mjs";
 import { fileURLToPath } from "node:url";
 
-const BASE = process.argv[2] ?? "http://localhost:4000";
 const PORT = 9350;
 const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const MERCHANT = "toast check";
@@ -101,7 +100,7 @@ async function inspectToast(page, tone, text) {
 function assertLooks(t, label) {
   assert(t.csp.length === 0, `${label}: no CSP violation on the page (${t.csp.join(", ")})`);
   assert(t.bg === t.overlay, `${label}: toast surface is the overlay token (${t.bg})`);
-  assert(t.stripe >= 4, `${label}: toast has the tone stripe on its start edge (${t.stripe}px)`);
+  assert(t.stripe === 1, `${label}: toast has a hairline edge, no thick coloured one (${t.stripe}px)`); // globals.css
   assert(!t.font.startsWith("ui-sans-serif"), `${label}: toast uses the app fonts (${t.font.slice(0, 40)})`);
   assert(t.fontSize >= 16, `${label}: toast title is ${t.fontSize}px (label-lg)`);
   assert(t.regionLabel?.startsWith("Notifications"), `${label}: toast sits in the notifications region "${t.regionLabel}"`);
@@ -115,9 +114,11 @@ function assertLooks(t, label) {
   }
 }
 
+const CONFIRM = "div[role=dialog]:has-text('This cannot be undone')";
+
 async function addExpense(page, merchant) {
-  await page.goto(`${BASE}/expenses`, { waitUntil: "networkidle" });
-  await page.locator("button:visible", { hasText: /^Add expense$/ }).first().click();
+  // Phones have no "Add cash entry" button on this page (the "+" imports a statement): open the form as the Reports link does.
+  await page.goto(`${BASE}/expenses?add=1`, { waitUntil: "networkidle" });
   await page.fill("#expense-amount", "1");
   await page.fill("#expense-merchant", merchant);
   await page.click("#expense-category");
@@ -127,19 +128,22 @@ async function addExpense(page, merchant) {
 
 /** Rows open a detail dialog; delete is in there, then a confirmation. */
 async function deleteExpense(page, merchant) {
-  await page.locator(`button[aria-label^='View expense ${merchant} ']:visible`).first().click();
+  // The table has a button per row from md up; below that the whole row is the target.
+  await page.locator(`button[aria-label^='View expense ${merchant},']:visible, main li:visible:has-text('${merchant}')`).first().click();
   await page.locator("div[role=dialog] button", { hasText: "Delete entry" }).click();
-  await page.click("div[role=alertdialog] button:has-text('Delete')");
+  await page.click(`${CONFIRM} button:text-is('Delete')`);
 }
 
 const surfaces = { light: {}, dark: {} };
 let browser;
+let signedIn;
 try {
   browser = await connect();
   const base = browser.contexts()[0];
 
   const page = await newPage(base);
-  await signIn(page, BASE);
+  signedIn = page;
+  await signIn(page);
   let n = 0;
   for (const theme of ["light", "dark"]) {
     await setTheme(base, theme);
@@ -171,21 +175,16 @@ try {
   const merchant = `${MERCHANT} ${++n}`;
   await addExpense(page, merchant);
   await page.locator(`${TOAST}[data-tone=success]`).first().waitFor();
-  await page.route("**/rest/v1/expenses**", (route) => (route.request().method() === "DELETE" ? route.abort() : route.continue()));
+  await page.route("**/api/v1/expenses/**", (route) => (route.request().method() === "DELETE" ? route.abort() : route.continue()));
   await deleteExpense(page, merchant);
   const failedDelete = await inspectToast(page, "danger", "");
-  assert(await page.locator("div[role=alertdialog]").isVisible(), "failed delete keeps the confirm dialog open");
+  assert(await page.locator(CONFIRM).isVisible(), "failed delete keeps the confirm dialog open");
   assertLooks(failedDelete, "failed delete over its open dialog");
   await page.screenshot({ path: `${EVIDENCE}/toast-error-over-dialog.png` });
-  await page.unroute("**/rest/v1/expenses**");
-  await page.click("div[role=alertdialog] button:has-text('Delete')");
+  await page.unroute("**/api/v1/expenses/**");
+  await page.click(`${CONFIRM} button:text-is('Delete')`);
   await inspectToast(page, "success", "Expense deleted");
   assert(true, "retrying the delete succeeds");
-
-  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
-  await page.waitForFunction(() => !["", "Max"].includes(document.querySelector("#display-name")?.value ?? ""), null, { timeout: 30_000 });
-  await page.click("form:has(#display-name) button[type=submit]");
-  assertLooks(await inspectToast(page, "success", "Display name saved"), "profile saved unchanged");
 
   assert(problems.length === 0, `no console errors or CSP reports${problems.length ? `:\n  ${problems.join("\n  ")}` : ""}`);
 } catch (e) {
@@ -203,21 +202,10 @@ try {
 }
 
 async function deleteToastExpenses() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
-  const auth = await fetch(`${url}/auth/v1/token?grant_type=password`, {
-    method: "POST",
-    headers: { apikey, "Content-Type": "application/json" },
-    body: JSON.stringify(VERIFY),
-  });
-  if (!auth.ok) throw new Error(`sign-in for cleanup failed (${auth.status})`);
-  const { access_token } = await auth.json();
-  const res = await fetch(`${url}/rest/v1/expenses?merchant_name=like.${encodeURIComponent(MERCHANT)}*`, {
-    method: "DELETE",
-    headers: { apikey, Authorization: `Bearer ${access_token}`, Prefer: "return=representation" },
-  });
-  if (!res.ok) throw new Error(`delete failed (${res.status})`);
-  console.log(`cleanup: removed ${(await res.json()).length} "${MERCHANT}" expense(s) left behind`);
+  if (!signedIn) return;
+  const own = (await api(signedIn, "GET", "/expenses?scope=all")).filter((row) => row.merchantName?.startsWith(MERCHANT));
+  for (const row of own) await api(signedIn, "DELETE", `/expenses/${row.id}`);
+  console.log(`cleanup: removed ${own.length} "${MERCHANT}" expense(s) left behind`);
 }
 
 process.exit(failed ? 1 : 0);
