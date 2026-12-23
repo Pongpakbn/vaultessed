@@ -320,6 +320,41 @@ button[role="radio"] ~ span > label {
   }
 }
 
+/* Touch screens: buttons, dropdowns and segments stay 40px and switches 24px to look at, but answer a tap on at least
+   the system's touch target (44px). An invisible layer makes up the difference and adds nothing to a control that is
+   large enough. Links styled with buttonVariants have no data-slot, so they carry the touch-area class.
+   In the components layer, so a position utility on the control still wins. */
+@layer components {
+  @media (pointer: coarse) {
+    :is(
+      .touch-area,
+      [data-slot="button"],
+      button[data-slot="control"],
+      [data-slot="segmented-control-item"],
+      [data-slot="segmented-nav"] a,
+      [data-slot="data-table-toolbar-filters-toggle"],
+      [data-slot="switch"]
+    ) {
+      position: relative;
+    }
+
+    :is(
+      .touch-area,
+      [data-slot="button"],
+      button[data-slot="control"],
+      [data-slot="segmented-control-item"],
+      [data-slot="segmented-nav"] a,
+      [data-slot="data-table-toolbar-filters-toggle"],
+      [data-slot="switch"]
+    )::after {
+      content: "";
+      position: absolute;
+      inset-block: min(0px, calc((100% - var(--wds-size-touch-target)) / 2));
+      inset-inline: min(0px, calc((100% - var(--wds-size-touch-target)) / 2));
+    }
+  }
+}
+
 /* A gap keeps the selected and hovered options of a Select list apart (the list takes no className). */
 [data-slot="select-content"] [role="option"] + [role="option"] {
   margin-top: 0.125rem;

@@ -37,7 +37,7 @@ const SIZE = {
 
 const isIcon = (size: Size) => size.startsWith("icon")
 
-/** Class names for a link or other element that should look like a Button. */
+/** Class names for a link or other element that should look like a Button. touch-area: its tap area (globals.css); a Button has it by its data-slot. */
 function buttonVariants({
   variant = "default",
   size = "default",
@@ -46,7 +46,7 @@ function buttonVariants({
   return wdsButtonVariants({
     variant: VARIANT[variant],
     size: SIZE[size],
-    className: cn(isIcon(size) && "aspect-square px-0", className),
+    className: cn("touch-area", isIcon(size) && "aspect-square px-0", className),
   })
 }
 
