@@ -17,6 +17,7 @@ import { financeKeys, sourceStatus, type SourceStatus } from "@/lib/finance-quer
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import type { Expense, FinancialSettings, Income } from "@/types/finance";
 import { accountsTotal } from "@/lib/account-activity";
+import { creditCardIds } from "@/lib/account-kinds";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
 
 import {
@@ -99,7 +100,6 @@ function mockDashboardData(monthStart: string, expenses: Expense[] = getDemoLedg
   const transfers = getDemoTransfers();
   const today = toBangkokISODate(now);
   const total = accountsTotal(accounts, expenses, incomes, transfers, today, { excludeOffBudget: true });
-  const cardAccountIds = new Set(accounts.filter(a => a.kind === "credit_card").map(a => a.id));
 
   return {
     monthStart,
@@ -117,7 +117,7 @@ function mockDashboardData(monthStart: string, expenses: Expense[] = getDemoLedg
     safeToSpend: total.status === "ready"
       ? calculateSafeToSpend({
           accountsBalance: { liveBalance: total.total, unplaced: total.ambiguous },
-          cardAccountIds,
+          cardAccountIds: creditCardIds(accounts),
           currentBalance: DEMO_FINANCIAL_SETTINGS.currentBalance,
           balanceAsOf: DEMO_FINANCIAL_SETTINGS.balanceAsOf,
           safetyBuffer: DEMO_FINANCIAL_SETTINGS.safetyBuffer,

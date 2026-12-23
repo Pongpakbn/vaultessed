@@ -55,6 +55,7 @@ export function accountActivity(
   return { rows, unassigned };
 }
 
+/** The anchor balance moved to the end of `through`: later entries added, or, for a day before the anchor, the ones in between taken back out. */
 function balanceFromAnchor(
   accountId: string,
   anchorBalance: number,
@@ -64,17 +65,20 @@ function balanceFromAnchor(
   transfers: AccountTransfer[],
   through?: string,
 ): number {
-  const upTo = (date: string) => date > anchorDate && (!through || date <= through);
-  const out = expenses.filter(row => row.status === "confirmed" && !isInternalTransfer(row) && row.analysis?.accountId === accountId && upTo(row.expenseDate));
-  const into = incomes.filter(row => !isInternalTransfer(row) && row.analysis?.accountId === accountId && upTo(row.incomeDate));
-  const tIn = transfers.filter(row => row.toAccountId === accountId && upTo(row.date));
-  const tOut = transfers.filter(row => row.fromAccountId === accountId && upTo(row.date));
-  return sum([anchorBalance, ...into.map(r => r.amount), ...out.map(r => -r.amount), ...tIn.map(r => r.amount), ...tOut.map(r => -r.amount)]);
+  const beforeAnchor = !!through && through < anchorDate;
+  const between = (date: string) => beforeAnchor ? date > through && date <= anchorDate : date > anchorDate && (!through || date <= through);
+  const out = expenses.filter(row => row.status === "confirmed" && !isInternalTransfer(row) && row.analysis?.accountId === accountId && between(row.expenseDate));
+  const into = incomes.filter(row => !isInternalTransfer(row) && row.analysis?.accountId === accountId && between(row.incomeDate));
+  const tIn = transfers.filter(row => row.toAccountId === accountId && between(row.date));
+  const tOut = transfers.filter(row => row.fromAccountId === accountId && between(row.date));
+  const moved = sum([...into.map(r => r.amount), ...out.map(r => -r.amount), ...tIn.map(r => r.amount), ...tOut.map(r => -r.amount)]);
+  return sum([anchorBalance, beforeAnchor ? -moved : moved]);
 }
 
 /**
  * Current balance of one account: its opening balance (end of openingBalanceDate) plus tagged incomes,
  * minus tagged confirmed expenses, plus transfers in and minus transfers out, all dated after that day.
+ * For a `through` before that day, the entries in between are taken back out instead.
  * Null when the account has no opening balance (it would only be a guess).
  */
 export function accountBalance(

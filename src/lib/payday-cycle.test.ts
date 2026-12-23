@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentCycleMonthStart, currentPaydayCycle, cycleDays, effectiveCycleDateForIncome, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle } from "./payday-cycle";
+import { currentCycleMonthStart, currentPaydayCycle, cycleDays, effectiveCycleDateForIncome, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, newestMonthWithRows } from "./payday-cycle";
 
 describe("getPaydayCycleRange", () => {
   it("closes the cycle in the named month: 25 Nov - 24 Dec for December", () => {
@@ -43,6 +43,18 @@ describe("currentCycleMonthStart", () => {
   });
 });
 
+describe("newestMonthWithRows", () => {
+  it("names the cycle of the latest date, not its calendar month", () => {
+    expect(newestMonthWithRows(["2026-11-28", "2026-10-02"], 25)).toBe("2026-12-01");
+    expect(newestMonthWithRows(["2026-11-20", "2026-10-02"], 25)).toBe("2026-11-01");
+  });
+
+  it("is the calendar month without an incomeDay, and null without rows", () => {
+    expect(newestMonthWithRows(["2026-10-02", "2026-11-28"], null)).toBe("2026-11-01");
+    expect(newestMonthWithRows([], 25)).toBeNull();
+  });
+});
+
 describe("isDateInCycle, cycleDays, formatCycleRangeLabel", () => {
   const range = getPaydayCycleRange(2026, 12, 25);
 
@@ -68,6 +80,12 @@ describe("isDateInCycle, cycleDays, formatCycleRangeLabel", () => {
 });
 
 describe("effectiveCycleDateForIncome", () => {
+  it("shifts a salary paid at the end of the month before an early-month payday", () => {
+    expect(effectiveCycleDateForIncome({ incomeDate: "2026-12-31", incomeType: "เงินเดือน" }, 3)).toBe("2027-01-03");
+    expect(effectiveCycleDateForIncome({ incomeDate: "2026-12-28", incomeType: "เงินเดือน" }, 3)).toBe("2026-12-28"); // 6 days early
+    expect(effectiveCycleDateForIncome({ incomeDate: "2026-12-04", incomeType: "เงินเดือน" }, 3)).toBe("2026-12-04"); // a day late
+  });
+
   it("shifts an early Thai holiday salary (1–5 days before incomeDay) to the upcoming payday", () => {
     expect(effectiveCycleDateForIncome({ incomeDate: "2026-12-23", incomeType: "เงินเดือน" }, 25)).toBe("2026-12-25");
     expect(effectiveCycleDateForIncome({ incomeDate: "2026-12-20", incomeType: "เงินเดือน" }, 25)).toBe("2026-12-25");

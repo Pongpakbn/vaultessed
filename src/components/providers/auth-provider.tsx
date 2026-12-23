@@ -25,6 +25,7 @@ import { ensureProfile } from "@/lib/data/profiles";
 import { withRetries } from "@/lib/retry";
 import { getTokenCache } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { sessionEnded } from "@/lib/token-route";
 import type { Profile } from "@/types/finance";
 
 type AuthContextValue = {
@@ -86,6 +87,8 @@ export function AuthProvider({ children, authConfigured = isSupabaseConfigured, 
     const check = async (initial: boolean) => {
       if (!initial) cache.clear();
       const next = await cache.getUser();
+      // No user can also mean the check itself failed (offline, server error): keep the page until a check gets an answer.
+      if (!next && !initial && !(await sessionEnded())) return;
       if (cancelled) return;
       // Keep the same object while nothing changed (no re-render); a new picture or name replaces it.
       setUser((current) =>

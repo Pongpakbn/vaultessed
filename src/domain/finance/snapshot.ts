@@ -6,6 +6,7 @@
 // never drift apart.
 
 import { accountsTotal, type AccountsTotal } from "../../lib/account-activity";
+import { creditCardIds } from "../../lib/account-kinds";
 import {
   categoryTotals,
   recentMonthOptions,
@@ -218,7 +219,6 @@ export function composeSnapshot(inputs: SnapshotInputs, monthStart: string, now:
   const total: AccountsTotal | null = usesAccounts
     ? accountsTotal(accounts, expenses, incomes, transfers, toBangkokISODate(now), { excludeOffBudget: true })
     : null;
-  const cardAccountIds = new Set(accounts.filter(a => a.kind === "credit_card").map(a => a.id));
   const pendingExpenses = [...expenses]
     .filter((e) => e.status === "pending")
     .sort(
@@ -251,7 +251,7 @@ export function composeSnapshot(inputs: SnapshotInputs, monthStart: string, now:
           nextIncomeAmount: financialSettings.nextIncomeAmount,
           bills,
           installments: installmentDues,
-          cardAccountIds,
+          cardAccountIds: creditCardIds(accounts),
           expenses,
           incomes,
           now,

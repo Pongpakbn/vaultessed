@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountOptionLabel, accountsMatchingStatement, defaultAccount, hasStatementAccount, isOffBudgetKind, sortAccounts } from "./account-kinds";
+import { accountOptionLabel, accountsMatchingStatement, creditCardIds, defaultAccount, hasStatementAccount, isOffBudgetKind, sortAccounts } from "./account-kinds";
 import type { FinancialAccount } from "@/types/finance";
 
 const acc = (name: string, extra: Partial<FinancialAccount> = {}): FinancialAccount => ({ id: name, name, ...extra });
@@ -72,5 +72,11 @@ describe("isOffBudgetKind", () => {
     expect(isOffBudgetKind("credit_card")).toBe(false);
     expect(isOffBudgetKind("cash")).toBe(false);
     expect(isOffBudgetKind(undefined)).toBe(false);
+  });
+});
+
+describe("creditCardIds", () => {
+  it("holds only the credit cards", () => {
+    expect([...creditCardIds([{ id: "bank", name: "SCB", kind: "bank" }, { id: "card", name: "Card", kind: "credit_card" }, { id: "old", name: "Old" }])]).toEqual(["card"]);
   });
 });

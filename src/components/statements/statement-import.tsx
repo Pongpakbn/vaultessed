@@ -17,6 +17,7 @@ import { StatementPinDialog } from "./statement-pin-dialog";
 import { BlockingProgressDialog } from "./blocking-progress-dialog";
 import { StatementAccountDialog } from "./statement-account-dialog";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
+import { useIncomeDay } from "@/hooks/use-income-day";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Label } from "@/components/ui/label";
 import { StatusBadge } from "@/components/shared/status-badge";
@@ -34,6 +35,7 @@ import { accountOptionLabel, accountsMatchingStatement, hasStatementAccount } fr
 import { addDemoAccount, getDemoAccounts, updateDemoAccount } from "@/lib/demo-accounts";
 import type { FinancialAccount } from "@/types/finance";
 import { suggestCategory } from "@/lib/statements/suggest-category";
+import { newestMonthWithRows } from "@/lib/payday-cycle";
 import { plural } from "@/lib/plural";
 
 type ReviewRow = Readonly<ImportableStatementRow> & { selected: boolean; outcome?: "saved" | "duplicate" };
@@ -112,8 +114,9 @@ export function StatementImport() {
   useEffect(() => { if (saved > 0) reloadHints(); }, [saved, reloadHints]);
   const hintCount = transferHints.status === "ready" ? transferSuggestionCount(transferHints.suggestions) : 0;
   const duplicates = rows.filter(r => r.outcome === "duplicate").length;
-  // The month of the newest saved row, as the ?month= the expense list takes (first day of the month).
-  const savedMonth = `${rows.filter(r => r.outcome === "saved").map(r => r.date).sort().at(-1)?.slice(0, 7) ?? ""}-01`;
+  // The payday cycle of the newest saved row, as the ?month= the expense list takes (first day of the month).
+  const { incomeDay } = useIncomeDay(!authConfigured);
+  const savedMonth = newestMonthWithRows(rows.filter(r => r.outcome === "saved").map(r => r.date), incomeDay);
   const canImport = preview?.validation?.canImport ?? false;
   // Reading or writing: nothing may navigate away. Reviewing rows that are not yet handled: leaving asks first.
   const unsavedRows = !!preview && newRows.some(r => !r.outcome);
