@@ -5,6 +5,7 @@ import { useState } from "react";
 import { CalendarClockIcon, ChevronRightIcon, ListIcon, SearchIcon, XIcon } from "@pongpakbn/icons";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { ListLoadingRows } from "@/components/shared/list-page";
 import { ColumnHeader } from "@/components/shared/column-header";
 import { DataTableCard } from "@/components/shared/data-table-card";
 import { TablePagination } from "@/components/shared/table-pagination";
@@ -125,7 +126,8 @@ export function CardBillsTab({ accountId, bills, plans }: { accountId: string; b
         </ul></section> : null}
       {planRows.length && plans ? <section aria-label="Installment plans"><h2 className="text-heading-sm">Installment plans</h2>
         <ul className="divide-y text-sm">{planRows.map(plan => <PlanRow key={plan.id} plan={plan} plans={plans} />)}</ul></section> : null}
-    </> : <EmptyState size="sm" icon={<CalendarClockIcon className="size-6" aria-hidden="true" />} title={plans ? "No bills or installment plans linked to this card yet" : "Loading installment plans"} description={plans ? "Link an account when you add a recurring bill or installment plan and it will appear here" : undefined} />}
+    </> : plans ? <EmptyState size="sm" icon={<CalendarClockIcon className="size-6" aria-hidden="true" />} title="No bills or installment plans linked to this card yet" description="Link an account when you add a recurring bill or installment plan and it will appear here" /> : null}
+    {plans ? null : <ListLoadingRows rows={2} />}
     {/* Centred under the empty state, left-aligned under a list. */}
     <p className={bills.length || planRows.length ? "flex flex-wrap gap-x-4 gap-y-1" : "flex flex-wrap justify-center gap-x-4 gap-y-1"}>
       <Link href={`/bills?account=${id}`} className={LINK}>View all bills for this account</Link>

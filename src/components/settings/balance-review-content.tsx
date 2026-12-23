@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { SectionCard, Alert } from "@pongpakbn/ui";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ListLoadingCard } from "@/components/shared/list-page";
 import { Card, CardContent } from "@/components/ui/card";
 import { loadFinanceSnapshot, type FinanceSnapshot } from "@/lib/data/dashboard-core";
 import { saveTransactionAnalysis } from "@/lib/data/transaction-analysis";
@@ -63,7 +64,7 @@ export function BalanceReviewContent() {
     {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /auth/login is a route handler that redirects off-site */}
     {!ready ? <p role="status">Checking your account…</p> : !user ? <Card><CardContent><EmptyState icon={<LockIcon className="size-6" aria-hidden="true" />} title="Sign in to check your balance" description="Checking entries against your actual balance uses the data in your account" action={<a href="/auth/login?next=/balance-review" className={buttonVariants()}>Sign in</a>} /></CardContent></Card> : <>
       {error && <Alert role="alert" tone="danger" title={error} action={<Button variant="outline" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("Could not load. Please try again")); }}>Try again</Button>} />}
-      {!snapshot && !error && <p role="status">Loading entries…</p>}
+      {!snapshot && !error && <ListLoadingCard rows={3} />}
       {accountsMode ? <p className="text-sm text-text-secondary">The balance now comes from your accounts, so there is no need to check entries one by one. If some entries have no account, tag them on the <Link href="/expenses?account=none" className="text-text-link underline">expenses page</Link> or <Link href="/incomes?account=none" className="text-text-link underline">income page</Link></p> : null}
       {snapshot && !settings && <Card><CardContent><EmptyState icon={<DatabaseIcon className="size-6" aria-hidden="true" />} title="No actual balance set yet" description="Set your actual balance first, then check entries from the day you checked it" action={<Link href="/settings/finance" className={buttonVariants()}>Set actual balance</Link>} /></CardContent></Card>}
       {settings && <SectionCard title={`${plural(rows.length, "entry", "entries")} left to check`} description={`Balance set: ${formatCurrency(settings.currentBalance)} on ${new Date(settings.balanceAsOf).toLocaleString("en-GB", { timeZone: "Asia/Bangkok" })}`}>

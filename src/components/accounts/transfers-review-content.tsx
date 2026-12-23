@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { ActionFeedback } from "@/components/shared/action-feedback";
 import { EmptyState } from "@/components/shared/empty-state";
+import { ListLoadingCard } from "@/components/shared/list-page";
 import { FieldSelect } from "@/components/shared/field-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -83,7 +84,7 @@ export function TransfersReviewContent() {
   return <>
     <ActionFeedback message={feedback} />
     <PageHeader back={{ href: "/wallet?view=manage", label: "Accounts & transfers" }} title="Possible transfers" description="Money moved between your own accounts is not income or spending. Review and confirm one pair at a time, or the whole group" />
-    {state.status === "loading" ? <p role="status">Checking entries…</p> : null}
+    {state.status === "loading" ? <ListLoadingCard rows={3} /> : null}
     {state.status === "error" ? <Alert role="alert" tone="danger" title="Could not load entries" action={<Button variant="outline" size="sm" onClick={state.reload}>Try again</Button>} /> : null}
     {error ? <Alert role="alert" tone="danger" className="mb-4" title={error} /> : null}
     {ready && accounts.filter(a => !a.archivedAt).length < 2 ? <Card><CardContent><EmptyState icon={<ShuffleIcon className="size-6" aria-hidden="true" />} title="You need at least 2 accounts" description="Add accounts on the accounts page and tag your entries, and transfers between them will be found for you" action={<Link href="/wallet?view=manage" className="text-text-link underline">Go to accounts</Link>} /></CardContent></Card> : null}

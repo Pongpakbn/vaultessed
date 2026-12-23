@@ -79,6 +79,16 @@ export function newestMonthWithRows(isoDates: string[], incomeDay: number | null
   return latest ? currentCycleMonthStart(latest, incomeDay) : null;
 }
 
+/**
+ * The month to open instead of an empty current one: the newest with a row, or "all" when `months` (the filter's choices)
+ * does not offer it. Null when there is nothing better to show: no rows anywhere, or the newest are in the current month.
+ */
+export function monthToOpen(isoDates: string[], currentMonth: string, months: string[], incomeDay: number | null | undefined): string | null {
+  const newest = newestMonthWithRows(isoDates, incomeDay);
+  if (!newest || newest === currentMonth) return null;
+  return months.includes(newest) ? newest : "all";
+}
+
 const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${SHORT_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 
 /** "25 Nov – 24 Dec 2026"; the first year is shown too when the cycle crosses a year end. */

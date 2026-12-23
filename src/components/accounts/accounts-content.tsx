@@ -31,6 +31,7 @@ import { getExpenses } from "@/lib/data/expenses";
 import { getIncomes } from "@/lib/data/incomes";
 import type { Expense, Income } from "@/types/finance";
 import { plural } from "@/lib/plural";
+import { ListLoadingRows } from "@/components/shared/list-page";
 
 const thisMonth = () => `${todayInBangkok().slice(0, 7)}-01`;
 
@@ -133,7 +134,6 @@ export function AccountsContent() {
     {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- /auth/login redirects off-site to Workspace SSO */}
     {!ready ? <p role="status">Checking your account…</p> : !user && !demo ? <p>Sign in and connect a database to manage accounts <a href="/auth/login?next=/wallet%3Fview%3Dmanage" className="text-text-brand underline">Sign in</a></p> : <>
       {error && <Alert role="alert" tone="danger" className="mb-4" title={error} action={<Button variant="outline" size="sm" disabled={busy} onClick={() => { setError(""); void load().catch(() => setError("Could not load accounts. Please try again")); }}>Try again</Button>} />}
-      {!loaded && !error && <p role="status">Loading…</p>}
       <SectionCard title="My accounts" description={<>Set an “opening balance” from each account’s … menu and this page will work out the current balance</>}><div className="space-y-4">
         <Disclosure summary="How balances are calculated"><p className="mt-2">Current balance = opening balance + entries tagged to the account + transfers. An account without an opening balance only shows money in and out this month. The actual balance in Settings is the total of all accounts. If a transfer is already in a statement, open that entry, choose “Categorize”, and link both sides to the same transfer · <Link href="/settings/finance" className="text-text-link underline">Update actual balance</Link></p></Disclosure>
         {hasDefaultSupport && visibleAccounts.length && !defaultAccount(accounts) ? <p className="text-xs text-text-secondary">No default account yet. Choose one from an account’s … menu; new entries will use it by default</p> : null}
@@ -142,7 +142,7 @@ export function AccountsContent() {
         {visibleAccounts.length ? <ul className="divide-y rounded-container-sm border">{visibleAccounts.map((a, index) => <AccountRow key={a.id} account={a} balance={balances[index]} sameDay={ledgerRows ? sameDayUncounted(a, ledgerRows.expenses, ledgerRows.incomes, transfers) : 0} activity={activityOf(a.id)}
           onEdit={() => setEditing(a)} onMakeDefault={() => makeDefault(a)} onRemove={() => requestRemoveAccount(a)} onSetBalance={() => setBalancing(a)}
           onClearBalance={() => confirmation.request({ title: "Clear opening balance?", description: `${a.name} will go back to showing only money in and out this month. You can set a new balance at any time`, confirmLabel: "Clear balance", successMessage: "Opening balance cleared", action: async () => { await api.setOpeningBalance(a.id, null, null); await load(); } })} />)}</ul>
-          : loaded ? <EmptyState size="sm" title="No accounts yet" description="Choose “Add account” above, such as a bank account, card or cash, then record transfers between them" /> : null}
+          : loaded ? <EmptyState size="sm" title="No accounts yet" description="Choose “Add account” above, such as a bank account, card or cash, then record transfers between them" /> : error ? null : <ListLoadingRows />}
         {hiddenAccounts.length ? <Disclosure summary={`Hidden accounts (${hiddenAccounts.length})`}>
           <ul className="mt-2 divide-y rounded-container-sm border">{hiddenAccounts.map(a => <li key={a.id} className="flex items-center justify-between gap-3 p-3"><span className="min-w-0"><span className="block">{a.name}</span><span className="block text-xs text-text-secondary">Hidden because it has transfers or entries</span></span>
             <Button variant="outline" size="sm" disabled={busy} onClick={() => restore(a)}>Show again</Button></li>)}</ul>

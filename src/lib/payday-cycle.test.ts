@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentCycleMonthStart, currentPaydayCycle, cycleDays, effectiveCycleDateForIncome, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, newestMonthWithRows } from "./payday-cycle";
+import { currentCycleMonthStart, currentPaydayCycle, cycleDays, effectiveCycleDateForIncome, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, monthToOpen, newestMonthWithRows } from "./payday-cycle";
 
 describe("getPaydayCycleRange", () => {
   it("closes the cycle in the named month: 25 Nov - 24 Dec for December", () => {
@@ -40,6 +40,24 @@ describe("currentCycleMonthStart", () => {
     expect(currentCycleMonthStart("2026-12-26", 25)).toBe("2027-01-01");
     expect(currentCycleMonthStart("2026-12-17", 25)).toBe("2026-12-01");
     expect(currentCycleMonthStart("2026-12-26", null)).toBe("2026-12-01");
+  });
+});
+
+describe("monthToOpen", () => {
+  const months = ["2027-01-01", "2026-12-01", "2026-11-01", "2026-10-01"];
+
+  it("is the newest month with rows when the current one has none", () => {
+    expect(monthToOpen(["2026-10-02", "2026-11-20"], "2026-12-01", months, 25)).toBe("2026-11-01");
+    expect(monthToOpen(["2026-10-02"], "2026-12-01", months, null)).toBe("2026-10-01");
+  });
+
+  it("is every month when the filter does not offer that one", () => {
+    expect(monthToOpen(["2024-03-02"], "2026-12-01", months, null)).toBe("all");
+  });
+
+  it("is null when there is nothing better to show", () => {
+    expect(monthToOpen([], "2026-12-01", months, 25)).toBeNull();
+    expect(monthToOpen(["2026-11-28"], "2026-12-01", months, 25)).toBeNull(); // already in the current cycle
   });
 });
 

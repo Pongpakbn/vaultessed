@@ -15,17 +15,19 @@ import { DownloadIcon, ListIcon, PlusIcon } from "@pongpakbn/icons";
 import { RollingCounter } from "@/components/shared/rolling-counter";
 import { ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { EmptyBoxIllustration, NoResultsIllustration } from "@pongpakbn/illustrations";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useQueryFilter } from "@/hooks/use-query-filter";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { AccountFilter } from "@/components/shared/account-filter";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { useIncomeDay } from "@/hooks/use-income-day";
+import { useNewestMonth } from "@/hooks/use-newest-month";
+import { financeKeys } from "@/lib/finance-queries";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { analysisForNewEntry, expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
-import { currentCycleMonthStart, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, newestMonthWithRows, type PaydayCycleRange } from "@/lib/payday-cycle";
+import { currentCycleMonthStart, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, type PaydayCycleRange } from "@/lib/payday-cycle";
 
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { ExpenseFilters } from "@/components/expenses/expense-filters";
@@ -38,6 +40,7 @@ import { EmptyState } from "@/components/shared/empty-state";
 import {
   ListErrorCard,
   ListLoadingCard,
+  NewestMonthNote,
   newId,
 } from "@/components/shared/list-page";
 import { DataTableCard } from "@/components/shared/data-table-card";
@@ -61,7 +64,7 @@ import {
   toBangkokISODate,
   type ExpenseScope,
 } from "@/lib/finance-calc";
-import { formatMonthLabel, getStatusLabel, formatCategory } from "@/lib/format";
+import { getStatusLabel, formatCategory } from "@/lib/format";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { notify } from "@/lib/notify";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
@@ -110,12 +113,6 @@ export function ExpensesContent({
     [incomeDay]
   );
   const [month, setMonth] = useQueryFilter<string>("month", currentMonth);
-  // The month the page opened on when this month had nothing, so the page can say why it moved.
-  const hasMonthParam = !!useSearchParams().get("month");
-  const [movedTo, setMovedTo] = useState<string | null>(null);
-  // Picking the current month in the filter also clears ?month=, the same URL as opening the page from the menu. This
-  // tells them apart: a month the user picked stays on screen even when it is empty.
-  const pickedCurrentMonth = useRef(false);
   const [search, setSearch] = useQueryFilter<string>("q", "");
   const [category, setCategory] = useQueryFilter<string>("category", "all");
   const [statusFilter, setStatusFilter] = useQueryFilter<ExpenseStatus | "all">("status", "all");
@@ -142,27 +139,15 @@ export function ExpensesContent({
     switchToReal,
   } = useExpensesSource(scope);
   // The payday decides which rows belong to the month, so the list waits for it instead of drawing twice.
-  const status = loadStatus === "ready" && !incomeDayReady ? "loading" : loadStatus;
-  // A month's load includes the month before it, so only rows inside the period on screen count.
-  const periodIsEmpty = !expenses.some(row => cycle ? isDateInCycle(row.expenseDate, cycle) : expenseInScope(row, scope));
-  // Imported older months and left this one empty: open the newest month that has rows, only when no month was chosen.
-  // Not once per mount: a click on the menu while on this page clears ?month= without mounting the page again.
-  useEffect(() => {
-    if (hasMonthParam) { pickedCurrentMonth.current = false; return; }
-    // The pending list covers every month, so moving to another one would not fill it.
-    if (mode !== "real" || status !== "ready" || scope === "pending" || !periodIsEmpty || pickedCurrentMonth.current) return;
-    let cancelled = false;
-    getExpenses("all").then(all => {
-      if (cancelled || pickedCurrentMonth.current) return;
-      const newest = newestMonthWithRows(all.map(row => row.expenseDate), incomeDay);
-      if (!newest || newest === currentMonth) return;
-      const target = months.includes(newest) ? newest : "all";
-      setMonth(target);
-      setMovedTo(target);
-    }).catch(() => { /* staying on the empty month is harmless */ });
-    return () => { cancelled = true; };
-  // eslint-disable-next-line react-hooks/exhaustive-deps -- setMonth only rewrites the URL; it is not a dependency of the check
-  }, [hasMonthParam, mode, status, scope, periodIsEmpty, currentMonth, months, incomeDay]);
+  const monthStatus = loadStatus === "ready" && !incomeDayReady ? "loading" : loadStatus;
+  // Imported older months and left this one empty: open the newest month that has rows. Not for the pending list, which
+  // covers every month already. A month's load includes the month before it, so only rows inside the period count.
+  const newestMonth = useNewestMonth({
+    monthEmpty: mode === "real" && monthStatus === "ready" && scope !== "pending" && !expenses.some(row => cycle ? isDateInCycle(row.expenseDate, cycle) : expenseInScope(row, scope)),
+    currentMonth, months, incomeDay, setMonth,
+    queryKey: financeKeys.expenses("all"), queryFn: () => getExpenses("all"), dateOf: (row: Expense) => row.expenseDate,
+  });
+  const status = monthStatus === "ready" ? newestMonth.status : monthStatus;
   // sample data → the shell shows the demo banner (one place, every page)
   useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
 
@@ -299,12 +284,12 @@ export function ExpensesContent({
 
 
       {cycle ? <p className="mb-3 text-sm text-text-secondary">Cycle {formatCycleRangeLabel(cycle)}</p> : null}
-      {movedTo === month ? <p role="status" className="text-sm text-text-secondary">Nothing recorded this month yet, so this opened on {month === "all" ? "All months" : formatMonthLabel(month.slice(0, 7))}, the latest month with entries. Use the filter to choose another month</p> : null}
+      {newestMonth.movedTo === month ? <NewestMonthNote month={month} /> : null}
       <ExpenseFilters
         search={search}
         onSearchChange={value => { setSearch(value); }}
         month={month}
-        onMonthChange={value => { pickedCurrentMonth.current = value === currentMonth; setMonth(value); }}
+        onMonthChange={newestMonth.pickMonth}
         monthOptions={months}
         category={category}
         onCategoryChange={value => { setCategory(value); }}
@@ -321,8 +306,8 @@ export function ExpensesContent({
       ) : status === "error" ? (
         <ListErrorCard
           title="Could not load expenses"
-          description={loadError}
-          onRetry={retryLoad}
+          description={newestMonth.error ? expensesErrorMessage(newestMonth.error) : loadError}
+          onRetry={newestMonth.error ? newestMonth.retry : retryLoad}
           onUseMock={CAN_FALLBACK_TO_MOCK ? switchToMock : undefined}
         />
       ) : filtered.length > 0 ? (

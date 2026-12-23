@@ -12,7 +12,7 @@ import { SegmentedControl } from "@/components/shared/segmented-control";
 import { cn } from "@/lib/utils";
 import { useDemoMode } from "@/components/layout/demo-mode";
 import { DownloadIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { MonthlyLeftoverTable } from "@/components/charts/monthly-leftover-table";
 import Link from "next/link";
@@ -50,10 +50,8 @@ import {
 } from "@/lib/finance-calc";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import { calculateNetWorth, calculateSavingsRate } from "@/lib/finance/net-worth";
-import { getExpenses } from "@/lib/data/expenses";
-import { getIncomes } from "@/lib/data/incomes";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
-import { currentCycleMonthStart, formatCycleRangeLabel, isDateInCycle } from "@/lib/payday-cycle";
+import { currentCycleMonthStart, formatCycleRangeLabel, isDateInCycle, monthToOpen } from "@/lib/payday-cycle";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { AccountFilter } from "@/components/shared/account-filter";
@@ -140,22 +138,21 @@ export default function DashboardPage() {
     [now, incomeDay]
   );
   const cycle = data?.cycle ?? null;
-  // Older months were imported and this one is empty: open the newest month that has anything (once per visit).
-  const triedFallback = useRef(false);
+  // Older months were imported and this one is empty: open the newest month that has anything, until a month is chosen.
+  // Decided while rendering, from rows this load already brought (it covers every month in the picker), so the empty
+  // month is never drawn first.
+  const [monthChosen, setMonthChosen] = useState(false);
   const [movedTo, setMovedTo] = useState<string | null>(null);
-  useEffect(() => {
-    if (mode !== "real" || status !== "ready" || !data || triedFallback.current) return;
-    if (data.monthlyIncome !== 0 || data.monthlyExpense !== 0 || monthStart !== currentCycleStart) return;
-    triedFallback.current = true;
-    Promise.all([getExpenses("all"), getIncomes()]).then(([expenses, incomes]) => {
-      const latest = [...expenses.map(e => e.expenseDate), ...incomes.map(i => i.incomeDate)].sort().at(-1);
-      if (!latest) return;
-      const key = currentCycleMonthStart(latest, incomeDay);
-      if (key === currentCycleStart || !months.includes(key)) return;
-      switchMonth(key);
-      setMovedTo(formatMonthLabel(key.slice(0, 7)));
-    }).catch(() => { /* staying on the empty month is harmless */ });
-  }, [mode, status, data, monthStart, currentCycleStart, incomeDay, months, switchMonth]);
+  const nothingThisMonth = mode === "real" && status === "ready" && !!data && data.monthlyIncome === 0 && data.monthlyExpense === 0 && monthStart === currentCycleStart;
+  const newestMonth = nothingThisMonth && !monthChosen
+    ? monthToOpen([...data.expenses.map(e => e.expenseDate), ...data.incomes.map(i => i.incomeDate)], currentCycleStart, months, incomeDay)
+    : null;
+  // "all" means older than the picker offers: there is no month to open here.
+  if (newestMonth && newestMonth !== "all") {
+    setMonthChosen(true);
+    setMovedTo(formatMonthLabel(newestMonth.slice(0, 7)));
+    switchMonth(newestMonth);
+  }
 
   // Account scope (the account filter beside the month, ?account=): the month figures and charts below follow it; budgets are not on this page (see the dashboard and /budgets).
   const { accounts: allAccounts } = useEntryAccounts(true);
@@ -245,7 +242,7 @@ export default function DashboardPage() {
           <div className="flex flex-wrap items-center gap-2">
         <Select
           value={monthStart}
-          onValueChange={(value) => switchMonth(String(value))}
+          onValueChange={(value) => { setMonthChosen(true); switchMonth(String(value)); }}
           items={months.map((m) => ({
             value: m,
             label: formatMonthLabel(m.slice(0, 7)),
