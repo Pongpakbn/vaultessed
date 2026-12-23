@@ -32,7 +32,6 @@
     "@pongpakbn/tokens": "0.23.2",
     "@pongpakbn/ui": "0.23.2",
     "@scalar/hono-api-reference": "^0.12.32",
-    "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.7",
     "cn": "^0.5.2",

@@ -1,6 +1,5 @@
-// Shared Supabase environment resolution — used by both the browser
-// client (client.ts) and the server client (server.ts) so the two can
-// never drift apart on which variables they read.
+// Shared Supabase environment resolution, used by service-role.ts and
+// the UI (local-dev-auth.ts reads the same variables on its own).
 //
 // Configure via .env.local:
 //   NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
