@@ -396,7 +396,10 @@ button[role="radio"] ~ span > label {
   margin-block-start: 0;
 }
 [data-radix-collection-item][data-tone] > button {
-  position: static;
+  /* relative, not static: the button's invisible tap area on touch screens is placed against it. When it was static the
+     area spread over the whole toast, and a tap anywhere dismissed it. */
+  position: relative;
+  inset: auto;
   flex-shrink: 0;
 }
 
