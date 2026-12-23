@@ -23,12 +23,8 @@ export function createAccountsService(scope: Scope) {
     transferMatchData: (u: string) => scope(u, (tx) => repo.transferMatchData(tx, u)),
 
     saveAnalysis: (u: string, direction: string, id: string, category: string | null, accountId: string | null, balanceTreatment: string | null) => scope(u, (tx) => repo.saveAnalysis(tx, direction, id, category, accountId, balanceTreatment)),
-    bulkSetAccount: (u: string, direction: string, ids: string[], accountId: string | null) => scope(u, (tx) => repo.bulkSetAccount(tx, direction, ids, accountId)),
-    bulkCategorize: (u: string, direction: string, ids: string[], category: string, remember: boolean) => scope(u, (tx) => repo.bulkCategorize(tx, direction, ids, category, remember)),
     recordRefund: (u: string, input: Parameters<typeof repo.recordRefund>[1]) => scope(u, (tx) => repo.recordRefund(tx, input)),
     clearRefundLink: (u: string, incomeId: string) => scope(u, (tx) => repo.clearRefundLink(tx, incomeId)),
-    listCategoryRules: (u: string) => scope(u, (tx) => repo.listCategoryRules(tx, u)),
-    removeCategoryRule: (u: string, id: string) => scope(u, (tx) => repo.removeCategoryRule(tx, id)),
   };
 }
 export type AccountsService = ReturnType<typeof createAccountsService>;

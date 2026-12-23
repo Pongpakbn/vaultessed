@@ -13,14 +13,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDemoLedger, subscribeDemoLedger, setDemoIncomes } from "@/lib/demo-ledger";
 
 import { getIncomes, isIncomesError } from "@/lib/data/incomes";
-import { financeKeys, sourceStatus, type SourceStatus } from "@/lib/finance-queries";
+import { financeKeys, sourceStatus } from "@/lib/finance-queries";
 import { useAuth } from "@/components/providers/auth-provider";
 import { describeError } from "@/lib/supabase/client";
 import type { Income } from "@/types/finance";
 import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 
 export type IncomesMode = "real" | "mock";
-export type IncomesStatus = SourceStatus;
 
 /** Demo fallback is a development aid only — never offered in production. */
 export const CAN_FALLBACK_TO_INCOME_MOCK =

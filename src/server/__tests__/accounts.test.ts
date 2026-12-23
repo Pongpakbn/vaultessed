@@ -6,7 +6,7 @@ let t: TestDb;
 let call: ReturnType<typeof caller>;
 beforeAll(async () => { t = await createTestDb(); call = caller(t); }, 30000);
 afterAll(async () => { await t.pg.close(); });
-beforeEach(async () => { await t.reset(); await t.pg.exec("truncate category_rules, transfer_match_dismissals cascade"); });
+beforeEach(async () => { await t.reset(); await t.pg.exec("truncate transfer_match_dismissals cascade"); });
 
 const details = (over: Record<string, unknown> = {}) => ({ name: "SCB", kind: "bank", institution: "SCB", numberLast4: "1234", statementDay: null, dueDay: null, ...over });
 const accounts = async (user = ALICE) => (await call(user, "GET", "/accounts")).json();
@@ -15,7 +15,7 @@ const expense = (over: Record<string, unknown> = {}) => ({ amount: 500, merchant
 const income = (over: Record<string, unknown> = {}) => ({ amount: 500, incomeDate: "2026-10-02", incomeType: "อื่น ๆ", note: null, ...over });
 
 describe("auth", () => {
-  it.each([["GET", "/accounts"], ["GET", "/transfers"], ["GET", "/category-rules"], ["POST", "/refunds"]])("%s %s without a session is 401", async (method, path) => {
+  it.each([["GET", "/accounts"], ["GET", "/transfers"], ["POST", "/refunds"]])("%s %s without a session is 401", async (method, path) => {
     expect((await call(null, method, path, method === "POST" ? {} : undefined)).status).toBe(401);
   });
 });
@@ -77,7 +77,7 @@ describe("accounts", () => {
   });
 });
 
-describe("analysis and bulk edits", () => {
+describe("analysis", () => {
   it("sets an entry's account and category, and shows it on the list", async () => {
     const acc = await addAccount("SCB");
     await t.pg.exec(`insert into financial_settings(user_id, balance_as_of, current_balance) values ('${ALICE}', now(), 1000)`); // a balance treatment needs a configured balance
@@ -85,31 +85,6 @@ describe("analysis and bulk edits", () => {
     expect((await call(ALICE, "PUT", `/transactions/expense/${e.id}/analysis`, { category: "เดินทาง", accountId: acc, balanceTreatment: "included" })).status).toBe(204);
     const [listed] = await (await call(ALICE, "GET", "/expenses")).json();
     expect(listed.analysis).toMatchObject({ category: "เดินทาง", accountId: acc, balanceTreatment: "included" });
-  });
-  it("sets the account of many entries at once, all or nothing", async () => {
-    const acc = await addAccount("SCB");
-    const ids = [(await (await call(ALICE, "POST", "/expenses", expense())).json()).id, (await (await call(ALICE, "POST", "/expenses", expense({ amount: 7 }))).json()).id];
-    expect(await (await call(ALICE, "POST", "/transactions/expense/bulk-account", { ids, accountId: acc })).json()).toEqual({ count: 2 });
-    expect((await call(ALICE, "POST", "/transactions/expense/bulk-account", { ids: [], accountId: acc })).status).toBe(400);
-  });
-  it("categorises many entries and remembers the rule, which can be forgotten", async () => {
-    const ids = [(await (await call(ALICE, "POST", "/expenses", expense({ merchantName: "7-Eleven" }))).json()).id];
-    expect(await (await call(ALICE, "POST", "/transactions/expense/bulk-category", { ids, category: "ช้อปปิ้ง", remember: true })).json()).toEqual({ count: 1 });
-    const rules = await (await call(ALICE, "GET", "/category-rules")).json();
-    expect(rules).toHaveLength(1);
-    expect(rules[0]).toMatchObject({ direction: "expense", category: "ช้อปปิ้ง" });
-    expect((await call(ALICE, "DELETE", `/category-rules/${rules[0].id}`)).status).toBe(204);
-    expect(await (await call(ALICE, "GET", "/category-rules")).json()).toEqual([]);
-  });
-});
-
-describe("category rules key on the merchant, not the bank's whole string", () => {
-  it("stores the merchant part so a different note or prefix still matches", async () => {
-    const ids = [(await (await call(ALICE, "POST", "/expenses", expense({ merchantName: "X2 ENET DESC : จ่ายบิล Kaprao Club NOTE : -" }))).json()).id];
-    await call(ALICE, "POST", "/transactions/expense/bulk-category", { ids, category: "อาหาร", remember: true });
-    const rules = await (await call(ALICE, "GET", "/category-rules")).json();
-    expect(rules).toHaveLength(1);
-    expect(rules[0].match_text).toBe("kaprao club");
   });
 });
 

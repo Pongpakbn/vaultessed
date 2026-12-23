@@ -105,7 +105,7 @@ type SelectProps = {
   name?: string
   /** Accepted for compatibility; the items are read from SelectContent. */
   items?: unknown
-  /** Muted label shown inline before the value, e.g. "Category: Food". Matches ActiveFilterChips. */
+  /** Muted label shown inline before the value, e.g. "Category: Food". */
   prefix?: string
   children?: ReactNode
 }

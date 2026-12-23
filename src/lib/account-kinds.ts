@@ -10,10 +10,6 @@ export const ACCOUNT_KINDS: readonly { value: AccountKind; label: string }[] = [
   { value: "other", label: "Other" },
 ];
 
-/** Savings and investment accounts count toward Net Worth but are excluded from Safe-to-Spend liquid cash. */
-export const isOffBudgetKind = (kind: AccountKind | undefined): boolean =>
-  kind === "savings" || kind === "investment";
-
 /** Ids of the credit cards: an installment paid with one is already in the card's balance, so it is not counted again. */
 export const creditCardIds = (accounts: FinancialAccount[]): ReadonlySet<string> =>
   new Set(accounts.filter(a => a.kind === "credit_card").map(a => a.id));

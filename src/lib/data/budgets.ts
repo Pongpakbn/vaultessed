@@ -10,7 +10,7 @@
 //   • one budget per (user, category, month) — UNIQUE; duplicates map
 //     to the "duplicate" error kind with a readable Thai message
 //
-// getBudgetSummaries computes usage from the signed-in user's
+// getBudgetsWithSummaries computes usage from the signed-in user's
 // CONFIRMED expenses of the same month (pending/cancelled excluded).
 
 import { getExpenses, getExpensesBetween } from "./expenses";
@@ -221,27 +221,9 @@ export function computeBudgetSummaries(
 }
 
 /**
- * The month's CONFIRMED expenses straight from the database — month
- * window and status filtered in PostgREST, only the columns the
- * summary math reads. Replaces the old full-history getExpenses()
- * pull whose cost grew with the account.
- */
-/**
- * Per-category budget health for the month of `monthStart`
- * (see computeBudgetSummaries): one budgets fetch + one month-scoped
- * expenses fetch.
- */
-export async function getBudgetSummaries(
-  monthStart: string,
-  incomeDay: number | null = null
-): Promise<BudgetSummary[]> {
-  return (await getBudgetsWithSummaries(monthStart, incomeDay)).summaries;
-}
-
-/**
  * The month's budgets together with their summaries — the /budgets
  * screen's single load. Budgets are fetched ONCE (the old
- * getBudgets + getBudgetSummaries pair read the table twice).
+ * getBudgets + summaries pair read the table twice).
  */
 export async function getBudgetsWithSummaries(
   monthStart: string,

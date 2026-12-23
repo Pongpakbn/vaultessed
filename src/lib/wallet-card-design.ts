@@ -43,7 +43,6 @@ export const CARD_PRESETS: readonly WalletCardDesign[] = [
   { tone: "green", pattern: "contour" },
   { tone: "blue", pattern: "hex" },
 ];
-export const ALL_ACCOUNTS_DESIGN: WalletCardDesign = { tone: "slate", pattern: "facets" };
 
 export const presetDesign = (index: number): WalletCardDesign => CARD_PRESETS[Math.max(0, index) % CARD_PRESETS.length];
 

@@ -39,11 +39,6 @@ async function ok<R extends Response>(res: R): Promise<R> { if (!res.ok) throw a
 
 // ---------- Public API ----------
 
-/** The signed-in user's profile, or null when the row does not exist. */
-export async function getProfile(): Promise<Profile | null> {
-  return call(async () => (await (await ok(await api.profile.$get())).json()) as Profile | null);
-}
-
 /**
  * Returns the signed-in user's profile, creating it when missing.
  *

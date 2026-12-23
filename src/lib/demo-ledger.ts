@@ -49,21 +49,17 @@ type Direction = "expense" | "income";
 type Row = Expense | Income;
 
 const blankAnalysis = (): TransactionAnalysis => ({ category: null, kind: "normal", accountId: null, accountName: null, transferId: null, refundExpenseId: null, refundCategory: null, balanceTreatment: "auto", balanceAnchor: null });
-const eligible = (row: Row) => (!row.analysis || row.analysis.kind === "normal") && (!("status" in row) || row.status !== "cancelled");
 const accountName = (id: string | null) => (id ? getDemoAccounts().find(a => a.id === id)?.name ?? null : null);
 
-/** Apply `change` to the analysis of every row whose id is in `ids` (and passes `where`); returns how many changed. */
-function patchAnalysis(direction: Direction, ids: string[], change: (analysis: TransactionAnalysis, row: Row) => Partial<TransactionAnalysis>, where: (row: Row) => boolean = () => true) {
+/** Apply `change` to the analysis of every row whose id is in `ids`. */
+function patchAnalysis(direction: Direction, ids: string[], change: (analysis: TransactionAnalysis, row: Row) => Partial<TransactionAnalysis>) {
   const wanted = new Set(ids);
-  let count = 0;
   const apply = <T extends Row>(rows: T[]): T[] => rows.map(row => {
-    if (!wanted.has(row.id) || !where(row)) return row;
-    count++;
+    if (!wanted.has(row.id)) return row;
     const base = row.analysis ?? blankAnalysis();
     return { ...row, analysis: { ...base, ...change(base, row) } };
   });
   if (direction === "expense") setDemoExpenses(apply); else setDemoIncomes(apply);
-  return count;
 }
 
 export function saveDemoTransactionAnalysis(direction: Direction, id: string, category: string | null, accountId: string | null, balanceTreatment: TransactionAnalysis["balanceTreatment"] | null) {
@@ -71,12 +67,6 @@ export function saveDemoTransactionAnalysis(direction: Direction, id: string, ca
     category, accountId: accountId || null, accountName: accountName(accountId || null),
     balanceTreatment: balanceTreatment ?? base.balanceTreatment,
   }));
-}
-export function bulkDemoCategorize(direction: Direction, ids: string[], category: string): number {
-  return patchAnalysis(direction, ids, () => ({ category }), eligible);
-}
-export function bulkDemoSetAccount(direction: Direction, ids: string[], accountId: string): number {
-  return patchAnalysis(direction, ids, () => ({ accountId, accountName: accountName(accountId) }), eligible);
 }
 
 export function recordDemoTransferLink(from: string, to: string, amount: number, date: string, expenseId: string | null, incomeId: string | null) {

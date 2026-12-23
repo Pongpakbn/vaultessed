@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accountMonthView, homeTabAccounts, resolveHomeAccount, unassignedThisMonth } from "./home-account-view";
+import { accountMonthView, homeTabAccounts, unassignedThisMonth } from "./home-account-view";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
 import type { AccountTransfer, Expense, FinancialAccount, Income, TransactionAnalysis } from "@/types/finance";
 
@@ -44,12 +44,6 @@ describe("tabs", () => {
     expect(homeTabAccounts([acc("a")], keep)).toEqual([]);
     expect(homeTabAccounts([acc("a"), acc("b", { archivedAt: "2026-01-01T00:00:00Z" })], keep)).toEqual([]);
     expect(homeTabAccounts([acc("a"), acc("b")], keep)).toHaveLength(2);
-  });
-  it("falls back to all accounts when the remembered tab is gone or hidden", () => {
-    const tabs = [acc("a"), acc("b")];
-    expect(resolveHomeAccount("b", tabs)).toBe("b");
-    expect(resolveHomeAccount("c", tabs)).toBe("all");
-    expect(resolveHomeAccount(null, tabs)).toBe("all");
   });
 });
 

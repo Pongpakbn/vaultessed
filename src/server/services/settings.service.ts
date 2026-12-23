@@ -24,7 +24,6 @@ export function createSettingsService(scope: Scope) {
 
     snapshot: (u: string, month: string) => scope(u, (tx) => dashboard.snapshotInputs(tx, u, month, new Date())),
 
-    getProfile: (u: string) => scope(u, (tx) => repo.getProfile(tx, u)),
     ensureProfile: (user: { id: string; email?: string; displayName?: string }) => scope(user.id, async (tx) => (await repo.getProfile(tx, user.id)) ?? repo.ensureProfile(tx, user.id, fallbackProfile(user).displayName)),
     updateProfile: (u: string, displayName: string) => scope(u, (tx) => repo.updateProfile(tx, u, displayName)),
   };

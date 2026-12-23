@@ -1,14 +1,7 @@
-// Expense domain core — the SINGLE source of truth for the expense
-// write path, consumed by expenses.ts (signed-in user's browser client,
-// RLS re-checks ownership via auth.uid()).
+// Expense domain core — the validation and error messages of the expense
+// write path, consumed by expenses.ts.
 //
-// Rules for this module:
-//   • NO Next.js imports, NO "@/..." aliases — relative imports only
-//   • NO client construction — every function takes an injected
-//     SupabaseClient; ownership is never caller-supplied
-//
-// The database speaks snake_case; the app keeps the camelCase domain
-// types from ../../types/finance. Row mapping happens here, once.
+// NO Next.js imports, NO "@/..." aliases — relative imports only.
 
 import { describeError } from "../supabase/env";
 import {
@@ -17,7 +10,6 @@ import {
   MAX_TRANSACTION_AMOUNT,
 } from "../constants";
 import type {
-  Expense,
   ExpenseInput,
   ExpenseSource,
   ExpenseStatus,
@@ -45,64 +37,6 @@ export class ExpensesError extends Error {
 /** Narrows an unknown thrown value to ExpensesError. */
 export function isExpensesError(error: unknown): error is ExpensesError {
   return error instanceof ExpensesError;
-}
-
-// ---------- Row mapping (snake_case DB ↔ camelCase domain) ----------
-
-/** Row shape of the `expenses` table. */
-export type ExpenseRow = {
-  id: string;
-  user_id: string;
-  amount: number | string;
-  merchant_name: string | null;
-  expense_date: string;
-  category: string;
-  payment_method: string | null;
-  source: ExpenseSource;
-  status: ExpenseStatus;
-  note: string | null;
-  ai_confidence: number | string | null;
-  created_at: string;
-  updated_at: string;
-  statement_origin?: Expense["statementOrigin"];
-  occurred_at?: string | null;
-};
-
-/** Insert/update payload (subset of columns). */
-export type ExpensePayload = {
-  user_id?: string;
-  amount?: number;
-  merchant_name?: string | null;
-  expense_date?: string;
-  category?: string;
-  payment_method?: string | null;
-  source?: ExpenseSource;
-  status?: ExpenseStatus;
-  note?: string | null;
-  ai_confidence?: number | null;
-  receipt_hash?: string | null;
-  occurred_at?: string | null;
-};
-
-export function mapRow(row: ExpenseRow): Expense {
-  return {
-    id: row.id,
-    userId: row.user_id,
-    amount: Number(row.amount),
-    merchantName: row.merchant_name,
-    expenseDate: row.expense_date,
-    category: row.category,
-    paymentMethod: row.payment_method,
-    source: row.source,
-    ...(row.statement_origin ? { statementOrigin: row.statement_origin } : {}),
-    ...(row.occurred_at ? { occurredAt: row.occurred_at } : {}),
-    status: row.status,
-    note: row.note,
-    aiConfidence:
-      row.ai_confidence != null ? Number(row.ai_confidence) : null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
 }
 
 // ---------- Validation ----------
@@ -217,6 +151,3 @@ export function toExpensesError(error: unknown): ExpensesError {
   }
   return new ExpensesError("database", describeError(error));
 }
-
-// ---------- Write path (client injected — never constructed here) ----------
-

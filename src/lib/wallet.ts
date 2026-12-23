@@ -132,14 +132,3 @@ export function accountFeed(accountId: string, expenses: Expense[], incomes: Inc
 
 /** One of six accent tones a card can wear (maps to the chart categorical colours). */
 export type CardAccentSlot = 1 | 2 | 3 | 4 | 5 | 6;
-
-/**
- * The accent tone of a card. With a non-negative integer `index` (its place in the sorted wallet) neighbours
- * always get consecutive, distinct tones; otherwise the tone comes from a stable hash of the account id.
- */
-export function cardAccentSlot(accountId: string, index?: number): CardAccentSlot {
-  if (index !== undefined && Number.isInteger(index) && index >= 0) return ((index % 6) + 1) as CardAccentSlot;
-  let hash = 0;
-  for (let i = 0; i < accountId.length; i++) hash = (hash * 31 + accountId.charCodeAt(i)) >>> 0;
-  return ((hash % 6) + 1) as CardAccentSlot;
-}

@@ -1,25 +1,5 @@
-import type { AccountDetails, AccountKind, AccountTransfer, FinancialAccount, TransactionAnalysis } from "@/types/finance";
+import type { AccountDetails, AccountTransfer, FinancialAccount, TransactionAnalysis } from "@/types/finance";
 import { api, ApiError, toApiError } from "@/lib/api-client";
-
-
-
-export type AccountRow = { id: string; name: string; opening_balance?: number | string | null; opening_balance_date?: string | null; kind?: AccountKind; institution?: string | null; number_last4?: string | null; archived_at?: string | null; is_default?: boolean; statement_day?: number | null; due_day?: number | null };
-
-/** Postgres "undefined column" / PostgREST "column not found": the database predates a migration. */
-export const isMissingColumn = (error: unknown) => {
-  const e = error as { code?: string; message?: string } | null;
-  return e?.code === "42703" || e?.code === "PGRST204" || /column .* does not exist/i.test(e?.message ?? "");
-};
-
-export function mapAccountRow(r: AccountRow): FinancialAccount {
-  return {
-    id: r.id, name: r.name,
-    openingBalance: r.opening_balance == null ? null : Number(r.opening_balance), openingBalanceDate: r.opening_balance_date ?? null,
-    ...(r.kind ? { kind: r.kind, institution: r.institution ?? null, numberLast4: r.number_last4 ?? null, archivedAt: r.archived_at ?? null } : {}),
-    ...(r.is_default !== undefined ? { isDefault: r.is_default } : {}),
-    ...(r.statement_day !== undefined ? { statementDay: r.statement_day, dueDay: r.due_day ?? null } : {}),
-  };
-}
 
 /** Trimmed, validated account details. Throws a Thai message on bad input. */
 export function cleanAccountDetails(input: AccountDetails): AccountDetails {
@@ -36,10 +16,6 @@ export function cleanAccountDetails(input: AccountDetails): AccountDetails {
   // Cycle days belong to credit cards only; any other kind clears them.
   const isCard = input.kind === "credit_card";
   return { name, kind: input.kind, institution, numberLast4, statementDay: isCard ? day(input.statementDay, "Statement day") : null, dueDay: isCard ? day(input.dueDay, "Payment due day") : null };
-}
-export type TransferRow = { id: string; from_account_id: string; to_account_id: string; amount: number | string; transfer_date: string; expense_id: string | null; income_id: string | null };
-export function mapTransferRow(r: TransferRow): AccountTransfer {
-  return { id: r.id, fromAccountId: r.from_account_id, toAccountId: r.to_account_id, amount: Number(r.amount), date: r.transfer_date, expenseId: r.expense_id, incomeId: r.income_id };
 }
 
 // ---------- API calls ----------
@@ -68,9 +44,6 @@ function analysisMessage(error: Failure): Error {
     : /transaction_already_linked|invalid_transfer_leg/.test(m) ? "The entry is already linked, or its amount or date does not match the transfer"
     : /invalid_accounts|account_not_found/.test(m) ? "Choose two different accounts of yours for from and to"
     : m.includes("balance_not_configured") ? "Set your actual balance before marking entries"
-    : /batch_linked_or_cancelled/.test(m) ? "Some entries were already linked or cancelled. Reload and choose again"
-    : /missing_rule_identity/.test(m) ? "Some entries have no merchant or details. Turn off remembering the rule and try again"
-    : /invalid_batch/.test(m) ? "Choose 1–500 entries and a category"
     : "Could not save. Please try again or contact your administrator");
 }
 
@@ -122,15 +95,6 @@ export async function getAccountTransfers(): Promise<AccountTransfer[]> {
 export async function saveTransactionAnalysis(direction: "expense" | "income", id: string, category: string | null, accountId: string | null, balanceTreatment: TransactionAnalysis["balanceTreatment"] | null = null) {
   await run(async () => { await ok(await api.transactions[":direction"][":id"].analysis.$put({ param: { direction, id }, json: { category, accountId, balanceTreatment } })); }, analysisMessage);
 }
-/** Sets (or clears, with null) the account of many entries in one transaction. Needs migration 044. */
-export async function bulkSetAccount(direction: "expense" | "income", ids: string[], accountId: string | null): Promise<number> {
-  return run(async () => (await (await ok(await api.transactions[":direction"]["bulk-account"].$post({ param: { direction }, json: { ids, accountId } }))).json()).count,
-    e => new Error(missingFunction(e) ? "Several entries cannot be tagged at once yet. Migration 044 must be installed first"
-      : /batch_linked_or_cancelled/.test(e.message) ? "Some entries were linked as transfers or cancelled. Reload and choose again"
-      : /account_not_found/.test(e.message) ? "This account was not found or is hidden. Please choose another account"
-      : /invalid_batch/.test(e.message) || e.status === 400 ? "Choose 1–500 entries"
-      : "Could not set the account. Please try again"));
-}
 /** What the transfer suggestions need besides the entries: expenses that pay a bill or installment, and rejected suggestions. */
 export async function getTransferMatchData(): Promise<{ paidExpenseIds: Set<string>; dismissals: { expenseId: string | null; incomeId: string | null }[]; dismissalsAvailable: boolean }> {
   const data = await run(async () => (await ok(await api.transfers["match-data"].$get())).json(), e => new Error(e.message));
@@ -168,15 +132,4 @@ export async function linkTransferLeg(transferId: string, direction: "expense" |
 }
 export async function removeAccountTransfer(id: string) {
   await run(async () => { await ok(await api.transfers[":id"].$delete({ param: { id } })); }, analysisMessage);
-}
-
-export type CategoryRule = { id: string; direction: "expense" | "income"; match_text: string; category: string };
-export async function getCategoryRules(): Promise<CategoryRule[]> {
-  return run(async () => (await (await ok(await api["category-rules"].$get())).json()) as CategoryRule[], e => new Error(e.message));
-}
-export async function bulkCategorize(direction: "expense" | "income", ids: string[], category: string, remember: boolean): Promise<number> {
-  return run(async () => (await (await ok(await api.transactions[":direction"]["bulk-category"].$post({ param: { direction }, json: { ids, category, remember } }))).json()).count, analysisMessage);
-}
-export async function removeCategoryRule(id: string): Promise<void> {
-  await run(async () => { await ok(await api["category-rules"][":id"].$delete({ param: { id } })); }, analysisMessage);
 }

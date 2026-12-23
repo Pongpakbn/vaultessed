@@ -8,11 +8,10 @@ import { attempt, missingColumn } from "../db/attempt";
 import { rows } from "../db/user-scope";
 import { mapAccountRow, mapTransferRow, type AccountRow, type TransferRow } from "../mappers/accounts";
 
-// Accounts, transfers, per-entry analysis, refunds and category rules. The writes that span tables are RPC functions
+// Accounts, transfers, per-entry analysis and refunds. The writes that span tables are RPC functions
 // (supabase/migrations); named arguments keep each call readable and independent of parameter order.
 
 const uuid = (v: string | null | undefined) => sql`${v ?? null}::uuid`;
-const uuidArray = (ids: string[]) => sql`array[${sql.join(ids.map((i) => sql`${i}::uuid`), sql`, `)}]::uuid[]`;
 const call = async <T = unknown>(tx: Db, name: string, args: SQL): Promise<T> => (await rows<{ r: T }>(tx, sql`select ${sql.raw(`public.${name}`)}(${args}) as r`))[0]?.r;
 const set = (entries: [string, unknown][]): SQL => sql.join(entries.map(([column, value]) => sql`${sql.raw(column)} = ${value}`), sql`, `);
 
@@ -108,18 +107,10 @@ export async function transferMatchData(tx: Db, userId: string) {
   };
 }
 
-// ---------- analysis, refunds, rules ----------
+// ---------- analysis, refunds ----------
 
 export const saveAnalysis = (tx: Db, direction: string, id: string, category: string | null, accountId: string | null, balanceTreatment: string | null) =>
   call(tx, "save_transaction_analysis", sql`p_direction => ${direction}, p_id => ${uuid(id)}, p_category => ${category}, p_account_id => ${uuid(accountId)}, p_balance_treatment => ${balanceTreatment}`).then(() => undefined);
-export const bulkSetAccount = async (tx: Db, direction: string, ids: string[], accountId: string | null) =>
-  Number(await call(tx, "bulk_set_account", sql`p_direction => ${direction}, p_ids => ${uuidArray(ids)}, p_account_id => ${uuid(accountId)}`));
-export const bulkCategorize = async (tx: Db, direction: string, ids: string[], category: string, remember: boolean) =>
-  Number(await call(tx, "bulk_categorize", sql`p_direction => ${direction}, p_ids => ${uuidArray(ids)}, p_category => ${category}, p_remember => ${remember}`));
 export const recordRefund = (tx: Db, input: { expenseId: string; incomeId?: string | null; amount?: number | null; date?: string | null }) =>
   call(tx, "record_refund", sql`p_expense_id => ${uuid(input.expenseId)}, p_income_id => ${uuid(input.incomeId)}, p_amount => ${input.amount ?? null}::numeric, p_date => ${input.date ?? null}::date`).then(() => undefined);
 export const clearRefundLink = (tx: Db, incomeId: string) => call(tx, "clear_refund_link", sql`p_income_id => ${uuid(incomeId)}`).then(() => undefined);
-export const removeCategoryRule = (tx: Db, id: string) => call(tx, "remove_category_rule", sql`p_id => ${uuid(id)}`).then(() => undefined);
-export async function listCategoryRules(tx: Db, userId: string) {
-  return (await rows<{ r: { id: string; direction: "expense" | "income"; match_text: string; category: string } }>(tx, sql`select jsonb_build_object('id', id, 'direction', direction, 'match_text', match_text, 'category', category) as r from public.category_rules where user_id = ${userId} order by id`)).map((x) => x.r);
-}

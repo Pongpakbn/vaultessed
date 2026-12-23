@@ -16,7 +16,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDemoLedger, subscribeDemoLedger, setDemoExpenses } from "@/lib/demo-ledger";
 
 import { getExpenses, getExpensesBetween, isExpensesError } from "@/lib/data/expenses";
-import { financeKeys, sourceStatus, type SourceStatus } from "@/lib/finance-queries";
+import { financeKeys, sourceStatus } from "@/lib/finance-queries";
 import type { ExpenseScope } from "@/lib/finance-calc";
 import { useAuth } from "@/components/providers/auth-provider";
 import { describeError } from "@/lib/supabase/client";
@@ -24,7 +24,6 @@ import type { Expense } from "@/types/finance";
 import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 
 export type ExpensesMode = "real" | "mock";
-export type ExpensesStatus = SourceStatus;
 
 /** Demo fallback is a development aid only — never offered in production. */
 export const CAN_FALLBACK_TO_MOCK = process.env.NODE_ENV === "development";
