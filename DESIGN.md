@@ -8,7 +8,7 @@ The packages are installed from GitHub Packages (private, `https://npm.pkg.githu
 
 - Local: a GitHub token with `read:packages` in `~/.npmrc` (`//npm.pkg.github.com/:_authToken=<token>`).
 - CI: no personal token. Each `@pongpakbn/*` package grants this repo Actions access (Read), so the
-  workflow's `GITHUB_TOKEN` installs them (a `GH_PACKAGES_TOKEN` secret is used instead if one is set).
+  workflow's `GITHUB_TOKEN` installs them.
 - Vercel: an `NPM_RC` environment variable (Production and Preview) holding a whole `.npmrc`; see
   `DEPLOY.md`. Vercel does not read `NODE_AUTH_TOKEN`.
 

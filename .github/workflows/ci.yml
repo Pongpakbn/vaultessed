@@ -3,8 +3,7 @@
 # needed: without Supabase credentials the app builds in demo mode.
 # The design system (@pongpakbn/*) is installed from GitHub Packages
 # (private). Each package grants this repo Actions access (Read), so the
-# workflow's GITHUB_TOKEN installs them; a GH_PACKAGES_TOKEN secret
-# (read:packages) takes precedence if one is ever set.
+# workflow's own GITHUB_TOKEN installs them: no personal token to renew.
 name: CI
 
 on:
@@ -31,7 +30,7 @@ jobs:
 
       - run: npm ci
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.GH_PACKAGES_TOKEN || secrets.GITHUB_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - run: npm run typecheck
 
