@@ -10,20 +10,16 @@
 //   • one budget per (user, category, month) — UNIQUE; duplicates map
 //     to the "duplicate" error kind with a readable Thai message
 //
-// getBudgetSummaries computes usage from the signed-in user's
+// getBudgetsWithSummaries computes usage from the signed-in user's
 // CONFIRMED expenses of the same month (pending/cancelled excluded).
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { getExpenses } from "./expenses";
-import { getIncomes } from "./incomes";
+import { getExpenses, getExpensesBetween } from "./expenses";
+import { getIncomes, getIncomesBetween } from "./incomes";
+import { getPaydayCycleRange, isDateInCycle } from "../payday-cycle";
 import { expenseCategory, isInternalTransfer, isRefund } from "../transaction-analysis";
 
-import { resolveAuthContext } from "@/lib/data/auth-context";
+import { api, ApiError, toApiError } from "@/lib/api-client";
 import { MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
-import {
-  describeError,
-  SUPABASE_NOT_CONFIGURED_MESSAGE,
-} from "@/lib/supabase/env";
 import type {
   Budget,
   BudgetInput,
@@ -55,48 +51,6 @@ export class BudgetsError extends Error {
 /** Narrows an unknown thrown value to BudgetsError. */
 export function isBudgetsError(error: unknown): error is BudgetsError {
   return error instanceof BudgetsError;
-}
-
-// ---------- Row mapping (snake_case DB ↔ camelCase domain) ----------
-
-/** Row shape of the `budgets` table. */
-type BudgetRow = {
-  id: string;
-  user_id: string;
-  category: string;
-  month_start: string;
-  amount: number | string;
-  created_at: string;
-  updated_at: string;
-};
-
-/** Insert/update payload (subset of columns). */
-type BudgetPayload = {
-  user_id?: string;
-  category?: string;
-  month_start?: string;
-  amount?: number;
-};
-
-function mapRow(row: BudgetRow): Budget {
-  return {
-    id: row.id,
-    userId: row.user_id,
-    category: row.category,
-    monthStart: row.month_start,
-    amount: Number(row.amount),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
-/** Builds a partial update payload containing only the changed fields. */
-function toUpdatePayload(changes: Partial<BudgetInput>): BudgetPayload {
-  const payload: BudgetPayload = {};
-  if ("category" in changes) payload.category = changes.category;
-  if ("monthStart" in changes) payload.month_start = changes.monthStart;
-  if ("amount" in changes) payload.amount = changes.amount;
-  return payload;
 }
 
 // ---------- Validation ----------
@@ -136,7 +90,7 @@ function assertValid(fields: Partial<BudgetInput>): void {
   ) {
     throw new BudgetsError(
       "invalid_input",
-      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
+      "The amount is too high (up to 10,000,000 baht)"
     );
   }
   if (
@@ -147,52 +101,25 @@ function assertValid(fields: Partial<BudgetInput>): void {
   ) {
     throw new BudgetsError(
       "invalid_input",
-      "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
+      "Amounts can have up to 2 decimal places"
     );
   }
 }
 
-// ---------- Context guard ----------
+// ---------- API errors ----------
 
-/**
- * Everything below needs (1) Supabase configured and (2) a signed-in
- * user — the RLS policies reject anything else, so we fail fast with
- * a clear error instead of a confusing empty result.
- */
-async function requireAuthContext(): Promise<{
-  supabase: SupabaseClient;
-  userId: string;
-}> {
-  const ctx = await resolveAuthContext();
-  if (!ctx.ok) {
-    throw new BudgetsError(
-      ctx.reason,
-      ctx.reason === "not_configured"
-        ? SUPABASE_NOT_CONFIGURED_MESSAGE
-        : "Real budget CRUD requires a signed-in user (auth session missing)"
-    );
+/** Converts a failed API call into BudgetsError. */
+async function call<T>(fn: () => Promise<T>): Promise<T> {
+  try { return await fn(); } catch (error) {
+    if (!(error instanceof ApiError)) throw new BudgetsError("database", error instanceof Error ? error.message : "request failed");
+    if (error.status === 401) throw new BudgetsError("not_authenticated", "Real budget CRUD requires a signed-in user (auth session missing)");
+    if (error.status === 404) throw new BudgetsError("not_found", "Budget not found (or not owned by the current user)");
+    // 23505 = unique_violation → duplicate category in the same month.
+    if (error.status === 409 || error.pgCode === "23505") throw new BudgetsError("duplicate", "This category already has a budget this month. Edit that one instead of creating another");
+    throw new BudgetsError(error.status === 400 && !error.pgCode ? "invalid_input" : "database", error.message);
   }
-  return { supabase: ctx.supabase, userId: ctx.user.id };
 }
-
-/** Wraps a PostgREST error as a typed BudgetsError. */
-function toBudgetsError(error: unknown): BudgetsError {
-  const code = (error as { code?: string } | null)?.code;
-  if (code === "PGRST116") {
-    return new BudgetsError(
-      "not_found",
-      "Budget not found (or not owned by the current user)"
-    );
-  }
-  // 23505 = unique_violation → duplicate category in the same month.
-  if (code === "23505") {
-    return new BudgetsError(
-      "duplicate",
-      "หมวดหมู่นี้ตั้งงบไว้แล้วในเดือนนี้ — แก้ไขงบที่มีอยู่แทนการสร้างใหม่"
-    );
-  }
-  return new BudgetsError("database", describeError(error));
-}
+async function ok<R extends Response>(res: R): Promise<R> { if (!res.ok) throw await toApiError(res); return res; }
 
 // ---------- Public API ----------
 
@@ -209,89 +136,35 @@ export async function getBudgets(monthStart: string): Promise<Budget[]> {
     }
     monthStart = `${monthKey}-01`;
   }
-
-  const { supabase } = await requireAuthContext();
-  const { data, error } = await supabase
-    .from("budgets")
-    .select("*")
-    .eq("month_start", monthStart)
-    .order("category", { ascending: true });
-  if (error) throw toBudgetsError(error);
-  return (data as BudgetRow[]).map(mapRow);
+  return call(async () => (await (await ok(await api.budgets.$get({ query: { month: monthStart } }))).json()) as Budget[]);
 }
 
 /** Inserts one budget for the signed-in user. */
 export async function createBudget(input: BudgetInput): Promise<Budget> {
   assertValid(input);
-  const { supabase, userId } = await requireAuthContext();
-
-  const { data, error } = await supabase
-    .from("budgets")
-    .insert({
-      user_id: userId, // must equal auth.uid() — enforced again by RLS
-      category: input.category,
-      month_start: input.monthStart,
-      amount: input.amount,
-    })
-    .select("*")
-    .single();
-  if (error) throw toBudgetsError(error);
-  return mapRow(data as BudgetRow);
+  return call(async () => (await (await ok(await api.budgets.$post({ json: { category: input.category, monthStart: input.monthStart, amount: input.amount } }))).json()) as Budget);
 }
 
 /** Copy missing categories only; the RPC writes the whole copy atomically. */
 export async function copyPreviousMonthBudgets(monthStart: string): Promise<number> {
-  if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(monthStart)) throw new BudgetsError("invalid_input", "เดือนปลายทางไม่ถูกต้อง");
-  const { supabase } = await requireAuthContext();
-  const { data, error } = await supabase.rpc("copy_previous_month_budgets", { p_month: monthStart });
-  if (error) throw toBudgetsError(error);
-  return Number(data);
+  if (!/^\d{4}-(0[1-9]|1[0-2])-01$/.test(monthStart)) throw new BudgetsError("invalid_input", "The target month is not valid");
+  return call(async () => (await (await ok(await api.budgets["copy-previous"].$post({ json: { month: monthStart } }))).json()).count);
 }
 
-/**
- * Updates a budget with only the changed fields, filtered by BOTH id
- * and user ownership. Returns the updated row, or null when there was
- * nothing to change.
- */
-export async function updateBudget(
-  id: string,
-  changes: Partial<BudgetInput>
-): Promise<Budget | null> {
+/** Updates a budget with only the changed fields. Returns the updated row, or null when there was nothing to change. */
+export async function updateBudget(id: string, changes: Partial<BudgetInput>): Promise<Budget | null> {
   assertValid(changes);
-  const payload = toUpdatePayload(changes);
-  if (Object.keys(payload).length === 0) return null;
-
-  const { supabase, userId } = await requireAuthContext();
-  const { data, error } = await supabase
-    .from("budgets")
-    .update(payload)
-    .eq("id", id)
-    .eq("user_id", userId) // ownership filter — never update unfiltered
-    .select("*")
-    .single();
-  if (error) throw toBudgetsError(error);
-  return mapRow(data as BudgetRow);
+  const json: Partial<BudgetInput> = {};
+  if ("category" in changes) json.category = changes.category;
+  if ("monthStart" in changes) json.monthStart = changes.monthStart;
+  if ("amount" in changes) json.amount = changes.amount;
+  if (Object.keys(json).length === 0) return null;
+  return call(async () => (await (await ok(await api.budgets[":id"].$patch({ param: { id }, json }))).json()) as Budget | null);
 }
 
-/**
- * Deletes a budget, filtered by BOTH id and user ownership.
- * Throws not_found when the row does not exist (or is not owned).
- */
+/** Deletes a budget. Throws not_found when the row does not exist (or is not owned). */
 export async function deleteBudget(id: string): Promise<void> {
-  const { supabase, userId } = await requireAuthContext();
-  const { data, error } = await supabase
-    .from("budgets")
-    .delete()
-    .eq("id", id)
-    .eq("user_id", userId) // ownership filter — never delete unfiltered
-    .select("*");
-  if (error) throw toBudgetsError(error);
-  if (!data || data.length === 0) {
-    throw new BudgetsError(
-      "not_found",
-      "Budget not found (or not owned by the current user)"
-    );
-  }
+  await call(async () => { await ok(await api.budgets[":id"].$delete({ param: { id } })); });
 }
 
 // ---------- Aggregates ----------
@@ -310,15 +183,17 @@ export function computeBudgetSummaries(
   budgets: Budget[],
   expenses: SpendRow[],
   monthStart: string,
-  incomes: Income[] = []
+  incomes: Income[] = [],
+  /** Payday of the month (Settings): spending is counted over the payday cycle instead of the calendar month. */
+  incomeDay: number | null = null
 ): BudgetSummary[] {
-  const monthKey = monthStart.slice(0, 7);
+  const cycle = getPaydayCycleRange(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), incomeDay);
   const spentByCategory = new Map<string, number>();
   for (const expense of expenses) {
     if (
       expense.status === "confirmed" &&
       !isInternalTransfer(expense) &&
-      expense.expenseDate.slice(0, 7) === monthKey
+      isDateInCycle(expense.expenseDate, cycle)
     ) {
       spentByCategory.set(
         expenseCategory(expense),
@@ -326,7 +201,7 @@ export function computeBudgetSummaries(
       );
     }
   }
-  for (const refund of incomes.filter(i => isRefund(i) && i.incomeDate.slice(0, 7) === monthKey)) {
+  for (const refund of incomes.filter(i => isRefund(i) && isDateInCycle(i.incomeDate, cycle))) {
     const category = refund.analysis?.refundCategory ?? "อื่น ๆ";
     spentByCategory.set(category, (spentByCategory.get(category) ?? 0) - Math.round(refund.amount * 100));
   }
@@ -346,35 +221,22 @@ export function computeBudgetSummaries(
 }
 
 /**
- * The month's CONFIRMED expenses straight from the database — month
- * window and status filtered in PostgREST, only the columns the
- * summary math reads. Replaces the old full-history getExpenses()
- * pull whose cost grew with the account.
- */
-/**
- * Per-category budget health for the month of `monthStart`
- * (see computeBudgetSummaries): one budgets fetch + one month-scoped
- * expenses fetch.
- */
-export async function getBudgetSummaries(
-  monthStart: string
-): Promise<BudgetSummary[]> {
-  return (await getBudgetsWithSummaries(monthStart)).summaries;
-}
-
-/**
  * The month's budgets together with their summaries — the /budgets
  * screen's single load. Budgets are fetched ONCE (the old
- * getBudgets + getBudgetSummaries pair read the table twice).
+ * getBudgets + summaries pair read the table twice).
  */
 export async function getBudgetsWithSummaries(
-  monthStart: string
+  monthStart: string,
+  incomeDay: number | null = null
 ): Promise<{ budgets: Budget[]; summaries: BudgetSummary[] }> {
-  const budgets = await getBudgets(monthStart);
-  let summaries: BudgetSummary[] = [];
-  if (budgets.length) {
-    const [expenses, incomes] = await Promise.all([getExpenses(monthStart as `${number}-${number}-01`), getIncomes(monthStart)]);
-    summaries = computeBudgetSummaries(budgets, expenses, monthStart, incomes);
-  }
-  return { budgets, summaries };
+  // One request per table for the cycle's own dates; the calendar month keeps the month-scoped reads.
+  const cycle = getPaydayCycleRange(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), incomeDay);
+  const usesCycle = incomeDay !== null && incomeDay > 1;
+  // All three at once: waiting for the budgets first made the page a full round trip slower.
+  const [budgets, expenses, incomes] = await Promise.all([
+    getBudgets(monthStart),
+    usesCycle ? getExpensesBetween(cycle.start, cycle.end) : getExpenses(monthStart as `${number}-${number}-01`),
+    usesCycle ? getIncomesBetween(cycle.start, cycle.end) : getIncomes(monthStart),
+  ]);
+  return { budgets, summaries: computeBudgetSummaries(budgets, expenses, monthStart, incomes, incomeDay) };
 }

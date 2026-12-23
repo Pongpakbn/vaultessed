@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import { DemoBanner } from "@/components/shared/list-page";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
 
 /**
  * The demo banner, drawn once by the shell in the same place on every page (above the page header).
@@ -30,6 +30,7 @@ export function useDemoMode(active: boolean, onSwitchToReal?: () => void) {
 }
 
 export function DemoModeProvider({ children }: { children: ReactNode }) {
+  const { authConfigured } = useAuth();
   const [page, setPage] = useState<Report | null>(null);
   const switchRef = useRef<(() => void) | undefined>(undefined);
   const report = useCallback((r: Report | null, onSwitchToReal?: () => void) => {
@@ -37,13 +38,13 @@ export function DemoModeProvider({ children }: { children: ReactNode }) {
     setPage((prev) => (prev?.active === r?.active && prev?.canSwitch === r?.canSwitch ? prev : r));
   }, []);
   const ctx = useMemo(() => ({ report }), [report]);
-  const show = !isSupabaseConfigured || !!page?.active;
+  const show = !authConfigured || !!page?.active;
   return (
     <DemoModeContext value={ctx}>
       {show ? (
         <DemoBanner
           className="mb-6"
-          message="ข้อมูลที่เห็นเป็นตัวอย่าง การเปลี่ยนแปลงจะไม่ถูกบันทึกลงฐานข้อมูลจริง และหายเมื่อรีโหลดหน้า"
+          message={<><span className="sm:hidden">Sample data, nothing is saved</span><span className="max-sm:hidden">You are looking at sample data. Changes are not saved to a real database and disappear when you reload the page</span></>}
           onSwitchToReal={page?.canSwitch ? () => switchRef.current?.() : undefined}
         />
       ) : null}

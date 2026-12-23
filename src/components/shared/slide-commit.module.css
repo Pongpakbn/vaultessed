@@ -1,0 +1,75 @@
+/* --slide-progress (0..1) and --slide-travel (px) are written straight onto .root while dragging, so nothing re-renders per frame. */
+.root {
+  --slide-inset: 0.25rem;
+  --slide-thumb: 2.75rem;
+  position: relative;
+  display: block;
+  width: 100%;
+  height: calc(var(--slide-thumb) + var(--slide-inset) * 2);
+  overflow: hidden;
+  border-radius: 9999px;
+  user-select: none;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  pointer-events: none;
+  opacity: min(1, calc(var(--slide-progress, 0) * 6));
+  transform: translateX(calc(-100% + var(--slide-inset) + var(--slide-thumb) + var(--slide-travel, 0px) * var(--slide-progress, 0)));
+  transition:
+    transform var(--wds-motion-duration-moderate) var(--wds-motion-easing-standard),
+    opacity var(--wds-motion-duration-fast) var(--wds-motion-easing-standard);
+}
+
+.label {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: calc(var(--slide-thumb) + var(--slide-inset) * 2);
+  pointer-events: none;
+  opacity: calc(1 - var(--slide-progress, 0) * 1.5);
+  transition: opacity var(--wds-motion-duration-fast) var(--wds-motion-easing-standard);
+}
+
+.thumb {
+  position: absolute;
+  top: var(--slide-inset);
+  left: var(--slide-inset);
+  display: inline-flex;
+  width: var(--slide-thumb);
+  height: var(--slide-thumb);
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  cursor: grab;
+  touch-action: none;
+  transform: translateX(calc(var(--slide-travel, 0px) * var(--slide-progress, 0)));
+  transition: transform var(--wds-motion-duration-moderate) var(--wds-motion-easing-standard);
+}
+
+.thumb:disabled {
+  cursor: not-allowed;
+}
+
+.root[data-dragging="true"] .thumb {
+  cursor: grabbing;
+}
+
+/* Follow the pointer exactly while dragging; the spring-back only runs once it is released. */
+.root[data-dragging="true"] .fill,
+.root[data-dragging="true"] .thumb,
+.root[data-dragging="true"] .label {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill,
+  .thumb,
+  .label {
+    transition: none;
+  }
+}

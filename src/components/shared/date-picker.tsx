@@ -25,6 +25,7 @@ export function DatePicker({
       id={id}
       className={className}
       invalid={ariaInvalid}
+      fixedWeeks
       value={value || null}
       onValueChange={(iso) => onChange(iso ?? "")}
     />

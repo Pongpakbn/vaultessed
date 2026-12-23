@@ -62,4 +62,11 @@ describe("finite variable installment schedules", () => {
     expect(unpaidInstallments({ plans: [{ ...state.plans[0], isActive: false }], payments: [] })).toEqual([]);
     expect(unpaidInstallments({ ...state, payments: terms.map((term, i) => ({ id: String(i), planId: "spay", dueDate: term.dueDate, expenseId: `expense-${i}` })) })).toEqual([]);
   });
+  it("carries plan accountId onto each UnpaidInstallment term", () => {
+    const dues = unpaidInstallments({
+      plans: [{ id: "card-plan", name: "iPhone 0%", isActive: true, accountId: "acc-card-1", terms: [{ dueDate: "2026-12-05", amount: 3000 }] }],
+      payments: [],
+    });
+    expect(dues[0].accountId).toBe("acc-card-1");
+  });
 });

@@ -5,23 +5,25 @@
 //
 //   • real — Supabase via @/lib/data/expenses (needs env vars + a
 //     signed-in user; RLS scopes rows to the owner)
-//   • mock — the demo dataset, always shown with a "ตัวอย่างข้อมูล" label
+//   • mock — the demo dataset, always shown with a "sample data" label
 //
 // Real mode never fakes a user: without a signed-in session it ends in
 // the error state with a readable Thai message (and a dev-only switch
 // to the demo dataset).
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getDemoLedger, subscribeDemoLedger, setDemoExpenses } from "@/lib/demo-ledger";
-import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
 
-import { getExpenses, isExpensesError } from "@/lib/data/expenses";
+import { getExpenses, getExpensesBetween, isExpensesError } from "@/lib/data/expenses";
+import { financeKeys, sourceStatus } from "@/lib/finance-queries";
 import type { ExpenseScope } from "@/lib/finance-calc";
-import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
+import { describeError } from "@/lib/supabase/client";
 import type { Expense } from "@/types/finance";
+import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 
 export type ExpensesMode = "real" | "mock";
-export type ExpensesStatus = "loading" | "error" | "ready";
 
 /** Demo fallback is a development aid only — never offered in production. */
 export const CAN_FALLBACK_TO_MOCK = process.env.NODE_ENV === "development";
@@ -31,102 +33,62 @@ export function expensesErrorMessage(error: unknown): string {
   if (isExpensesError(error)) {
     switch (error.kind) {
       case "not_configured":
-        return "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — กรอก NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ใน .env.local";
+        return "Supabase is not set up. Fill in NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local";
       case "not_authenticated":
-        return "เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้งเพื่อดูรายจ่าย";
+        return "Your session has expired. Please sign in again to see your expenses";
       case "not_found":
-        return "ไม่พบรายการ หรือรายการนี้ไม่ได้เป็นของผู้ใช้ปัจจุบัน";
+        return "The entry was not found, or it does not belong to the current user";
       case "invalid_input":
-        return `ข้อมูลไม่ถูกต้อง: ${error.message}`;
+        return `The data is not valid: ${error.message}`;
       case "database":
-        return "เชื่อมต่อฐานข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง"; // raw driver messages stay out of the UI
+        return SERVER_ERROR_MESSAGE; // raw driver messages stay out of the UI
     }
   }
   return describeError(error);
 }
 
 /**
+ * Rows for `scope`. A month also brings the month before it: the payday cycle named after a month starts there, and the
+ * payday is not known yet when the page opens. Asking for both at once saves a second load (and a second skeleton).
+ */
+function loadExpenses(scope: ExpenseScope): Promise<Expense[]> {
+  if (scope === "all" || scope === "pending") return getExpenses(scope);
+  const [year, month] = scope.split("-").map(Number);
+  const isoDate = (date: Date) => date.toISOString().slice(0, 10);
+  return getExpensesBetween(isoDate(new Date(Date.UTC(year, month - 2, 1))), isoDate(new Date(Date.UTC(year, month, 0))));
+}
+
+/**
  * Expense list for `scope` + its data-source state. Mutations should
  * update the list through `setExpenses` only AFTER the database
- * confirms. Mock mode holds the whole demo set; callers filter it with
- * expenseInScope.
+ * confirms. The list can hold more than `scope` (mock mode holds the
+ * whole demo set, a month includes the one before); callers filter it.
  */
 export function useExpensesSource(scope: ExpenseScope) {
   const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
   // Real mode whenever credentials exist; mock only as the labelled
   // demo (no credentials) or via the dev-only fallback switch.
-  const initialMode: ExpensesMode = isSupabaseConfigured ? "real" : "mock";
-  const [mode, setMode] = useState<ExpensesMode>(initialMode);
-  const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
-  const [loadedWriteRevision, setLoadedWriteRevision] = useState(-1);
-  const [expenses, setExpenses] = useState<Expense[]>(
-    initialMode === "mock" ? getDemoLedger().expenses : []
-  );
-  const [status, setStatus] = useState<ExpensesStatus>(
-    initialMode === "mock" ? "ready" : "loading"
-  );
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [loadedScope, setLoadedScope] = useState<ExpenseScope | null>(null);
+  const { authConfigured } = useAuth();
+  const [mode, setMode] = useState<ExpensesMode>(authConfigured ? "real" : "mock");
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: financeKeys.expenses(scope), queryFn: () => loadExpenses(scope), enabled: mode === "real" });
 
-  // Every setState below happens after the await, never synchronously
-  // inside the effect body (react-hooks/set-state-in-effect).
-  useEffect(() => {
-    if (mode !== "real") return;
-    let cancelled = false;
-    getExpenses(scope)
-      .then((rows) => {
-        if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
-        setExpenses(rows);
-        setLoadedWriteRevision(writeRevision);
-        setLoadedScope(scope);
-        setStatus("ready");
-        setLoadError(null);
-      })
-      .catch((error) => {
-        if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
-        setExpenses([]);
-        setLoadedWriteRevision(writeRevision);
-        setLoadedScope(scope);
-        setStatus("error");
-        setLoadError(expensesErrorMessage(error));
-      });
-    return () => {
-      cancelled = true; // a mode switch must not be overwritten late
-    };
-  }, [mode, reloadKey, scope, writeStore, writeRevision]);
-
-  function retryLoad() {
-    setStatus("loading");
-    setLoadError(null);
-    setReloadKey((key) => key + 1);
-  }
-
-  function switchToMock() {
-    setMode("mock");
-    setExpenses(getDemoLedger().expenses);
-    setStatus("ready");
-    setLoadError(null);
-  }
-
-  function switchToReal() {
-    setStatus("loading");
-    setLoadError(null);
-    setMode("real"); // triggers the load effect
+  function setRealExpenses(update: (rows: Expense[]) => Expense[]) {
+    queryClient.setQueryData<Expense[]>(financeKeys.expenses(scope), rows => update(rows ?? []));
   }
 
   return {
     mode,
-    // Rows of the previous scope stay in state until the new ones land.
-    status:
-      mode === "real" && status !== "loading" && (loadedScope !== scope || loadedWriteRevision !== writeRevision)
-        ? ("loading" as const)
-        : status,
-    expenses: mode === "mock" ? demo.expenses : expenses,
-    setExpenses: mode === "mock" ? setDemoExpenses : setExpenses,
-    loadError,
-    retryLoad,
-    switchToMock,
-    switchToReal,
+    status: mode === "mock" ? ("ready" as const) : sourceStatus(query),
+    expenses: mode === "mock" ? demo.expenses : query.data ?? NO_EXPENSES,
+    setExpenses: mode === "mock" ? setDemoExpenses : setRealExpenses,
+    loadError: query.error ? expensesErrorMessage(query.error) : null,
+    // A refresh already on its way (a save starts one) is joined, not repeated.
+    retryLoad: () => { if (mode === "real") void query.refetch({ cancelRefetch: false }); },
+    switchToMock: () => setMode("mock"),
+    switchToReal: () => setMode("real"),
   };
 }
+
+/** One shared empty list, so "nothing loaded yet" does not look like a change on every render. */
+const NO_EXPENSES: Expense[] = [];

@@ -1,7 +1,9 @@
 "use client";
 
+import { Alert } from "@pongpakbn/ui";
 import { useRef, useState } from "react";
-import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { notify } from "@/lib/notify";
 
 type Action = {
@@ -33,7 +35,7 @@ export function useConfirmedAction() {
       if (pending.successMessage) notify.success(pending.successMessage);
       setPending(null);
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่";
+      const message = cause instanceof Error ? cause.message : "Could not save. Please try again";
       setError(message);
       notify.error(message, { id: "confirmed-action-error" });
     } finally { lock.current = false; setBusy(false); }
@@ -46,8 +48,8 @@ export function useConfirmedAction() {
         <AlertDialogTitle>{pending?.title}</AlertDialogTitle>
         <AlertDialogDescription className="whitespace-pre-line">{pending?.description}</AlertDialogDescription>
       </AlertDialogHeader>
-        {error && <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p>}
-        <AlertDialogFooter><AlertDialogCancel disabled={busy}>กลับไปแก้ไข</AlertDialogCancel><AlertDialogAction variant={pending?.destructive ? "destructive" : "default"} disabled={busy} onClick={() => void confirm()}>{busy ? "กำลังดำเนินการ…" : pending?.confirmLabel ?? "ยืนยันบันทึก"}</AlertDialogAction></AlertDialogFooter>
+        {error && <Alert role="alert" tone="danger" title={error} />}
+        <AlertDialogFooter><AlertDialogCancel variant="ghost" disabled={busy}>Cancel</AlertDialogCancel><Button type="button" variant={pending?.destructive ? "destructive" : "default"} disabled={busy} onClick={() => void confirm()}>{busy ? "Working…" : pending?.confirmLabel ?? "Confirm and save"}</Button></AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>,
   };

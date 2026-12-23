@@ -1,41 +1,41 @@
-import { resolveAuthContext } from "./auth-context";
+import { api, ApiError, toApiError } from "@/lib/api-client";
 import { validateInstallmentTerms, type InstallmentState, type InstallmentTerm } from "../installments";
-import { loadInstallmentState, installmentError } from "./installments-core";
-export { loadInstallmentState } from "./installments-core";
+import { installmentError } from "./installments-core";
 
-async function context() {
-  const ctx = await resolveAuthContext();
-  if (!ctx.ok) throw new Error("กรุณาเข้าสู่ระบบก่อนจัดการภาระผ่อน");
-  return ctx;
+// Every call goes to the Hono API, which runs it as the signed-in user in one transaction. A failed call keeps the
+// database's own error (message token + SQLSTATE) so installmentError can word it as before.
+async function call<T>(fn: () => Promise<T>): Promise<T> {
+  try { return await fn(); } catch (error) {
+    if (error instanceof ApiError) {
+      if (error.status === 401) throw new Error("Please sign in before managing installments");
+      if (error.message === "needs_047") throw new Error("Installment plans cannot be linked to an account yet. Migration 047 must be installed first");
+      throw installmentError({ message: error.message, code: error.pgCode ?? (error.status === 409 ? "23505" : "") });
+    }
+    throw new Error("Could not connect. Please try again");
+  }
 }
+async function ok<R extends Response>(res: R): Promise<R> { if (!res.ok) throw await toApiError(res); return res; }
 
 export async function getInstallments(): Promise<InstallmentState> {
-  const ctx = await context();
-  return loadInstallmentState(ctx.supabase, ctx.user.id);
+  const state = await call(async () => (await ok(await api.installments.$get())).json()) as InstallmentState;
+  try { state.plans.forEach(plan => validateInstallmentTerms(plan.terms)); } catch (error) { throw installmentError(error); }
+  return state;
 }
 
-export async function saveInstallmentPlan(id: string | null, name: string, terms: InstallmentTerm[], isActive = true): Promise<void> {
+export async function saveInstallmentPlan(id: string | null, name: string, terms: InstallmentTerm[], isActive = true, accountId: string | null = null): Promise<void> {
   validateInstallmentTerms(terms);
-  if (!name.trim() || name.trim().length > 100) throw new Error("กรุณาระบุชื่อแผนไม่เกิน 100 ตัวอักษร");
-  const ctx = await context();
-  const { error } = await ctx.supabase.rpc("save_installment_plan", { p_id: id, p_name: name.trim(), p_terms: terms, p_active: isActive });
-  if (error) throw installmentError(error);
+  if (!name.trim() || name.trim().length > 100) throw new Error("Enter a plan name of up to 100 characters");
+  await call(async () => { await ok(await api.installments.plans.$post({ json: { id, name: name.trim(), terms, isActive, accountId } })); });
 }
 
 export async function linkInstallmentPayment(planId: string, dueDate: string, expenseId: string): Promise<void> {
-  const ctx = await context();
-  const { error } = await ctx.supabase.rpc("link_installment_payment", { p_plan_id: planId, p_due_date: dueDate, p_expense_id: expenseId });
-  if (error) throw installmentError(error);
+  await call(async () => { await ok(await api.installments.payments.$post({ json: { planId, dueDate, expenseId } })); });
 }
 
 export async function reconcileInstallmentPayment(planId: string, dueDate: string, expenseId: string, expectedAmount: number, actualAmount: number): Promise<void> {
-  const ctx = await context();
-  const { error } = await ctx.supabase.rpc("reconcile_installment_payment", { p_plan_id: planId, p_due_date: dueDate, p_expense_id: expenseId, p_expected_amount: expectedAmount, p_actual_amount: actualAmount });
-  if (error) throw installmentError(error);
+  await call(async () => { await ok(await api.installments.payments.reconcile.$post({ json: { planId, dueDate, expenseId, expectedAmount, actualAmount } })); });
 }
 
 export async function unlinkInstallmentPayment(paymentId: string): Promise<void> {
-  const ctx = await context();
-  const { error } = await ctx.supabase.rpc("unlink_installment_payment", { p_payment_id: paymentId });
-  if (error) throw installmentError(error);
+  await call(async () => { await ok(await api.installments.payments[":id"].$delete({ param: { id: paymentId } })); });
 }

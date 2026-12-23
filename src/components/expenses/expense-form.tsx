@@ -4,8 +4,12 @@
 // amount must be > 0 and the date is required; everything else is optional
 // or has a sensible default.
 
-import { useRef, useState, type FormEvent } from "react";
+import { formatCurrency, formatCategory } from "@/lib/format";
+import { findLikelyDuplicates } from "@/lib/entry-duplicates";
+import { expenseCategory } from "@/lib/transaction-analysis";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import { Alert, AmountInput, Disclosure, Field } from "@pongpakbn/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Button } from "@/components/ui/button";
@@ -14,12 +18,12 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/shared/time-field";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -37,7 +41,11 @@ import {
 } from "@/lib/constants";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { getStatusLabel } from "@/lib/format";
+import { AccountSelect } from "@/components/shared/account-select";
+import { useEntryAccountChoice } from "@/hooks/use-entry-account-choice";
+import { paymentMethodForKind } from "@/lib/account-kinds";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
+import { storedLabel } from "@/lib/stored-labels";
 
 const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
 
@@ -50,42 +58,63 @@ type FormErrors = {
 export function ExpenseForm({
   open,
   onOpenChange,
+  panel = false,
+  onDirtyChange,
   expense,
   onSubmit,
+  knownExpenses = [],
+  cashOnly,
+  defaultDate,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Draw just the form (no dialog, no title), for placing it inside another surface such as a drawer tab. */
+  panel?: boolean;
+  /** Whether the fields differ from when the form opened; lets a host ask before discarding them. */
+  onDirtyChange?: (dirty: boolean) => void;
   /** When set, the form edits this expense; otherwise it creates a new one. */
   expense: Expense | null;
+  /** Rows already loaded on the page; a same-date, same-amount match shows a warning (never blocks saving). */
+  knownExpenses?: Expense[];
+  /** New entries are typed for cash only (bank rows come from statements): bank accounts are not offered. Default: on for a new entry, off when editing. */
+  cashOnly?: boolean;
+  /** Date a new entry starts on (YYYY-MM-DD), e.g. the day picked on the calendar. Default: today. */
+  defaultDate?: string;
   /** May be async (database write) — the dialog closes only on success. */
   onSubmit: (values: ExpenseInput) => void | Promise<void>;
 }) {
   const [amount, setAmount] = useState(expense ? String(expense.amount) : "");
   const [expenseDate, setExpenseDate] = useState(
-    expense?.expenseDate ?? toBangkokISODate(new Date())
+    expense?.expenseDate ?? defaultDate ?? toBangkokISODate(new Date())
   );
   const [merchantName, setMerchantName] = useState(expense?.merchantName ?? "");
-  // No preselected category (it was อาหาร, so an unchanged form filed everything as food): the field is required.
-  const [category, setCategory] = useState(expense?.category ?? "");
+  // Edit starts from the category the list shows (a saved analysis can override the base column), so the form never disagrees with the row.
+  // No preselected category (it was food, so an unchanged form filed everything as food): the field is required.
+  const [category, setCategory] = useState(expense ? expenseCategory(expense) : "");
+  const cash = cashOnly ?? !expense;
   const [paymentMethod, setPaymentMethod] = useState(
-    expense?.paymentMethod ?? "none"
+    expense?.paymentMethod ?? (cash ? paymentMethodForKind("cash") : null) ?? "none"
   );
   const [status, setStatus] = useState<ExpenseStatus>(
     expense?.status ?? "confirmed"
   );
   const [note, setNote] = useState(expense?.note ?? "");
   const [time, setTime] = useState(() => expense?.occurredAt ? new Date(Date.parse(expense.occurredAt) + 7 * 3600000).toISOString().slice(11, 19) : "");
+  const currentAccountId = expense?.analysis?.accountId ?? "";
+  const { accounts, accountId, choice: accountChoice, choose: chooseAccount, showSelect: showAccountSelect, accountIdForSave } = useEntryAccountChoice({ cashOnly: cash, editing: !!expense, currentAccountId });
   const [errors, setErrors] = useState<FormErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const submitLock = useRef(false);
   const [saveError, setSaveError] = useState("");
   const confirmation = useConfirmedAction();
-  const draft = JSON.stringify({ amount, expenseDate, merchantName, category, paymentMethod, status, note, time });
+  const draft = JSON.stringify({ amount, expenseDate, merchantName, category, paymentMethod, status, note, time, accountChoice });
   const [initialDraft] = useState(draft);
+  const dirty = draft !== initialDraft;
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
   function changeOpen(next: boolean) {
     if (submitLock.current || confirmation.busy) return;
     if (!next && draft !== initialDraft) {
-      confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
+      confirmation.request({ title: "Discard unsaved changes?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: () => onOpenChange(false) });
     } else onOpenChange(next);
   }
 
@@ -97,17 +126,17 @@ export function ExpenseForm({
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
     if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
-      nextErrors.amount = "กรุณาระบุจำนวนเงินมากกว่า 0";
+      nextErrors.amount = "Enter an amount above 0";
     } else if (amountNumber > MAX_TRANSACTION_AMOUNT) {
-      nextErrors.amount = "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)";
+      nextErrors.amount = "The amount is too high (up to 10,000,000 baht)";
     } else if (Math.round(amountNumber * 100) / 100 !== amountNumber) {
-      nextErrors.amount = "ระบุได้ไม่เกิน 2 ตำแหน่งทศนิยม";
+      nextErrors.amount = "Use up to 2 decimal places";
     }
     if (!expenseDate) {
-      nextErrors.expenseDate = "กรุณาเลือกวันที่";
+      nextErrors.expenseDate = "Choose a date";
     }
     if (!category) {
-      nextErrors.category = "กรุณาเลือกหมวดหมู่";
+      nextErrors.category = "Choose a category";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
@@ -120,6 +149,10 @@ export function ExpenseForm({
       return;
     }
 
+    submitLock.current = true;
+    setSubmitting(true);
+    try {
+    const savedAccountId = await accountIdForSave();
     const values: ExpenseInput = {
         amount: amountNumber,
         merchantName: merchantName.trim() || null,
@@ -132,200 +165,196 @@ export function ExpenseForm({
         source: expense?.source ?? "web",
         status,
         note: note.trim() || null,
+        // Create tags the new row; edit sends the account only when it changed.
+        ...(expense ? (savedAccountId !== currentAccountId ? { accountId: savedAccountId || null } : {}) : savedAccountId ? { accountId: savedAccountId } : {}),
     };
-    submitLock.current = true;
-    setSubmitting(true);
-    try {
       await onSubmit(values);
       onOpenChange(false);
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+      setSaveError(error instanceof Error ? error.message : "Could not save. Please try again");
     } finally {
       submitLock.current = false;
       setSubmitting(false);
     }
   }
 
-  return (
+  const duplicates = findLikelyDuplicates(knownExpenses, { amount: Number(amount), expenseDate }, expense?.id);
+  const saveErrorMessage = saveError ? <Alert tone="danger" title={saveError} /> : null;
+  const fields = (
     <>
-    <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="max-h-dialog overflow-y-auto sm:max-w-lg" showCloseButton={!submitting}>
-        <DialogHeader>
-          <DialogTitle>{expense ? "แก้ไขรายจ่าย" : "เพิ่มรายจ่าย"}</DialogTitle>
-          <DialogDescription>
-            {expense
-              ? "แก้ไขข้อมูลรายจ่ายแล้วกดบันทึก"
-              : "กรอกข้อมูลรายจ่ายรายการใหม่"}
-          </DialogDescription>
-        </DialogHeader>
+      {saveErrorMessage}
+      <p role="alert" aria-atomic="true" className="sr-only">
+        {Object.values(errors).length > 0
+          ? `Check these fields: ${Object.values(errors).join(" · ")}`
+          : ""}
+      </p>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Amount (baht)" id="expense-amount" required error={errors.amount}>
+          <AmountInput
+            value={amount}
+            onValueChange={({ value }) => setAmount(value)}
+            placeholder="0.00"
+          />
+        </Field>
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
-          <fieldset disabled={submitting} className="space-y-4">
-          <p role="alert" aria-atomic="true" className="sr-only">
-            {Object.values(errors).length > 0
-              ? `กรุณาตรวจสอบข้อมูล: ${Object.values(errors).join(" · ")}`
-              : ""}
-          </p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="expense-amount">
-                จำนวนเงิน (บาท) <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <Input
-                id="expense-amount"
-                type="number"
-                step="0.01"
-                min="0.01"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={amount}
-                onChange={(event) => setAmount(event.target.value)}
-                aria-invalid={!!errors.amount}
-                aria-describedby={errors.amount ? "expense-amount-error" : undefined}
-              />
-              {errors.amount ? (
-                <p id="expense-amount-error" className="text-xs text-feedback-danger-foreground">{errors.amount}</p>
-              ) : null}
-            </div>
+        <Field label="Date" id="expense-date" required error={errors.expenseDate}>
+          <DatePicker id="expense-date" value={expenseDate} onChange={setExpenseDate} />
+        </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="expense-date">
-                วันที่ <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <DatePicker
-                id="expense-date"
-                value={expenseDate}
-                onChange={setExpenseDate}
-                aria-invalid={!!errors.expenseDate}
-                aria-describedby={errors.expenseDate ? "expense-date-error" : undefined}
-              />
-              {errors.expenseDate ? (
-                <p id="expense-date-error" className="text-xs text-feedback-danger-foreground">{errors.expenseDate}</p>
-              ) : null}
-            </div>
+        {duplicates.length ? <Alert tone="warning" className="sm:col-span-2" role="status" title={`You already have an expense of ${formatCurrency(Number(amount))} on this day (${duplicates[0].merchantName ?? formatCategory(duplicates[0].category)}${duplicates.length > 1 ? ` and ${duplicates.length - 1} more` : ""}). If this is a different one, go ahead and save`} /> : null}
 
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="expense-merchant">ร้านค้า / ผู้รับเงิน</Label>
-              <Input
-                id="expense-merchant"
-                value={merchantName}
-                onChange={(event) => setMerchantName(event.target.value)}
-                maxLength={MAX_MERCHANT_LENGTH}
-                placeholder="เช่น เซเว่นอีเลฟเว่น"
-              />
-            </div>
+        <Field label="Merchant / payee" id="expense-merchant" className="sm:col-span-2">
+          <Input
+            value={merchantName}
+            onChange={(event) => setMerchantName(event.target.value)}
+            maxLength={MAX_MERCHANT_LENGTH}
+            placeholder="e.g. 7-Eleven"
+          />
+        </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="expense-category">
-                หมวดหมู่ <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <Select
-                value={category || null}
-                onValueChange={(value) => { setCategory(String(value)); setErrors(prev => ({ ...prev, category: undefined })); }}
-                items={CATEGORIES.map((c) => ({ value: c, label: c }))}
-              >
-                <SelectTrigger id="expense-category" className="w-full" aria-invalid={!!errors.category} aria-describedby={errors.category ? "expense-category-error" : undefined}>
-                  <SelectValue placeholder="เลือกหมวดหมู่" />
-                </SelectTrigger>
-                <SelectContent>
-                  {CATEGORIES.map((c) => (
-                    <SelectItem key={c} value={c}>
-                      {c}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {errors.category ? (
-                <p id="expense-category-error" className="text-xs text-feedback-danger-foreground">{errors.category}</p>
-              ) : null}
-            </div>
+        <Field label="Category" id="expense-category" required error={errors.category} className={!showAccountSelect ? "sm:col-span-2" : undefined}>
+          <Select
+            value={category || null}
+            onValueChange={(value) => { setCategory(String(value)); setErrors(prev => ({ ...prev, category: undefined })); }}
+            items={CATEGORIES.map((c) => ({ value: c, label: storedLabel(c) }))}
+          >
+            <SelectTrigger id="expense-category" className="w-full" aria-invalid={!!errors.category}>
+              <SelectValue placeholder="Choose a category" />
+            </SelectTrigger>
+            <SelectContent>
+              {CATEGORIES.map((c) => (
+                <SelectItem key={c} value={c}>
+                  {storedLabel(c)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Field>
 
-          </div>
-          <details open={!!expense && (!!expense.occurredAt || !!expense.paymentMethod || !!expense.note || expense.status !== "confirmed")} className="rounded-container-sm border p-3">
-            <summary className="cursor-pointer text-sm font-medium">รายละเอียดเพิ่มเติม</summary>
-            <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5 sm:col-span-2"><Label htmlFor="expense-time">เวลาทำรายการจริง (ถ้าทราบ)</Label><TimeField id="expense-time" value={time} onChange={setTime} /><p className="text-xs text-text-secondary">แก้เวลาให้ตรงกับรายการ หรือเว้นว่างถ้าไม่ทราบ ใช้ตรวจว่ารายการรวมอยู่ในยอดเงินจริงที่ตั้งไว้แล้วหรือยัง</p></div>
-            <div className="space-y-1.5">
-              <Label htmlFor="expense-payment">วิธีชำระเงิน</Label>
-              <Select
-                value={paymentMethod}
-                onValueChange={(value) => setPaymentMethod(String(value))}
-                items={[
-                  { value: "none", label: "ไม่ระบุ" },
-                  ...PAYMENT_METHODS.map((m) => ({ value: m, label: m })),
-                ]}
-              >
-                <SelectTrigger id="expense-payment" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">ไม่ระบุ</SelectItem>
-                  {PAYMENT_METHODS.map((m) => (
-                    <SelectItem key={m} value={m}>
-                      {m}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+        {showAccountSelect ? <AccountSelect id="expense-account" controlClassName="w-full" accounts={accounts} value={accountId}
+          onChange={id => { chooseAccount(id); const implied = paymentMethodForKind(accounts.find(a => a.id === id)?.kind); if (implied && paymentMethod === "none") setPaymentMethod(implied); }} /> : null}
+      </div>
+      <Disclosure
+        summary="More details"
+        defaultOpen={!!expense && (!!expense.occurredAt || !!expense.paymentMethod || !!expense.note || expense.status !== "confirmed")}
+      >
+        <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field
+            label="Time of the transaction (if known)"
+            id="expense-time"
+            className="sm:col-span-2"
+            hint="Set the actual time, or leave it empty if unknown. It is used to tell if the entry is already in your actual balance"
+          >
+            <TimeField id="expense-time" value={time} onChange={setTime} />
+          </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="expense-status">สถานะ</Label>
-              <Select
-                value={status}
-                onValueChange={(value) => setStatus(value as ExpenseStatus)}
-                items={STATUS_OPTIONS.map((s) => ({
-                  value: s,
-                  label: getStatusLabel(s),
-                }))}
-              >
-                <SelectTrigger id="expense-status" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {STATUS_OPTIONS.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {getStatusLabel(s)}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+          {/* A new cash entry is paid in cash and already happened, so these two are not asked. */}
+          {cash && !expense ? null : <>
+          <Field label="Payment method" id="expense-payment">
+            <Select
+              value={paymentMethod}
+              onValueChange={(value) => setPaymentMethod(String(value))}
+              items={[
+                { value: "none", label: "Not specified" },
+                ...PAYMENT_METHODS.map((m) => ({ value: m, label: storedLabel(m) })),
+              ]}
+            >
+              <SelectTrigger id="expense-payment" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="none">Not specified</SelectItem>
+                {PAYMENT_METHODS.map((m) => (
+                  <SelectItem key={m} value={m}>
+                    {storedLabel(m)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
 
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="expense-note">หมายเหตุ</Label>
-              <Textarea
-                id="expense-note"
-                rows={2}
-                value={note}
-                onChange={(event) => setNote(event.target.value)}
-                maxLength={MAX_NOTE_LENGTH}
-                placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)"
-              />
-            </div>
-            </div>
-          </details>
+          <Field label="Status" id="expense-status">
+            <Select
+              value={status}
+              onValueChange={(value) => setStatus(value as ExpenseStatus)}
+              items={STATUS_OPTIONS.map((s) => ({ value: s, label: getStatusLabel(s) }))}
+            >
+              <SelectTrigger id="expense-status" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {STATUS_OPTIONS.map((s) => (
+                  <SelectItem key={s} value={s}>
+                    {getStatusLabel(s)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Field>
 
+          </>}
+
+          <Field label="Note" id="expense-note" className="sm:col-span-2">
+            <Textarea
+              rows={2}
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+              maxLength={MAX_NOTE_LENGTH}
+              placeholder="More details (optional)"
+            />
+          </Field>
+        </div>
+      </Disclosure>
+    </>
+  );
+  const footer = (
           <DialogFooter>
             <Button
               type="button"
-              variant="outline"
+              variant="ghost"
               onClick={() => changeOpen(false)}
               disabled={submitting}
             >
-              ยกเลิก
+              Cancel
             </Button>
             <Button type="submit" disabled={submitting}>
               {submitting
-                ? "กำลังบันทึก…"
+                ? "Saving…"
                 : expense
-                  ? "บันทึกการแก้ไข"
-                  : "เพิ่มรายจ่าย"}
+                  ? "Save changes"
+                  : cash ? "Add cash expense" : "Add expense"}
             </Button>
           </DialogFooter>
-          </fieldset>
-        </form>
+  );
+  // The drawer tab (panel) is plain: no dialog around it, so no pinned footer, just the fields then the buttons.
+  const formElement = panel ? (
+    <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+      <fieldset disabled={submitting} className="space-y-4">
+        {fields}
+        {footer}
+      </fieldset>
+    </form>
+  ) : (
+    <DialogForm onSubmit={handleSubmit} noValidate disabled={submitting} footer={footer}>
+      {fields}
+    </DialogForm>
+  );
+  if (panel) return <>{formElement}{confirmation.confirmation}</>;
+
+  return (
+    <>
+    <Dialog open={open} onOpenChange={changeOpen}>
+      <DialogContent className="sm:max-w-lg" showCloseButton={!submitting}>
+        <DialogHeader>
+          <DialogTitle>{expense ? "Edit expense" : cash ? "Add cash expense" : "Add expense"}</DialogTitle>
+          <DialogDescription>
+            {expense
+              ? "Edit the expense, then save"
+              : cash ? "An expense paid in cash. Bank entries come from statements" : "Enter the details of the new expense"}
+          </DialogDescription>
+        </DialogHeader>
+
+        {formElement}
       </DialogContent>
     </Dialog>
     {confirmation.confirmation}

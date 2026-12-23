@@ -40,3 +40,39 @@ describe("current cash and expected income", () => {
     expect(paid.upcomingBills).toBe(500);
   });
 });
+
+describe("balance from accounts", () => {
+  const fromAccounts = (liveBalance: number, unplaced = 0) => calculateSafeToSpend({ ...base, accountsBalance: { liveBalance, unplaced } });
+  it("uses the account total as the live balance and ignores the typed balance and entries", () => {
+    const result = calculateSafeToSpend({ ...base, currentBalance: 99999, accountsBalance: { liveBalance: 7000, unplaced: 0 },
+      expenses: [{ amount: 500, status: "confirmed", expenseDate: "2026-10-03", createdAt: now.toISOString() }] });
+    expect(result.liveBalance).toBe(7000);
+    expect(result.spentSinceBalance).toBe(0);
+    expect(result.balanceSource).toBe("accounts");
+    expect(result.safeToSpend).toBe(7000);
+  });
+  it("still reserves bills, safety buffer and planned savings", () => {
+    const bill = { amount: 500, dueDay: 8, isActive: true, frequency: "monthly" as const, createdAt: "2026-10-01T00:00:00Z" };
+    const result = calculateSafeToSpend({ ...base, safetyBuffer: 1000, plannedSavings: 500, bills: [bill], accountsBalance: { liveBalance: 7000, unplaced: 0 } });
+    expect(result.safeToSpend).toBe(7000 - 500 - 1000 - 500);
+  });
+  it("does not set aside a credit-card bill again, but keeps it in manual mode", () => {
+    const cardBill = { amount: 8000, dueDay: 8, isActive: true, frequency: "monthly" as const, createdAt: "2026-10-01T00:00:00Z", cardAccountId: "card" };
+    const other = { amount: 500, dueDay: 8, isActive: true, frequency: "monthly" as const, createdAt: "2026-10-01T00:00:00Z" };
+    expect(calculateSafeToSpend({ ...base, bills: [cardBill, other], accountsBalance: { liveBalance: 7000, unplaced: 0 } }).safeToSpend).toBe(7000 - 500);
+    expect(calculateSafeToSpend({ ...base, bills: [cardBill, other] }).upcomingBills).toBe(8500);
+  });
+  it("asks for a review, not a number, when entries could not be placed", () => {
+    const result = fromAccounts(7000, 2);
+    expect(result.balanceReviewCount).toBe(2);
+    expect(result.status).toBe("caution");
+  });
+  it("keeps the manual result unchanged and tags it manual", () => {
+    const result = calculateSafeToSpend(base);
+    expect(result.balanceSource).toBe("manual");
+    expect(result.liveBalance).toBe(2000);
+  });
+  it("can go negative with a credit card balance", () => {
+    expect(fromAccounts(-300).status).toBe("at_risk");
+  });
+});

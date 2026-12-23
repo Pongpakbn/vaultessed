@@ -6,7 +6,7 @@ import {
   ModalClose,
   ModalContent,
   ModalDescription,
-  ModalFooter as AlertDialogFooter,
+  ModalFooter,
   ModalHeader as AlertDialogHeader,
   ModalTitle as AlertDialogTitle,
   ModalTrigger,
@@ -34,12 +34,17 @@ function AlertDialogDescription({ className, ...props }: ComponentProps<typeof M
   return <ModalDescription className={cn("text-body-md", className)} {...props} />
 }
 
+/** Phones: confirm on top, cancel below. From sm: right-aligned [cancel, confirm]; sm:mr-auto pushes one auxiliary action left. */
+function AlertDialogFooter({ className, ...props }: ComponentProps<typeof ModalFooter>) {
+  return <ModalFooter className={cn("flex-col-reverse items-stretch sm:flex-row sm:items-center", className)} {...props} />
+}
+
 function AlertDialogMedia({ className, ...props }: ComponentProps<"div">) {
   return (
     <div
       data-slot="alert-dialog-media"
       className={cn(
-        "mb-2 inline-flex size-10 items-center justify-center rounded-control-md bg-background-subtle *:[svg:not([class*='size-'])]:size-6",
+        "mb-2 inline-flex size-10 items-center justify-center rounded-control-md border border-transparent bg-background-subtle dark:border-disabled-border dark:bg-surface-card *:[svg:not([class*='size-'])]:size-6",
         className
       )}
       {...props}
@@ -55,7 +60,7 @@ function AlertDialogAction(props: ComponentProps<typeof Button>) {
   )
 }
 
-function AlertDialogCancel({ variant = "outline", ...props }: ComponentProps<typeof Button>) {
+function AlertDialogCancel({ variant = "ghost", ...props }: ComponentProps<typeof Button>) {
   return (
     <ModalClose asChild>
       <Button variant={variant} {...props} />

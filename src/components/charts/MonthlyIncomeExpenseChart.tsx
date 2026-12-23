@@ -22,13 +22,13 @@ import {
 } from "@/components/ui/card";
 import {
   CHART_AXIS_INK,
+  CHART_BAR_CURSOR,
   CHART_EXPENSE,
-  CHART_GRID,
+  CHART_GRID_STROKE,
   CHART_INCOME,
   CHART_TOOLTIP_ITEM,
   CHART_TOOLTIP_LABEL,
   CHART_TOOLTIP_STYLE,
-  CHART_TRACK,
   formatAxisTick,
 } from "@/lib/chart-theme";
 import { formatCurrency } from "@/lib/format";
@@ -39,30 +39,39 @@ import { cn } from "@/lib/utils";
 export function MonthlyIncomeExpenseChart({
   data,
   className,
+  headerAction,
 }: {
   data: MonthlyFinancePoint[];
   className?: string;
+  /** Range control shown in the card header. */
+  headerAction?: React.ReactNode;
 }) {
   const hasData = data.length > 0;
   const first = data[0]?.monthLabel ?? "";
   const last = data[data.length - 1]?.monthLabel ?? "";
 
   return (
-    <Card className={cn("h-full", className)}>
+    <Card className={cn("flex h-full flex-col", className)}>
       <CardHeader>
-        <CardTitle>รายรับ–รายจ่ายรายเดือน</CardTitle>
-        <CardDescription>
-          เปรียบเทียบรายรับกับรายจ่ายสุทธิหลังหักเงินคืน ไม่รวมเงินโอนระหว่างบัญชี (บาท)
-        </CardDescription>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 space-y-1">
+            <CardTitle>Monthly income and expenses</CardTitle>
+            <CardDescription>
+              Income compared with net expenses after refunds, without transfers between accounts (baht)
+            </CardDescription>
+          </div>
+          {headerAction}
+        </div>
       </CardHeader>
-      <CardContent className="relative">
+      <CardContent className="relative flex flex-1 flex-col">
         {hasData ? (
           <>
             <div
+              className="min-h-72 flex-1"
               role="img"
-              aria-label={`กราฟแท่งเปรียบเทียบรายรับและรายจ่าย รายเดือน ช่วง ${first} ถึง ${last}`}
+              aria-label={`Bar chart of monthly income and expenses, ${first} to ${last}`}
             >
-              <ResponsiveContainer width="100%" height={280}>
+              <ResponsiveContainer width="100%" height="100%" minHeight={288}>
                 <BarChart
                   data={data}
                   barGap={4}
@@ -71,7 +80,8 @@ export function MonthlyIncomeExpenseChart({
                 >
                   <CartesianGrid
                     vertical={false}
-                    stroke={CHART_GRID}
+                    stroke={CHART_GRID_STROKE}
+                    strokeOpacity={0.35}
                     strokeDasharray="3 3"
                   />
                   <XAxis
@@ -89,7 +99,7 @@ export function MonthlyIncomeExpenseChart({
                     tickFormatter={formatAxisTick}
                   />
                   <Tooltip
-                    cursor={{ fill: CHART_TRACK }}
+                    cursor={{ fill: CHART_BAR_CURSOR, stroke: "none" }}
                     contentStyle={CHART_TOOLTIP_STYLE}
                     labelStyle={CHART_TOOLTIP_LABEL}
                     itemStyle={CHART_TOOLTIP_ITEM}
@@ -104,14 +114,14 @@ export function MonthlyIncomeExpenseChart({
                   />
                   <Bar
                     dataKey="income"
-                    name="รายรับ"
+                    name="Income"
                     fill={CHART_INCOME}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={28}
                   />
                   <Bar
                     dataKey="expense"
-                    name="รายจ่ายสุทธิ"
+                    name="Net expenses"
                     fill={CHART_EXPENSE}
                     radius={[4, 4, 0, 0]}
                     maxBarSize={28}
@@ -122,13 +132,13 @@ export function MonthlyIncomeExpenseChart({
             {/* Text summary for screen readers / no-chart contexts. */}
             <table className="sr-only">
               <caption>
-                สรุปรายรับและรายจ่ายรายเดือน ช่วง {first} ถึง {last}
+                Monthly income and expenses, {first} to {last}
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">เดือน</th>
-                  <th scope="col">รายรับ</th>
-                  <th scope="col">รายจ่าย</th>
+                  <th scope="col">Month</th>
+                  <th scope="col">Income</th>
+                  <th scope="col">Expenses</th>
                 </tr>
               </thead>
               <tbody>
@@ -144,9 +154,10 @@ export function MonthlyIncomeExpenseChart({
           </>
         ) : (
           <EmptyState
-            icon={<SignalIcon className="size-8 text-text-secondary/60" />}
-            title="ยังไม่มีข้อมูลรายเดือน"
-            description="กราฟจะแสดงเมื่อมีข้อมูลรายรับหรือรายจ่าย"
+            size="sm"
+            icon={<SignalIcon className="size-6 text-text-secondary" aria-hidden="true" />}
+            title="No monthly data yet"
+            description="The chart appears once there is income or spending"
           />
         )}
       </CardContent>

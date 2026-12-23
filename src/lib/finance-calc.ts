@@ -15,6 +15,14 @@ import type {
 } from "@/types/finance";
 import { todayInBangkok } from "@/lib/dates";
 import { formatDayMonth, formatMonthLabel } from "@/lib/format";
+import {
+  currentCycleMonthStart,
+  currentPaydayCycle,
+  cycleDays,
+  effectiveCycleDateForIncome,
+  getPaydayCycleRange,
+  isDateInCycle,
+} from "@/lib/payday-cycle";
 import { expenseCategory, isInternalTransfer, isRefund } from "./transaction-analysis";
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -60,8 +68,22 @@ export function nextMonthStart(monthStart: string): string {
   return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
 }
 
-/** Current reports stop today; other months include their final Bangkok day. */
-export function reportDateForMonth(monthStart: string, now: Date): Date {
+/** Current reports stop today; other months/cycles include their final Bangkok day. */
+export function reportDateForMonth(
+  monthStart: string,
+  now: Date,
+  incomeDay: number | null = null
+): Date {
+  if (incomeDay != null && incomeDay > 1) {
+    const today = toBangkokISODate(now);
+    if (monthStart === currentCycleMonthStart(today, incomeDay)) return now;
+    const range = getPaydayCycleRange(
+      Number(monthStart.slice(0, 4)),
+      Number(monthStart.slice(5, 7)),
+      incomeDay
+    );
+    return new Date(`${range.end}T12:00:00Z`);
+  }
   if (monthStart.slice(0, 7) === monthKeyOf(now)) return now;
   return new Date(
     new Date(`${nextMonthStart(monthStart)}T12:00:00Z`).getTime() - 86_400_000
@@ -243,8 +265,8 @@ export function billMonthlyEquivalent(
 
 const EARLY_PAY_DAYS = 7;
 
-/** Only salary entries totalling the expected amount within ±7 days count.
- * Future-dated entries and other income categories never stand in for salary. */
+/** Only primary income entries (salary, freelance, sales — or any non-transfer/non-refund income >= 50% of expectedAmount)
+ *  totalling the expected amount within ±7 days count. Future-dated entries never stand in for payday. */
 export function paydayReceived(
   payday: string,
   expectedAmount: number | null,
@@ -255,14 +277,22 @@ export function paydayReceived(
   return expectedAmount != null && expectedAmount > 0 ? received >= expectedAmount : received > 0;
 }
 
+/** Primary recurring income categories that can complete a payday (windfalls like sales or other income never cancel expected salary). */
+const PRIMARY_PAYDAY_CATEGORIES = new Set(["เงินเดือน", "ฟรีแลนซ์"]);
+
 export function receivedSalaryForPayday(
   payday: string,
   incomes: (Pick<Income, "incomeDate" | "amount"> & Partial<Pick<Income, "incomeType" | "analysis">>)[],
-  asOf: string
+  asOf: string,
 ): number {
   const earliest = addDaysISO(payday, -EARLY_PAY_DAYS);
   const latest = addDaysISO(payday, EARLY_PAY_DAYS);
-  const salary = incomes.filter(income => !isInternalTransfer(income) && !isRefund(income) && (income.analysis?.category ?? income.incomeType) === "เงินเดือน" && income.incomeDate >= earliest && income.incomeDate <= latest && income.incomeDate <= asOf);
+  const salary = incomes.filter(income => {
+    if (isInternalTransfer(income) || isRefund(income)) return false;
+    if (income.incomeDate < earliest || income.incomeDate > latest || income.incomeDate > asOf) return false;
+    const category = income.analysis?.category ?? income.incomeType;
+    return !!category && PRIMARY_PAYDAY_CATEGORIES.has(category);
+  });
   return salary.reduce((sum, income) => sum + Math.round(income.amount * 100), 0) / 100;
 }
 
@@ -365,10 +395,29 @@ export type MonthlyFinancePoint = {
   expense: number;
 };
 
-/** Income vs confirmed-expense totals per calendar month, oldest first. */
+function cycleMonthKeyForDate(isoDate: string, incomeDay: number | null): string {
+  if (incomeDay == null || incomeDay <= 1) return isoDate.slice(0, 7);
+  const { year, month } = currentPaydayCycle(isoDate, incomeDay);
+  return `${year}-${pad2(month)}`;
+}
+
+function resolveCycleRange(now: Date, incomeDay: number | null, monthStart?: string) {
+  if (monthStart) {
+    return getPaydayCycleRange(
+      Number(monthStart.slice(0, 4)),
+      Number(monthStart.slice(5, 7)),
+      incomeDay
+    );
+  }
+  const { year, month } = currentPaydayCycle(toBangkokISODate(now), incomeDay);
+  return getPaydayCycleRange(year, month, incomeDay);
+}
+
+/** Income vs confirmed-expense totals per payday cycle (or calendar month when incomeDay is null), oldest first. */
 export function monthlySeries(
   incomes: Income[],
-  expenses: Expense[]
+  expenses: Expense[],
+  incomeDay: number | null = null
 ): MonthlyFinancePoint[] {
   const months = new Map<string, { income: number; expense: number }>();
   const add = (key: string, income: number, expense: number) => {
@@ -379,12 +428,16 @@ export function monthlySeries(
   };
   for (const income of incomes) {
     if (isInternalTransfer(income)) continue;
-    if (isRefund(income)) add(income.incomeDate.slice(0, 7), 0, -income.amount);
-    else add(income.incomeDate.slice(0, 7), income.amount, 0);
+    const effectiveDate = isRefund(income)
+      ? income.incomeDate
+      : effectiveCycleDateForIncome(income, incomeDay);
+    const key = cycleMonthKeyForDate(effectiveDate, incomeDay);
+    if (isRefund(income)) add(key, 0, -income.amount);
+    else add(key, income.amount, 0);
   }
   for (const expense of expenses) {
     if (expense.status === "confirmed" && !isInternalTransfer(expense)) {
-      add(expense.expenseDate.slice(0, 7), 0, expense.amount);
+      add(cycleMonthKeyForDate(expense.expenseDate, incomeDay), 0, expense.amount);
     }
   }
   // A month with no rows is still a month: fill the gaps between the first and last month with
@@ -416,11 +469,35 @@ export type DailyExpensePoint = {
   amount: number;
 };
 
-/** Confirmed expenses per day of the current month, days 1..today (0 when none). */
+/** Confirmed expenses per day of the current payday cycle (or calendar month when incomeDay is null), up to `now`. */
 export function dailyExpenseSeries(
   expenses: Expense[],
-  now: Date
+  now: Date,
+  incomeDay: number | null = null,
+  monthStart?: string
 ): DailyExpensePoint[] {
+  if (incomeDay != null && incomeDay > 1) {
+    const range = resolveCycleRange(now, incomeDay, monthStart);
+    const through = toBangkokISODate(now);
+    const byDate = new Map<string, number>();
+    for (const expense of expenses) {
+      if (
+        expense.status === "confirmed" &&
+        !isInternalTransfer(expense) &&
+        isDateInCycle(expense.expenseDate, range) &&
+        expense.expenseDate <= through
+      ) {
+        byDate.set(expense.expenseDate, (byDate.get(expense.expenseDate) ?? 0) + expense.amount);
+      }
+    }
+    return cycleDays(range)
+      .filter((date) => date <= through)
+      .map((date) => ({
+        day: Number(date.slice(8, 10)),
+        date,
+        amount: byDate.get(date) ?? 0,
+      }));
+  }
   const byDay = new Map<number, number>();
   for (const expense of countableExpensesInMonth(expenses, now)) {
     const day = Number(expense.expenseDate.slice(8, 10));
@@ -445,8 +522,28 @@ export type CashFlowPoint = {
   startBalance: number;
   income: number;
   expense: number;
+  /** Net money moved between the user's own accounts that day (one account's view only; 0 otherwise). */
+  transfer: number;
   endBalance: number;
 };
+
+/**
+ * Opening balance that makes a cash flow walk with these same entries end on `closingBalance`. Going back from the end
+ * keeps the last point equal to the account's real balance even when its opening balance or first statement is dated
+ * inside the period.
+ */
+export function openingBalanceBefore(
+  closingBalance: number,
+  incomes: Income[],
+  expenses: Expense[],
+  now: Date,
+  transfers: { date: string; amount: number }[] = [],
+  incomeDay: number | null = null,
+  monthStart?: string
+): number {
+  const moved = cashFlowSeries(0, incomes, expenses, now, transfers, incomeDay, monthStart).at(-1)?.endBalance ?? 0;
+  return Math.round((closingBalance - moved) * 100) / 100;
+}
 
 /** This month's recorded net flow: incomes minus confirmed expenses. */
 function monthNetFlow(incomes: Income[], expenses: Expense[], monthKey: string): number {
@@ -461,46 +558,67 @@ function monthNetFlow(incomes: Income[], expenses: Expense[], monthKey: string):
 }
 
 /**
- * Balance at the start of `now`'s month: the live balance (safe-to-spend)
- * with this month's recorded flow backed out, so the cash flow walk
+ * Balance at the start of `now`'s payday cycle (or calendar month when incomeDay is null):
+ * the live balance (safe-to-spend) with this period's recorded flow backed out, so the cash flow walk
  * ends on the live balance.
  */
 export function monthOpeningBalance(
   liveBalance: number,
   incomes: Income[],
   expenses: Expense[],
-  now: Date
+  now: Date,
+  incomeDay: number | null = null,
+  monthStart?: string
 ): number {
   const through = toBangkokISODate(now);
+  if (incomeDay != null && incomeDay > 1) {
+    const range = resolveCycleRange(now, incomeDay, monthStart);
+    const inPeriod = (date: string) => isDateInCycle(date, range) && date <= through;
+    const netIn = incomes.filter(i => !isInternalTransfer(i) && inPeriod(i.incomeDate)).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100;
+    const netOut = totalExpenses(expenses.filter(e => e.status === "confirmed" && inPeriod(e.expenseDate)));
+    return liveBalance - (netIn - netOut);
+  }
   return liveBalance - monthNetFlow(incomes.filter(i => i.incomeDate <= through), expenses.filter(e => e.expenseDate <= through), monthKeyOf(now));
 }
 
 /**
- * End-of-day balance walk over the current month's activity, starting
- * from `openingBalance` on the 1st. Only days with income or confirmed
- * expenses appear.
+ * End-of-day balance walk over the current payday cycle (or calendar month when incomeDay is null),
+ * starting from `openingBalance`. Only days with income, confirmed expenses or transfers appear.
+ *
+ * `transfers` is for a single account's view: signed amounts (in positive, out negative). They move that account's
+ * balance without being income or expense, so without them the last point would not match the account's real balance.
  */
 export function cashFlowSeries(
   openingBalance: number,
   incomes: Income[],
   expenses: Expense[],
-  now: Date
+  now: Date,
+  transfers: { date: string; amount: number }[] = [],
+  incomeDay: number | null = null,
+  monthStart?: string
 ): CashFlowPoint[] {
+  const through = toBangkokISODate(now);
+  const range = incomeDay != null && incomeDay > 1 ? resolveCycleRange(now, incomeDay, monthStart) : null;
   const monthKey = monthKeyOf(now);
+  const inPeriod = (date: string) => (range ? isDateInCycle(date, range) : date.slice(0, 7) === monthKey) && date <= through;
   let balance = openingBalance;
 
   const events = new Map<
     string,
-    { date: string; income: number; expense: number }
+    { date: string; income: number; expense: number; transfer: number }
   >();
-  const addEvent = (date: string, income: number, expense: number) => {
-    const event = events.get(date) ?? { date, income: 0, expense: 0 };
+  const addEvent = (date: string, income: number, expense: number, transfer = 0) => {
+    const event = events.get(date) ?? { date, income: 0, expense: 0, transfer: 0 };
     event.income += income;
     event.expense += expense;
+    event.transfer += transfer;
     events.set(date, event);
   };
+  for (const transfer of transfers) {
+    if (inPeriod(transfer.date)) addEvent(transfer.date, 0, 0, transfer.amount);
+  }
   for (const income of incomes) {
-    if (!isInternalTransfer(income) && income.incomeDate.slice(0, 7) === monthKey && income.incomeDate <= toBangkokISODate(now)) {
+    if (!isInternalTransfer(income) && inPeriod(income.incomeDate)) {
       addEvent(income.incomeDate, income.amount, 0);
     }
   }
@@ -508,8 +626,7 @@ export function cashFlowSeries(
     if (
       expense.status === "confirmed" &&
       !isInternalTransfer(expense) &&
-      expense.expenseDate <= toBangkokISODate(now) &&
-      expense.expenseDate.slice(0, 7) === monthKey
+      inPeriod(expense.expenseDate)
     ) {
       addEvent(expense.expenseDate, 0, expense.amount);
     }
@@ -519,13 +636,14 @@ export function cashFlowSeries(
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((event) => {
       const startBalance = balance;
-      balance += event.income - event.expense;
+      balance += event.income - event.expense + event.transfer;
       return {
         date: event.date,
         dayLabel: formatDayMonth(event.date),
         startBalance,
         income: event.income,
         expense: event.expense,
+        transfer: event.transfer,
         endBalance: balance,
       };
     });

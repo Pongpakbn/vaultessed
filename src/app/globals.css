@@ -2,23 +2,18 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-/* Workspace Design System: tokens (base + brand mono + Thai locale), the
-   component styles and the fonts. <html> carries data-brand="mono" and
+/* Workspace Design System: tokens (base + brand default + Thai locale), the
+   component styles and the fonts. <html> carries data-brand="default" and
    data-theme="light|dark" (see app/layout.tsx and ThemeProvider).
    theme-compat (not theme.css) keeps Tailwind's standard spacing scale
    (p-4, gap-2, h-9); colors, type, radius and shadows all come from tokens. */
 @import "@pongpakbn/tokens/css/base.css";
-@import "@pongpakbn/tokens/css/mono.css";
+@import "@pongpakbn/tokens/css/default.css";
 @import "@pongpakbn/tokens/css/locale-th.css";
 @import "@pongpakbn/tokens/tailwind/theme-compat.css";
 @import "@pongpakbn/ui/styles.css";
 @import "@pongpakbn/auth/styles.css";
 @import "@pongpakbn/fonts/styles.css";
-
-/* Dark mode follows the theme attribute: "dark" is set on <html> for an
-   explicit choice, and resolved from the OS for "system" (see ThemeProvider
-   and the no-flash script in layout.tsx). */
-@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @theme inline {
   /* UI fonts come from the design system (Inter + Noto Sans Thai). */
@@ -39,6 +34,16 @@
   }
   html {
     @apply font-sans;
+  }
+  /* Money fields are typed, not stepped: the native up/down arrows crowd the number and nudge it by 1. */
+  input[type="number"] {
+    -moz-appearance: textfield;
+    appearance: textfield;
+  }
+  input[type="number"]::-webkit-outer-spin-button,
+  input[type="number"]::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
   }
   /* Links have no ring of their own (buttons and inputs do); the
      browser default was a faint 1px outline at 50% opacity. */
@@ -80,20 +85,27 @@
   max-height: 90svh;
 }
 
-/* Small buttons are 32px tall; on touch screens give fingers a 40px target. */
-@media (pointer: coarse) {
-  [data-slot="button"] {
-    min-height: 2.5rem;
-  }
-}
-
 /* "Hero" cards use the inverse surface: black in light mode, but white in dark mode, which
    makes a large white block on a dark page (and a white flash while it loads). In dark mode
    keep them on the normal dark card surface instead. */
+/* The hero card is an inverse surface (dark in the light theme), but design-system parts placed inside it, such as the
+   "how is this calculated" Disclosure, take their colours from the normal text tokens: near-black on the dark card,
+   so the whole panel was invisible in the light theme. Point those tokens at the card's own foreground inside it.
+   In the dark theme the card is remapped below to a normal surface and text-inverse is the normal text, so this
+   stays correct there too. Not in the dark theme: there text-inverse is defined as text-primary, so also pointing
+   text-primary at text-inverse made the two refer to each other and both came out empty (bars and tints with
+   bg-text-inverse/NN drew nothing). */
+:root:not([data-theme="dark"]) [data-hero-card] {
+  --wds-color-text-primary: var(--wds-color-text-inverse);
+  --wds-color-text-secondary: var(--wds-color-control-border-soft);
+  --wds-color-text-muted: var(--wds-color-control-border-soft);
+}
+
 [data-theme="dark"] [data-hero-card] {
-  --wds-color-surface-inverse: var(--wds-color-surface-card);
+  --wds-color-surface-inverse: var(--wds-color-surface-raised);
   --wds-color-text-inverse: var(--wds-color-text-primary);
-  border: 1px solid var(--wds-color-border-subtle);
+  border: 1px solid var(--wds-color-control-border);
+  box-shadow: var(--wds-elevation-overlay);
 }
 
 /* The design-system Select is a Radix button, and its disabled colours only match native inputs, so a
@@ -106,33 +118,290 @@ button[data-slot="control"][data-disabled] {
   color: var(--wds-color-disabled-foreground);
 }
 
-/* Disclosures. @pongpakbn/ui has no Disclosure/Accordion yet, so the app uses native <details>, whose ▶ marker
-   did not match the chevron of the rest of the UI (the quick-entry header). Give every summary the same
-   chevron-down that turns up when open. A summary that draws its own chevron opts out with the `list-none`
-   class. Remove this once the design system ships a Disclosure. */
-summary:not(.list-none) {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  list-style: none;
-  width: fit-content;
+/* The entry drawer's tabs differ in height: keep room for the scrollbar in all of them, or the content shifts sideways
+   when switching between a tab that scrolls and one that does not. */
+.drawer-scroll {
+  scrollbar-gutter: stable;
 }
-summary:not(.list-none)::-webkit-details-marker {
+
+/* Checkbox and radio labels are 16px in the design system, larger than every other label and field text in a form.
+   Give them the small body size, and drop the control's top margin so its 20px box is level with the text line.
+   ~ and not +: inside a form, Radix puts a hidden native input between the control and its label. */
+[data-slot="checkbox"] ~ div > label,
+button[role="radio"] ~ span > label {
+  font-size: var(--wds-typography-body-sm-font-size);
+  line-height: var(--wds-typography-body-sm-line-height);
+}
+
+[data-slot="checkbox"],
+[role="radiogroup"] button[role="radio"]:has(~ span > label) {
+  margin-top: 0;
+}
+
+/* A horizontally scrolling strip (the settings section nav) that hides its scrollbar but still scrolls. */
+.scrollbar-hidden {
+  scrollbar-width: none;
+}
+
+.scrollbar-hidden::-webkit-scrollbar {
   display: none;
 }
-summary:not(.list-none)::after {
-  content: "";
-  flex-shrink: 0;
-  width: 1rem;
-  height: 1rem;
-  background-color: currentColor;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
-  transition: transform 150ms ease;
+
+/* Dialog body scrollbar. The body reaches out to the dialog's right edge so the bar sits on the edge instead of inside
+   the content, and gives the same distance back as padding, so fields end exactly where the title and the footer
+   buttons end. ModalBody already pulls its other sides out by its padding (room for focus rings). */
+.dialog-scroll {
+  margin-right: calc(var(--wds-dialog-padding) * -1);
+  padding-right: var(--wds-dialog-padding);
 }
-details[open] > summary:not(.list-none)::after {
-  transform: rotate(180deg);
+
+/* Focus ring room. A focused field draws a 2px outline 2px outside its box (4px), and the scroll area clips
+   whatever leaves it. The design system leaves exactly 4px on the left and none above and below, so the ring was
+   cut at the left edge and on the first and last field (sub-pixel rounding made it worse). 4px more on each side,
+   taken back with a negative margin, so nothing moves. */
+.dialog-scroll {
+  margin-left: -8px;
+  padding-left: 8px;
+  margin-block: -4px;
+  padding-block: 4px;
+}
+
+/* The Manage profile dialog (@pongpakbn/auth) wraps its header, body and footer in one plain <form>, so the dialog's own
+   gap never reaches them: the password box touched the Cancel and Save buttons. Give the form the dialog's column and
+   gap; min-height lets the body scroll on short screens while the buttons stay in view. Drop this when auth does it. */
+[role="dialog"] > form:has([name="displayName"]) {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: var(--wds-dialog-gap);
+}
+
+/* Its password link never wraps, and at 290px it pushed the whole dialog past the right edge of a phone. */
+[role="dialog"] > form:has([name="displayName"]) a[data-slot="button"] {
+  height: auto;
+  min-height: var(--wds-size-control-sm);
+  padding-block: 4px;
+  white-space: normal;
+}
+
+/* With a mouse, the bar looks 4px wide but its grab area is 10px: a 4px target was too thin to catch, so dragging the
+   bar did not work. The visible thumb is 4px (the rest is a transparent border clipped out of the background).
+   Those 10px are always reserved (stable) and taken off the padding. Taking them off without reserving them made the
+   fields of every dialog too short to scroll stick out 10px past the buttons. */
+@media (pointer: fine) {
+  @supports selector(::-webkit-scrollbar) {
+    .dialog-scroll {
+      padding-right: calc(var(--wds-dialog-padding) - 10px);
+      scrollbar-gutter: stable;
+    }
+
+    .dialog-scroll::-webkit-scrollbar {
+      width: 10px;
+    }
+  }
+}
+
+/* On touch screens nobody drags the bar, and one that takes up width would push the fields out of line. */
+@media (pointer: coarse) {
+  .dialog-scroll::-webkit-scrollbar {
+    width: 0;
+  }
+}
+
+/* A dark dialog is surface-overlay, the same grey as background-subtle and border-default, so a segmented track and a
+   file dropzone (both drawn in those) vanish inside one. There the track is recessed to the canvas with the pill in the
+   dialog's own surface, and the dropzone takes the field colours, as an input. Only resting states: dragging and invalid
+   keep the design system's own. Drop this when the design system gives dialogs their own nested surface. */
+[data-theme="dark"] [role="dialog"] :is([data-slot="segmented-control"], [data-slot="segmented-nav"]) {
+  background-color: var(--wds-color-background-canvas);
+}
+
+[data-theme="dark"] [role="dialog"] [data-sliding-pill] {
+  background-color: var(--wds-color-surface-overlay);
+}
+
+[data-theme="dark"] [role="dialog"] [data-slot="file-dropzone"]:not([data-dragging], [data-invalid]) {
+  border-color: var(--wds-color-control-border-soft);
+  background-color: var(--wds-color-control-background);
+}
+
+[data-theme="dark"] [role="dialog"] [data-slot="file-dropzone"]:not([data-dragging], [data-invalid], [aria-disabled]):hover {
+  border-color: var(--wds-color-control-border);
+}
+
+/* The design system's thumb colour (border-default) is the same grey as the dark dialog surface, so the bar is
+   invisible until hovered. disabled-border is the nearest visible mid-tone; drop this when the design system fixes it. */
+.dialog-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--wds-color-disabled-border);
+  border-left: 6px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Wallet cards: each card wears one of six accent tones (the chart categorical colours). */
+.wallet-card-slot-1 { --wallet-accent: var(--wds-color-chart-categorical-1); }
+.wallet-card-slot-2 { --wallet-accent: var(--wds-color-chart-categorical-2); }
+.wallet-card-slot-3 { --wallet-accent: var(--wds-color-chart-categorical-3); }
+.wallet-card-slot-4 { --wallet-accent: var(--wds-color-chart-categorical-4); }
+.wallet-card-slot-5 { --wallet-accent: var(--wds-color-chart-categorical-5); }
+.wallet-card-slot-6 { --wallet-accent: var(--wds-color-chart-categorical-6); }
+
+/* color-mix is banned by the design-system stylelint config, so tints are token-coloured layers with opacity. */
+.wallet-accent-glow {
+  background-image: radial-gradient(circle at 92% 10%, var(--wallet-accent), transparent 58%);
+  opacity: 0.24;
+}
+
+.wallet-card-tinted {
+  border-color: var(--wds-color-border-default);
+}
+
+.wallet-card-tinted::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-color: var(--wallet-accent);
+  opacity: 0.08;
+}
+
+/* Secondary text and decoration printed on a wallet card face. */
+.wallet-text-muted {
+  opacity: 0.75;
+}
+
+.wallet-text-soft {
+  opacity: 0.85;
+}
+
+/* A soft diagonal sheen across the face, like polished metal; it sits under the text and never touches legibility. */
+.wallet-sheen {
+  --wallet-sheen-color: var(--wds-color-surface-card);
+  background-image:
+    linear-gradient(115deg, transparent 30%, var(--wallet-sheen-color) 48%, transparent 66%),
+    radial-gradient(circle at 12% 0%, var(--wallet-sheen-color), transparent 55%);
+  opacity: 0.1;
+}
+
+[data-theme="dark"] .wallet-sheen {
+  --wallet-sheen-color: var(--wds-color-surface-inverse);
+}
+
+/* The active sidebar item: the design system only brightens its label, which barely separates it from the others on the
+   subtle sidebar background. SidebarItem takes no className and the app lint forbids restyling it from outside, so this
+   is a global rule. Drawn as an inset 1px ring in the border colour (not a blurred shadow, which disappears in dark
+   mode) so the item keeps its size and the label does not shift by the border width. */
+[data-slot="sidebar"] [aria-current="page"] {
+  background-color: var(--wds-color-surface-card);
+  box-shadow: inset 0 0 0 1px var(--wds-color-border-subtle);
+}
+
+/* Compact controls: with a mouse, fields, dropdowns and the sidebar are 32px high (sidebar rows 36px) with 14px text, the
+   same as the app's normal button (see components/ui/button.tsx). Table text is 14px too, to match the controls around it. Only the size tokens change, and only inside those
+   parts, so body text and headings keep their size. Touch screens keep the system's 40px and 16px: smaller targets are
+   hard to tap, and iOS zooms the page when a field's text is under 16px. */
+@media (pointer: fine) {
+  :root {
+    --wds-size-control-md: 2rem;
+  }
+
+  [data-slot="control"],
+  [data-slot="button"],
+  [data-slot="select-content"],
+  [data-slot="combobox-content"],
+  [data-slot="sidebar"],
+  [data-slot="table"],
+  [role="menu"] {
+    --wds-typography-body-md-font-size: var(--wds-typography-body-sm-font-size);
+    --wds-typography-label-lg-font-size: var(--wds-typography-label-md-font-size);
+  }
+
+  [data-slot="sidebar"] {
+    --wds-size-control-lg: 2.25rem;
+  }
+}
+
+/* A gap keeps the selected and hovered options of a Select list apart (the list takes no className). */
+[data-slot="select-content"] [role="option"] + [role="option"] {
+  margin-top: 0.125rem;
+}
+
+/* Soft control edge (data-control-border="soft" on <html>): the design system's opt-in soft border, with a hairline
+   shadow, so fields, selects and outline buttons read as quiet raised surfaces. Trade-off: about 1.5:1 on white,
+   under WCAG 1.4.11's 3:1 for a control's boundary; the focus ring, the text and the white fill still mark each
+   control, and hover/focus darken the edge. The dark theme's edge is already the system's. */
+:root[data-theme="light"][data-control-border="soft"] [data-slot="control"],
+:root[data-theme="light"][data-control-border="soft"] [data-slot="button"][data-variant="secondary"] {
+  box-shadow: var(--wds-elevation-raised);
+}
+
+/* Focused fields: the system draws the ring 2px outside the field, which left a second outline floating around it and
+   made a 32px field look 40px tall beside its button. Here the ring sits on the field's own border. Buttons and links
+   keep the offset ring. */
+[data-slot="control"] {
+  --wds-focus-offset: -1px;
+}
+
+/* Sidebar: with no group labels the gap between menu blocks is the only divider, and the system's 16px read as too
+   loose against the 4px between items, so the sidebar uses 12px (the design system's group-gap token). */
+[data-slot="sidebar"] {
+  --wds-nav-sidebar-group-gap: 0.75rem;
+}
+
+/* Toast: the system pins the close button to the top-right corner and drops the icon a few pixels, so on a one-line toast
+   the icon, the text and the X sit at three different heights. Here all three share one centred row, and the X takes its
+   own space at the end instead of floating over the box. A longer message grows the row; the three stay centred on it. */
+[data-radix-collection-item][data-tone] {
+  /* Like shadcn/Sonner: one hairline all round, and only the icon carries the tone (no thick coloured edge). */
+  border-inline-start-width: 1px;
+  border-inline-start-color: var(--wds-color-border-subtle);
+  align-items: center;
+  padding-inline-end: var(--wds-space-inset-md);
+}
+[data-radix-collection-item][data-tone] > svg {
+  margin-block-start: 0;
+}
+[data-radix-collection-item][data-tone] > button {
+  position: static;
+  flex-shrink: 0;
+}
+
+/* Toast swipe-to-dismiss: the toast follows the finger while swiping, springs back on cancel and slides out on release. */
+[data-radix-collection-item][data-swipe="move"] {
+  transform: translateX(var(--radix-toast-swipe-move-x));
+  transition: none;
+}
+[data-radix-collection-item][data-swipe="cancel"] {
+  transform: translateX(0);
+  transition: transform var(--wds-motion-duration-fast) var(--wds-motion-easing-standard);
+}
+[data-radix-collection-item][data-swipe="end"] {
+  transform: translateX(var(--radix-toast-swipe-end-x));
+  opacity: 0;
+  transition: transform var(--wds-motion-duration-fast) var(--wds-motion-easing-standard), opacity var(--wds-motion-duration-fast) var(--wds-motion-easing-standard);
 }
 @media (prefers-reduced-motion: reduce) {
-  summary:not(.list-none)::after { transition: none; }
+  [data-radix-collection-item][data-swipe="cancel"],
+  [data-radix-collection-item][data-swipe="end"] {
+    transition: none;
+  }
+}
+
+/* Tab panel fade-in: Radix renders TabsContent as role="tabpanel" with data-state, and removes inactive panels from view. Opacity + transform only, so it stays on the GPU. */
+@keyframes tab-panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+[data-slot="tabs-content"][data-state="active"] {
+  animation: tab-panel-enter var(--wds-motion-duration-fast) var(--wds-motion-easing-enter) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="tabs-content"][data-state="active"] {
+    animation: none;
+  }
 }

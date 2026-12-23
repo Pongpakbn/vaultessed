@@ -1,12 +1,13 @@
 "use client";
 
+import { hasAtMostTwoDecimals } from "@/lib/money";
 import { useRef, useState, type FormEvent } from "react";
 
 import { DatePicker } from "@/components/shared/date-picker";
+import { Alert, AmountInput, Field } from "@pongpakbn/ui";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { todayInBangkok } from "@/lib/dates";
 import type { FinancialAccount } from "@/types/finance";
 
@@ -24,49 +25,63 @@ export function OpeningBalanceDialog({ account, onClose, onSave }: {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const confirmation = useConfirmedAction();
+  const draft = JSON.stringify({ amount, date });
+  const [initialDraft] = useState(draft);
+
+  function requestClose() {
+    if (lock.current || confirmation.busy) return;
+    if (draft !== initialDraft) {
+      confirmation.request({ title: "Discard unsaved changes?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: onClose });
+    } else onClose();
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (lock.current) return;
     const value = Number(amount);
-    if (!amount.trim() || !Number.isFinite(value) || Math.abs(value) > 10_000_000 || Math.round(value * 100) !== value * 100) {
-      setError("กรุณาระบุยอดระหว่าง −10,000,000 ถึง 10,000,000 บาท ทศนิยมไม่เกิน 2 ตำแหน่ง");
+    if (!amount.trim() || !Number.isFinite(value) || Math.abs(value) > 10_000_000 || !hasAtMostTwoDecimals(value)) {
+      setError("Enter an amount between −10,000,000 and 10,000,000 baht with up to 2 decimal places");
       return;
     }
-    if (!date) { setError("กรุณาเลือกวันที่ของยอดนี้"); return; }
-    if (date > todayInBangkok()) { setError("วันที่ของยอดต้องไม่เกินวันนี้"); return; }
+    if (!date) { setError("Choose the date of this balance"); return; }
+    if (date > todayInBangkok()) { setError("The balance date cannot be in the future"); return; }
     lock.current = true; setBusy(true); setError("");
     try { await onSave(value, date); onClose(); }
-    catch (cause) { setError(cause instanceof Error ? cause.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่"); }
+    catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save. Please try again"); }
     finally { lock.current = false; setBusy(false); }
   }
 
   return (
-    <Dialog open onOpenChange={next => { if (!next && !busy) onClose(); }}>
+    <>
+    <Dialog open onOpenChange={next => { if (!next) requestClose(); }}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>ยอดตั้งต้นของ {account.name}</DialogTitle>
-          <DialogDescription>ใส่ยอดเงินในบัญชี ณ สิ้นวันที่เลือก (ดูจากแอปธนาคารหรือ Statement) รายการที่ระบุบัญชีนี้และเงินโอนหลังวันนั้นจะถูกนำมาคำนวณยอดคงเหลือ</DialogDescription>
+          <DialogTitle>Opening balance</DialogTitle>
+          <DialogDescription>{account.name} · enter the balance at the end of the chosen day (see your bank app or statement). Entries tagged to this account and transfers after that day are added to work out the current balance</DialogDescription>
         </DialogHeader>
-        <form onSubmit={submit} noValidate className="space-y-4">
-          {error ? <p role="alert" className="text-sm text-feedback-danger-foreground">{error}</p> : null}
-          <fieldset disabled={busy} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="opening-balance-amount">ยอดเงิน (บาท)</Label>
-              <Input id="opening-balance-amount" autoFocus type="number" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={e => setAmount(e.target.value)} aria-describedby="opening-balance-help" />
-              <p id="opening-balance-help" className="text-xs text-text-secondary">บัตรเครดิตหรือยอดค้างจ่าย ใส่เป็นค่าติดลบ เช่น -2500</p>
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="opening-balance-date">ยอดนี้ ณ สิ้นวันที่</Label>
-              <DatePicker id="opening-balance-date" value={date} onChange={setDate} />
-            </div>
+        <DialogForm
+          onSubmit={submit}
+          noValidate
+          disabled={busy}
+          footer={
             <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>ยกเลิก</Button>
-              <Button type="submit">{busy ? "กำลังบันทึก…" : "บันทึกยอด"}</Button>
+              <Button type="button" variant="ghost" onClick={requestClose}>Cancel</Button>
+              <Button type="submit">{busy ? "Saving…" : "Save balance"}</Button>
             </DialogFooter>
-          </fieldset>
-        </form>
+          }
+        >
+          {error ? <Alert tone="danger" title={error} /> : null}
+          <Field label="Balance (baht)" id="opening-balance-amount" hint="For a credit card or money owed, enter a negative amount, e.g. -2500">
+            <AmountInput autoFocus allowNegative placeholder="0.00" value={amount} onValueChange={({ value }) => setAmount(value)} />
+          </Field>
+          <Field label="Balance at the end of" id="opening-balance-date">
+            <DatePicker id="opening-balance-date" value={date} onChange={setDate} />
+          </Field>
+        </DialogForm>
       </DialogContent>
     </Dialog>
+    {confirmation.confirmation}
+    </>
   );
 }

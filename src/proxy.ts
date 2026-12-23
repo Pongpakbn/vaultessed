@@ -11,7 +11,9 @@ import { applyAuthCookies, authProxy, proxyPolicy } from "@pongpakbn/auth/next";
 import type { ProjectAuthConfig } from "@pongpakbn/auth/config";
 
 import { buildCsp, createNonce } from "@/lib/csp";
+import { withRenewedCookies } from "@/lib/renewed-cookies";
 import { getSupabaseEnv } from "@/lib/supabase/env";
+import { isLocalDevAuth } from "@/lib/local-dev-auth";
 import { getAuthConfig } from "@/lib/workspace-auth";
 
 export async function proxy(request: NextRequest) {
@@ -21,17 +23,24 @@ export async function proxy(request: NextRequest) {
     supabaseUrl: getSupabaseEnv()?.url ?? null,
     isDev: process.env.NODE_ENV === "development",
   });
+  // The API docs page ships its own policy (its viewer loads from a CDN); the nonce policy would block it.
+  const ownsCsp = request.nextUrl.pathname === "/api/v1/docs";
   const withCsp = (response: NextResponse) => {
-    response.headers.set("Content-Security-Policy", csp);
+    if (!ownsCsp) response.headers.set("Content-Security-Policy", csp);
     return response;
   };
-  const pass = () => {
+  const pass = (renewedCookies: readonly string[] = []) => {
     const headers = new Headers(request.headers);
-    headers.set("Content-Security-Policy", csp);
+    // The page rendered by this request must see the renewed token too, or it would send a signed-in person to sign in.
+    if (renewedCookies.length) headers.set("cookie", withRenewedCookies(headers.get("cookie"), renewedCookies));
+    if (!ownsCsp) headers.set("Content-Security-Policy", csp);
     return withCsp(NextResponse.next({ request: { headers } }));
   };
   const unavailable = () =>
     withCsp(new NextResponse("Sign-in is unavailable. Try again in a moment.", { status: 503, headers: { "Cache-Control": "no-store" } }));
+
+  // Local testing switch (see local-dev-auth.ts): no hub sign-in, only ever against a Supabase on this machine.
+  if (isLocalDevAuth()) return pass();
 
   let config: ProjectAuthConfig | null = null;
   try {
@@ -47,7 +56,7 @@ export async function proxy(request: NextRequest) {
   const result = await authProxy(request, config);
   switch (result.type) {
     case "next":
-      return applyAuthCookies(pass(), result.cookies) as NextResponse;
+      return applyAuthCookies(pass(result.cookies), result.cookies) as NextResponse;
     case "redirect":
       return applyAuthCookies(withCsp(NextResponse.redirect(result.location!)), result.cookies) as NextResponse;
     case "deny":

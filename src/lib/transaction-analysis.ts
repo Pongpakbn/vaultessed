@@ -5,6 +5,14 @@ export const isRefund = (row: { analysis?: TransactionAnalysis }) => row.analysi
 export const expenseCategory = (row: Pick<Expense, "category" | "analysis">) => row.analysis?.category ?? row.category;
 export const incomeCategory = (row: Pick<Income, "incomeType" | "analysis">) => row.analysis?.category ?? row.incomeType;
 
+/**
+ * Analysis block for an entry that was just created with an account. The create call returns the bare row, so without this
+ * the list shows "No account" until the next reload even though the account was saved.
+ */
+export function analysisForNewEntry(account: { id: string; name: string } | undefined): TransactionAnalysis | undefined {
+  return account ? { category: null, kind: "normal", accountId: account.id, accountName: account.name, transferId: null, refundExpenseId: null, refundCategory: null, balanceTreatment: "auto", balanceAnchor: null } : undefined;
+}
+
 /** A day-only entry cannot be ordered against a midday balance checkpoint. */
 export function relationToBalance(row: {
   occurredAt?: string | null; statementOrigin?: { occurred_at?: string } | null; analysis?: TransactionAnalysis;

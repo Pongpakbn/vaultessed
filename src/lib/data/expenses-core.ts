@@ -1,16 +1,7 @@
-// Expense domain core — the SINGLE source of truth for the expense
-// write path, consumed by expenses.ts (signed-in user's browser client,
-// RLS re-checks ownership via auth.uid()).
+// Expense domain core — the validation and error messages of the expense
+// write path, consumed by expenses.ts.
 //
-// Rules for this module:
-//   • NO Next.js imports, NO "@/..." aliases — relative imports only
-//   • NO client construction — every function takes an injected
-//     SupabaseClient; ownership is never caller-supplied
-//
-// The database speaks snake_case; the app keeps the camelCase domain
-// types from ../../types/finance. Row mapping happens here, once.
-
-import type { SupabaseClient } from "@supabase/supabase-js";
+// NO Next.js imports, NO "@/..." aliases — relative imports only.
 
 import { describeError } from "../supabase/env";
 import {
@@ -19,7 +10,6 @@ import {
   MAX_TRANSACTION_AMOUNT,
 } from "../constants";
 import type {
-  Expense,
   ExpenseInput,
   ExpenseSource,
   ExpenseStatus,
@@ -47,64 +37,6 @@ export class ExpensesError extends Error {
 /** Narrows an unknown thrown value to ExpensesError. */
 export function isExpensesError(error: unknown): error is ExpensesError {
   return error instanceof ExpensesError;
-}
-
-// ---------- Row mapping (snake_case DB ↔ camelCase domain) ----------
-
-/** Row shape of the `expenses` table. */
-export type ExpenseRow = {
-  id: string;
-  user_id: string;
-  amount: number | string;
-  merchant_name: string | null;
-  expense_date: string;
-  category: string;
-  payment_method: string | null;
-  source: ExpenseSource;
-  status: ExpenseStatus;
-  note: string | null;
-  ai_confidence: number | string | null;
-  created_at: string;
-  updated_at: string;
-  statement_origin?: Expense["statementOrigin"];
-  occurred_at?: string | null;
-};
-
-/** Insert/update payload (subset of columns). */
-export type ExpensePayload = {
-  user_id?: string;
-  amount?: number;
-  merchant_name?: string | null;
-  expense_date?: string;
-  category?: string;
-  payment_method?: string | null;
-  source?: ExpenseSource;
-  status?: ExpenseStatus;
-  note?: string | null;
-  ai_confidence?: number | null;
-  receipt_hash?: string | null;
-  occurred_at?: string | null;
-};
-
-export function mapRow(row: ExpenseRow): Expense {
-  return {
-    id: row.id,
-    userId: row.user_id,
-    amount: Number(row.amount),
-    merchantName: row.merchant_name,
-    expenseDate: row.expense_date,
-    category: row.category,
-    paymentMethod: row.payment_method,
-    source: row.source,
-    ...(row.statement_origin ? { statementOrigin: row.statement_origin } : {}),
-    ...(row.occurred_at ? { occurredAt: row.occurred_at } : {}),
-    status: row.status,
-    note: row.note,
-    aiConfidence:
-      row.ai_confidence != null ? Number(row.ai_confidence) : null,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
 }
 
 // ---------- Validation ----------
@@ -146,7 +78,7 @@ export function assertValidExpenseInput(
     // cannot silently store a ฿99M row the web form used to allow.
     throw new ExpensesError(
       "invalid_input",
-      "จำนวนเงินสูงเกินไป (สูงสุด 10,000,000 บาท)"
+      "The amount is too high (up to 10,000,000 baht)"
     );
   }
   if (
@@ -159,19 +91,19 @@ export function assertValidExpenseInput(
     // different number than the user typed.
     throw new ExpensesError(
       "invalid_input",
-      "ระบุจำนวนเงินได้ไม่เกิน 2 ตำแหน่งทศนิยม"
+      "Amounts can have up to 2 decimal places"
     );
   }
   if ((fields.merchantName?.length ?? 0) > MAX_MERCHANT_LENGTH) {
     throw new ExpensesError(
       "invalid_input",
-      `ไปยังยาวเกินไป (สูงสุด ${MAX_MERCHANT_LENGTH} ตัวอักษร)`
+      `The payee is too long (up to ${MAX_MERCHANT_LENGTH} characters)`
     );
   }
   if ((fields.note?.length ?? 0) > MAX_NOTE_LENGTH) {
     throw new ExpensesError(
       "invalid_input",
-      `โน้ตยาวเกินไป (สูงสุด ${MAX_NOTE_LENGTH} ตัวอักษร)`
+      `The note is too long (up to ${MAX_NOTE_LENGTH} characters)`
     );
   }
   if ("expenseDate" in fields && !fields.expenseDate) {
@@ -207,9 +139,9 @@ export function assertValidExpenseInput(
 /** Wraps a PostgREST error as a database (or not-found) ExpensesError. */
 export function toExpensesError(error: unknown): ExpensesError {
   const message = (error as { message?: string } | null)?.message ?? "";
-  if (/linked_transfer/.test(message)) return new ExpensesError("invalid_input", "รายการนี้เชื่อมเป็นเงินโอนอยู่ กรุณายกเลิกการเชื่อมก่อนเปลี่ยนยอด วันที่ หรือสถานะ");
-  if (/linked_refunds|transaction_annotations_refund_expense_id_fkey/.test(message)) return new ExpensesError("invalid_input", "รายการนี้มีเงินคืนที่เชื่อมอยู่ กรุณาตรวจหรือยกเลิกการเชื่อมก่อนเปลี่ยนยอด วันที่ สถานะ หรือลบรายการ");
-  if (/invalid_occurrence_time/.test(message)) return new ExpensesError("invalid_input", "เวลาเกิดรายการต้องตรงกับวันที่รายการในประเทศไทย");
+  if (/linked_transfer/.test(message)) return new ExpensesError("invalid_input", "This entry is linked as a transfer. Unlink it before changing the amount, date or status");
+  if (/linked_refunds|transaction_annotations_refund_expense_id_fkey/.test(message)) return new ExpensesError("invalid_input", "This entry has a linked refund. Check or unlink it before changing the amount, date or status, or deleting the entry");
+  if (/invalid_occurrence_time/.test(message)) return new ExpensesError("invalid_input", "The transaction time must match the entry date in Thailand");
   const code = (error as { code?: string } | null)?.code;
   if (code === "PGRST116") {
     return new ExpensesError(
@@ -218,42 +150,4 @@ export function toExpensesError(error: unknown): ExpensesError {
     );
   }
   return new ExpensesError("database", describeError(error));
-}
-
-// ---------- Write path (client injected — never constructed here) ----------
-
-/**
- * Inserts one expense as `userId` through the injected client and
- * returns the stored row.
- *
- * This is the ONLY expense insert in the codebase. The web passes the
- * signed-in user's client (user_id must equal auth.uid() — enforced
- * again by RLS). Callers must derive `userId` from a trusted identity,
- * never from user input.
- */
-export async function insertExpenseRow(
-  supabase: SupabaseClient,
-  userId: string,
-  input: ExpenseInput
-): Promise<Expense> {
-  assertValidExpenseInput(input);
-  const { data, error } = await supabase
-    .from("expenses")
-    .insert({
-      user_id: userId,
-      amount: input.amount,
-      merchant_name: input.merchantName,
-      expense_date: input.expenseDate,
-      category: input.category,
-      payment_method: input.paymentMethod,
-      source: input.source,
-      status: input.status,
-      note: input.note,
-      ai_confidence: input.aiConfidence ?? null,
-      ...(input.occurredAt !== undefined ? { occurred_at: input.occurredAt } : {}),
-    })
-    .select("*")
-    .single();
-  if (error) throw toExpensesError(error);
-  return mapRow(data as ExpenseRow);
 }

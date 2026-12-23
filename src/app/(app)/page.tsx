@@ -1,15 +1,20 @@
 "use client";
 
 import { useDemoMode } from "@/components/layout/demo-mode";
-import { CalendarClockIcon, ChevronRightIcon, ClockIcon, RefreshCwIcon, SignalIcon, TagsIcon, UploadIcon, CardsIcon } from "@pongpakbn/icons";
-import { SignedAmount, SectionCard, SectionCardLink } from "@pongpakbn/ui";
+import { RefreshCwIcon, CardsIcon, ListIcon, UploadIcon } from "@pongpakbn/icons";
+import { EmptyState } from "@/components/shared/empty-state";
+import { SectionCard, SectionCardLink } from "@pongpakbn/ui";
+import { SignedAmount } from "@/components/shared/signed-amount";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { useFinance } from "@/components/providers/finance-provider";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
+import { cardDueRows } from "@/lib/card-statement";
 import Link from "next/link";
-import { QuickEntry } from "@/components/dashboard/quick-entry";
-import { StatCard, StatGrid } from "@/components/shared/stat-card";
-import { SafeToSpendCard } from "@/components/dashboard/safe-to-spend-card";
+import { StatementFreshness } from "@/components/dashboard/statement-freshness";
+import { ActivityRibbon } from "@/components/shared/activity-ribbon";
+import { StatCard } from "@/components/shared/stat-card";
+import { SafeToSpendCard, hasSafeToSpendHero } from "@/components/dashboard/safe-to-spend-card";
+import { BillPaymentDialog } from "@/components/bills/bill-payment-dialog";
 import { UpcomingBills } from "@/components/dashboard/upcoming-bills";
 import { PageHeader } from "@/components/layout/page-header";
 import { PageSkeleton } from "@/components/skeletons/page-skeleton";
@@ -17,116 +22,128 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useDashboardSource } from "@/hooks/use-dashboard-source";
 import { useAccountTotal } from "@/hooks/use-account-total";
-import { formatCurrency, formatDate } from "@/lib/format";
-import { toBangkokISODate } from "@/lib/finance-calc";
+import { formatCurrency, formatDate, formatCategory } from "@/lib/format";
+import { formatCycleRangeLabel, isDateInCycle } from "@/lib/payday-cycle";
+import { cashFlowSeries, monthOpeningBalance, toBangkokISODate, type UpcomingBill } from "@/lib/finance-calc";
 import { expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
+import { isStatementRecord } from "@/lib/statement-record";
 import { notify } from "@/lib/notify";
 import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error";
 import { BudgetOverview } from "@/components/dashboard/budget-overview";
 import { paymentTotal, planPaymentsFromTerms } from "@/lib/planning";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
+import { plural } from "@/lib/plural";
 
 export default function TodayPage() {
   const source = useDashboardSource();
   const { profile } = useFinance();
-  const accountTotal = useAccountTotal();
+  // Saving an entry changes the accounts' balances, so the total is read again after each save from the quick entry.
+  const [totalRevision, setTotalRevision] = useState(0);
+  const accountTotal = useAccountTotal(totalRevision);
   const { data, mode, status, lastLoadedAt, retryLoad, switchToReal } = source;
   // sample data → the shell shows the demo banner (one place, every page)
-  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
+  const { authConfigured } = useAuth();
+  useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
   const now = useMemo(() => new Date(), []);
   const today = toBangkokISODate(now);
-  const entries = (data?.expenses ?? []).filter(row => row.expenseDate === today && row.status !== "cancelled")
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const cardRows = data ? cardDueRows(data.accounts ?? [], data.bills ?? [], data.expenses, data.incomes, data.transfers ?? [], today) : [];
+  const [payingBill, setPayingBill] = useState<UpcomingBill | null>(null);
+  // The payday cycle named after the month on screen (the calendar month when no income day is set).
+  const cycle = data?.cycle ?? null;
+  const inPeriod = (isoDate: string) => cycle ? isDateInCycle(isoDate, cycle) : isoDate.startsWith((data?.monthStart ?? today).slice(0, 7));
+  const entries = (data?.expenses ?? []).filter(row => inPeriod(row.expenseDate) && row.status !== "cancelled")
+    .sort((a, b) => b.expenseDate.localeCompare(a.expenseDate) || b.createdAt.localeCompare(a.createdAt));
   const total = entries.filter(row => row.status === "confirmed" && !isInternalTransfer(row))
     .reduce((sum, row) => sum + Math.round(row.amount * 100), 0) / 100;
   // Pending rows are listed too, so the header names them instead of letting them look counted in the confirmed total.
-  const pendingToday = entries.filter(row => row.status === "pending").length;
-  const todaySummary = `ยืนยันแล้ว ${formatCurrency(total)}${pendingToday ? ` · รอตรวจสอบ ${pendingToday} รายการ (ยังไม่นับ)` : ""}`;
+  const pendingCount = entries.filter(row => row.status === "pending").length;
+  // Refunds are netted out of the KPI card above, so say so here instead of showing a gross figure that contradicts it.
+  const refund = data?.monthlyRefund ?? 0;
+  const periodSummary = `This cycle: ${formatCurrency(total)} confirmed${refund > 0 ? ` · ${formatCurrency(refund)} refunded · ${formatCurrency(data?.monthlyExpense ?? 0)} net` : ""}${pendingCount ? ` · ${pendingCount} pending (not counted yet)` : ""}`;
+  // The bank figures are read from statements: up to the newest row behind the account balances, else the newest statement row loaded.
+  const statementLatest = (data?.accountsTotal?.status === "ready" ? data.accountsTotal.latestStatementDate : null) ?? latestStatementDate([...(data?.expenses ?? []), ...(data?.incomes ?? [])].filter(isStatementRecord).map(row => row.statementOrigin?.date ?? ("expenseDate" in row ? row.expenseDate : row.incomeDate)));
   const loading = status === "loading";
+  // Without the hero tile (not set up yet, or an empty account) the donut column is gone too, so the rest takes the full 12 columns.
+  const wide = !hasSafeToSpendHero(data?.safeToSpend ?? null);
+  // This cycle's end-of-day balance, anchored to the live balance so the last point is the real figure. Without a trusted live balance there is no line to draw.
+  const cashFlowPoints = useMemo(() => {
+    const live = data?.safeToSpend?.liveBalance;
+    if (!data || live == null || (data.safeToSpend?.balanceReviewCount ?? 0) > 0) return [];
+    const incomeDay = data.financialSettings?.incomeDay ?? null;
+    const opening = monthOpeningBalance(live, data.incomes, data.expenses, now, incomeDay, data.monthStart);
+    return cashFlowSeries(opening, data.incomes, data.expenses, now, [], incomeDay, data.monthStart).map(point => ({ date: point.date, label: point.dayLabel, value: point.endBalance }));
+  }, [data, now]);
   // Bills plus installment terms due by today + 14 days, and anything already overdue (was the Plans page summary).
   const obligations = useMemo(() => data ? planPaymentsFromTerms(data.bills ?? [], data.installmentDues ?? [], now) : null, [data, now]);
-  const pendingCount = data?.pendingExpenses.length ?? 0;
-  // Rows still in the default "อื่น ๆ" category this month (statement imports land there): the review queue.
-  const uncategorizedCount = (data?.expenses ?? []).filter(row => row.status !== "cancelled" && !isInternalTransfer(row) && row.expenseDate.slice(0, 7) === data?.monthStart.slice(0, 7) && expenseCategory(row) === UNCATEGORIZED).length;
   const hour = Number(now.toLocaleString("en-US", { timeZone: "Asia/Bangkok", hour: "numeric", hourCycle: "h23" }));
-  const greeting = hour < 12 ? "สวัสดีตอนเช้า" : hour < 17 ? "สวัสดีตอนบ่าย" : "สวัสดีตอนเย็น";
+  const leftThisCycle = Math.round(((data?.monthlyIncome ?? 0) - (data?.monthlyExpense ?? 0)) * 100) / 100;
+  const greeting = hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
   const name = profile.displayName.trim();
   // First load, with nothing to show yet: the same skeleton the route's loading.tsx drew, with the real greeting.
-  if (loading && !data) return <PageSkeleton layout="dashboard" title={name ? `${greeting} ${name}` : greeting} description={formatDate(now)} />;
+  if (loading && !data) return <PageSkeleton layout="dashboard" title={name ? `${greeting}, ${name}` : greeting} description={formatDate(now)} />;
   return <div className="space-y-6">
-    <PageHeader title={name ? `${greeting} ${name}` : greeting} description={formatDate(now)} action={mode === "real" ? <div className="hidden items-center gap-2 lg:flex">{lastLoadedAt ? <p className="text-xs text-text-secondary">อัปเดต {lastLoadedAt.toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" })}</p> : null}<Button variant="outline" size="sm" disabled={loading} onClick={retryLoad}><RefreshCwIcon className="size-4" aria-hidden="true" /> โหลดล่าสุด</Button></div> : null} />
+    <PageHeader title={name ? `${greeting}, ${name}` : greeting} description={formatDate(now)} action={<div className="flex items-center gap-2">{mode === "real" ? <div className="hidden items-center gap-2 lg:flex">{lastLoadedAt ? <p className="text-xs text-text-secondary">Updated {lastLoadedAt.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" })}</p> : null}<Button variant="outline" size="sm" disabled={source.refreshing} onClick={retryLoad}><RefreshCwIcon className="size-4" aria-hidden="true" /> Refresh</Button></div> : null}<Button variant="outline" render={<Link href="/expenses?add=1" />}>Add cash entry</Button><Button render={<Link href="/statements" />}><UploadIcon className="size-4" aria-hidden="true" />Import statement</Button></div>} />
 
-    {/* Row 1 — the hero: how much is still spendable (full width; its own two columns when there is real data) */}
-    {status !== "error" ? <SafeToSpendCard result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} /> : null}
+    {/* The bank figures are read from statements; this says up to which day, so a stale balance is never mistaken for today's. */}
+    {status === "error" ? null : <div className="mb-4"><StatementFreshness statementDate={statementLatest} today={today} /></div>}
 
-    {/* Row 2 — the month in numbers: the same StatCard row as Reports and Bills */}
-    {status !== "error" ? <StatGrid label="ภาพรวมเดือนนี้">
-      <MonthStat label="รายรับเดือนนี้" icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={data?.monthlyIncome ?? 0} loading={loading} />
-      <MonthStat label="รายจ่ายเดือนนี้" icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={data?.monthlyExpense ?? 0} loading={loading} />
+    {/* One bento grid. Row 1: what you can spend, with its cat, two tiles tall; beside it income and spending, and left this cycle under them. Row 2: the calculation donut (two rows tall), this cycle's spending, what is due. Row 3: the bank balance beside the donut. Row 4: budgets. On a phone: two columns, tiles in reading order. */}
+    {/* A failed load fills the page with one message; the grid below would otherwise show a half-empty card. */}
+    {status === "error" ? <DashboardLoadError error={source.loadError} onRetry={retryLoad} /> : <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-12">
+    <SafeToSpendCard stats={
+<>
+      <MonthStat wide={wide} label="Income this cycle" cycle={cycle} icon={<ArrowDownLeftIcon className="size-4" aria-hidden="true" />} value={data?.monthlyIncome ?? 0} loading={loading} />
+      <MonthStat wide={wide} label="Expenses this cycle" cycle={cycle} icon={<ArrowUpRightIcon className="size-4" aria-hidden="true" />} value={data?.monthlyExpense ?? 0} loading={loading} />
+      {/* What this cycle left on its own (income minus spending). Never carried over and not the bank balance. */}
+      <Link href="/reports" className={`col-span-2 block rounded-container-md transition-colors ${wide ? 'sm:col-span-1 lg:col-span-4' : 'lg:col-span-6'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
+        <StatCard className="h-full" label="Left this cycle" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${leftThisCycle < 0 ? "−" : ""}${formatCurrency(Math.abs(leftThisCycle))}`} hint="Income minus expenses for this cycle, nothing carried over" loading={loading} />
+      </Link>
+    </>
+} result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} canSignIn={authConfigured} accountsMissing={data?.accountsTotal?.status === "missing" ? data.accountsTotal.missing.map(a => a.name) : null} />
+
+      {/* this cycle's spending: tile 5 of 12; after the bills on a phone */}
+      <div className={`col-span-2 flex min-w-0 flex-col gap-3 max-lg:order-5 ${wide ? 'lg:col-span-7' : 'lg:col-span-5'}`}>
+        <SectionCard className="flex-1" title="Expenses this cycle" description={status === "ready" ? periodSummary : undefined} action={<SectionCardLink as={Link} href="/expenses" />}>
+          <div>{loading ? <Skeleton className="h-28 w-full" /> : entries.length ? <><ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || "Not specified"}</p><p className="text-xs text-text-secondary">{formatCategory(expenseCategory(row))}{row.status === "pending" ? " · Pending" : ""}{isInternalTransfer(row) ? " · Transfer between accounts" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="-" /></span></li>)}</ul>{entries.length > 5 ? <p className="pt-2 text-xs text-text-secondary">and {entries.length - 5} more</p> : null}</> : <EmptyState size="sm" icon={<ListIcon className="size-6" aria-hidden="true" />} title="No expenses this cycle yet" description="Coffee, fares or lunch: add them with the add button" />}</div>
+        </SectionCard>
+      </div>
+      {/* what is coming due: tile 4 of 12; above this cycle's spending on a phone */}
+      <div className={`col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)] ${wide ? 'lg:col-span-5' : 'lg:col-span-4'}`}>
+        {
+          loading ? <Skeleton className="h-40 w-full" /> : <UpcomingBills onPay={setPayingBill} bills={(data?.upcomingBills ?? []).slice(0, 3)} cardRows={cardRows.slice(0, 3)} description={obligations ? <>Due in 14 days <span className="font-medium text-text-primary tabular-nums">{formatCurrency(paymentTotal(obligations.soon))}</span>{obligations.overdue.length ? <> · <span className="font-medium text-feedback-danger-foreground tabular-nums">Overdue {formatCurrency(paymentTotal(obligations.overdue))}</span></> : null} · includes installments</> : undefined} />
+        }
+      </div>
+      {/* The real bank balance is an extra: it appears only once balances have been entered. It sits beside the donut's second row, so the grid has no gaps. */}
       {accountTotal.status === "ready" ? (
-        <Link href="/accounts" className="block rounded-container-md transition-colors hover:[&_[data-stat-card]]:bg-interactive-hover">
-          <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${accountTotal.total < 0 ? "−" : ""}${formatCurrency(Math.abs(accountTotal.total))}`} hint={`${accountTotal.accounts} บัญชี · ดูบัญชีและเงินโอน`} />
+        <Link href="/wallet?view=manage" className={`col-span-2 block max-lg:order-5 rounded-container-md transition-colors ${wide ? 'lg:col-span-12' : 'lg:col-span-9'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
+          <StatCard className="h-full" label="Money in all accounts" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${accountTotal.total < 0 ? "−" : ""}${formatCurrency(Math.abs(accountTotal.total))}`} hint={`${plural(accountTotal.accounts, "account")} · View accounts and transfers`} />
         </Link>
-      ) : (
-        <Link href="/accounts" className="block rounded-container-md transition-colors hover:[&_[data-stat-card]]:bg-interactive-hover">
-          <StatCard className="h-full" label="เงินในบัญชีทั้งหมด" icon={<CardsIcon className="size-4" aria-hidden="true" />} value="—" hint={accountTotal.status === "partial" ? `ตั้งยอดตั้งต้นอีก ${accountTotal.missing} บัญชีเพื่อดูเงินรวม` : "ตั้งยอดตั้งต้นของบัญชีเพื่อดูเงินรวม"} />
-        </Link>
-      )}
-    </StatGrid> : null}
+      ) : null}
+      {/* Cash flow preview under the safe-to-spend tiles: drag across the line to read any day of this cycle. */}
+      {!loading && cashFlowPoints.length >= 2 ? <div className="col-span-2 min-w-0 max-lg:order-5 lg:col-span-12">
+        <SectionCard title="Cash flow this cycle" description="Estimated end-of-day balance. Drag to look back" action={<SectionCardLink as={Link} href="/reports" />}>
+          <ActivityRibbon data={cashFlowPoints} label="Cash flow trend this cycle" />
+        </SectionCard>
+      </div> : null}
+      {/* Row 3 — budgets across the full width */}
+      <div className={`col-span-2 min-w-0 max-lg:order-6 lg:col-span-12`}>{loading ? <Skeleton className="h-40 w-full" /> : <BudgetOverview summaries={data?.budgetSummary ?? []} />}</div>
+    </div>}
+        {payingBill ? <BillPaymentDialog key={payingBill.id + payingBill.nextDueDate} bill={payingBill} dueDate={payingBill.nextDueDate} demo={mode === "mock"}
+      onClose={() => setPayingBill(null)}
+      onSaved={() => { notify.success(mode === "mock" ? "Marked as paid (demo mode)" : "Marked as paid"); setPayingBill(null); setTotalRevision(n => n + 1); retryLoad(); }} /> : null}
 
-    {/* Row 3 — what to do (left) and what is coming (right) */}
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
-      <div className="min-w-0 space-y-6">
-        {pendingCount > 0 || uncategorizedCount > 0 ? <section aria-label="ต้องจัดการ" className="grid gap-3">
-          {pendingCount > 0 ? <AttentionLink href="/expenses?status=pending" title={`มี ${pendingCount} รายการรอตรวจสอบ`} detail="ตรวจหมวดและยอด แล้วยืนยันทีละรายการ" /> : null}
-          {uncategorizedCount > 0 ? <AttentionLink href={`/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data!.monthStart}`} title={`เดือนนี้มี ${uncategorizedCount} รายการอยู่ในหมวด "${UNCATEGORIZED}"`} detail="รายการจาก Statement ลงหมวดนี้ก่อน ตรวจแล้วจัดหมวดทีละหลายรายการได้ในหน้ารายการ" icon={<TagsIcon className="size-5" aria-hidden="true" />} /> : null}
-        </section> : null}
-        <QuickEntry demo={mode === "mock"} onExpense={source.recordExpense} onIncome={source.recordIncome} onSaved={() => notify.success(mode === "mock" ? "บันทึกรายการตัวอย่างแล้ว" : "บันทึกรายการแล้ว")} />
-        <SectionCard title="รายจ่ายวันนี้" description={status === "ready" ? todaySummary : undefined} action={<SectionCardLink as={Link} href="/expenses" />}>
-          <div>{loading ? <Skeleton className="h-28 w-full" /> : status === "error" ? <DashboardLoadError saved={source.lastSavedRecord} error={source.loadError} onRetry={retryLoad} /> : entries.length ? <><ul className="divide-y">{entries.slice(0, 5).map(row => <li key={row.id} className="flex items-center justify-between gap-4 py-3"><div className="min-w-0"><p className="break-words font-medium">{row.merchantName || "ไม่ระบุ"}</p><p className="text-xs text-text-secondary">{expenseCategory(row)}{row.status === "pending" ? " · รอตรวจสอบ" : ""}{isInternalTransfer(row) ? " · โอนระหว่างบัญชี" : ""}</p></div><span className="shrink-0 font-medium tabular-nums"><SignedAmount amount={row.amount} sign="-" /></span></li>)}</ul>{entries.length > 5 ? <p className="pt-2 text-xs text-text-secondary">และอีก {entries.length - 5} รายการ</p> : null}</> : <div className="rounded-container-sm border border-dashed p-5"><p className="font-medium">เริ่มจากรายการแรกของวันนี้</p><p className="mt-1 text-sm text-text-secondary">กาแฟ ค่าเดินทาง หรือมื้อกลางวัน บันทึกได้จากฟอร์มบันทึกรายการ</p></div>}</div>
-        </SectionCard>
-      </div>
-      <div className="min-w-0 space-y-6">
-        {status !== "error" ? <>
-          {loading ? <Skeleton className="h-40 w-full" /> : <UpcomingBills bills={(data?.upcomingBills ?? []).slice(0, 3)} description={obligations ? <>ต้องจ่ายใน 14 วัน <span className="font-medium text-text-primary tabular-nums">{formatCurrency(paymentTotal(obligations.soon))}</span>{obligations.overdue.length ? <> · <span className="font-medium text-feedback-danger-foreground tabular-nums">เกินกำหนด {formatCurrency(paymentTotal(obligations.overdue))}</span></> : null} · รวมงวดผ่อน</> : undefined} />}
-          {loading ? <Skeleton className="h-40 w-full" /> : <BudgetOverview summaries={data?.budgetSummary ?? []} />}
-        </> : null}
-        {/* Shortcuts: the links that used to float as loose text between cards, gathered in one card of rows */}
-        <SectionCard title="ทางลัด">
-          <ul className="-my-1 divide-y">
-            <ShortcutRow href="/statements" icon={<UploadIcon className="size-4" aria-hidden="true" />} title="นำเข้า Statement" detail="เพิ่มทีละหลายรายการจาก PDF ของ SCB EASY อ่านในเบราว์เซอร์ ไฟล์ไม่ถูกส่งออกไป" />
-            {(data?.installmentDues?.length ?? 0) > 0 ? <ShortcutRow href="/bills#installments" icon={<CalendarClockIcon className="size-4" aria-hidden="true" />} title={`งวดผ่อนที่ยังไม่จ่าย ${data!.installmentDues!.length} งวด`} detail="ดูและบันทึกจ่ายในหน้าบิล" /> : null}
-            <ShortcutRow href="/reports" icon={<SignalIcon className="size-4" aria-hidden="true" />} title="รายงานและแนวโน้ม" detail="สรุปรายเดือน หมวดที่ใช้มาก และกระแสเงินสด" />
-          </ul>
-        </SectionCard>
-        {mode === "real" ? <div className="flex flex-wrap items-center gap-2 lg:hidden"><Button variant="ghost" size="sm" disabled={loading} onClick={retryLoad}><RefreshCwIcon className="size-4" aria-hidden="true" /> โหลดล่าสุด</Button>{lastLoadedAt ? <p className="text-xs text-text-secondary">{lastLoadedAt.toLocaleTimeString("th-TH", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" })}</p> : null}</div> : null}
-      </div>
-    </div>
+    {mode === "real" ? <div className="flex flex-wrap items-center gap-2 lg:hidden"><Button variant="ghost" size="sm" disabled={source.refreshing} onClick={retryLoad}><RefreshCwIcon className="size-4" aria-hidden="true" /> Refresh</Button>{lastLoadedAt ? <p className="text-xs text-text-secondary">{lastLoadedAt.toLocaleTimeString("en-GB", { timeZone: "Asia/Bangkok", hour: "2-digit", minute: "2-digit" })}</p> : null}</div> : null}
   </div>;
 }
 
-const UNCATEGORIZED = "อื่น ๆ";
+/** Latest day among the dates of statement-imported rows, or null when nothing was imported. ISO dates sort as text. */
+function latestStatementDate(dates: string[]): string | null {
+  return dates.reduce<string | null>((latest, date) => (!latest || date > latest ? date : latest), null);
+}
 
-/** A "needs your attention" row on the home page: one line, one link, warning colours. */
-function AttentionLink({ href, title, detail, icon = <ClockIcon className="size-5" aria-hidden="true" /> }: { href: string; title: string; detail: string; icon?: React.ReactNode }) {
-  // A to-do, not a warning: the neutral card surface (amber is reserved for real warnings such as an over-budget category).
-  return <Link href={href} className="flex min-h-16 items-center gap-3 rounded-container-md border bg-surface-card p-4 text-text-primary transition-colors hover:bg-interactive-hover">
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-text-brand">{icon}</span>
-    <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-text-secondary">{detail}</span></span>
-    <ChevronRightIcon className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
+/** Income/expense of the month: the app's one StatCard, linking to the month's full picture on /reports. */
+function MonthStat({ label, icon, value, loading, wide, cycle }: { wide: boolean; cycle: { start: string; end: string } | null; label: string; icon: React.ReactNode; value: number; loading: boolean }) {
+  return <Link href="/reports" className={`block rounded-container-md transition-colors ${wide ? "lg:col-span-4" : "lg:col-span-3"} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
+    <StatCard className="h-full" label={label} icon={icon} value={formatCurrency(value)} hint={cycle ? formatCycleRangeLabel(cycle) : "View this month’s report"} loading={loading} />
   </Link>;
-}
-
-/** One row of the shortcuts card: icon tile, title, one-line detail, chevron. */
-function ShortcutRow({ href, icon, title, detail }: { href: string; icon: React.ReactNode; title: string; detail: string }) {
-  return <li><Link href={href} className="-mx-2 flex min-h-14 items-center gap-3 rounded-container-sm px-2 py-3 transition-colors hover:bg-interactive-hover">
-    <span className="flex size-8 shrink-0 items-center justify-center rounded-container-sm bg-background-subtle text-text-primary">{icon}</span>
-    <span className="min-w-0 flex-1"><span className="block text-sm font-medium">{title}</span><span className="block text-xs text-text-secondary">{detail}</span></span>
-    <ChevronRightIcon className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
-  </Link></li>;
-}
-
-/** Income/expense of the month: the app's one StatCard (same card as Reports and Bills). */
-function MonthStat({ label, icon, value, loading }: { label: string; icon: React.ReactNode; value: number; loading: boolean }) {
-  return <StatCard label={label} icon={icon} value={formatCurrency(value)} loading={loading} />;
 }

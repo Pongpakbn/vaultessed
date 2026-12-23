@@ -17,9 +17,12 @@ import { UsageMeter } from "@pongpakbn/ui";
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
-import { BudgetCard } from "@/components/budgets/budget-card";
+import { RollingCounter } from "@/components/shared/rolling-counter";
+import { BUDGET_STATUS_LABEL, BudgetCard } from "@/components/budgets/budget-card";
+import { ContextMeter, type ContextMeterSegment } from "@/components/shared/context-meter";
 import { BudgetForm } from "@/components/budgets/budget-form";
 import { PageHeader } from "@/components/layout/page-header";
+import { ConfirmActionDialog } from "@/components/shared/confirm-action-dialog";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog";
 import {
   ListErrorCard,
@@ -48,13 +51,17 @@ import {
   updateBudget,
 } from "@/lib/data/budgets";
 import { CATEGORIES } from "@/lib/constants";
-import { recentMonthOptions } from "@/lib/finance-calc";
-import { isSupabaseConfigured } from "@/lib/supabase/client";
-import { formatCurrency, formatMonthLabel } from "@/lib/format";
+import { getBudgetStatus, recentMonthOptions } from "@/lib/finance-calc";
+import { BUDGET_STATUS_TONE } from "@/lib/status-tone";
+import { useAddIntent } from "@/hooks/use-add-intent";
+import { useAuth } from "@/components/providers/auth-provider";
+import { formatCurrency, formatMonthLabel, formatCategory } from "@/lib/format";
+import { formatCycleRangeLabel } from "@/lib/payday-cycle";
 import { MOCK_USER_ID } from "@/lib/mock-data";
 import { getDemoLedger } from "@/lib/demo-ledger";
 import { notify } from "@/lib/notify";
 import type { Budget, BudgetInput } from "@/types/finance";
+import { plural } from "@/lib/plural";
 
 export function BudgetsContent() {
   const {
@@ -63,8 +70,9 @@ export function BudgetsContent() {
     monthStart,
     switchMonth,
     budgets,
-    setBudgets,
+    setDemoBudgets,
     summaries,
+    cycle,
     loadError,
     reload,
     retryLoad,
@@ -72,7 +80,8 @@ export function BudgetsContent() {
     switchToReal,
   } = useBudgetsSource();
   // sample data → the shell shows the demo banner (one place, every page)
-  useDemoMode(mode === "mock", isSupabaseConfigured ? switchToReal : undefined);
+  const { authConfigured } = useAuth();
+  useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Budget | null>(null);
@@ -87,6 +96,12 @@ export function BudgetsContent() {
   // the numbers always match the cards.
   const totalLimit = summaries.reduce((sum, s) => sum + s.budgetAmount, 0);
   const totalUsed = summaries.reduce((sum, s) => sum + s.spentAmount, 0);
+  // Each category's spending as a slice of the month's total budget, in the colour of its own budget status (the same as the
+  // card's badge). Refunds (negative spend) have no width.
+  const categorySegments: ContextMeterSegment[] = summaries.filter(s => s.spentAmount > 0).map(s => {
+    const budgetStatus = getBudgetStatus(s.budgetAmount > 0 ? (s.spentAmount / s.budgetAmount) * 100 : 0);
+    return { id: s.category, label: formatCategory(s.category), value: s.spentAmount, tone: BUDGET_STATUS_TONE[budgetStatus], hint: BUDGET_STATUS_LABEL[budgetStatus] };
+  });
 
   const takenCategories = budgets.map((b) => b.category);
   const allCategoriesTaken = takenCategories.length >= CATEGORIES.length;
@@ -98,7 +113,7 @@ export function BudgetsContent() {
     try {
       const source = mode === "mock" ? getDemoLedger().budgets.filter(b => b.monthStart === previousMonth) : await getBudgets(previousMonth);
       const missing = source.filter(b => !takenCategories.includes(b.category));
-      if (!missing.length) notify.info(source.length ? "มีงบของหมวดเหล่านี้ในเดือนนี้แล้ว ไม่ต้องคัดลอกเพิ่ม" : "เดือนก่อนไม่มีงบประมาณให้คัดลอก");
+      if (!missing.length) notify.info(source.length ? "These categories already have a budget this month. Nothing to copy" : "Last month has no budgets to copy");
       else setCopyRows(missing);
     } catch (error) { notify.error(budgetsErrorMessage(error)); }
     finally { setCopyLoading(false); }
@@ -109,11 +124,11 @@ export function BudgetsContent() {
     try {
       if (mode === "mock") {
         const next = [...budgets, ...copyRows.filter(b => !takenCategories.includes(b.category)).map(b => ({ ...b, id: newId("budget"), monthStart }))];
-        setBudgets(next);
-        notify.success(`คัดลอกงบ ${copyRows.length} หมวดแล้ว (โหมดตัวอย่าง)`);
+        setDemoBudgets(next);
+        notify.success(`${plural(copyRows.length, "budget")} copied (demo mode)`);
       } else {
         const inserted = await copyPreviousMonthBudgets(monthStart);
-        notify.success(`คัดลอกงบ ${inserted} หมวดแล้ว โดยไม่ทับงบเดิม`); reload();
+        notify.success(`${plural(inserted, "budget")} copied. Existing budgets were not changed`); reload();
       }
     } catch (error) { notify.error(budgetsErrorMessage(error)); throw error; }
   }
@@ -124,6 +139,8 @@ export function BudgetsContent() {
     setEditing(null);
     setFormOpen(true);
   }
+  // The mobile + button arrives as /budgets?add=1.
+  useAddIntent(() => { if (!allCategoriesTaken) openAddForm(); });
 
   function openEditForm(budget: Budget) {
     setEditing(budget);
@@ -140,9 +157,9 @@ export function BudgetsContent() {
             { ...values, id: newId("budget"), userId: MOCK_USER_ID },
             ...budgets,
           ];
-      setBudgets(next);
+      setDemoBudgets(next);
       notify.success(
-        editing ? "แก้ไขงบแล้ว (โหมดตัวอย่าง)" : "เพิ่มงบแล้ว (โหมดตัวอย่าง)"
+        editing ? "Budget updated (demo mode)" : "Budget added (demo mode)"
       );
       return;
     }
@@ -150,10 +167,10 @@ export function BudgetsContent() {
     try {
       if (editing) {
         await updateBudget(editing.id, values);
-        notify.success("บันทึกการแก้ไขเรียบร้อย");
+        notify.success("Changes saved");
       } else {
         await createBudget(values);
-        notify.success("เพิ่มงบประมาณเรียบร้อย");
+        notify.success("Budget added");
       }
       reload(); // refetch after the database confirmed
     } catch (error) {
@@ -169,16 +186,16 @@ export function BudgetsContent() {
 
     if (mode === "mock") {
       const next = budgets.filter((b) => b.id !== deleting.id);
-      setBudgets(next);
+      setDemoBudgets(next);
       setDeleting(null);
-      notify.success("ลบงบแล้ว (โหมดตัวอย่าง)");
+      notify.success("Budget deleted (demo mode)");
       return;
     }
 
     try {
       await deleteBudget(deleting.id);
       setDeleting(null);
-      notify.success("ลบงบประมาณเรียบร้อย");
+      notify.success("Budget deleted");
       reload();
     } catch (error) {
       notify.error(budgetsErrorMessage(error));
@@ -193,38 +210,41 @@ export function BudgetsContent() {
   return (
     <>
       <PageHeader
-        title="งบประมาณ"
-        description="วงเงินต่อเดือนแยกตามหมวด ยอดใช้ไปคำนวณจากรายจ่ายที่ยืนยันแล้ว"
+        title="Budgets"
+        description="Monthly limits by category. The amount used comes from confirmed expenses"
         action={
-          <div className="flex flex-wrap items-center gap-2">
-          <Select
-            disabled={copyLoading || copyRows !== null || formOpen}
-            value={monthStart}
-            onValueChange={(value) => switchMonth(String(value))}
-            items={months.map((m) => ({
-              value: m,
-              label: formatMonthLabel(m.slice(0, 7)),
-            }))}
-          >
-            <SelectTrigger className="w-40" aria-label="เลือกเดือน">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {months.map((m) => (
-                <SelectItem key={m} value={m}>
-                  {formatMonthLabel(m.slice(0, 7))}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Button variant="outline" onClick={previewCopy} disabled={copyLoading || status !== "ready" || allCategoriesTaken}>{copyLoading ? "กำลังโหลด…" : "คัดลอกจากเดือนก่อน"}</Button><Button onClick={openAddForm} disabled={allCategoriesTaken}>
+          <Button onClick={openAddForm} disabled={allCategoriesTaken}>
             <PlusIcon className="size-4" />
-            เพิ่มงบประมาณ
-          </Button></div>
+            Add budget
+          </Button>
         }
       />
 
-
+      {/* The month sits in a filter row under the header, as on the expenses and incomes pages. */}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <Select
+          prefix="Month"
+          disabled={copyLoading || copyRows !== null || formOpen}
+          value={monthStart}
+          onValueChange={(value) => switchMonth(String(value))}
+          items={months.map((m) => ({
+            value: m,
+            label: formatMonthLabel(m.slice(0, 7)),
+          }))}
+        >
+          <SelectTrigger className="w-full sm:w-48" aria-label="Choose month">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {months.map((m) => (
+              <SelectItem key={m} value={m}>
+                {formatMonthLabel(m.slice(0, 7))}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        {budgets.length > 0 ? <Button variant="outline" onClick={previewCopy} disabled={copyLoading || status !== "ready" || allCategoriesTaken}>{copyLoading ? "Loading…" : "Copy from last month"}</Button> : null}
+      </div>
 
       {status === "loading" ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -240,28 +260,30 @@ export function BudgetsContent() {
         </div>
       ) : status === "error" ? (
         <ListErrorCard
-          title="โหลดงบประมาณไม่สำเร็จ"
+          title="Could not load budgets"
           description={loadError}
           onRetry={retryLoad}
           onUseMock={CAN_FALLBACK_TO_BUDGET_MOCK ? switchToMock : undefined}
         />
       ) : budgets.length > 0 ? (
         <>
-          <section aria-label={`สรุปงบ${monthLabel}`} className="mb-5 rounded-container-md border bg-surface-card p-5">
+          <section aria-label={`Budget summary for ${monthLabel}`} className="mb-5 rounded-container-md border bg-surface-card p-5">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <p className="text-xs text-text-secondary">ใช้ไปแล้ว {monthLabel}</p>
+                <p className="text-xs text-text-secondary">Used in {monthLabel} · cycle {formatCycleRangeLabel(cycle)}</p>
                 <p className="mt-1 text-heading-md tabular-nums">
-                  {formatCurrency(totalUsed)}
-                  <span className="text-sm font-normal text-text-secondary"> จาก {formatCurrency(totalLimit)}</span>
+                  <RollingCounter value={totalUsed} />
+                  <span className="text-sm font-normal text-text-secondary"> of {formatCurrency(totalLimit)}</span>
                 </p>
               </div>
               <p className={totalLimit - totalUsed < 0 ? "text-sm font-medium text-feedback-danger-foreground" : "text-sm text-text-secondary"}>
-                {totalLimit - totalUsed < 0 ? `เกินงบรวม ${formatCurrency(totalUsed - totalLimit)}` : `คงเหลือ ${formatCurrency(totalLimit - totalUsed)}`}
+                {categorySegments.length ? `${Math.round(totalPercent)}% used · ` : ""}{totalLimit - totalUsed < 0 ? `${formatCurrency(totalUsed - totalLimit)} over the total budget` : `${formatCurrency(totalLimit - totalUsed)} left`}
               </p>
             </div>
-            <div className="mt-4"><UsageMeter label={totalPercent < 0 ? "เงินคืนสุทธิ" : "ใช้ไปแล้ว"} value={totalPercent} max={100} /></div>
-            <p className="mt-3 text-xs text-text-secondary">ครอบคลุมเฉพาะหมวดที่ตั้งงบ ไม่ใช่เงินคงเหลือในบัญชี และหักเงินคืนที่ได้รับในเดือนนี้แล้ว</p>
+            {/* One bar: split by category once there is spending to split, else the plain meter. */}
+            {categorySegments.length ? <ContextMeter className="mt-4" label="Share of the total budget used by each category" segments={categorySegments} total={totalLimit > 0 ? totalLimit : undefined} />
+              : <div className="mt-4"><UsageMeter label={totalPercent < 0 ? "Net refund" : "Used"} value={totalPercent} max={100} /></div>}
+            <p className="mt-3 text-xs text-text-secondary">Covers only categories with a budget, after refunds received this month. This is not your account balance</p>
           </section>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -291,11 +313,11 @@ export function BudgetsContent() {
         <Card>
           <CardContent>
             <EmptyState
-              icon={<TagsIcon className="size-8 text-text-secondary/60" />}
+              icon={<TagsIcon className="size-6 text-text-secondary" aria-hidden="true" />}
               illustration={<EmptyBoxIllustration />}
-              title={`ยังไม่มีงบประมาณของเดือน ${monthLabel}`}
-              description="กำหนดงบรายเดือนเพื่อคุมค่าใช้จ่ายแยกตามหมวดหมู่"
-              action={<Button onClick={openAddForm}>เพิ่มงบประมาณ</Button>}
+              title={`No budgets for ${monthLabel} yet`}
+              description="Set monthly budgets to keep spending in each category under control"
+              action={<div className="flex flex-wrap justify-center gap-2"><Button variant="outline" onClick={previewCopy} disabled={copyLoading}>{copyLoading ? "Loading…" : "Copy from last month"}</Button><Button variant="outline" onClick={openAddForm}>Add budget</Button></div>}
             />
           </CardContent>
         </Card>
@@ -303,7 +325,7 @@ export function BudgetsContent() {
 
       {/* The full-category lock applies to ADDING only — editing an
           existing budget must always open. */}
-      <ConfirmDeleteDialog open={copyRows !== null} onOpenChange={open => { if (!open) setCopyRows(null); }} title="คัดลอกงบจากเดือนก่อน" description={`คัดลอก ${copyRows?.length ?? 0} หมวดจาก ${formatMonthLabel(previousMonth.slice(0, 7))} มา ${monthLabel}: ${copyRows?.map(b => `${b.category} ${formatCurrency(b.amount)}`).join(" · ") ?? ""} โดยไม่ทับงบที่ตั้งไว้แล้ว`} confirmLabel="คัดลอกงบ" busyLabel="กำลังคัดลอก…" onConfirm={confirmCopy} />
+      <ConfirmActionDialog open={copyRows !== null} onOpenChange={open => { if (!open) setCopyRows(null); }} title="Copy last month’s budgets" description={`Copy ${plural(copyRows?.length ?? 0, "budget")} from ${formatMonthLabel(previousMonth.slice(0, 7))} to ${monthLabel}: ${copyRows?.map(b => `${formatCategory(b.category)} ${formatCurrency(b.amount)}`).join(" · ") ?? ""}. Budgets you already set will not be changed`} confirmLabel="Copy budgets" busyLabel="Copying…" onConfirm={confirmCopy} />
       {formOpen && <BudgetForm
         key={`${editing?.id ?? "new"}:${monthStart}`}
         open={formOpen && (!allCategoriesTaken || editing !== null)}
@@ -319,12 +341,10 @@ export function BudgetsContent() {
         onOpenChange={(next) => {
           if (!next) setDeleting(null);
         }}
-        title="ลบงบประมาณ"
+        title="Delete budget"
         description={
           deleting
-            ? `ต้องการลบงบหมวด "${deleting.category}" วงเงิน ${formatCurrency(
-                deleting.amount
-              )} ของเดือน ${formatMonthLabel(deleting.monthStart.slice(0, 7))} หรือไม่? การลบไม่สามารถย้อนกลับได้`
+            ? `Delete the ${formatCategory(deleting.category)} budget of ${formatCurrency(deleting.amount)} for ${formatMonthLabel(deleting.monthStart.slice(0, 7))}? This cannot be undone`
             : ""
         }
         onConfirm={confirmDelete}

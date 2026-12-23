@@ -5,6 +5,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 
+import { Alert, AmountInput, Field } from "@pongpakbn/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { Button } from "@/components/ui/button";
 import {
@@ -12,11 +13,10 @@ import {
   DialogContent,
   DialogDescription,
   DialogFooter,
+  DialogForm,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -27,6 +27,7 @@ import {
 import { CATEGORIES, MAX_TRANSACTION_AMOUNT } from "@/lib/constants";
 import { formatMonthLabel } from "@/lib/format";
 import type { Budget, BudgetInput } from "@/types/finance";
+import { storedLabel } from "@/lib/stored-labels";
 
 type FormErrors = {
   category?: string;
@@ -69,7 +70,7 @@ export function BudgetForm({
   const [initialDraft] = useState(draft);
   function changeOpen(next: boolean) {
     if (writeLock.current || confirmation.busy) return;
-    if (!next && draft !== initialDraft) confirmation.request({ title: "ทิ้งข้อมูลที่ยังไม่ได้บันทึก?", description: "ข้อมูลที่กรอกในฟอร์มนี้จะไม่ถูกบันทึก", confirmLabel: "ทิ้งข้อมูล", destructive: true, action: () => onOpenChange(false) });
+    if (!next && draft !== initialDraft) confirmation.request({ title: "Discard unsaved changes?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: () => onOpenChange(false) });
     else onOpenChange(next);
   }
 
@@ -81,14 +82,14 @@ export function BudgetForm({
     const amountNumber = Number(amount);
     const nextErrors: FormErrors = {};
     if (!category || !availableCategories.includes(category as (typeof CATEGORIES)[number])) {
-      nextErrors.category = "กรุณาเลือกหมวดที่ยังไม่มีงบในเดือนนี้";
+      nextErrors.category = "Choose a category that has no budget this month";
     }
     if (!amount.trim() || Number.isNaN(amountNumber) || amountNumber <= 0) {
-      nextErrors.amount = "กรุณาระบุงบประมาณมากกว่า 0";
+      nextErrors.amount = "Enter a budget above 0";
     } else if (amountNumber > MAX_TRANSACTION_AMOUNT) {
-      nextErrors.amount = "งบประมาณสูงเกินไป (สูงสุด 10,000,000 บาท)";
+      nextErrors.amount = "The budget is too high (up to 10,000,000 baht)";
     } else if (Math.round(amountNumber * 100) / 100 !== amountNumber) {
-      nextErrors.amount = "ระบุได้ไม่เกิน 2 ตำแหน่งทศนิยม";
+      nextErrors.amount = "Use up to 2 decimal places";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -103,92 +104,60 @@ export function BudgetForm({
       });
       onOpenChange(false); // close only after the write succeeded
     } catch (error) {
-      setSaveError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+      setSaveError(error instanceof Error ? error.message : "Could not save. Please try again");
     } finally {
       writeLock.current = false;
       setSubmitting(false);
     }
   }
 
+  const footer = (
+    <DialogFooter>
+      <Button type="button" variant="ghost" onClick={() => changeOpen(false)} disabled={submitting}>
+        Cancel
+      </Button>
+      <Button type="submit" disabled={submitting}>
+        {submitting ? "Saving…" : budget ? "Save changes" : "Add budget"}
+      </Button>
+    </DialogFooter>
+  );
+
   return (
     <>
     <Dialog open={open} onOpenChange={changeOpen}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{budget ? "แก้ไขงบประมาณ" : "เพิ่มงบประมาณ"}</DialogTitle>
+          <DialogTitle>{budget ? "Edit budget" : "Add budget"}</DialogTitle>
           <DialogDescription>
-            งบของเดือน {formatMonthLabel(monthStart.slice(0, 7))} · กำหนดวงเงินของแต่ละหมวดหมู่
+            Budget for {formatMonthLabel(monthStart.slice(0, 7))} · set a limit for each category
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-          {saveError ? <p role="alert" className="text-sm text-feedback-danger-foreground">{saveError}</p> : null}
-          <fieldset disabled={submitting} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="budget-category">
-              หมวดหมู่ <span className="text-feedback-danger-foreground">*</span>
-            </Label>
+        <DialogForm onSubmit={handleSubmit} noValidate disabled={submitting} footer={footer}>
+          {saveError ? <Alert tone="danger" title={saveError} /> : null}
+          <Field label="Category" id="budget-category" required error={errors.category}>
             <Select
               value={category}
               onValueChange={(value) => setCategory(String(value))}
-              items={availableCategories.map((c) => ({ value: c, label: c }))}
+              items={availableCategories.map((c) => ({ value: c, label: storedLabel(c) }))}
             >
-              <SelectTrigger id="budget-category" className="w-full">
+              <SelectTrigger id="budget-category" className="w-full" aria-invalid={!!errors.category}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {availableCategories.map((c) => (
                   <SelectItem key={c} value={c}>
-                    {c}
+                    {storedLabel(c)}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {errors.category ? (
-              <p className="text-xs text-feedback-danger-foreground">{errors.category}</p>
-            ) : null}
-          </div>
+          </Field>
 
-          <div className="space-y-1.5">
-            <Label htmlFor="budget-amount">
-              งบประมาณต่อเดือน (บาท) <span className="text-feedback-danger-foreground">*</span>
-            </Label>
-            <Input
-              id="budget-amount"
-              type="number"
-              step="0.01"
-              min="0.01"
-              inputMode="decimal"
-              placeholder="0.00"
-              value={amount}
-              onChange={(event) => setAmount(event.target.value)}
-              aria-invalid={!!errors.amount}
-              aria-describedby={errors.amount ? "budget-amount-error" : undefined}
-            />
-            {errors.amount ? (
-              <p id="budget-amount-error" className="text-xs text-feedback-danger-foreground">{errors.amount}</p>
-            ) : null}
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => changeOpen(false)}
-              disabled={submitting}
-            >
-              ยกเลิก
-            </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting
-                ? "กำลังบันทึก…"
-                : budget
-                  ? "บันทึกการแก้ไข"
-                  : "เพิ่มงบประมาณ"}
-            </Button>
-          </DialogFooter>
-          </fieldset>
-        </form>
+          <Field label="Monthly budget (baht)" id="budget-amount" required error={errors.amount}>
+            <AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} placeholder="0.00" />
+          </Field>
+        </DialogForm>
       </DialogContent>
     </Dialog>
     {confirmation.confirmation}

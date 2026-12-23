@@ -6,20 +6,23 @@
 //
 //   • real — Supabase via @/lib/data/recurring-bills (needs env vars
 //     + a signed-in user; RLS scopes rows to the owner)
-//   • mock — the demo dataset, always shown with a "ตัวอย่างข้อมูล" label
+//   • mock — the demo dataset, always shown with a "sample data" label
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
   getRecurringBills,
   isRecurringBillsError,
 } from "@/lib/data/recurring-bills";
+import { financeKeys, sourceStatus } from "@/lib/finance-queries";
 import { mockRecurringBills } from "@/lib/mock-data";
-import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
+import { describeError } from "@/lib/supabase/client";
 import type { RecurringBill } from "@/types/finance";
+import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 
 export type BillsMode = "real" | "mock";
-export type BillsStatus = "loading" | "error" | "ready";
 
 /** Demo fallback is a development aid only — never offered in production. */
 export const CAN_FALLBACK_TO_BILL_MOCK =
@@ -30,15 +33,15 @@ export function billsErrorMessage(error: unknown): string {
   if (isRecurringBillsError(error)) {
     switch (error.kind) {
       case "not_configured":
-        return "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — กรอก NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ใน .env.local";
+        return "Supabase is not set up. Fill in NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local";
       case "not_authenticated":
-        return "การใช้ข้อมูลจริงต้องเข้าสู่ระบบก่อน (ฐานข้อมูลอนุญาตเฉพาะผู้ใช้ที่ยืนยันตัวตนแล้ว)";
+        return "Please sign in to use real data (the database only allows verified users)";
       case "not_found":
-        return "ไม่พบรายการ หรือรายการนี้ไม่ได้เป็นของผู้ใช้ปัจจุบัน";
+        return "The entry was not found, or it does not belong to the current user";
       case "invalid_input":
-        return `ข้อมูลไม่ถูกต้อง: ${error.message}`;
+        return `The data is not valid: ${error.message}`;
       case "database":
-        return "เชื่อมต่อฐานข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง"; // raw driver messages stay out of the UI
+        return SERVER_ERROR_MESSAGE; // raw driver messages stay out of the UI
     }
   }
   return describeError(error);
@@ -49,67 +52,28 @@ export function billsErrorMessage(error: unknown): string {
  * the list through `setBills` only AFTER the database confirms.
  */
 export function useBillsSource() {
-  const initialMode: BillsMode = isSupabaseConfigured ? "real" : "mock";
-  const [mode, setMode] = useState<BillsMode>(initialMode);
-  const [bills, setBills] = useState<RecurringBill[]>(
-    initialMode === "mock" ? mockRecurringBills : []
-  );
-  const [status, setStatus] = useState<BillsStatus>(
-    initialMode === "mock" ? "ready" : "loading"
-  );
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const { authConfigured } = useAuth();
+  const [mode, setMode] = useState<BillsMode>(authConfigured ? "real" : "mock");
+  const [demoBills, setDemoBills] = useState<RecurringBill[]>(mockRecurringBills);
+  const queryClient = useQueryClient();
+  const query = useQuery({ queryKey: financeKeys.bills, queryFn: getRecurringBills, enabled: mode === "real" });
 
-  // Every setState below happens after the await, never synchronously
-  // inside the effect body (react-hooks/set-state-in-effect).
-  useEffect(() => {
-    if (mode !== "real") return;
-    let cancelled = false;
-    getRecurringBills()
-      .then((rows) => {
-        if (cancelled) return;
-        setBills(rows);
-        setStatus("ready");
-        setLoadError(null);
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        setBills([]);
-        setStatus("error");
-        setLoadError(billsErrorMessage(error));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, reloadKey]);
-
-  function retryLoad() {
-    setStatus("loading");
-    setLoadError(null);
-    setReloadKey((key) => key + 1);
-  }
-
-  function switchToMock() {
-    setMode("mock");
-    setBills(mockRecurringBills);
-    setStatus("ready");
-    setLoadError(null);
-  }
-
-  function switchToReal() {
-    setStatus("loading");
-    setLoadError(null);
-    setMode("real");
+  function setRealBills(update: (rows: RecurringBill[]) => RecurringBill[]) {
+    queryClient.setQueryData<RecurringBill[]>(financeKeys.bills, rows => update(rows ?? []));
   }
 
   return {
     mode,
-    status,
-    bills,
-    setBills,
-    loadError,
-    retryLoad,
-    switchToMock,
-    switchToReal,
+    status: mode === "mock" ? ("ready" as const) : sourceStatus(query),
+    bills: mode === "mock" ? demoBills : query.data ?? NO_BILLS,
+    setBills: mode === "mock" ? setDemoBills : setRealBills,
+    loadError: query.error ? billsErrorMessage(query.error) : null,
+    // A refresh already on its way (a save starts one) is joined, not repeated.
+    retryLoad: () => { if (mode === "real") void query.refetch({ cancelRefetch: false }); },
+    switchToMock: () => setMode("mock"),
+    switchToReal: () => setMode("real"),
   };
 }
+
+/** One shared empty list, so "nothing loaded yet" does not look like a change on every render. */
+const NO_BILLS: RecurringBill[] = [];

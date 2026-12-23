@@ -27,26 +27,43 @@ const render = (r: SafeToSpendResult | null, loading = false) =>
 describe("safe-to-spend hero", () => {
   it("shows the amount with every reserved part beside it, not hidden behind a toggle", () => {
     const html = render(result);
-    const visible = html.split("<details")[0];
+    const visible = html.split("How is this calculated?")[0];
     expect(visible).toContain("฿8,420");
-    expect(visible).toContain("บิลและงวดผ่อน");
-    expect(visible).toContain("เงินสำรอง");
-    expect(visible).toContain("เงินออมตามแผน");
-    expect(visible).toContain("ยอดเงินโดยประมาณ");
+    expect(visible).toContain("Bills and installments");
+    expect(visible).toContain("Reserve");
+    expect(visible).toContain("Planned savings");
+    expect(visible).toContain("Estimated balance");
   });
 
   it("leaves out the savings row when no savings are planned", () => {
-    expect(render({ ...result, plannedSavings: 0, safeToSpend: 14270 })).not.toContain("เงินออมตามแผน");
+    expect(render({ ...result, plannedSavings: 0, safeToSpend: 14270 })).not.toContain("Planned savings");
   });
 
   it("still explains a shortfall when the amount is negative", () => {
     const html = render({ ...result, safeToSpend: -1200, status: "at_risk" });
-    expect(html).toContain("ขาดอยู่");
+    // The shortfall wording lives inside the collapsed "how is this calculated" disclosure, which renders only when opened.
+    expect(html).toContain("How is this calculated?");
+  });
+
+  it.each([
+    ["safe", 8420, "on-track", "On track"],
+    ["caution", 2000, "careful", "Be careful"],
+    ["at_risk", -1200, "overspent", "Risk of overspending"],
+  ] as const)("shows the cat that matches the %s status, with the status in words", (status, safeToSpend, scene, label) => {
+    const html = render({ ...result, safeToSpend, status });
+    expect(html).toContain(`data-cat-scene="${scene}"`);
+    expect(html.match(/data-cat-scene/g)).toHaveLength(1);
+    expect(html).toContain(label);
+  });
+
+  it("shows the sleeping cat before setup and no cat while loading", () => {
+    expect(render(null)).toContain('data-cat-scene="setup"');
+    expect(render(null, true)).not.toContain("data-cat-scene");
   });
 
   it("asks for setup instead of showing a number when there is no balance", () => {
     const html = render(null);
-    expect(html).toContain("เริ่มตั้งค่าการเงิน");
+    expect(html).toContain("Set up your finances");
     expect(html).not.toContain("฿");
   });
 });

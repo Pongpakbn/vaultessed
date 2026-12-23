@@ -10,12 +10,12 @@ export default function NotFound() {
       <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
         <NotFoundIllustration className="w-full max-w-60" />
         <div>
-          <h1 className="text-heading-sm">ไม่พบหน้าที่คุณกำลังมองหา</h1>
+          <h1 className="text-heading-sm">Page not found</h1>
           <p className="mt-1 text-sm text-text-secondary">
-            หน้านี้อาจถูกย้าย ลบ หรือพิมพ์ที่อยู่ผิดพลาด
+            This page may have been moved or deleted, or the address was mistyped
           </p>
         </div>
-        <Button render={<Link href="/" />}>กลับไปหน้าแดชบอร์ด</Button>
+        <Button render={<Link href="/" />}>Back to the dashboard</Button>
       </CardContent>
     </Card>
   );

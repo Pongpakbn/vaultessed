@@ -10,9 +10,9 @@ import { BUDGET_STATUS_TONE } from "@/lib/status-tone";
 import { cn } from "@/lib/utils";
 
 export const BUDGET_STATUS_LABEL: Record<BudgetStatus, string> = {
-  ok: "อยู่ในงบ",
-  warning: "ใกล้เกินงบ",
-  over: "เกินงบ",
+  ok: "On track",
+  warning: "Almost used up",
+  over: "Over budget",
 };
 
 /** One budget card: category, limit, used, remaining, progress, and status. */
@@ -37,7 +37,7 @@ export function BudgetCard({
     <Card className="h-full">
       <CardContent className="space-y-4">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="truncate text-label-lg">{formatCategory(category)}</h2>
+          <h2 className="truncate text-heading-sm">{formatCategory(category)}</h2>
           <div className="flex shrink-0 items-center gap-1.5">
             <StatusBadge tone={BUDGET_STATUS_TONE[status]}>
               {BUDGET_STATUS_LABEL[status]}
@@ -45,10 +45,10 @@ export function BudgetCard({
             {/* The same "…" menu as bills, goals and accounts cards. */}
             {onEdit && onDelete ? (
               <ActionMenu
-                label={`ตัวเลือกของงบหมวด ${category}`}
+                label={`Options for the ${formatCategory(category)} budget`}
                 items={[
-                  { label: "แก้ไขงบ", icon: <EditIcon />, onSelect: onEdit },
-                  { label: "ลบงบ", icon: <TrashIcon />, destructive: true, onSelect: onDelete },
+                  { label: "Edit budget", icon: <EditIcon />, onSelect: onEdit },
+                  { label: "Delete budget", icon: <TrashIcon />, destructive: true, onSelect: onDelete },
                 ]}
               />
             ) : null}
@@ -70,12 +70,12 @@ export function BudgetCard({
             )}
           >
             {remaining < 0
-              ? `เกินงบ ${formatCurrency(Math.abs(remaining))}`
-              : `คงเหลือ ${formatCurrency(remaining)}`}
+              ? `${formatCurrency(Math.abs(remaining))} over budget`
+              : `${formatCurrency(remaining)} left`}
           </p>
         </div>
 
-        <UsageMeter label={(percent) < 0 ? "เงินคืนสุทธิ" : "ใช้ไปแล้ว"} value={percent} max={100} />
+        <UsageMeter label={(percent) < 0 ? "Net refund" : "Used"} value={percent} max={100} />
       </CardContent>
     </Card>
   );

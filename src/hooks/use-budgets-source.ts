@@ -6,23 +6,27 @@
 //
 //   • real — Supabase via @/lib/data/budgets (needs env vars + a
 //     signed-in user; RLS scopes rows to the owner)
-//   • mock — the demo dataset, always shown with a "ตัวอย่างข้อมูล" label
+//   • mock — the demo dataset, always shown with a "sample data" label
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { getDemoLedger, setDemoMonthBudgets, subscribeDemoLedger } from "@/lib/demo-ledger";
 import { demoBudgetSummaries } from "@/lib/demo-finance";
-import { useEntryWrites } from "@/components/providers/entry-drafts-provider";
+import { useIncomeDay } from "@/hooks/use-income-day";
+import { financeKeys, sourceStatus } from "@/lib/finance-queries";
+import { currentCycleMonthStart, getPaydayCycleRange } from "@/lib/payday-cycle";
 
 import {
   getBudgetsWithSummaries,
   isBudgetsError,
 } from "@/lib/data/budgets";
-import { describeError, isSupabaseConfigured } from "@/lib/supabase/client";
-import { monthKeyOf } from "@/lib/finance-calc";
+import { useAuth } from "@/components/providers/auth-provider";
+import { describeError } from "@/lib/supabase/client";
+import { monthKeyOf, toBangkokISODate } from "@/lib/finance-calc";
 import type { Budget, BudgetSummary } from "@/types/finance";
+import { SERVER_ERROR_MESSAGE } from "@/domain/errors";
 
 export type BudgetsMode = "real" | "mock";
-export type BudgetsStatus = "loading" | "error" | "ready";
 
 /** Demo fallback is a development aid only — never offered in production. */
 export const CAN_FALLBACK_TO_BUDGET_MOCK =
@@ -33,31 +37,26 @@ export function budgetsErrorMessage(error: unknown): string {
   if (isBudgetsError(error)) {
     switch (error.kind) {
       case "not_configured":
-        return "ยังไม่ได้ตั้งค่าการเชื่อมต่อ Supabase — กรอก NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ใน .env.local";
+        return "Supabase is not set up. Fill in NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local";
       case "not_authenticated":
-        return "การใช้ข้อมูลจริงต้องเข้าสู่ระบบก่อน (ฐานข้อมูลอนุญาตเฉพาะผู้ใช้ที่ยืนยันตัวตนแล้ว)";
+        return "Please sign in to use real data (the database only allows verified users)";
       case "not_found":
-        return "ไม่พบรายการ หรือรายการนี้ไม่ได้เป็นของผู้ใช้ปัจจุบัน";
+        return "The entry was not found, or it does not belong to the current user";
       case "invalid_input":
-        return `ข้อมูลไม่ถูกต้อง: ${error.message}`;
+        return `The data is not valid: ${error.message}`;
       case "duplicate":
         return error.message; // already a friendly Thai message
       case "database":
-        return "เชื่อมต่อฐานข้อมูลไม่สำเร็จ กรุณาลองอีกครั้ง"; // raw driver messages stay out of the UI
+        return SERVER_ERROR_MESSAGE; // raw driver messages stay out of the UI
     }
   }
   return describeError(error);
 }
 
 /** Current month as "YYYY-MM-01". */
-export function currentMonthStart(now: Date = new Date()): string {
-  return `${monthKeyOf(now)}-01`;
+export function currentMonthStart(now: Date = new Date(), incomeDay: number | null = null): string {
+  return incomeDay ? currentCycleMonthStart(toBangkokISODate(now), incomeDay) : `${monthKeyOf(now)}-01`;
 }
-
-/** Mock-mode summaries — the same computation as the real data layer,
- *  over the demo dataset, so demo cards can never drift from real
- *  ones. */
-export const mockBudgetSummaries = demoBudgetSummaries;
 
 /**
  * Budgets for the selected month + their summaries, with the
@@ -66,97 +65,42 @@ export const mockBudgetSummaries = demoBudgetSummaries;
  */
 export function useBudgetsSource() {
   const demo = useSyncExternalStore(subscribeDemoLedger, getDemoLedger, getDemoLedger);
-  const initialMode: BudgetsMode = isSupabaseConfigured ? "real" : "mock";
-  const [mode, setMode] = useState<BudgetsMode>(initialMode);
-  const { store: writeStore, revision: writeRevision } = useEntryWrites(mode === "mock");
-  const [loaded, setLoaded] = useState<{ month: string; revision: number } | null>(null);
-  const [monthStart, setMonthStart] = useState(() => currentMonthStart());
-  const [budgets, setBudgets] = useState<Budget[]>(() =>
-    initialMode === "mock"
-      ? demo.budgets.filter((b) => b.monthStart === monthStart)
-      : []
-  );
-  const [summaries, setSummaries] = useState<BudgetSummary[]>(() =>
-    initialMode === "mock" ? mockBudgetSummaries(monthStart) : []
-  );
-  const [status, setStatus] = useState<BudgetsStatus>(
-    initialMode === "mock" ? "ready" : "loading"
-  );
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
+  const { authConfigured } = useAuth();
+  const [mode, setMode] = useState<BudgetsMode>(authConfigured ? "real" : "mock");
+  // Budgets are counted over the payday cycle, so the first load waits for the payday.
+  const { incomeDay, ready: incomeDayReady } = useIncomeDay(mode === "mock");
+  // Until the user picks a month, the page follows the current cycle.
+  const [pickedMonth, setPickedMonth] = useState<string | null>(null);
+  const monthStart = pickedMonth ?? currentMonthStart(new Date(), incomeDay);
+  const query = useQuery({
+    queryKey: financeKeys.budgets(monthStart, incomeDay),
+    queryFn: () => getBudgetsWithSummaries(monthStart, incomeDay),
+    enabled: mode === "real" && incomeDayReady,
+    placeholderData: keepPreviousData,
+  });
 
-  // Every setState below happens after the await, never synchronously
-  // inside the effect body (react-hooks/set-state-in-effect).
-  useEffect(() => {
-    if (mode !== "real") return;
-    let cancelled = false;
-    getBudgetsWithSummaries(monthStart)
-      .then(({ budgets: rows, summaries: sums }) => {
-        if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
-        setBudgets(rows);
-        setSummaries(sums);
-        setLoaded({ month: monthStart, revision: writeRevision });
-        setStatus("ready");
-        setLoadError(null);
-      })
-      .catch((error) => {
-        if (cancelled || writeRevision !== writeStore.getSnapshot().revision) return;
-        setBudgets([]);
-        setSummaries([]);
-        setLoaded({ month: monthStart, revision: writeRevision });
-        setStatus("error");
-        setLoadError(budgetsErrorMessage(error));
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [mode, monthStart, reloadKey, writeStore, writeRevision]);
-
-  const reload = useCallback(() => {
-    setStatus("loading");
-    setLoadError(null);
-    setReloadKey((key) => key + 1);
-  }, []);
-
-  function retryLoad() {
-    setStatus("loading");
-    setLoadError(null);
-    reload();
-  }
-
-  function switchMonth(next: string) {
-    setMonthStart(next);
-    if (mode === "mock") {
-      return;
-    }
-    setStatus("loading");
-    // monthStart is in the effect deps — the fetch follows.
-  }
-
-  function switchToMock() {
-    setMode("mock");
-    setStatus("ready");
-    setLoadError(null);
-  }
-
-  function switchToReal() {
-    setStatus("loading");
-    setLoadError(null);
-    setMode("real");
-  }
+  // A refresh already on its way (a save starts one) is joined, not repeated.
+  const reload = () => { if (mode === "real") void query.refetch({ cancelRefetch: false }); };
 
   return {
     mode,
-    status: mode === "real" && status !== "loading" && (loaded?.month !== monthStart || loaded?.revision !== writeRevision) ? ("loading" as const) : status,
+    status: mode === "mock" ? ("ready" as const) : sourceStatus(query),
     monthStart,
-    switchMonth,
-    budgets: mode === "mock" ? demo.budgets.filter(row => row.monthStart === monthStart) : budgets,
-    setBudgets: mode === "mock" ? (update: Budget[] | ((rows: Budget[]) => Budget[])) => setDemoMonthBudgets(monthStart, update) : setBudgets,
-    summaries: mode === "mock" ? demoBudgetSummaries(monthStart) : summaries,
-    loadError,
+    switchMonth: setPickedMonth,
+    budgets: mode === "mock" ? demo.budgets.filter(row => row.monthStart === monthStart) : query.data?.budgets ?? NO_BUDGETS,
+    /** Sample mode only: real budgets change through the API and `reload`. */
+    setDemoBudgets: (update: Budget[] | ((rows: Budget[]) => Budget[])) => setDemoMonthBudgets(monthStart, update),
+    summaries: mode === "mock" ? demoBudgetSummaries(monthStart) : query.data?.summaries ?? NO_SUMMARIES,
+    /** The dates the summaries count (the payday cycle, or the calendar month). */
+    cycle: getPaydayCycleRange(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), incomeDay),
+    loadError: query.error ? budgetsErrorMessage(query.error) : null,
     reload,
-    retryLoad,
-    switchToMock,
-    switchToReal,
+    retryLoad: reload,
+    switchToMock: () => setMode("mock"),
+    switchToReal: () => setMode("real"),
   };
 }
+
+/** Shared empty lists, so "nothing loaded yet" does not look like a change on every render. */
+const NO_BUDGETS: Budget[] = [];
+const NO_SUMMARIES: BudgetSummary[] = [];

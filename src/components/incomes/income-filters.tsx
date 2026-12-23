@@ -1,29 +1,14 @@
 "use client";
 
-
-import { RotateCcwIcon, SearchIcon, SlidersHorizontalIcon } from "@pongpakbn/icons";
-import { useState } from "react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Button, DataTableToolbar } from "@pongpakbn/ui";
+import type { ReactNode } from "react";
+import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
+import { LIST_TOOLBAR_CLASS } from "@/components/shared/list-toolbar-class";
 import { INCOME_TYPES } from "@/lib/constants";
 import { formatMonthLabel } from "@/lib/format";
+import { storedLabel } from "@/lib/stored-labels";
 
-export type MonthOption = {
-  /** "YYYY-MM" */
-  value: string;
-  /** Thai display label, e.g. "ก.ย. 2569" */
-  label: string;
-};
-
-/** Search + filter by income type and month. Same layout as ExpenseFilters: search left, filters right. */
+/** Search + filter by month and income type, on the design system's DataTableToolbar. Same layout as ExpenseFilters. */
 export function IncomeFilters({
   search,
   onSearchChange,
@@ -32,113 +17,53 @@ export function IncomeFilters({
   month,
   onMonthChange,
   monthOptions,
-  hasActiveFilters,
   onReset,
+  accountFilter,
+  chips = [],
 }: {
+  /** Filters in effect (non-default), shown as removable tags under the search bar. */
+  chips?: ActiveFilterChip[];
+  /** Account select rendered at the end of the toolbar. */
+  accountFilter?: ReactNode;
   search: string;
   onSearchChange: (value: string) => void;
   incomeType: string;
   onTypeChange: (value: string) => void;
-  /** "all" or "YYYY-MM" */
+  /** "all" or "YYYY-MM-01" */
   month: string;
   onMonthChange: (value: string) => void;
-  monthOptions: MonthOption[];
-  hasActiveFilters: boolean;
+  /** "YYYY-MM-01" values, newest first (recentMonthOptions, the same list as the expense filters). */
+  monthOptions: string[];
   onReset: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div className="flex gap-2 sm:max-w-xl sm:flex-1">
-      {/* min-w-0: without it the input's intrinsic width pushed the filter button off a 390px screen */}
-      <div className="relative min-w-0 flex-1">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" />
-        <Input
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="ค้นหาผู้จ่าย รายละเอียด หรือหมายเหตุ…"
-          className="pl-8"
-          aria-label="ค้นหารายรับ"
-        />
-      </div>
-      {/* Phones: the dropdowns fold behind one button so the list starts on the first screen */}
-      <Button
-        variant="outline"
-        className="relative shrink-0 sm:hidden"
-        aria-expanded={open}
-        aria-controls="income-filter-fields"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <SlidersHorizontalIcon className="size-4" aria-hidden="true" />
-        ตัวกรอง
-        {/* wds-allow: the ring cuts the dot out from the button edge; it is not a focus indicator */}
-        {hasActiveFilters ? <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-action-primary-default ring-2 ring-surface-card" aria-label="มีตัวกรองที่ใช้อยู่" /> : null}
-      </Button>
-      </div>
-
-      <div id="income-filter-fields" className={cn("flex-wrap items-center gap-2 sm:flex", open ? "flex" : "hidden")}>
-        {/* Month first, as on the expenses page (month · category · status). */}
-        <Select
-          value={month}
-          onValueChange={(value) => onMonthChange(String(value))}
-          items={[
-            { value: "all", label: "ทุกเดือน" },
-            ...monthOptions.map((m) => ({ value: m.value, label: m.label })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-36" aria-label="กรองตามเดือน">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกเดือน</SelectItem>
-            {monthOptions.map((m) => (
-              <SelectItem key={m.value} value={m.value}>
-                {m.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={incomeType}
-          onValueChange={(value) => onTypeChange(String(value))}
-          items={[
-            { value: "all", label: "ทุกประเภท" },
-            ...INCOME_TYPES.map((t) => ({ value: t, label: t })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-40" aria-label="กรองตามประเภทรายรับ">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกประเภท</SelectItem>
-            {INCOME_TYPES.map((t) => (
-              <SelectItem key={t} value={t}>
-                {t}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {hasActiveFilters ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={onReset}
-            aria-label="ล้างตัวกรอง"
-          >
-            <RotateCcwIcon className="size-4" />
-          </Button>
-        ) : null}
-      </div>
-    </div>
+    <DataTableToolbar
+      className={LIST_TOOLBAR_CLASS}
+      label="Search and filter income"
+      foldFilters
+      search={{ value: search, onChange: onSearchChange, label: "Search income", placeholder: "Search income…" }}
+      filters={[
+        {
+          id: "month",
+          label: "Filter by month",
+          value: month,
+          onChange: onMonthChange,
+          options: [{ value: "all", label: "All months" }, ...monthOptions.map((m) => ({ value: m, label: formatMonthLabel(m.slice(0, 7)) }))],
+        },
+        {
+          id: "type",
+          label: "Filter by income type",
+          value: incomeType,
+          onChange: onTypeChange,
+          options: [{ value: "all", label: "All types" }, ...INCOME_TYPES.map((t) => ({ value: t, label: storedLabel(t) }))],
+        },
+      ]}
+      activeFilters={chips.map((chip) => ({ id: chip.key, label: chip.label, onRemove: chip.onRemove }))}
+      onResetFilters={chips.length > 1 ? onReset : undefined}
+      actions={<>
+        {accountFilter}
+        {chips.length > 0 ? <Button type="button" variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={onReset}>Clear filters</Button> : null}
+      </>}
+    />
   );
-}
-
-/** Builds "YYYY-MM" options (newest first, Thai labels) from a list. */
-export function buildMonthOptions(dates: string[]): MonthOption[] {
-  const months = new Set(dates.map((iso) => iso.slice(0, 7)));
-  return [...months]
-    .sort((a, b) => b.localeCompare(a))
-    .map((value) => ({ value, label: formatMonthLabel(value) }));
 }

@@ -6,7 +6,7 @@
 // visual tweak had to be made four times. One home now.
 
 
-import { ErrorState } from "@pongpakbn/ui";
+import { Alert, ErrorState } from "@pongpakbn/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -17,7 +17,7 @@ export function newId(prefix: string): string {
   return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
-/** The "ตัวอย่างข้อมูล (Demo)" banner shown while on the mock source. */
+/** The "sample data" banner shown while on the mock source. */
 export function DemoBanner({
   message,
   onSwitchToReal,
@@ -29,16 +29,13 @@ export function DemoBanner({
   onSwitchToReal?: () => void;
 }) {
   return (
-    <div role="status" className={cn("mb-4 flex flex-col gap-2 rounded-container-md border border-feedback-warning-border/40 bg-feedback-warning-solid/10 px-4 py-3 text-sm text-feedback-warning-foreground sm:flex-row sm:items-center sm:justify-between", className)}>
-      <p>
-        <span className="font-medium">โหมดตัวอย่าง</span> — {message}
-      </p>
-      {onSwitchToReal ? (
-        <Button variant="outline" size="sm" onClick={onSwitchToReal}>
-          เชื่อมต่อฐานข้อมูลจริง
-        </Button>
-      ) : null}
-    </div>
+    <Alert
+      tone="warning"
+      role="status"
+      className={cn("mb-4", className)}
+      title={<><span className="font-medium">Demo mode</span> — {message}</>}
+      action={onSwitchToReal ? <Button variant="outline" size="sm" onClick={onSwitchToReal}>Connect to a real database</Button> : undefined}
+    />
   );
 }
 
@@ -75,13 +72,13 @@ export function ListErrorCard({
         <ErrorState
           live
           title={title}
-          description={description ?? "กรุณาลองอีกครั้ง"}
+          description={description ?? "Please try again"}
           onRetry={onRetry}
-          retryLabel="ลองใหม่"
+          retryLabel="Try again"
           secondaryAction={
             onUseMock ? (
               <Button variant="ghost" onClick={onUseMock}>
-                ใช้ข้อมูลตัวอย่าง (เฉพาะ Development)
+                Use sample data (development only)
               </Button>
             ) : undefined
           }

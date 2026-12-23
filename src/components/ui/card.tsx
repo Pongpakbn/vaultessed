@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils"
 /**
  * Adapters over the design system's Card. The surface (border, background,
  * radius) comes from `@pongpakbn/ui`; the app keeps its own spacing contract
- * (`--card-spacing`, section padding, header action slot) so existing screens
+ * (section padding, header action slot) so existing screens
  * lay out the same way.
  */
 function Card({ className, ...props }: React.ComponentProps<typeof WdsCard>) {
@@ -21,7 +21,7 @@ function Card({ className, ...props }: React.ComponentProps<typeof WdsCard>) {
       variant="outlined"
       padding="none"
       className={cn(
-        "gap-(--card-spacing) overflow-hidden py-(--card-spacing) text-sm [--card-spacing:--spacing(5)] has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 *:[img:first-child]:rounded-t-container-md *:[img:last-child]:rounded-b-container-md",
+        "gap-5 overflow-hidden py-5 text-sm has-data-[slot=card-footer]:pb-0 has-[>img:first-child]:pt-0 *:[img:first-child]:rounded-t-container-md *:[img:last-child]:rounded-b-container-md",
         className
       )}
       {...props}
@@ -33,7 +33,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<typeof WdsCard
   return (
     <WdsCardHeader
       className={cn(
-        "@container/card-header grid auto-rows-min items-start gap-1 px-(--card-spacing) has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-(--card-spacing)",
+        "@container/card-header grid auto-rows-min items-start gap-1 px-5 has-data-[slot=card-action]:grid-cols-[1fr_auto] has-data-[slot=card-description]:grid-rows-[auto_auto] [.border-b]:pb-5",
         className
       )}
       {...props}
@@ -63,14 +63,14 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function CardContent({ className, ...props }: React.ComponentProps<typeof WdsCardContent>) {
-  return <WdsCardContent className={cn("block px-(--card-spacing)", className)} {...props} />
+  return <WdsCardContent className={cn("block px-5", className)} {...props} />
 }
 
 function CardFooter({ className, ...props }: React.ComponentProps<typeof WdsCardFooter>) {
   return (
     <WdsCardFooter
       className={cn(
-        "flex items-center justify-start rounded-b-container-md bg-background-subtle/50 p-(--card-spacing)",
+        "flex items-center justify-start rounded-b-container-md bg-background-subtle/50 p-5",
         className
       )}
       {...props}

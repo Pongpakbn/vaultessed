@@ -7,14 +7,12 @@ import { accessSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn, VERIFY } from "./session.mjs";
 import { fileURLToPath } from "node:url";
 
 const BASE = process.env.VERIFY_BASE_URL ?? "http://localhost:4000";
 const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const EDGE_PORT = 9333;
-const EMAIL = "verify.bot@e2etest.local";
-const USERNAME = "verify.bot";
-const PASSWORD = "VerifyBot1234!";
 
 mkdirSync(EVIDENCE, { recursive: true });
 const stamp = new Date().toISOString().replace(/[:.]/g, "-");
@@ -81,25 +79,24 @@ try {
   });
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  // 1. Login lands on the dashboard.
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-username", USERNAME);
-  await page.fill("#login-password", PASSWORD);
-  await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
-  ok("login → /");
+  // 1. Signed out, the app sends the browser to sign-in; after SSO it lands on the dashboard.
+  const signedOut = await fetch(`${BASE}/`, { redirect: "manual" });
+  if (!signedOut.headers.get("location")?.includes("/auth/login")) fail(`signed out: / answered ${signedOut.status}, not a redirect to /auth/login`);
+  ok("signed out: / redirects to /auth/login");
+  await signIn(page, BASE);
+  ok("SSO sign-in → /");
 
   // 2. Real data on the dashboard (not skeletons): the month cards hold amounts.
-  await page.waitForSelector("[data-stat-card]:has-text('รายรับเดือนนี้')", { timeout: 30_000 });
+  await page.waitForSelector("[data-stat-card]:has-text('Income this month')", { timeout: 30_000 });
   await page.waitForFunction(() => !document.querySelector("[aria-busy=true], [data-slot=skeleton]"), null, { timeout: 30_000 });
-  if (!(await page.locator("[data-stat-card]:has-text('รายรับเดือนนี้')").innerText()).includes("฿")) fail("dashboard: month income card has no amount");
+  if (!(await page.locator("[data-stat-card]:has-text('Income this month')").innerText()).includes("฿")) fail("dashboard: month income card has no amount");
   ok("dashboard: month cards rendered with amounts");
   await page.screenshot({ path: `${EVIDENCE}/dashboard-${stamp}.png` });
 
   // 3. Charts live on the reports page (lazy chunks — poll until at least 2 appear).
   await page.click("a[href='/reports']:visible");
   await page.waitForURL("**/reports", { timeout: 30_000 });
-  await page.waitForSelector("text=คงเหลือจากรายการที่บันทึก", { timeout: 30_000 });
+  await page.waitForSelector("text=Net", { timeout: 30_000 });
   ok("reports: summary card rendered");
   let charts = 0;
   for (let i = 0; i < 30; i++) {
@@ -114,15 +111,15 @@ try {
   // 4. Create an expense through the real form.
   await page.click("a[href='/expenses']:visible");
   await page.waitForURL("**/expenses", { timeout: 30_000 });
-  await page.click("text=เพิ่มรายจ่าย");
+  await page.click("text=Add expense");
   await page.fill("#expense-amount", "77");
   await page.fill("#expense-merchant", "verify drive");
   await page.click("#expense-category");
-  await page.click("[role=option]:has-text('อาหาร')");
+  await page.click("[role=option]:has-text('Food')");
   await page.click("div[role=dialog] button[type=submit]");
 
   // 5. The write landed: success message + the row is visible.
-  await page.waitForSelector("li[data-tone]:has-text('เพิ่มรายจ่ายเรียบร้อย')", { timeout: 10_000 });
+  await page.waitForSelector("li[data-tone]:has-text('Expense added')", { timeout: 10_000 });
   ok("expense form: success message shown");
   await page.waitForSelector("text=verify drive", { timeout: 10_000 });
   ok("expense table: new row visible");
@@ -155,13 +152,12 @@ try {
 // Removes the expenses this helper creates (and any an earlier run
 // left behind) as the verify user, so RLS limits the delete to it.
 async function deleteDriveExpenses() {
-  process.loadEnvFile(new URL("../../../../.env.local", import.meta.url));
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const apikey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   const auth = await fetch(`${url}/auth/v1/token?grant_type=password`, {
     method: "POST",
     headers: { apikey, "Content-Type": "application/json" },
-    body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
+    body: JSON.stringify(VERIFY),
   });
   if (!auth.ok) throw new Error(`sign-in for cleanup failed (${auth.status})`);
   const { access_token } = await auth.json();

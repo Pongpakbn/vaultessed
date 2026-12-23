@@ -1,0 +1,114 @@
+.stage {
+  position: relative;
+  height: 100%;
+  perspective: 900px;
+}
+
+.stage[data-inactive] {
+  perspective: none;
+}
+
+.stage[data-inactive] .tilt,
+.stage[data-inactive] .flip {
+  transform: none;
+  transform-style: flat;
+  transition: none;
+}
+
+.stage[data-flippable] {
+  cursor: pointer;
+}
+
+.tilt,
+.flip {
+  height: 100%;
+  transform-style: preserve-3d;
+}
+
+.tilt {
+  transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg));
+  transition: transform 0.4s ease-out;
+}
+
+.stage[data-tilting] .tilt {
+  transition-duration: 0.08s;
+}
+
+.flip {
+  position: relative;
+  transform: rotateY(var(--flip, 0deg));
+  transition: transform 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
+.side {
+  height: 100%;
+  backface-visibility: hidden;
+}
+
+.back {
+  position: absolute;
+  inset: 0;
+  transform: rotateY(180deg);
+}
+
+.glare {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--wds-radius-container-md);
+  background-image: radial-gradient(circle at var(--glare-x, 50%) var(--glare-y, 50%), var(--wds-color-text-primary), transparent 55%);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+.stage[data-tilting] .glare {
+  opacity: 0.18;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tilt {
+    transform: none;
+  }
+
+  .flip,
+  .glare {
+    transition: none;
+  }
+
+  .stage[data-tilting] .glare {
+    opacity: 0;
+  }
+}
+
+/* The corner flip button: always reachable by touch and keyboard, so the back is discoverable. */
+.hint {
+  position: absolute;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  z-index: var(--wds-layer-sticky);
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  cursor: pointer;
+  transition: transform var(--wds-motion-duration-fast) var(--wds-motion-easing-standard);
+}
+
+.hint:hover {
+  transform: rotate(-30deg);
+}
+
+.hint[aria-pressed="true"] {
+  transform: rotate(-180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hint,
+  .hint:hover,
+  .hint[aria-pressed="true"] {
+    transform: none;
+    transition: none;
+  }
+}

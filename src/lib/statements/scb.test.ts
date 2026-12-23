@@ -14,6 +14,37 @@ describe("SCB statement text tables", () => {
     expect(result.rows[0].occurredAt).toBe("2026-09-01T02:30:00.000Z");
     expect(result.rows[1].occurredAt).toBeUndefined();
   });
+
+  it("keeps the leading time out of the description so category rules can match the merchant", () => {
+    const result = parseScbStatement([{ number: 1, items: [...header,
+      ...row("01/09/2026", "09:30:00 Purchase", "100.00", "expense", "900.00", 700),
+      ...row("02/09/2026", "Store open 10:00", "100.00", "expense", "800.00", 680),
+    ] }]);
+    expect(result.rows[0].description).toBe("Purchase");
+    // a time inside the merchant text is part of the name and stays
+    expect(result.rows[1].description).toBe("Store open 10:00");
+  });
+  it("joins a wrapped merchant name to the row above, but not a footer at the date column", () => {
+    const result = parseScbStatement([{ number: 1, items: [...header,
+      ...row("01/09/2026", "Transfer to", "100.00", "expense", "900.00", 700),
+      item("Somchai Jaidee", 90, 688, 140),
+      ...row("02/09/2026", "Coffee", "50.00", "expense", "850.00", 670),
+      item("Page 1 of 2", 10, 100, 60),
+    ] }]);
+    expect(result.rows.map(r => r.description)).toEqual(["Transfer to Somchai Jaidee", "Coffee"]);
+    expect(result.rows[0].rawText).toContain("Somchai Jaidee");
+    expect(result.validation.canImport).toBe(true);
+  });
+
+  it("keeps the page footer out of the last row's description even when it sits in the description column", () => {
+    const result = parseScbStatement([{ number: 1, items: [...header,
+      ...row("01/09/2026", "X2 ENET DESC : จ่ายบิล Kaprao Club NOTE : -", "100.00", "expense", "900.00", 700),
+      item("เอกสารฉบับนี้ออกโดยระบบอัตโนมัติ จึงไม่ต้องมีการลงลายมือ", 90, 120, 300),
+    ] }]);
+    expect(result.rows[0].description).toBe("X2 ENET DESC : จ่ายบิล Kaprao Club NOTE : -");
+    expect(result.rows[0].rawText).not.toContain("ออกโดยระบบ");
+  });
+
   it("reconciles every balance and the independent opening/closing totals in cents", () => {
     const result = parseScbStatement([{ number: 1, items: [...header,
       item("Opening balance 1,000.00", 10, 730),
@@ -90,7 +121,7 @@ describe("SCB statement text tables", () => {
   it("does not guess a two-digit year without document context, or silently discard invalid dates", () => {
     const result = parseScbStatement([{ number: 1, items: [item("SCB", 10, 800), item("01/09/69 Transfer 100.00", 10, 700), item("31/02/69 Transfer 50.00", 10, 680)] }]);
     expect(result.rows).toHaveLength(0);
-    expect(result.warnings.join(" ")).toContain("2 แถว");
+    expect(result.warnings.join(" ")).toContain("2 rows");
     expect(result.text).toContain("31/02/69");
   });
 

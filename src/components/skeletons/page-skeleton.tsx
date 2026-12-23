@@ -6,7 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
-export type PageSkeletonLayout = "dashboard" | "list" | "cards" | "reports" | "form";
+export type PageSkeletonLayout = "dashboard" | "list" | "cards" | "reports" | "table" | "form";
 
 /** A neutral block the size of a card. Never use the inverse "hero" surface here: it is white in dark mode. */
 function Block({ className }: { className: string }) {
@@ -76,6 +76,26 @@ function Body({ layout }: { layout: PageSkeletonLayout }) {
       </div>
     );
   }
+  if (layout === "table") {
+    // A summary row, then the table itself: a header row and body rows, as the real page draws them.
+    return (
+      <div className="space-y-5">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <Block className="h-24" />
+          <Block className="h-24" />
+          <Block className="h-24" />
+        </div>
+        <Card>
+          <CardContent className="space-y-2">
+            <Skeleton className="h-9 w-full" />
+            {Array.from({ length: 6 }).map((_, index) => (
+              <Skeleton key={index} className="h-12 w-full" />
+            ))}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
   if (layout === "cards") {
     return (
       <div className="space-y-6">
@@ -115,7 +135,7 @@ export function PageSkeleton({
   description?: string;
 }) {
   return (
-    <LoadingState label="กำลังโหลด…" delayMs={0}>
+    <LoadingState label="Loading…" delayMs={0}>
       <div aria-hidden="true">
         {title ? (
           <PageHeader title={title} description={description} />

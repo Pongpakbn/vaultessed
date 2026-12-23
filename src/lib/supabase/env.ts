@@ -1,6 +1,5 @@
-// Shared Supabase environment resolution — used by both the browser
-// client (client.ts) and the server client (server.ts) so the two can
-// never drift apart on which variables they read.
+// Shared Supabase environment resolution, used by service-role.ts and
+// the UI (local-dev-auth.ts reads the same variables on its own).
 //
 // Configure via .env.local:
 //   NEXT_PUBLIC_SUPABASE_URL=https://<project>.supabase.co
@@ -28,13 +27,9 @@ export function getSupabaseEnv(): SupabaseEnv | null {
   return { url: url!, publishableKey: publishableKey! };
 }
 
-/** Error shown when a Supabase-dependent path runs without credentials. */
-export const SUPABASE_NOT_CONFIGURED_MESSAGE =
-  "Supabase is not configured — set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY in .env.local";
-
 /** Human-readable message from an unknown thrown error. */
 export function describeError(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (error && typeof error === "object" && "message" in error && typeof error.message === "string") return error.message;
-  return "เกิดข้อผิดพลาด กรุณาลองใหม่อีกครั้ง";
+  return "Something went wrong. Please try again";
 }

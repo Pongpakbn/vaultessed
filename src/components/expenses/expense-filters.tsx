@@ -1,27 +1,19 @@
 "use client";
 
-
-import { RotateCcwIcon, SearchIcon, SlidersHorizontalIcon } from "@pongpakbn/icons";
-import { useState } from "react";
-import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Button, DataTableToolbar } from "@pongpakbn/ui";
+import type { ReactNode } from "react";
+import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
+import { LIST_TOOLBAR_CLASS } from "@/components/shared/list-toolbar-class";
 import { CATEGORIES } from "@/lib/constants";
 import { formatMonthLabel, getStatusLabel } from "@/lib/format";
 import type { ExpenseStatus } from "@/types/finance";
+import { storedLabel } from "@/lib/stored-labels";
 
 const STATUS_OPTIONS: ExpenseStatus[] = ["pending", "confirmed", "cancelled"];
 
-/** SearchIcon by merchant name + filter by month, category and status.
- *  Pending rows are listed from every month, so the month picker is
- *  disabled while the status filter is "pending". */
+/** Search by merchant name + filter by month, category and status, on the design system's DataTableToolbar
+ *  (phones fold the dropdowns behind a Filters button; filters in effect show as removable tags).
+ *  Pending rows are listed from every month, so the month list is just "all months" while the status filter is "pending". */
 export function ExpenseFilters({
   search,
   onSearchChange,
@@ -32,9 +24,17 @@ export function ExpenseFilters({
   onCategoryChange,
   status,
   onStatusChange,
-  hasActiveFilters,
   onReset,
+  accountFilter,
+  chips = [],
+  showStatusFilter = false,
 }: {
+  /** Filters in effect (non-default), shown as removable tags under the search bar. */
+  chips?: ActiveFilterChip[];
+  /** Show the status dropdown. Off for normal data (everything is confirmed); on when a non-confirmed row exists or a status filter is already set. */
+  showStatusFilter?: boolean;
+  /** Account select rendered at the end of the toolbar. */
+  accountFilter?: ReactNode;
   search: string;
   onSearchChange: (value: string) => void;
   /** "YYYY-MM-01" */
@@ -45,108 +45,45 @@ export function ExpenseFilters({
   onCategoryChange: (value: string) => void;
   status: ExpenseStatus | "all";
   onStatusChange: (value: ExpenseStatus | "all") => void;
-  hasActiveFilters: boolean;
   onReset: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const allMonths = status === "pending";
+  const allMonthsOption = { value: "all", label: "All months" };
   return (
-    <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-      <div className="flex gap-2 sm:max-w-xl sm:flex-1">
-      {/* min-w-0: without it the input's intrinsic width pushed the filter button off a 390px screen */}
-      <div className="relative min-w-0 flex-1">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-text-secondary" />
-        <Input
-          value={search}
-          onChange={(event) => onSearchChange(event.target.value)}
-          placeholder="ค้นหาชื่อร้านหรือผู้รับเงิน…"
-          className="pl-8"
-          aria-label="ค้นหาชื่อร้านหรือผู้รับเงิน"
-        />
-      </div>
-      {/* Phones: the dropdowns fold behind one button so the list starts on the first screen */}
-      <Button
-        variant="outline"
-        className="relative shrink-0 sm:hidden"
-        aria-expanded={open}
-        aria-controls="expense-filter-fields"
-        onClick={() => setOpen((v) => !v)}
-      >
-        <SlidersHorizontalIcon className="size-4" aria-hidden="true" />
-        ตัวกรอง
-        {/* wds-allow: the ring cuts the dot out from the button edge; it is not a focus indicator */}
-        {hasActiveFilters ? <span className="absolute -top-1 -right-1 size-2.5 rounded-full bg-action-primary-default ring-2 ring-surface-card" aria-label="มีตัวกรองที่ใช้อยู่" /> : null}
-      </Button>
-      </div>
-
-      <div id="expense-filter-fields" className={cn("flex-wrap items-center gap-2 sm:flex", open ? "flex" : "hidden")}>
-        <Select
-          value={allMonths ? "all" : month}
-          onValueChange={(value) => onMonthChange(String(value))}
-          disabled={allMonths}
-          items={[
-            { value: "all", label: "ทุกเดือน" },
-            ...monthOptions.map((m) => ({ value: m, label: m === "all" ? "ทุกเดือน" : formatMonthLabel(m.slice(0, 7)) })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-36" aria-label="เลือกเดือน">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกเดือน</SelectItem>
-            {monthOptions.map((m) => (
-              <SelectItem key={m} value={m}>
-                {m === "all" ? "ทุกเดือน" : formatMonthLabel(m.slice(0, 7))}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={category}
-          onValueChange={(value) => onCategoryChange(String(value))}
-          items={[{ value: "all", label: "ทุกหมวดหมู่" }, ...CATEGORIES.map((c) => ({ value: c, label: c }))]}
-        >
-          <SelectTrigger className="w-full sm:w-40" aria-label="กรองตามหมวดหมู่">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกหมวดหมู่</SelectItem>
-            {CATEGORIES.map((c) => (
-              <SelectItem key={c} value={c}>
-                {c === "อื่น ๆ" ? "อื่น ๆ (ยังไม่จัดหมวด)" : c}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          value={status}
-          onValueChange={(value) => onStatusChange(value as ExpenseStatus | "all")}
-          items={[
-            { value: "all", label: "ทุกสถานะ" },
-            ...STATUS_OPTIONS.map((s) => ({ value: s, label: getStatusLabel(s) })),
-          ]}
-        >
-          <SelectTrigger className="w-full sm:w-36" aria-label="กรองตามสถานะ">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">ทุกสถานะ</SelectItem>
-            {STATUS_OPTIONS.map((s) => (
-              <SelectItem key={s} value={s}>
-                {getStatusLabel(s)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        {hasActiveFilters ? (
-          <Button variant="ghost" size="icon" onClick={onReset} aria-label="ล้างตัวกรอง">
-            <RotateCcwIcon className="size-4" />
-          </Button>
-        ) : null}
-      </div>
-    </div>
+    <DataTableToolbar
+      className={LIST_TOOLBAR_CLASS}
+      label="Search and filter expenses"
+      foldFilters
+      search={{ value: search, onChange: onSearchChange, label: "Search merchant, payee or note", placeholder: "Search expenses…" }}
+      filters={[
+        {
+          id: "month",
+          label: "Month",
+          value: allMonths ? "all" : month,
+          onChange: onMonthChange,
+          options: allMonths ? [allMonthsOption] : [allMonthsOption, ...monthOptions.filter((m) => m !== "all").map((m) => ({ value: m, label: formatMonthLabel(m.slice(0, 7)) }))],
+        },
+        {
+          id: "category",
+          label: "Category",
+          value: category,
+          onChange: onCategoryChange,
+          options: [{ value: "all", label: "All categories" }, ...CATEGORIES.map((c) => ({ value: c, label: c === "อื่น ๆ" ? "Other (uncategorized)" : storedLabel(c) }))],
+        },
+        ...(showStatusFilter ? [{
+          id: "status",
+          label: "Status",
+          value: status,
+          onChange: (value: string) => onStatusChange(value as ExpenseStatus | "all"),
+          options: [{ value: "all", label: "All statuses" }, ...STATUS_OPTIONS.map((s) => ({ value: s, label: getStatusLabel(s) }))],
+        }] : []),
+      ]}
+      activeFilters={chips.map((chip) => ({ id: chip.key, label: chip.label, onRemove: chip.onRemove }))}
+      onResetFilters={chips.length > 1 ? onReset : undefined}
+      actions={<>
+        {accountFilter}
+        {chips.length > 0 ? <Button type="button" variant="ghost" size="sm" className="hidden sm:inline-flex" onClick={onReset}>Clear filters</Button> : null}
+      </>}
+    />
   );
 }

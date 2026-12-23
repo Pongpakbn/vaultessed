@@ -1,15 +1,16 @@
 // A failed profile load right after login must never show the demo
-// profile ("แม็กซ์") to a signed-in user. Injects 401s on the profiles
+// profile ("Max") to a signed-in user. Injects 401s on the profiles
 // read: once (a transient blip, which must recover by itself) and on
 // every attempt (which must fall back to the user's own name or email).
 import { execSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn } from "./session.mjs";
 
 const PORT = 9348;
 const BASE = "http://localhost:4000";
-const DEMO_NAME = "แม็กซ์";
+const DEMO_NAME = "Max";
 const REAL_NAME = "ตัวตรวจสอบระบบ";
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `vprof-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
 let failed = false;
@@ -26,11 +27,7 @@ async function sidebarNameAfterLogin(browser, failures) {
     }
     return route.continue();
   });
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-username", "verify.bot");
-  await page.fill("#login-password", "VerifyBot1234!");
-  await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+  await signIn(page, BASE);
   await page.waitForTimeout(6000); // longer than every retry delay
   const name = (await page.locator("aside a[href='/settings'] .font-medium").first().innerText()).trim();
   await context.close();

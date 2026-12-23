@@ -4,30 +4,33 @@
 // dark, and system themes without re-rendering. The values are design-system
 // tokens (@pongpakbn/tokens), so the palette is owned there.
 
-import type { BudgetStatus } from "@/lib/finance-calc";
-
-/** Income series. */
-export const CHART_INCOME = "var(--wds-color-feedback-success-solid)";
-/** Expense series. */
-export const CHART_EXPENSE = "var(--wds-color-feedback-danger-solid)";
+/** Income series: the chart accent, calm in both themes. */
+export const CHART_INCOME = "var(--wds-color-chart-categorical-1)";
+/** Expense series: categorical-3 (amber), warm and distinguishable from the income blue without neon red. */
+export const CHART_EXPENSE = "var(--wds-color-chart-categorical-3)";
 /** Single-series accent for line/area charts. */
-export const CHART_ACCENT = "var(--wds-color-action-primary-default)";
+export const CHART_ACCENT = "var(--wds-color-chart-categorical-1)";
 
-/** Budget usage bars: status colors, always paired with a visible label. */
-// The same tokens as the design system's UsageMeter (the budget cards), so a category reads the same colour on
-// the budgets page and in this chart.
-export const CHART_BUDGET_STATUS: Record<BudgetStatus, string> = {
-  ok: "var(--wds-color-feedback-success-icon)",
-  warning: "var(--wds-color-feedback-warning-icon)",
-  over: "var(--wds-color-feedback-danger-icon)",
-};
+/** Categorical series palette (six distinguishable hues), in order. */
+export const CHART_CATEGORICAL = [
+  "var(--wds-color-chart-categorical-1)",
+  "var(--wds-color-chart-categorical-2)",
+  "var(--wds-color-chart-categorical-3)",
+  "var(--wds-color-chart-categorical-4)",
+  "var(--wds-color-chart-categorical-5)",
+  "var(--wds-color-chart-categorical-6)",
+] as const;
 
-/** Recessive grid lines. */
+/** Recessive grid lines: axis neutral at low opacity so lines stay visible on dark cards without dominating light ones. */
 export const CHART_GRID = "var(--wds-color-chart-grid)";
-/** Axis tick ink. */
-export const CHART_AXIS_INK = "var(--wds-color-chart-axis)";
-/** Bar hover cursor + budget track fill. */
-export const CHART_TRACK = "var(--wds-color-background-subtle)";
+/** Gridline stroke for CartesianGrid: readable in both light and dark themes when paired with strokeOpacity. */
+export const CHART_GRID_STROKE = "var(--wds-color-chart-axis)";
+/** Axis tick ink: chart-label meets WCAG AA on both light (#ffffff) and dark (#18181b) cards. */
+export const CHART_AXIS_INK = "var(--wds-color-chart-label)";
+/** Line/area hover cursor: clear vertical guide in both light and dark themes. */
+export const CHART_CURSOR = "var(--wds-color-chart-axis)";
+/** Bar hover cursor: soft translucent interactive hover tint with no harsh border. */
+export const CHART_BAR_CURSOR = "var(--wds-color-interactive-hover)";
 
 /** Shared tooltip shell, styled like a popover. */
 export const CHART_TOOLTIP_STYLE = {

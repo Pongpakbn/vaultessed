@@ -7,6 +7,7 @@ import { accessSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
+import { signIn } from "./session.mjs";
 import { createClient } from "@supabase/supabase-js";
 import { fileURLToPath } from "node:url";
 
@@ -14,8 +15,6 @@ process.loadEnvFile(".env.local");
 const BASE = "http://localhost:4000";
 const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
 const EDGE_PORT = 9334;
-const USERNAME = "verify.bot";
-const PASSWORD = "VerifyBot1234!";
 const USER_ID = "10efbab2-6c4f-431b-b67c-a627506c4c3f";
 const TAG = "month-drive";
 
@@ -24,11 +23,11 @@ const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.SUPABA
 });
 mkdirSync(EVIDENCE, { recursive: true });
 
-const TH_MONTHS = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const bkk = new Date(Date.now() + 7 * 3600_000);
 const monthAgo = (n) => {
   const d = new Date(Date.UTC(bkk.getUTCFullYear(), bkk.getUTCMonth() - n, 1));
-  return { prefix: d.toISOString().slice(0, 8), label: TH_MONTHS[d.getUTCMonth()] };
+  return { prefix: d.toISOString().slice(0, 8), label: MONTHS[d.getUTCMonth()] };
 };
 const [THIS, PREV, PREV2] = [0, 1, 2].map(monthAgo);
 
@@ -54,11 +53,11 @@ const consoleErrors = [];
 let page;
 
 async function pickMonth(label) {
-  await page.click("[aria-label='เลือกเดือน']");
+  await page.click("[aria-label='Choose month']");
   await page.click(`[role=option]:has-text('${label}')`);
 }
 const rowCount = () => page.locator("table tbody tr").count();
-const summary = () => page.locator("text=/พบ \\d+ รายการ/").first().innerText();
+const summary = () => page.locator("text=/\\d+ entries/").first().innerText();
 
 try {
   await db.from("expenses").delete().eq("user_id", USER_ID).eq("note", TAG);
@@ -74,15 +73,11 @@ try {
   page.on("console", (m) => { if (m.type() === "error" && !m.text().includes("React DevTools")) consoleErrors.push(m.text().slice(0, 200)); });
   await page.setViewportSize({ width: 1440, height: 900 });
 
-  await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-  await page.fill("#login-username", USERNAME);
-  await page.fill("#login-password", PASSWORD);
-  await page.click("button[type=submit]");
-  await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
+  await signIn(page, BASE);
   await page.goto(`${BASE}/expenses`);
-  await page.waitForSelector("text=/พบ \\d+ รายการ/", { timeout: 30_000 });
+  await page.waitForSelector("text=/\\d+ entries/", { timeout: 30_000 });
 
-  assert((await page.locator("[aria-label='เลือกเดือน']").innerText()).includes(THIS.label), `defaults to the current month (${THIS.label})`);
+  assert((await page.locator("[aria-label='Choose month']").innerText()).includes(THIS.label), `defaults to the current month (${THIS.label})`);
   assert((await page.locator("text=prev confirmed").count()) === 0, "last month's rows are not loaded");
 
   await pickMonth(PREV.label);
@@ -92,18 +87,18 @@ try {
 
   await pickMonth(PREV2.label);
   await page.waitForSelector("text=older 27", { timeout: 15_000 });
-  assert((await summary()).includes("พบ 55 รายการ"), `${PREV2.label} summary counts all 55 rows`);
+  assert((await summary()).includes("55 entries"), `${PREV2.label} summary counts all 55 rows`);
   assert((await rowCount()) === 50, "only 50 rows rendered before show-more");
-  await page.click("text=/แสดงเพิ่ม \\(5 รายการ\\)/");
+  await page.click("text=/Show more \\(5\\)/");
   assert((await rowCount()) === 55, "show-more renders the remaining 5");
 
-  await page.click("[aria-label='กรองตามสถานะ']");
-  await page.click("[role=option]:has-text('รอตรวจสอบ')");
+  await page.click("[aria-label='Filter by status']");
+  await page.click("[role=option]:has-text('Pending')");
   await page.waitForSelector("text=prev pending", { timeout: 15_000 });
-  assert((await page.locator("[aria-label='เลือกเดือน']").innerText()).includes("ทุกเดือน"), "pending filter lists every month");
+  assert((await page.locator("[aria-label='Choose month']").innerText()).includes("All months"), "pending filter lists every month");
   await page.screenshot({ path: `${EVIDENCE}/month-pending.png` });
 
-  await page.click("text=เพิ่มรายจ่าย");
+  await page.click("text=Add expense");
   await page.waitForSelector("#expense-merchant");
   assert((await page.locator("#expense-source").count()) === 0, "form has no source picker");
   assert((await page.getAttribute("#expense-merchant", "maxlength")) === "100", "merchant capped at 100");

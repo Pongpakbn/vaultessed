@@ -1,37 +1,21 @@
 "use client";
 
-import { ChevronLeftIcon, ChevronRightIcon, LogOutIcon, UserIcon } from "@pongpakbn/icons";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, IconButton, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame, useWdsI18n } from "@pongpakbn/ui";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { displayEmail } from "@/lib/user-email";
+import { LogOutIcon, SettingsIcon, UserIcon } from "@pongpakbn/icons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame } from "@pongpakbn/ui";
+
+import { LockedLink, useNavigationLock } from "@/components/layout/navigation-lock";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { ProfileManager } from "@/components/layout/profile-manager";
 import { BrandMark } from "@/components/layout/brand-mark";
 import { ProfileAvatar } from "@/components/layout/profile-avatar";
-import { ThemeButton } from "@/components/layout/theme-button";
 import { useAuth } from "@/components/providers/auth-provider";
 import { useFinance } from "@/components/providers/finance-provider";
-import { APP_NAME, isActivePath, NAV_ITEMS, SECONDARY_NAV_ITEMS, SETTINGS_NAV_ITEM, type NavItem } from "@/lib/navigation";
+import { APP_NAME, isActivePath, NAV_ITEMS, PLAN_NAV_ITEMS, REPORTS_NAV_ITEM, SETTINGS_NAV_ITEM, type NavItem } from "@/lib/navigation";
 import { notify } from "@/lib/notify";
 import { cn } from "@/lib/utils";
-
-/** Collapse or expand the sidebar from inside it (desktop). Hidden in the phone drawer, where the panel header's menu
- *  button opens and closes the menu instead. */
-function CollapseButton() {
-  const { collapsed, inDrawer, toggle } = useSidebarFrame();
-  const { t } = useWdsI18n();
-  if (inDrawer) return null;
-  return (
-    <IconButton
-      label={collapsed ? t.expandSidebar : t.collapseSidebar}
-      icon={collapsed ? <ChevronRightIcon /> : <ChevronLeftIcon />}
-      variant="ghost"
-      aria-expanded={!collapsed}
-      onClick={toggle}
-    />
-  );
-}
 
 function Item({ item, pathname }: { item: NavItem; pathname: string }) {
   const Icon = item.icon;
@@ -41,10 +25,9 @@ function Item({ item, pathname }: { item: NavItem; pathname: string }) {
 /**
  * The app's side menu, the design system's Sidebar laid out like riphsa's and the Workspace site's:
  * SidebarBrand with the app logo (the cat curled round a V coin on a white tile, BrandMark), grouped items, settings pinned to
- * the bottom, a profile footer with the theme button and logout. The same on every page. ShellFrame passes it to SidebarFrame, which places it
+ * the bottom, a profile footer with the profile menu. The same on every page. ShellFrame passes it to SidebarFrame, which places it
  * (a sticky column on desktop, the phone drawer) and owns collapse: the Sidebar follows the frame, and the footer
- * reads `collapsed` from useSidebarFrame() (false in the drawer). Collapse/expand is CollapseButton beside the brand
- * (under it in the rail); on phones the panel header's menu button opens the drawer.
+ * reads `collapsed` from useSidebarFrame() (false in the drawer). Collapse/expand is the top bar's SidebarToggle; on phones the panel header's menu button opens the drawer.
  */
 export function Sidebar() {
   const pathname = usePathname();
@@ -52,16 +35,17 @@ export function Sidebar() {
   const { user, signOut } = useAuth();
   const { collapsed } = useSidebarFrame();
   const [pickerOpen, setPickerOpen] = useState(false);
-
+  const router = useRouter();
+  const { guard } = useNavigationLock();
   async function handleSignOut() {
     try {
       await signOut();
     } catch {
-      notify.error("ออกจากระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง");
+      notify.error("Could not sign out. Please try again");
     }
   }
 
-  const profileLabel = collapsed ? `${profile.displayName} · ${user ? "โปรไฟล์และบัญชี" : "โหมดตัวอย่าง"}` : undefined;
+  const profileLabel = collapsed ? `${profile.displayName} · ${user ? "Profile and account" : "Demo mode"}` : undefined;
   const profileClass = cn(
     "flex min-w-0 flex-1 items-center gap-3 rounded-control-md p-2 text-left transition-colors hover:bg-interactive-selected",
     collapsed && "justify-center px-0"
@@ -71,8 +55,8 @@ export function Sidebar() {
       <ProfileAvatar avatar={user?.avatar} name={profile.displayName} />
       {!collapsed && (
         <span className="min-w-0">
-          <span className="block truncate text-sm font-medium">{profile.displayName}</span>
-          <span className="block truncate text-xs text-text-secondary">{user ? "โปรไฟล์และบัญชี" : "โหมดตัวอย่าง"}</span>
+          <span className="block truncate whitespace-nowrap text-sm font-medium">{profile.displayName}</span>
+          <span className="block truncate whitespace-nowrap text-xs text-text-secondary">{user ? "Profile and account" : "Demo mode"}</span>
         </span>
       )}
     </>
@@ -80,11 +64,10 @@ export function Sidebar() {
 
   const menu = (
       <WdsSidebar
-        linkAs={Link}
+        linkAs={LockedLink}
         header={
           <div className={cn("flex w-full items-center gap-2", collapsed ? "flex-col" : "justify-between")}>
             <SidebarBrand logo={<BrandMark size={32} />} name={APP_NAME} />
-            <CollapseButton />
           </div>
         }
         footer={
@@ -94,25 +77,40 @@ export function Sidebar() {
               <DropdownMenuTrigger asChild>
                 <button type="button" aria-label={profileLabel} className={profileClass}>{profileInner}</button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" side="top">
+              <DropdownMenuContent align="start" side="top" className="min-w-60">
                 <DropdownMenuLabel>
                   <span className="block text-text-primary">{profile.displayName}</span>
-                  {user.email && !user.email.endsWith(".invalid") && <span className="block text-xs text-text-secondary" lang="en" dir="ltr">{user.email}</span>}
+                  {displayEmail(user.email) && <span className="block text-xs text-text-secondary" lang="en" dir="ltr">{displayEmail(user.email)}</span>}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 {/* No asChild: the design system's DropdownMenuItem renders icon and label as several children, which a Slot rejects. */}
                 <DropdownMenuItem icon={<UserIcon size="sm" />} onSelect={() => setPickerOpen(true)}>
-                  จัดการโปรไฟล์
+                  Manage profile
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem icon={<LogOutIcon size="sm" />} onSelect={() => void handleSignOut()}>
-                  ออกจากระบบ
+                  Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           ) : (
-            <Link href="/settings" aria-label={profileLabel} className={profileClass}>{profileInner}</Link>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button type="button" aria-label={profileLabel} className={profileClass}>{profileInner}</button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" side="top" className="min-w-60">
+                <DropdownMenuLabel>
+                  <span className="block text-text-primary">{profile.displayName}</span>
+                  <span className="block text-xs text-text-secondary">Demo mode</span>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {/* Goes through the navigation lock, like every other link in the shell. */}
+                <DropdownMenuItem icon={<SettingsIcon size="sm" />} onSelect={() => guard(() => router.push("/settings"))}>
+                  Settings
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           )}
-          <ThemeButton />
           {user && <ProfileManager open={pickerOpen} onOpenChange={setPickerOpen} user={user} />}
           </div>
         }
@@ -120,8 +118,11 @@ export function Sidebar() {
         <SidebarGroup>
           {NAV_ITEMS.map(item => <Item key={item.href} item={item} pathname={pathname} />)}
         </SidebarGroup>
-        <SidebarGroup label="วางแผนและข้อมูล">
-          {SECONDARY_NAV_ITEMS.map(item => <Item key={item.href} item={item} pathname={pathname} />)}
+        <SidebarGroup>
+          {PLAN_NAV_ITEMS.map(item => <Item key={item.href} item={item} pathname={pathname} />)}
+        </SidebarGroup>
+        <SidebarGroup>
+          <Item item={REPORTS_NAV_ITEM} pathname={pathname} />
         </SidebarGroup>
         <SidebarGroup className="mt-auto">
           <Item item={SETTINGS_NAV_ITEM} pathname={pathname} />

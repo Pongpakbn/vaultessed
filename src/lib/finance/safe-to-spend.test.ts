@@ -457,4 +457,64 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
     expect(result.safeToSpend).toBe(-500);
     expect(result.status).toBe("at_risk");
   });
+
+  it("9) ติดลบเป็น at_risk เสมอ แม้ยังมีรายการรอตรวจยอด", () => {
+    const result = calculateSafeToSpend(
+      input({ accountsBalance: { liveBalance: 0, unplaced: 3 }, bills: [{ amount: 100, dueDay: 30, isActive: true }] })
+    );
+    expect(result.safeToSpend).toBe(-100);
+    expect(result.status).toBe("at_risk");
+  });
+
+  it("skips credit-card-linked installment terms in accounts mode to avoid double-counting", () => {
+    const result = calculateSafeToSpend(
+      input({
+        accountsBalance: { liveBalance: 20000, unplaced: 0 },
+        cardAccountIds: new Set(["card-1"]),
+        installments: [
+          { dueDate: "2026-09-30", amount: 3000, accountId: "card-1" }, // already in card debt
+          { dueDate: "2026-09-30", amount: 1200, accountId: null }, // SPayLater: still reserved
+        ],
+      })
+    );
+    expect(result.upcomingBills).toBe(1200);
+    expect(result.safeToSpend).toBe(18800);
+  });
+
+  it("reserves bills up to nextIncomeDate even when nextIncomeAmount is null", () => {
+    // Today is Nov 26, payday is the 25th (so next payday is Dec 25), rent is due Dec 1.
+    const result = calculateSafeToSpend(
+      input({
+        currentBalance: 30000,
+        balanceAsOf: "2026-11-26T00:00:00+07:00",
+        incomeDay: 25,
+        nextIncomeAmount: null,
+        bills: [{ amount: 15000, dueDay: 1, isActive: true }],
+        now: new Date("2026-11-26T10:00:00+07:00"),
+      })
+    );
+    expect(result.windowEnd).toBe("2026-12-25");
+    expect(result.upcomingBills).toBe(15000);
+    expect(result.safeToSpend).toBe(15000);
+    expect(result.expectedIncome).toBe(0);
+  });
+
+  it("tracks pendingExpenseCount and pendingExpenseTotal with satang-exact math", () => {
+    const result = calculateSafeToSpend(
+      input({
+        currentBalance: 1000,
+        balanceAsOf: "2026-09-28T00:00:00+07:00",
+        expenses: [
+          { amount: 0.1, status: "confirmed", expenseDate: "2026-09-29", createdAt: "2026-09-29T01:00:00Z" },
+          { amount: 0.2, status: "confirmed", expenseDate: "2026-09-29", createdAt: "2026-09-29T01:00:00Z" },
+          { amount: 120.5, status: "pending", expenseDate: "2026-09-29", createdAt: "2026-09-29T01:00:00Z" },
+          { amount: 79.5, status: "pending", expenseDate: "2026-09-28", createdAt: "2026-09-28T01:00:00Z" },
+        ],
+      })
+    );
+    expect(result.spentSinceBalance).toBe(0.3);
+    expect(result.safeToSpend).toBe(999.7);
+    expect(result.pendingExpenseCount).toBe(2);
+    expect(result.pendingExpenseTotal).toBe(200);
+  });
 });

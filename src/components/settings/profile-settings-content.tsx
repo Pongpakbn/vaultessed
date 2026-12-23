@@ -3,8 +3,8 @@
 // /settings: the signed-in account (with logout) and the editable display
 // name, stored per user when signed in and in the local mock in demo mode.
 
+import { displayEmail } from "@/lib/user-email";
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 
 import { ProfileAvatar } from "@/components/layout/profile-avatar";
 import { ProfileManager } from "@/components/layout/profile-manager";
@@ -13,7 +13,7 @@ import { useFinance } from "@/components/providers/finance-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field } from "@pongpakbn/ui";
 import { notify } from "@/lib/notify";
 
 export function ProfileSettingsContent() {
@@ -27,6 +27,7 @@ export function ProfileSettingsContent() {
 function ProfileSettingsForm() {
   const { profile, updateProfile } = useFinance();
   const { user } = useAuth();
+  const shownEmail = displayEmail(user?.email);
 
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [nameError, setNameError] = useState<string | null>(null);
@@ -38,7 +39,7 @@ function ProfileSettingsForm() {
     if (saving) return;
 
     if (!displayName.trim()) {
-      setNameError("กรุณาระบุชื่อที่ต้องการแสดง");
+      setNameError("Enter a display name");
       return;
     }
     setNameError(null);
@@ -46,13 +47,13 @@ function ProfileSettingsForm() {
     setSaving(true);
     try {
       await updateProfile({ displayName: displayName.trim() });
-      notify.success("บันทึกชื่อที่แสดงแล้ว");
+      notify.success("Display name saved");
     } catch (error) {
-      setNameError(error instanceof Error ? error.message : "บันทึกไม่สำเร็จ กรุณาลองใหม่");
+      setNameError(error instanceof Error ? error.message : "Could not save. Please try again");
       notify.error(
         error instanceof Error
-          ? `บันทึกไม่สำเร็จ: ${error.message}`
-          : "บันทึกไม่สำเร็จ กรุณาลองอีกครั้ง"
+          ? `Could not save: ${error.message}`
+          : "Could not save. Please try again"
       );
     } finally {
       setSaving(false);
@@ -62,11 +63,11 @@ function ProfileSettingsForm() {
   return (
     <>
       <SettingsSection
-        title="บัญชี"
+        title="Account"
         description={
           user
-            ? "บัญชี Supabase ที่ใช้อยู่ในปัจจุบัน"
-            : "ยังไม่ได้เข้าสู่ระบบ — ข้อมูลที่แก้ไขจะเป็นการสาธิตเท่านั้น"
+            ? "The Supabase account you are using"
+            : "You are not signed in. Any changes are for demonstration only"
         }
       >
         <div>
@@ -76,29 +77,29 @@ function ProfileSettingsForm() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">
                   {profile.username
-                    ? `ชื่อผู้ใช้: ${profile.username}`
-                    : (user.email ?? "ไม่ทราบอีเมล")}
+                    ? `Username: ${profile.username}`
+                    : (shownEmail ?? "Unknown email")}
                 </p>
-                {profile.username && user.email ? (
+                {profile.username && shownEmail ? (
                   <p className="mt-0.5 truncate text-xs text-text-secondary">
-                    อีเมล: {user.email}
+                    Email: {shownEmail}
                   </p>
                 ) : null}
-                <p className="mt-0.5 text-xs text-text-secondary">
-                  รหัสผู้ใช้: {user.id}
-                </p>
                 <p className="mt-1 text-xs text-text-secondary">
-                  ชื่อและรูปแมวเหมือนกันทุกโปรเจกต์ ใช้บัญชี Workspace เดียวกัน
+                  Your name and cat picture are the same in every project that uses this Workspace account
                 </p>
               </div>
-              <Button type="button" variant="outline" onClick={() => setManageOpen(true)}>จัดการโปรไฟล์</Button>
+              <Button type="button" variant="outline" onClick={() => setManageOpen(true)}>Manage profile</Button>
               <ProfileManager open={manageOpen} onOpenChange={setManageOpen} user={user} />
             </div>
           ) : (
             <p className="text-sm text-text-secondary">
-              สมัครสมาชิกหรือเข้าสู่ระบบเพื่อบันทึกข้อมูลจริง
-              <Link href="/login?next=/settings" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">เข้าสู่ระบบ</Link>
-              <Link href="/register" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">สมัครสมาชิก</Link>
+              Sign up or sign in to save real data
+              {/* Route handlers that redirect off-site: they need a full navigation, not <Link>. */}
+              {/* eslint-disable @next/next/no-html-link-for-pages */}
+              <a href="/auth/login?next=/settings" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">Sign in</a>
+              <a href="/auth/login" className="ml-2 inline-flex min-h-11 items-center text-text-brand underline">Sign up</a>
+              {/* eslint-enable @next/next/no-html-link-for-pages */}
             </p>
           )}
         </div>
@@ -106,31 +107,19 @@ function ProfileSettingsForm() {
 
       {user ? null : (
       <SettingsSection
-        title="โปรไฟล์"
-        description={`ชื่อที่แสดงบนแดชบอร์ด${user ? "" : " (โหมดทดลอง)"}`}
+        title="Profile"
+        description={`The name shown on the dashboard${user ? "" : " (demo mode)"}`}
       >
         <form
           onSubmit={handleSaveProfile}
           className="flex flex-col gap-3 sm:flex-row sm:items-end"
           noValidate
         >
-          <div className="flex-1 space-y-1.5">
-            <Label htmlFor="display-name">
-              ชื่อที่แสดง <span className="text-feedback-danger-foreground">*</span>
-            </Label>
-            <Input
-              id="display-name"
-              value={displayName}
-              onChange={(event) => setDisplayName(event.target.value)}
-              aria-invalid={!!nameError}
-              aria-describedby={nameError ? "display-name-error" : undefined}
-            />
-            {nameError ? (
-              <p id="display-name-error" className="text-xs text-feedback-danger-foreground">{nameError}</p>
-            ) : null}
-          </div>
+          <Field label="Display name" id="display-name" required error={nameError || undefined} className="flex-1">
+            <Input value={displayName} onChange={(event) => setDisplayName(event.target.value)} />
+          </Field>
           <Button type="submit" disabled={saving}>
-            {saving ? "กำลังบันทึก…" : "บันทึก"}
+            {saving ? "Saving…" : "Save"}
           </Button>
         </form>
       </SettingsSection>

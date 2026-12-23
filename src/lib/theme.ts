@@ -18,8 +18,10 @@ export function resolveTheme(preference: ThemePreference, systemDark: boolean): 
   return preference;
 }
 
-/** Runs before first paint for "system": copies the OS setting onto <html data-theme>. */
+/** Runs before first paint: copies OS dark mode (for "system") and OS high-contrast onto <html>. */
 export const SYSTEM_THEME_SCRIPT =
-  "(function(){try{var m=document.cookie.match(/(?:^|; )theme=([^;]*)/);var p=m&&m[1];" +
+  "(function(){try{var d=document.documentElement;var m=document.cookie.match(/(?:^|; )theme=([^;]*)/);var p=m&&m[1];" +
   "if(p!=='light'&&p!=='dark'&&window.matchMedia('(prefers-color-scheme: dark)').matches)" +
-  "document.documentElement.setAttribute('data-theme','dark')}catch(e){}})()";
+  "d.setAttribute('data-theme','dark');" +
+  "if(window.matchMedia('(prefers-contrast: more)').matches)" +
+  "d.setAttribute('data-contrast','more')}catch(e){}})()";

@@ -13,6 +13,9 @@ const eslintConfig = defineConfig([
   { files: ["src/components/ui/**"], rules: { "wds/no-visual-override": "off" } },
   // Tests build class names from token lists on purpose, to check cn() against every token.
   { files: ["**/*.test.ts", "**/*.test.tsx"], rules: { "wds/no-dynamic-classnames": "off" } },
+  // The Workspace SSO rule guards app code. Test fixtures and the local verify drivers sign in to a local
+  // Supabase with throwaway users on purpose; they never ship.
+  { files: ["**/*.test.ts", "**/*.test.tsx", ".claude/skills/verify/**"], rules: { "wds/no-custom-auth": "off" } },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

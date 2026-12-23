@@ -7,8 +7,10 @@
 // the date and time the user checked their accounts; preference writes
 // preserve that anchor.
 
+import { BalanceSourceSection } from "@/components/settings/balance-source-section";
 import { CardsIcon, DatabaseIcon } from "@pongpakbn/icons";
-import { ErrorState, SignedAmount, type AmountSign } from "@pongpakbn/ui";
+import { ErrorState } from "@pongpakbn/ui";
+import { SignedAmount, type AmountSign } from "@/components/shared/signed-amount";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 
@@ -16,9 +18,8 @@ import { SettingsSection } from "@/components/settings/settings-section";
 import { DatePicker } from "@/components/shared/date-picker";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { TimeField } from "@/components/shared/time-field";
-import { Label } from "@/components/ui/label";
+import { Field, AmountInput } from "@pongpakbn/ui";
 import {
   Select,
   SelectContent,
@@ -38,15 +39,17 @@ import {
   updateFinancialPreferences,
   updateActualBalance,
 } from "@/lib/data/financial-settings";
+import { creditCardIds } from "@/lib/account-kinds";
 import { toBangkokISODate } from "@/lib/finance-calc";
+import { currentPaydayCycle, formatCycleRangeLabel, getPaydayCycleRange } from "@/lib/payday-cycle";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
 import {
   describeError,
-  getSupabaseBrowserClient,
-  isSupabaseConfigured,
 } from "@/lib/supabase/client";
+import { useAuth } from "@/components/providers/auth-provider";
+import { plural } from "@/lib/plural";
 
 const DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => ({
   value: String(index + 1),
@@ -64,7 +67,7 @@ type FormErrors = {
 
 type Loaded = Pick<
   FinanceSnapshot,
-  "financialSettings" | "safeToSpend" | "bills" | "expenses" | "incomes" | "installmentDues"
+  "financialSettings" | "safeToSpend" | "bills" | "expenses" | "incomes" | "installmentDues" | "accountsTotal" | "accounts" | "transfers"
 >;
 
 const roundBaht = (amount: number) => Math.round(amount * 100) / 100;
@@ -75,7 +78,7 @@ type IncomeMode = "monthly" | "once";
 function settingsErrorMessage(error: unknown): string {
   if (isFinancialSettingsError(error)) {
     if (error.kind === "not_authenticated") {
-      return "การใช้งานต้องเข้าสู่ระบบก่อน";
+      return "Please sign in first";
     }
     return error.message;
   }
@@ -83,6 +86,7 @@ function settingsErrorMessage(error: unknown): string {
 }
 
 export function FinanceSettingsContent() {
+  const { authConfigured } = useAuth();
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -101,23 +105,28 @@ export function FinanceSettingsContent() {
   const [incomeDay, setIncomeDay] = useState("");
   const [nextIncomeDate, setNextIncomeDate] = useState("");
   const [nextIncomeAmount, setNextIncomeAmount] = useState("");
+  // The cycle the typed payday gives for today, so the effect of the setting is visible before saving.
+  const cyclePreview = (() => {
+    const day = Number(incomeDay);
+    if (incomeMode !== "monthly" || !Number.isInteger(day) || day < 2 || day > 31) return null;
+    const { year, month } = currentPaydayCycle(toBangkokISODate(new Date()), day);
+    return formatCycleRangeLabel(getPaydayCycleRange(year, month, day));
+  })();
   const balanceAsOf = balanceDate && balanceTime ? `${balanceDate}T${balanceTime}+07:00` : "";
   const balanceTimeFields = <div className="grid gap-3 sm:grid-cols-2">
-    <div className="space-y-1.5"><Label htmlFor="balance-date">วันที่ตรวจยอด</Label><DatePicker id="balance-date" value={balanceDate} onChange={setBalanceDate} /></div>
-    <div className="space-y-1.5"><Label htmlFor="balance-time">เวลาที่ตรวจยอด</Label><TimeField id="balance-time" value={balanceTime} onChange={setBalanceTime} required /></div>
-    <Button type="button" variant="outline" onClick={() => { const now = new Date(); setBalanceDate(toBangkokISODate(now)); setBalanceTime(new Date(now.getTime() + 7 * 3600000).toISOString().slice(11, 19)); }}>ใช้วันเวลาปัจจุบัน</Button>
-    <p className="text-xs text-text-secondary sm:col-span-2">ใช้เวลาไทย ณ ตอนที่คุณตรวจยอดจากบัญชี รายการที่เกิดหลังเวลานี้จะปรับเงินคงเหลือต่อจากยอดที่กรอก</p>
+    <Field label="Date checked" id="balance-date"><DatePicker id="balance-date" value={balanceDate} onChange={setBalanceDate} /></Field>
+    <Field label="Time checked" id="balance-time" required><TimeField id="balance-time" value={balanceTime} onChange={setBalanceTime} required /></Field>
+    <Button type="button" variant="outline" onClick={() => { const now = new Date(); setBalanceDate(toBangkokISODate(now)); setBalanceTime(new Date(now.getTime() + 7 * 3600000).toISOString().slice(11, 19)); }}>Use current date and time</Button>
+    <p className="text-xs text-text-secondary sm:col-span-2">Use Thailand time at the moment you checked your balance. Entries after this time adjust the balance you entered</p>
   </div>;
 
   // Load the user's settings + bills once (mock mode without env never
   // reaches this page behind the proxy, but stays honest if it does).
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (!authConfigured) return;
     let cancelled = false;
-    const client = getSupabaseBrowserClient();
-    if (!client) return;
     const now = new Date();
-    loadFinanceSnapshot(client, null, `${toBangkokISODate(now).slice(0, 7)}-01`, now)
+    loadFinanceSnapshot(`${toBangkokISODate(now).slice(0, 7)}-01`, now)
       .then((snapshot) => {
         if (cancelled) return;
         setLoaded(snapshot); setLoadError(null);
@@ -146,7 +155,7 @@ export function FinanceSettingsContent() {
     return () => {
       cancelled = true;
     };
-  }, [loadAttempt]);
+  }, [authConfigured, loadAttempt]);
 
   /** What the dashboard will show right after saving: the typed
    *  balance restated as of now. */
@@ -161,7 +170,10 @@ export function FinanceSettingsContent() {
       incomeMode === "monthly" && Number.isInteger(day) && day >= 1 && day <= 31;
     const now = new Date();
     if (!Number.isFinite(balance) || !Number.isFinite(buffer) || (!loaded.financialSettings && (!balanceAsOf || !Number.isFinite(Date.parse(balanceAsOf)) || Date.parse(balanceAsOf) > now.getTime()))) return null;
+    // Same inputs as the dashboard: with the accounts source the balance is the accounts' total, not the typed number.
+    const total = loaded.financialSettings?.balanceSource === "accounts" ? loaded.accountsTotal : null;
     return calculateSafeToSpend({
+      ...(total?.status === "ready" ? { accountsBalance: { liveBalance: total.total, unplaced: total.ambiguous } } : {}),
       currentBalance: loaded.financialSettings?.currentBalance ?? balance,
       balanceAsOf: loaded.financialSettings?.balanceAsOf ?? (balanceAsOf || now.toISOString()),
       safetyBuffer: Number.isNaN(buffer) ? 0 : buffer,
@@ -172,6 +184,7 @@ export function FinanceSettingsContent() {
         incomeAmount != null && !Number.isNaN(incomeAmount) ? incomeAmount : null,
       bills: loaded.bills,
       installments: loaded.installmentDues,
+      cardAccountIds: creditCardIds(loaded.accounts),
       expenses: loaded.expenses,
       incomes: loaded.incomes,
       now,
@@ -192,39 +205,39 @@ export function FinanceSettingsContent() {
 
     const nextErrors: FormErrors = {};
     if (!loaded?.financialSettings && (!currentBalance.trim() || Number.isNaN(balance))) {
-      nextErrors.currentBalance = "กรุณาระบุยอดเงินปัจจุบันเป็นตัวเลข";
+      nextErrors.currentBalance = "Enter your current balance as a number";
     }
     if (!safetyBuffer.trim() || Number.isNaN(buffer) || buffer < 0) {
-      nextErrors.safetyBuffer = "กรุณาระบุเงินสำรองขั้นต่ำเป็นตัวเลขตั้งแต่ 0 ขึ้นไป";
+      nextErrors.safetyBuffer = "Enter the minimum reserve as a number, 0 or more";
     }
     if (Number.isNaN(savings) || savings < 0) {
-      nextErrors.plannedSavings = "เงินออมตามแผนต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป (หรือเว้นว่าง)";
+      nextErrors.plannedSavings = "Planned savings must be a number, 0 or more (or leave it empty)";
     }
     if (
       incomeMode === "monthly" &&
       day != null &&
       (!Number.isInteger(day) || day < 1 || day > 31)
     ) {
-      nextErrors.incomeDay = "วันที่ต้องเป็นตัวเลข 1–31";
+      nextErrors.incomeDay = "The day must be a number from 1 to 31";
     }
     if (
       incomeMode === "once" &&
       nextIncomeDate &&
       !/^\d{4}-\d{2}-\d{2}$/.test(nextIncomeDate)
     ) {
-      nextErrors.nextIncomeDate = "รูปแบบวันที่ไม่ถูกต้อง";
+      nextErrors.nextIncomeDate = "The date format is not valid";
     }
     if (
       incomeAmount != null &&
       (Number.isNaN(incomeAmount) || incomeAmount <= 0)
     ) {
-      nextErrors.nextIncomeAmount = "รายรับครั้งถัดไปต้องมากกว่า 0 (หรือเว้นว่าง)";
+      nextErrors.nextIncomeAmount = "The next income must be above 0 (or leave it empty)";
     }
     if (incomeAmount != null && incomeMode === "monthly" && day == null) {
-      nextErrors.incomeDay = "กรุณาระบุวันที่ได้รับเงินทุกเดือนด้วย";
+      nextErrors.incomeDay = "Also enter the day you are paid each month";
     }
     if (incomeAmount != null && incomeMode === "once" && !nextIncomeDate) {
-      nextErrors.nextIncomeDate = "กรุณาระบุวันที่รายรับครั้งถัดไปด้วย";
+      nextErrors.nextIncomeDate = "Also enter the date of your next income";
     }
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -243,7 +256,7 @@ export function FinanceSettingsContent() {
         ? await updateFinancialPreferences(preferences)
         : await upsertFinancialSettings({ ...preferences, currentBalance: balance, balanceAsOf });
       setLoaded((prev) => (prev ? { ...prev, financialSettings: settings } : prev));
-      notify.success("บันทึกข้อมูลการเงินเรียบร้อย");
+      notify.success("Finances saved");
     } catch (error) {
       notify.error(settingsErrorMessage(error));
     } finally {
@@ -261,29 +274,26 @@ export function FinanceSettingsContent() {
       const settings = await updateActualBalance(Number(actualBalance), balanceAsOf);
       setLoaded(prev => prev ? { ...prev, financialSettings: settings } : prev);
       setActualBalance("");
-      notify.success("อัปเดตยอดเงินจริงแล้ว");
-      const client = getSupabaseBrowserClient();
-      if (client) {
-        try {
-          const now = new Date();
-          setLoaded(await loadFinanceSnapshot(client, null, `${toBangkokISODate(now).slice(0, 7)}-01`, now));
-        } catch { notify.info("บันทึกยอดแล้ว แต่โหลดภาพรวมใหม่ไม่สำเร็จ กรุณารีเฟรชหน้า"); }
-      }
+      notify.success("Actual balance updated");
+      try {
+        const now = new Date();
+        setLoaded(await loadFinanceSnapshot(`${toBangkokISODate(now).slice(0, 7)}-01`, now));
+      } catch { notify.info("Balance saved, but the overview could not be reloaded. Please refresh the page"); }
     } catch (error) { notify.error(settingsErrorMessage(error)); }
     finally { writeLock.current = false; setSavingBalance(false); }
   }
 
   // Inside the app the shell's demo banner already gives the warning; a second amber box said it again. Say only
   // what this page cannot do yet, as a neutral empty state. (Auth pages, which have no banner, keep DatabaseUnavailable.)
-  if (!isSupabaseConfigured) return <EmptyState size="sm" icon={<DatabaseIcon className="size-6" aria-hidden="true" />} title="ตั้งข้อมูลการเงินได้เมื่อใช้งานจริง" description="โหมดตัวอย่างบันทึกยอดเงินจริง รอบเงินเดือน และเงินสำรองไม่ได้ หน้าอื่นยังลองใช้กับข้อมูลตัวอย่างได้" />;
+  if (!authConfigured) return <EmptyState size="sm" icon={<DatabaseIcon className="size-6" aria-hidden="true" />} title="You can set up your finances once you sign in" description="Demo mode cannot save an actual balance, payday cycle or reserve. You can still try the other pages with sample data" />;
   if (loadError) {
     return (
       <ErrorState
         live
-        title="โหลดข้อมูลไม่สำเร็จ"
+        title="Could not load the data"
         description={loadError}
         onRetry={() => { setLoadError(null); setLoadAttempt(value => value + 1); }}
-        retryLabel="ลองโหลดข้อมูลอีกครั้ง"
+        retryLabel="Load again"
       />
     );
   }
@@ -295,7 +305,7 @@ export function FinanceSettingsContent() {
         <Skeleton className="h-10 w-full" />
         <Skeleton className="h-10 w-full" />
         <p className="text-center text-sm text-text-secondary">
-          กำลังโหลดการตั้งค่า…
+          Loading settings…
         </p>
       </div>
     );
@@ -303,118 +313,69 @@ export function FinanceSettingsContent() {
 
   return (
     <>
-      <ol className="flex flex-wrap gap-3 text-sm text-text-secondary" aria-label="ขั้นตอนตั้งยอดเงิน"><li>1. กรอกเงินรวมทุกบัญชีและเงินสด</li><li>2. ระบุเวลาที่ตรวจยอด</li><li>3. ตรวจรายการที่ยังไม่ทราบเวลา</li></ol>
-      {loaded.financialSettings ? <SettingsSection title="อัปเดตยอดเงินจริง" description="รวมเงินในบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอด การบันทึกนี้จะเปลี่ยนจุดอ้างอิงของเงินคงเหลือ">
+      {/* The three manual-entry steps only apply while the balance is typed in; with accounts it comes from the accounts page. */}
+      {loaded.financialSettings?.balanceSource !== "accounts" ? <ol className="flex flex-wrap gap-3 text-sm text-text-secondary" aria-label="Steps to set your balance"><li>1. Enter the total of all accounts and cash</li><li>2. Enter when you checked it</li><li>3. Check entries with no known time</li></ol> : null}
+      {loaded.financialSettings ? <BalanceSourceSection ledger={loaded} source={loaded.financialSettings.balanceSource ?? "manual"} manualBalance={loaded.financialSettings.balanceSource === "accounts" ? null : loaded.safeToSpend?.liveBalance ?? null} onChanged={() => setLoadAttempt(n => n + 1)} /> : null}
+      {loaded.financialSettings && loaded.financialSettings.balanceSource !== "accounts" ? <SettingsSection title="Update actual balance" description="Add up the accounts and cash you want to track, then enter when you checked them. Saving this changes the starting point for your balance">
         <form onSubmit={handleBalanceSave} className="space-y-3">
           <fieldset disabled={savingBalance || saving} className="space-y-3">
-          <p className="text-sm text-text-secondary">ยอดอ้างอิงเดิม {formatCurrency(loaded.financialSettings.currentBalance)} ณ {new Date(loaded.financialSettings.balanceAsOf).toLocaleString("th-TH", { timeZone: "Asia/Bangkok" })}</p>
-          <Label htmlFor="actual-balance">เงินรวมที่ตรวจสอบแล้ว</Label>
-          <Input id="actual-balance" type="number" step="0.01" inputMode="decimal" value={actualBalance} onChange={e => setActualBalance(e.target.value)} placeholder="กรอกยอดที่ตรวจสอบแล้ว" disabled={savingBalance || saving} required />
+          <p className="text-sm text-text-secondary">Previous reference balance {formatCurrency(loaded.financialSettings.currentBalance)} on {new Date(loaded.financialSettings.balanceAsOf).toLocaleString("en-GB", { timeZone: "Asia/Bangkok" })}</p>
+          <Field label="Total checked" id="actual-balance" required>
+            <AmountInput allowNegative value={actualBalance} onValueChange={({ value }) => setActualBalance(value)} placeholder="Enter the balance you checked" />
+          </Field>
           {balanceTimeFields}
-          <Button type="submit" disabled={savingBalance || saving || !actualBalance.trim()}>{savingBalance ? "กำลังบันทึก…" : "อัปเดตยอดเงินจริง"}</Button>
+          <Button type="submit" variant="outline" disabled={savingBalance || saving || !actualBalance.trim()}>{savingBalance ? "Saving…" : "Update actual balance"}</Button>
           </fieldset>
         </form>
       </SettingsSection> : null}
+      {loaded.financialSettings?.balanceSource === "accounts" ? <SettingsSection title="Actual balance" description="Your balance now comes from your accounts"><p className="text-sm text-text-secondary">Edit opening balances and transfers on the <Link href="/wallet?view=manage" className="text-text-link underline">accounts page</Link>. The balance you entered before is kept in case you switch back to it</p></SettingsSection> : null}
       <SettingsSection
-        title="ข้อมูลการเงินของคุณ"
+        title="Your finances"
         description={
           loaded.financialSettings
-            ? "แก้ไขข้อมูลแล้วกดบันทึก — ยอดใช้ได้อย่างปลอดภัยบนแดชบอร์ดจะอัปเดตตาม"
-            : "ยังไม่เคยตั้งค่า — กรอกข้อมูลเบื้องต้นเพื่อเริ่มใช้งาน"
+            ? "Edit and save. Safe to spend on the dashboard updates to match"
+            : "Not set up yet. Fill in the basics to get started"
         }
       >
         <form onSubmit={handleSave} className="space-y-4" noValidate>
           <fieldset disabled={saving || savingBalance} className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {!loaded.financialSettings ? <div className="space-y-1.5">
-              <Label htmlFor="current-balance">
-                ยอดเงินปัจจุบัน <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <Input
-                id="current-balance"
-                type="number"
-                step="0.01"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={currentBalance}
-                onChange={(event) => setCurrentBalance(event.target.value)}
-                aria-invalid={!!errors.currentBalance}
-                aria-describedby={errors.currentBalance ? "current-balance-error current-balance-hint" : "current-balance-hint"}
-              />
-              {errors.currentBalance ? (
-                <p id="current-balance-error" className="text-xs text-feedback-danger-foreground">
-                  {errors.currentBalance}
-                </p>
-              ) : null}
-              <p id="current-balance-hint" className="text-xs text-text-secondary">รวมเงินทุกบัญชีและเงินสดที่ต้องการติดตาม แล้วระบุวันเวลาที่ตรวจยอดด้านล่าง</p>
+            {!loaded.financialSettings ? <div className="space-y-4">
+              <Field label="Current balance" id="current-balance" required error={errors.currentBalance} hint="Add up all the accounts and cash you want to track, then enter when you checked them below">
+                <AmountInput allowNegative value={currentBalance} onValueChange={({ value }) => setCurrentBalance(value)} placeholder="0.00" />
+              </Field>
               {balanceTimeFields}
             </div> : null}
 
-            <div className="space-y-1.5">
-              <Label htmlFor="safety-buffer">
-                เงินสำรองขั้นต่ำ <span className="text-feedback-danger-foreground">*</span>
-              </Label>
-              <Input
-                id="safety-buffer"
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                placeholder="0.00"
-                value={safetyBuffer}
-                onChange={(event) => setSafetyBuffer(event.target.value)}
-                aria-invalid={!!errors.safetyBuffer}
-                aria-describedby={errors.safetyBuffer ? "safety-buffer-error" : undefined}
-              />
-              {errors.safetyBuffer ? (
-                <p id="safety-buffer-error" className="text-xs text-feedback-danger-foreground">
-                  {errors.safetyBuffer}
-                </p>
-              ) : null}
-            </div>
+            <Field label="Minimum reserve" id="safety-buffer" required error={errors.safetyBuffer}>
+              <AmountInput value={safetyBuffer} onValueChange={({ value }) => setSafetyBuffer(value)} placeholder="0.00" />
+            </Field>
 
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="planned-savings">เงินออมตามแผน</Label>
-              <Input
-                id="planned-savings"
-                type="number"
-                step="0.01"
-                min="0"
-                inputMode="decimal"
-                placeholder="0.00 (ไม่บังคับ)"
-                value={plannedSavings}
-                onChange={(event) => setPlannedSavings(event.target.value)}
-                aria-invalid={!!errors.plannedSavings}
-                aria-describedby={errors.plannedSavings ? "planned-savings-error planned-savings-hint" : "planned-savings-hint"}
-              />
-              {errors.plannedSavings ? (
-                <p id="planned-savings-error" className="text-xs text-feedback-danger-foreground">
-                  {errors.plannedSavings}
-                </p>
-              ) : null}
-              <p id="planned-savings-hint" className="text-xs text-text-secondary">
-                เงินที่ตั้งใจเก็บไว้ก่อนรับเงินครั้งถัดไป หักออกจากยอดที่ใช้ได้
-              </p>
-            </div>
+            <Field label="Planned savings" id="planned-savings" className="sm:col-span-2" error={errors.plannedSavings} hint="Money you want to keep until your next income. It is taken off safe to spend">
+              <AmountInput value={plannedSavings} onValueChange={({ value }) => setPlannedSavings(value)} placeholder="0.00 (optional)" />
+            </Field>
 
             <div className="flex items-center justify-between gap-2 sm:col-span-2">
-              <span className="text-label-md">รอบรับเงิน</span>
+              <span className="text-label-md">Payday cycle</span>
               <SegmentedControl<IncomeMode>
-                label="รอบรับเงิน"
+                label="Payday cycle"
                 value={incomeMode}
                 onChange={setIncomeMode}
-                options={[["monthly", "ทุกเดือน"], ["once", "ระบุวันที่"]]}
+                options={[["monthly", "All months"], ["once", "Enter a day"]]}
               />
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor={incomeMode === "monthly" ? "income-day" : "next-income-date"}>
-                {incomeMode === "monthly"
-                  ? "รับเงินทุกเดือน วันที่"
-                  : "วันที่รายรับครั้งถัดไป"}
-              </Label>
+            <Field
+              label={incomeMode === "monthly" ? "Paid every month on day" : "Next income date"}
+              id={incomeMode === "monthly" ? "income-day" : "next-income-date"}
+              error={incomeMode === "monthly" ? errors.incomeDay : errors.nextIncomeDate}
+              hint={incomeMode === "monthly" ? (
+                preview?.nextIncomeDate
+                      ? `Next on ${formatDate(preview.nextIncomeDate)} · Income counts as received only when salary entries reach the full amount within 7 days before or after payday`
+                      : "Moves to the next month by itself, so there is nothing to update"
+              ) : undefined}
+            >
               {incomeMode === "monthly" ? (
-                <>
                   <Select
                     value={incomeDay === "" ? null : incomeDay}
                     onValueChange={(value) => setIncomeDay(value === null ? "" : String(value))}
@@ -423,10 +384,8 @@ export function FinanceSettingsContent() {
                     <SelectTrigger
                       id="income-day"
                       className="w-full"
-                      aria-invalid={!!errors.incomeDay}
-                      aria-describedby={errors.incomeDay ? "income-day-error income-day-hint" : "income-day-hint"}
                     >
-                      <SelectValue placeholder="เลือกวันที่" />
+                      <SelectValue placeholder="Choose date" />
                     </SelectTrigger>
                     <SelectContent>
                       {DAY_OPTIONS.map((option) => (
@@ -436,62 +395,29 @@ export function FinanceSettingsContent() {
                       ))}
                     </SelectContent>
                   </Select>
-                  {errors.incomeDay ? (
-                    <p id="income-day-error" className="text-xs text-feedback-danger-foreground">{errors.incomeDay}</p>
-                  ) : null}
-                  <p id="income-day-hint" className="text-xs text-text-secondary">
-                    {preview?.nextIncomeDate
-                      ? `ครั้งถัดไป ${formatDate(preview.nextIncomeDate)} · ตรวจเงินเข้าจากรายการประเภทเงินเดือนที่รวมครบยอดในช่วง 7 วันก่อน–หลังวันรับเงินเท่านั้น`
-                      : "เลื่อนไปเดือนถัดไปเองทุกเดือน ไม่ต้องแก้มือ"}
-                  </p>
-                </>
               ) : (
-                <>
                   <DatePicker
                     id="next-income-date"
                     value={nextIncomeDate}
                     onChange={setNextIncomeDate}
-                    aria-invalid={!!errors.nextIncomeDate}
-                    aria-describedby={errors.nextIncomeDate ? "next-income-date-error" : undefined}
                   />
-                  {errors.nextIncomeDate ? (
-                    <p id="next-income-date-error" className="text-xs text-feedback-danger-foreground">
-                      {errors.nextIncomeDate}
-                    </p>
-                  ) : null}
-                </>
               )}
-            </div>
+            </Field>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="next-income-amount">
-                จำนวนรายรับครั้งถัดไป
-              </Label>
-              <Input
-                id="next-income-amount"
-                type="number"
-                step="0.01"
-                min="0.01"
-                inputMode="decimal"
-                placeholder="0.00 (ไม่บังคับ)"
-                value={nextIncomeAmount}
-                onChange={(event) =>
-                  setNextIncomeAmount(event.target.value)
-                }
-                aria-invalid={!!errors.nextIncomeAmount}
-                aria-describedby={errors.nextIncomeAmount ? "next-income-amount-error" : undefined}
-              />
-              {errors.nextIncomeAmount ? (
-                <p id="next-income-amount-error" className="text-xs text-feedback-danger-foreground">
-                  {errors.nextIncomeAmount}
-                </p>
-              ) : null}
-            </div>
+            <p className="text-xs text-text-secondary sm:col-span-2" role="status">
+              {cyclePreview
+                ? `Payday starts your financial cycle everywhere. The current cycle is ${cyclePreview}, used on the home page, calendar, budgets and reports`
+                : "Without a monthly payday, every page uses calendar months (the 1st to the last day)"}
+            </p>
+
+            <Field label="Next income amount" id="next-income-amount" error={errors.nextIncomeAmount}>
+              <AmountInput value={nextIncomeAmount} onValueChange={({ value }) => setNextIncomeAmount(value)} placeholder="0.00 (optional)" />
+            </Field>
           </div>
 
           <div className="flex justify-end">
             <Button type="submit" disabled={saving || savingBalance}>
-              {saving ? "กำลังบันทึก…" : "บันทึก"}
+              {saving ? "Saving…" : "Save"}
             </Button>
           </div>
           </fieldset>
@@ -505,39 +431,38 @@ export function FinanceSettingsContent() {
       >
         <div>
           <h3 id="safe-to-spend-breakdown-title" className="text-label-md">
-            ผลการคำนวณ
+            Result
           </h3>
           <p className="mt-1 text-sm text-text-secondary">
-            สูตร: เงินปัจจุบัน − บิลและงวดผ่อนที่กำลังจะถึงหรือค้างชำระ
-            − เงินสำรอง − เงินออมตามแผน · เป็นค่าประมาณ ไม่ใช่ยอดเงินจริงจากบัญชีธนาคาร
+            Formula: current balance − upcoming or overdue bills and installments − reserve − planned savings · An estimate, not your actual bank balance
           </p>
         </div>
-        {preview?.balanceReviewCount ? <p className="text-sm text-feedback-warning-foreground">มี {preview.balanceReviewCount} รายการต้องตรวจจุดตัดยอด <Link href="/balance-review" className="underline">ตรวจรายการก่อนคำนวณยอดใช้ได้</Link></p> : preview ? (
+        {preview?.balanceReviewCount ? <p className="text-sm text-feedback-warning-foreground">{plural(preview.balanceReviewCount, "entry", "entries")} to check against your balance. <Link href="/balance-review" className="underline">Check entries before calculating safe to spend</Link></p> : preview ? (
           <div className="space-y-2">
-            <Row label="เงินคงเหลือโดยประมาณ" amount={preview.liveBalance} />
-            <Row label="เงินที่กันไว้รวมบิล เงินสำรอง และเงินออม" amount={preview.upcomingBills + preview.safetyBuffer + preview.plannedSavings} />
+            <Row label="Estimated balance" amount={preview.liveBalance} />
+            <Row label="Set aside for bills, reserve and savings" amount={preview.upcomingBills + preview.safetyBuffer + preview.plannedSavings} />
             <Row
-              label="บิล/งวดผ่อนถึงรอบรับเงินถัดไปหรือสิ้นเดือน"
+              label="Bills/installments until next payday or month end"
               amount={preview.upcomingBills}
               sign="-"
               tone="text-feedback-danger-foreground"
             />
             <Row
-              label="เงินสำรองขั้นต่ำ"
+              label="Minimum reserve"
               amount={preview.safetyBuffer}
               sign="-"
               tone="text-feedback-danger-foreground"
             />
             {preview.plannedSavings > 0 ? (
               <Row
-                label="เงินออมตามแผน"
+                label="Planned savings"
                 amount={preview.plannedSavings}
                 sign="-"
                 tone="text-feedback-danger-foreground"
               />
             ) : null}
             <div className="mt-2 flex items-center justify-between border-t pt-2">
-              <span className="font-medium">ยอดใช้ได้อย่างปลอดภัย</span>
+              <span className="font-medium">Safe to spend</span>
               <span
                 className={`text-heading-sm tabular-nums ${
                   preview.safeToSpend < 0 ? "text-feedback-danger-foreground" : ""
@@ -546,30 +471,30 @@ export function FinanceSettingsContent() {
                 {formatCurrency(preview.safeToSpend)}
               </span>
             </div>
-            {preview.expectedIncome > 0 ? <p className="text-sm text-text-secondary">คาดการณ์หลังรายรับเข้า {formatCurrency(preview.projectedAfterIncome ?? preview.safeToSpend + preview.expectedIncome)} · รายรับที่คาดไว้ยังไม่รวมในยอดใช้ได้ตอนนี้</p> : null}
+            {preview.expectedIncome > 0 ? <p className="text-sm text-text-secondary">Forecast after income arrives {formatCurrency(preview.projectedAfterIncome ?? preview.safeToSpend + preview.expectedIncome)} · Expected income is not included in safe to spend yet</p> : null}
             {preview.safeToSpend < 0 ? (
               <p className="text-sm text-feedback-danger-foreground">
-                ติดลบเพราะบิลที่ต้องจ่ายรวมเงินสำรองและเงินออมมากกว่าเงินที่มี
-                ตอนนี้ —{" "}
+                Below zero because bills due plus the reserve and savings are more than what you have now:{" "}
                 <Link
                   href="/expenses"
                   className="underline"
                 >
-                  ตรวจสอบรายจ่าย
+                  review your expenses
                 </Link>{" "}
-                หรือแก้ไขข้อมูลในฟอร์ม
+                or edit the form
               </p>
             ) : null}
           </div>
         ) : (
           <EmptyState
-            icon={<CardsIcon className="size-8 text-text-secondary/60" />}
-            title="กรอกตัวเลขในฟอร์มเพื่อดูผลการคำนวณ"
-            description="ยอดใช้ได้อย่างปลอดภัยจะแสดงที่นี่และบนแดชบอร์ด"
+            size="sm"
+            icon={<CardsIcon className="size-6 text-text-secondary" aria-hidden="true" />}
+            title="Fill in the form to see the result"
+            description="Safe to spend will appear here and on the dashboard"
           />
         )}
       </section>
-      <Link href="/accounts" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">จัดการบัญชีและเชื่อมเงินโอน</Link>
+      <Link href="/wallet?view=manage" className="inline-flex min-h-11 items-center text-sm text-text-brand underline">Manage accounts and link transfers</Link>
     </>
   );
 }

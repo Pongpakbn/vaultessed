@@ -1,3 +1,5 @@
+import { plural } from "@/lib/plural";
+
 export const PAGE_SIZES = [10, 20, 50] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
 
@@ -16,7 +18,7 @@ export function pageWindow(total: number, page: number, pageSize: PageSize): Pag
   return { page: current, pageCount, start, end: Math.min(start + pageSize, total) };
 }
 
-/** "แสดง 11–20 จาก 87 รายการ" */
+/** "Showing 11–20 of 87 entries" */
 export function pageRangeLabel({ start, end }: PageWindow, total: number): string {
-  return `แสดง ${start + 1}–${end} จาก ${total} รายการ`;
+  return `Showing ${start + 1}–${end} of ${plural(total, "entry", "entries")}`;
 }

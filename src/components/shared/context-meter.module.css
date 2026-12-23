@@ -1,0 +1,68 @@
+.segment {
+  height: 100%;
+  flex: none;
+  transition:
+    width var(--wds-motion-duration-moderate) var(--wds-motion-easing-standard),
+    opacity var(--wds-motion-duration-fast) var(--wds-motion-easing-standard);
+}
+
+/* Neighbours can share a tone, so a hairline keeps them apart. */
+.segment + .segment {
+  box-shadow: inset 1px 0 0 var(--wds-color-surface-card);
+}
+
+.segment[data-state="dim"] {
+  opacity: 0.4;
+}
+
+.pill {
+  transition: opacity var(--wds-motion-duration-fast) var(--wds-motion-easing-standard);
+}
+
+.pill[data-state="dim"] {
+  opacity: 0.6;
+}
+
+.swatch {
+  width: 0.625rem;
+  height: 0.625rem;
+  flex: none;
+  border-radius: 9999px;
+}
+
+.segment[data-tone="brand"],
+.swatch[data-tone="brand"] {
+  background-color: var(--wds-color-chart-categorical-1);
+}
+
+.segment[data-tone="success"],
+.swatch[data-tone="success"] {
+  background-color: var(--wds-color-feedback-success-solid);
+}
+
+.segment[data-tone="warning"],
+.swatch[data-tone="warning"] {
+  background-color: var(--wds-color-feedback-warning-solid);
+}
+
+.segment[data-tone="danger"],
+.swatch[data-tone="danger"] {
+  background-color: var(--wds-color-feedback-danger-solid);
+}
+
+.segment[data-tone="info"],
+.swatch[data-tone="info"] {
+  background-color: var(--wds-color-feedback-info-solid);
+}
+
+.segment[data-tone="neutral"],
+.swatch[data-tone="neutral"] {
+  background-color: var(--wds-color-chart-neutral);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .segment,
+  .pill {
+    transition: none;
+  }
+}

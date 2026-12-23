@@ -21,14 +21,14 @@ import {
   type CategoryExpenseSummary as CoreCategoryExpenseSummary,
   type MonthFlow,
 } from "@/lib/data/dashboard-core";
-import { getSupabaseBrowserClient } from "@/lib/supabase/client";
-import { SUPABASE_NOT_CONFIGURED_MESSAGE } from "@/lib/supabase/env";
 import type { UpcomingBill } from "@/lib/finance-calc";
 import type { UnpaidInstallment } from "@/lib/installments";
-import { ExpensesError } from "@/lib/data/expenses";
+import type { AccountsTotal } from "@/lib/account-activity";
 import type {
+  AccountTransfer,
   BudgetSummary,
   Expense,
+  FinancialAccount,
   FinancialSettings,
   Income,
   RecurringBill,
@@ -43,6 +43,8 @@ export type DashboardData = {
   monthlyGrossExpense?: number;
   monthlyRefund?: number;
   monthStart: string;
+  /** The dates the month figures cover (the payday cycle, or the calendar month). */
+  cycle?: { start: string; end: string };
   /** Metric 1 — sum of the month's incomes. */
   monthlyIncome: number;
   /** Metric 2 — sum of the month's CONFIRMED expenses. */
@@ -74,6 +76,10 @@ export type DashboardData = {
   /** Safe-to-spend breakdown (computed here, never in a component),
    *  or null while not set up — the UI then shows the setup state. */
   safeToSpend: SafeToSpendResult | null;
+  /** Accounts, transfers and the account total when the balance source is accounts (empty / null otherwise). */
+  accounts?: FinancialAccount[];
+  transfers?: AccountTransfer[];
+  accountsTotal?: AccountsTotal | null;
 };
 
 /** Normalizes any "YYYY-MM-…" value to the month's first day. */
@@ -100,20 +106,14 @@ export async function getDashboardData(
 ): Promise<DashboardData> {
   const month = normalizeMonthStart(monthStart);
 
-  // Mirrors the per-table layers: no Supabase credentials → typed
-  // not_configured error, never a fake snapshot.
-  const client = getSupabaseBrowserClient();
-  if (!client) {
-    throw new ExpensesError("not_configured", SUPABASE_NOT_CONFIGURED_MESSAGE);
-  }
-
   const [snapshot, budgets] = await Promise.all([
-    loadFinanceSnapshot(client, null, month, new Date()),
+    loadFinanceSnapshot(month, new Date()),
     getBudgets(month),
   ]);
 
   return {
     monthStart: month,
+    cycle: snapshot.cycle,
     monthlyIncome: snapshot.monthlyIncome,
     monthlyExpense: snapshot.monthlyExpense,
     monthlyGrossExpense: snapshot.monthlyGrossExpense,
@@ -127,10 +127,13 @@ export async function getDashboardData(
     installmentDues: snapshot.installmentDues,
     upcomingBills: snapshot.upcomingBills,
     bills: snapshot.bills,
-    budgetSummary: computeBudgetSummaries(budgets, snapshot.expenses, month, snapshot.incomes),
+    budgetSummary: computeBudgetSummaries(budgets, snapshot.expenses, month, snapshot.incomes, snapshot.financialSettings?.incomeDay ?? null),
     expenses: snapshot.expenses,
     incomes: snapshot.incomes,
     financialSettings: snapshot.financialSettings,
     safeToSpend: snapshot.safeToSpend,
+    accounts: snapshot.accounts,
+    transfers: snapshot.transfers,
+    accountsTotal: snapshot.accountsTotal,
   };
 }

@@ -1,0 +1,181 @@
+.face {
+  container-type: inline-size;
+  isolation: isolate;
+  backface-visibility: hidden;
+  transform: translateZ(0);
+  background-color: var(--wds-color-surface-card);
+}
+
+/* The chosen colour, laid over the dark surface. Kept restrained so primary and muted text stay >= 4.5:1 on every tone. */
+.face::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: var(--wallet-accent);
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+/* A 1px edge over everything, so a dark card (or the stripe on its back) does not melt into a dark page. */
+.face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--wds-color-border-default);
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.decoration {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pattern {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: var(--wallet-accent);
+  opacity: 0.24;
+}
+
+/* The card's own picture fills the face (it is stored already cropped to the card's shape). */
+.image {
+  position: absolute;
+  inset: 0;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+}
+
+/* An even shade over the whole picture, so no bright spot sits behind a label; the scrim below adds the edges. */
+.imageShade {
+  position: absolute;
+  inset: 0;
+  background-color: var(--wds-color-surface-card);
+  opacity: 0.4;
+}
+
+.content {
+  padding: 6%;
+  gap: 0.5rem;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 1;
+  min-height: 0;
+  gap: 0.75rem;
+}
+
+/* The deepest dark token, so the stripe never matches the surface-card panel the card sits on in the dark theme. */
+.magstripe {
+  position: absolute;
+  inset-inline: 0;
+  top: 12%;
+  height: 18%;
+  background-color: var(--wds-color-background-canvas);
+}
+
+/* The stripe takes the top of the back, so the figures start below it. */
+.backFigures {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 19%;
+}
+
+.numberMask {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.numberMask > span {
+  width: 0.25rem;
+  height: 0.25rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.footer {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  align-items: end;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+}
+
+.defaultBadge {
+  border: 1px solid currentColor;
+  border-radius: var(--wds-radius-container-sm);
+  padding: 0 0.25rem;
+  flex-shrink: 0;
+}
+
+.statement {
+  text-align: right;
+}
+
+@container (max-width: 340px) {
+  .content {
+    gap: 0.375rem;
+    padding: 5%;
+  }
+
+  .footer {
+    padding-top: 0.5rem;
+  }
+
+  .balance > :last-child {
+    font-size: var(--wds-typography-heading-sm-font-size);
+  }
+}
+
+@container (max-width: 280px) {
+  .identity {
+    gap: 0.375rem;
+  }
+
+  .content {
+    gap: 0.25rem;
+  }
+}
+
+/* Labels run the full width, over the pattern or picture; a scrim keeps the bottom figures readable on every face. */
+.face .decoration::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(to top, var(--wds-color-surface-card), transparent 50%);
+}
+
+.face[data-card-image] .decoration::after {
+  /* A picture can be bright anywhere: darken the top (bank name) as well as the bottom (name and balance). */
+  background-image:
+    linear-gradient(to bottom, var(--wds-color-surface-card), transparent 40%),
+    linear-gradient(to top, var(--wds-color-surface-card), transparent 65%);
+}
+
+/* A narrow back gives the figures the room: a shorter stripe, then no name line (the front carries it). */
+@container (max-width: 340px) {
+  .magstripe {
+    top: 7%;
+    height: 15%;
+  }
+
+  .backFigures {
+    gap: 0;
+    margin-top: 12%;
+  }
+}
+
+@container (max-width: 280px) {
+  .backName {
+    display: none;
+  }
+}

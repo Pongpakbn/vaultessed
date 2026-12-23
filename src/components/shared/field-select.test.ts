@@ -13,9 +13,9 @@ const noop = () => {};
 describe("FieldSelect", () => {
   it("shows the placeholder while nothing is chosen", () => {
     const html = renderToStaticMarkup(
-      createElement(FieldSelect, { id: "from", value: "", onValueChange: noop, options, placeholder: "เลือกต้นทาง" }),
+      createElement(FieldSelect, { id: "from", value: "", onValueChange: noop, options, placeholder: "Choose source" }),
     );
-    expect(html).toContain("เลือกต้นทาง");
+    expect(html).toContain("Choose source");
   });
 
   it("keeps a required select required inside a form", () => {
@@ -23,7 +23,7 @@ describe("FieldSelect", () => {
       createElement(
         "form",
         null,
-        createElement(FieldSelect, { id: "from", required: true, value: "", onValueChange: noop, options, placeholder: "เลือกต้นทาง" }),
+        createElement(FieldSelect, { id: "from", required: true, value: "", onValueChange: noop, options, placeholder: "Choose source" }),
       ),
     );
     expect(html).toMatch(/required/);

@@ -1,0 +1,3 @@
+// Test helper: stands in for the API client so data-layer tests run without a server.
+export const reply = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+export const failure = (status: number, code: string, message: string, pgCode?: string) => reply(status, { error: { code, message, ...(pgCode ? { pgCode } : {}) } });

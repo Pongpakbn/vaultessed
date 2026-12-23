@@ -4,15 +4,9 @@
 //
 // Error taxonomy mirrors the other data layers.
 
-import type { SupabaseClient } from "@supabase/supabase-js";
-
-import { resolveAuthContext } from "@/lib/data/auth-context";
-import {
-  describeError,
-  SUPABASE_NOT_CONFIGURED_MESSAGE,
-} from "@/lib/supabase/env";
+import { api, ApiError, toApiError } from "@/lib/api-client";
 import { MAX_SETTINGS_AMOUNT } from "@/lib/constants";
-import type { FinancialSettings } from "@/types/finance";
+import type { BalanceSource, FinancialSettings } from "@/types/finance";
 
 // ---------- Errors ----------
 
@@ -39,39 +33,6 @@ export function isFinancialSettingsError(
   return error instanceof FinancialSettingsError;
 }
 
-// ---------- Row mapping (snake_case DB ↔ camelCase domain) ----------
-
-type FinancialSettingsRow = {
-  id: string;
-  user_id: string;
-  current_balance: number | string;
-  balance_as_of: string;
-  safety_buffer: number | string;
-  planned_savings: number | string;
-  income_day: number | null;
-  next_income_date: string | null;
-  next_income_amount: number | string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-function mapRow(row: FinancialSettingsRow): FinancialSettings {
-  return {
-    id: row.id,
-    userId: row.user_id,
-    currentBalance: Number(row.current_balance),
-    balanceAsOf: row.balance_as_of,
-    safetyBuffer: Number(row.safety_buffer),
-    plannedSavings: Number(row.planned_savings ?? 0),
-    incomeDay: row.income_day ?? null,
-    nextIncomeDate: row.next_income_date,
-    nextIncomeAmount:
-      row.next_income_amount == null ? null : Number(row.next_income_amount),
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
-  };
-}
-
 // ---------- Validation ----------
 
 export type FinancialSettingsInput = {
@@ -92,7 +53,7 @@ function checkedBalanceTime(value?: string): string {
   const day = value.slice(0, 10);
   const calendarTime = Date.parse(`${day}T00:00:00Z`);
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/.test(value) || !Number.isFinite(time) || !Number.isFinite(calendarTime) || new Date(calendarTime).toISOString().slice(0, 10) !== day || time > Date.now()) {
-    throw new FinancialSettingsError("invalid_input", "เวลาที่ตรวจยอดต้องเป็นวันและเวลาที่ถูกต้อง และไม่อยู่ในอนาคต");
+    throw new FinancialSettingsError("invalid_input", "The time checked must be a valid date and time, and not in the future");
   }
   return new Date(time).toISOString();
 }
@@ -105,7 +66,7 @@ function assertValid(input: FinancialSettingsInput): void {
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "ยอดเงินปัจจุบันต้องเป็นตัวเลข"
+      "The current balance must be a number"
     );
   }
   if (Math.abs(input.currentBalance) > MAX_SETTINGS_AMOUNT) {
@@ -114,7 +75,7 @@ function assertValid(input: FinancialSettingsInput): void {
     // connection error.
     throw new FinancialSettingsError(
       "invalid_input",
-      "ยอดเงินปัจจุบันต้องน้อยกว่า 1,000,000,000 บาท"
+      "The current balance must be less than 1,000,000,000 baht"
     );
   }
   if (
@@ -124,13 +85,13 @@ function assertValid(input: FinancialSettingsInput): void {
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "เงินสำรองขั้นต่ำต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป"
+      "The minimum reserve must be a number, 0 or more"
     );
   }
   if (input.safetyBuffer > MAX_SETTINGS_AMOUNT) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "เงินสำรองขั้นต่ำต้องน้อยกว่า 1,000,000,000 บาท"
+      "The minimum reserve must be less than 1,000,000,000 baht"
     );
   }
   if (
@@ -140,13 +101,13 @@ function assertValid(input: FinancialSettingsInput): void {
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "เงินออมตามแผนต้องเป็นตัวเลขตั้งแต่ 0 ขึ้นไป"
+      "Planned savings must be a number, 0 or more"
     );
   }
   if (input.plannedSavings > MAX_SETTINGS_AMOUNT) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "เงินออมตามแผนต้องน้อยกว่า 1,000,000,000 บาท"
+      "Planned savings must be less than 1,000,000,000 baht"
     );
   }
   if (
@@ -155,7 +116,7 @@ function assertValid(input: FinancialSettingsInput): void {
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "วันที่รับเงินทุกเดือนต้องอยู่ระหว่าง 1–31"
+      "The monthly payday must be from 1 to 31"
     );
   }
   const { nextIncomeDate, nextIncomeAmount } = input;
@@ -167,103 +128,72 @@ function assertValid(input: FinancialSettingsInput): void {
   ) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "จำนวนรายรับครั้งถัดไปต้องมากกว่า 0 (หรือเว้นว่างไว้)"
+      "The next income must be above 0 (or leave it empty)"
     );
   }
   if (nextIncomeAmount != null && nextIncomeAmount > MAX_SETTINGS_AMOUNT) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "จำนวนรายรับครั้งถัดไปต้องน้อยกว่า 1,000,000,000 บาท"
+      "The next income must be less than 1,000,000,000 baht"
     );
   }
   if (nextIncomeDate != null && !/^\d{4}-\d{2}-\d{2}$/.test(nextIncomeDate)) {
     throw new FinancialSettingsError(
       "invalid_input",
-      "รูปแบบวันที่รายรับถัดไปไม่ถูกต้อง (YYYY-MM-DD)"
+      "The next income date is not valid (YYYY-MM-DD)"
     );
   }
 }
 
-// ---------- Context guard ----------
+// ---------- API errors ----------
 
-async function requireAuthContext(): Promise<{
-  supabase: SupabaseClient;
-  userId: string;
-}> {
-  const ctx = await resolveAuthContext();
-  if (!ctx.ok) {
-    throw new FinancialSettingsError(
-      ctx.reason,
-      ctx.reason === "not_configured"
-        ? SUPABASE_NOT_CONFIGURED_MESSAGE
-        : "Financial settings require a signed-in user (auth session missing)"
-    );
+/** Converts a failed API call into FinancialSettingsError. */
+async function call<T>(fn: () => Promise<T>, describe?: (error: ApiError) => string | null): Promise<T> {
+  try { return await fn(); } catch (error) {
+    if (!(error instanceof ApiError)) throw new FinancialSettingsError("database", error instanceof Error ? error.message : "request failed");
+    if (error.status === 401) throw new FinancialSettingsError("not_authenticated", "Financial settings require a signed-in user (auth session missing)");
+    throw new FinancialSettingsError("database", describe?.(error) ?? error.message);
   }
-  return { supabase: ctx.supabase, userId: ctx.user.id };
 }
-
-function toError(error: unknown): FinancialSettingsError {
-  return new FinancialSettingsError("database", describeError(error));
-}
+async function ok<R extends Response>(res: R): Promise<R> { if (!res.ok) throw await toApiError(res); return res; }
 
 // ---------- Public API ----------
 
+/** The signed-in user's settings row, or null before they save one. */
+export async function getFinancialSettings(): Promise<FinancialSettings | null> {
+  return call(async () => (await (await ok(await api.settings.$get())).json()) as FinancialSettings | null);
+}
+
 /**
- * Creates or updates the signed-in user's single settings row
- * (upsert scoped to their own user_id — never anyone else's). Saving
- * restates the balance at the supplied checked time (now by default).
- * Transactions are compared by occurrence time rather than recording time.
+ * Creates or updates the signed-in user's single settings row. Saving restates the balance at the supplied
+ * checked time (now by default). Transactions are compared by occurrence time rather than recording time.
  */
-export async function upsertFinancialSettings(
-  input: FinancialSettingsInput
-): Promise<FinancialSettings> {
+export async function upsertFinancialSettings(input: FinancialSettingsInput): Promise<FinancialSettings> {
   assertValid(input);
   const balanceAsOf = checkedBalanceTime(input.balanceAsOf);
-  const { supabase, userId } = await requireAuthContext();
-
-  const { data, error } = await supabase
-    .from("financial_settings")
-    .upsert(
-      {
-        user_id: userId,
-        current_balance: input.currentBalance,
-        balance_as_of: balanceAsOf,
-        safety_buffer: input.safetyBuffer,
-        planned_savings: input.plannedSavings,
-        income_day: input.incomeDay ?? null,
-        next_income_date: input.incomeDay != null ? null : (input.nextIncomeDate ?? null),
-        next_income_amount: input.nextIncomeAmount ?? null,
-      },
-      { onConflict: "user_id" }
-    )
-    .select("*")
-    .single();
-  if (error) throw toError(error);
-  return mapRow(data as FinancialSettingsRow);
+  return call(async () => (await (await ok(await api.settings.$put({ json: { currentBalance: input.currentBalance, balanceAsOf, safetyBuffer: input.safetyBuffer, plannedSavings: input.plannedSavings, incomeDay: input.incomeDay ?? null, nextIncomeDate: input.nextIncomeDate ?? null, nextIncomeAmount: input.nextIncomeAmount ?? null } }))).json()) as FinancialSettings);
 }
 
 /** Saving preferences must never silently restate the user's balance. */
 export async function updateFinancialPreferences(input: Omit<FinancialSettingsInput, "currentBalance" | "balanceAsOf">): Promise<FinancialSettings> {
   assertValid({ ...input, currentBalance: 0 });
-  const { supabase, userId } = await requireAuthContext();
-  const { data, error } = await supabase.from("financial_settings").update({
-    safety_buffer: input.safetyBuffer, planned_savings: input.plannedSavings,
-    income_day: input.incomeDay ?? null,
-    next_income_date: input.incomeDay != null ? null : input.nextIncomeDate ?? null,
-    next_income_amount: input.nextIncomeAmount ?? null,
-  }).eq("user_id", userId).select("*").single();
-  if (error) throw toError(error);
-  return mapRow(data as FinancialSettingsRow);
+  return call(async () => (await (await ok(await api.settings.preferences.$patch({ json: { safetyBuffer: input.safetyBuffer, plannedSavings: input.plannedSavings, incomeDay: input.incomeDay ?? null, nextIncomeDate: input.nextIncomeDate ?? null, nextIncomeAmount: input.nextIncomeAmount ?? null } }))).json()) as FinancialSettings);
 }
 
 /** Explicit balance reconciliation; leaves all preferences untouched. */
 export async function updateActualBalance(currentBalance: number, balanceAsOf?: string): Promise<FinancialSettings> {
   assertValid({ currentBalance, safetyBuffer: 0, plannedSavings: 0 });
   const checkedAt = checkedBalanceTime(balanceAsOf);
-  const { supabase, userId } = await requireAuthContext();
-  const { data, error } = await supabase.from("financial_settings").update({
-    current_balance: currentBalance, balance_as_of: checkedAt,
-  }).eq("user_id", userId).select("*").single();
-  if (error) throw toError(error);
-  return mapRow(data as FinancialSettingsRow);
+  return call(async () => (await (await ok(await api.settings.balance.$patch({ json: { currentBalance, balanceAsOf: checkedAt } }))).json()) as FinancialSettings);
+}
+
+/** Chooses where Safe-to-Spend takes the balance from. The typed balance is kept, so switching back is lossless. Needs migration 045. */
+export async function updateBalanceSource(source: BalanceSource): Promise<FinancialSettings> {
+  return call(async () => (await (await ok(await api.settings["balance-source"].$put({ json: { source } }))).json()) as FinancialSettings,
+    (error) => error.pgCode === "42703" || /balance_source/.test(error.message) ? "The balance source cannot be changed yet. Migration 045 must be installed first" : null);
+}
+
+/** Where Safe-to-Spend takes its balance from. Manual when there is no row or migration 045 has not run. */
+export async function getBalanceSource(): Promise<BalanceSource> {
+  try { return (await getFinancialSettings())?.balanceSource === "accounts" ? "accounts" : "manual"; } catch { return "manual"; }
 }

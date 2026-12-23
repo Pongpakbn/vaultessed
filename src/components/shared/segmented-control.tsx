@@ -2,11 +2,12 @@
 
 import type { ReactNode } from "react";
 import { SegmentedControl as WdsSegmentedControl } from "@pongpakbn/ui";
+import { SlidingPill } from "@/components/shared/sliding-pill";
 
 /**
  * Adapter over the design system's SegmentedControl that keeps the app's
  * `[value, label]` option tuples. Pick exactly one of 2-5 short options.
- * An optional third element adds the segment's icon and/or count (shown after the label by the design system,
+ * An optional third element adds the segment's icon and/or count (shown after the label by the design system; `title` adds a hover tooltip,
  * instead of writing "(2)" into the label).
  */
 export function SegmentedControl<T extends string>({
@@ -21,7 +22,7 @@ export function SegmentedControl<T extends string>({
 }: {
   /** Accessible name for the group. */
   label: string;
-  options: readonly (readonly [T, string] | readonly [T, string, { icon?: ReactNode; count?: number }])[];
+  options: readonly (readonly [T, string] | readonly [T, string, { icon?: ReactNode; count?: number; title?: string }])[];
   value: T;
   onChange: (value: T) => void;
   disabled?: boolean;
@@ -32,17 +33,20 @@ export function SegmentedControl<T extends string>({
   className?: string;
 }) {
   return (
-    <WdsSegmentedControl<T>
-      aria-label={label}
-      options={options.map(([optionValue, text, extra]) => ({ value: optionValue, label: text, icon: extra?.icon, count: extra?.count }))}
-      value={value}
-      onValueChange={onChange}
-      // solid: the subtle variant's selected segment is ~1.2:1 against its track in dark mode.
-      variant="solid"
-      disabled={disabled}
-      fullWidth={fullWidth}
-      scrollable={scrollable}
-      className={className}
-    />
+    <SlidingPill fullWidth={fullWidth} className={className}>
+      <WdsSegmentedControl<T>
+        aria-label={label}
+        options={options.map(([optionValue, text, extra]) => ({ value: optionValue, label: extra?.title ? <span title={extra.title}>{text}</span> : text, icon: extra?.icon, count: extra?.count }))}
+        value={value}
+        onValueChange={onChange}
+        // subtle: the selected segment is a raised, borderless pill, which slides between options.
+        variant="subtle"
+        // sm (32px segments, 40px track): the md track was 48px, taller than the buttons and inputs it sits beside.
+        size="sm"
+        disabled={disabled}
+        fullWidth={fullWidth}
+        scrollable={scrollable}
+      />
+    </SlidingPill>
   );
 }

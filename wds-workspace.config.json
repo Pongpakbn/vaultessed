@@ -4,7 +4,7 @@
   "description": "Personal finance: expenses, income, bills, budgets and savings goals.",
   "accent": 1,
   "icon": "cards",
-  "brand": "mono",
+  "brand": "default",
   "appUrl": "https://vaultessed.vercel.app/",
   "pages": [
     {

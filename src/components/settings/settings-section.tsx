@@ -26,7 +26,7 @@ export function SettingsSection({
       aria-labelledby={titleId}
       className={cn(
         "grid gap-4 not-first:border-t not-first:pt-6 xl:grid-cols-[minmax(0,15rem)_minmax(0,1fr)] xl:gap-8",
-        tone === "danger" && "rounded-container-sm border border-feedback-danger-border/40 p-4 not-first:border-t-destructive/40 not-first:pt-4",
+        tone === "danger" && "rounded-container-sm border border-feedback-danger-border p-4 not-first:border-t-feedback-danger-border not-first:pt-4",
         className
       )}
     >
