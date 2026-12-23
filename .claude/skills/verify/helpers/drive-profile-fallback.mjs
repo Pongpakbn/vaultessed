@@ -6,12 +6,10 @@ import { execSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { signIn } from "./session.mjs";
+import { api, BASE, signIn } from "./session.mjs";
 
 const PORT = 9348;
-const BASE = "http://localhost:4000";
 const DEMO_NAME = "Max";
-const REAL_NAME = "ตัวตรวจสอบระบบ";
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `vprof-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
 let failed = false;
 const assert = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) failed = true; };
@@ -20,18 +18,19 @@ async function sidebarNameAfterLogin(browser, failures) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   let failed401 = 0;
-  await page.route(/\/rest\/v1\/profiles\?/, (route) => {
-    if (route.request().method() === "GET" && failed401 < failures) {
+  await page.route(/\/api\/v1\/profile$/, (route) => {
+    if (failed401 < failures) {
       failed401++;
-      return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ code: "PGRST301", message: "injected" }) });
+      return route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: { code: "UNAUTHORIZED", message: "injected" } }) });
     }
     return route.continue();
   });
   await signIn(page, BASE);
   await page.waitForTimeout(6000); // longer than every retry delay
-  const name = (await page.locator("aside a[href='/settings'] .font-medium").first().innerText()).trim();
+  const name = (await page.locator("[data-slot=sidebar] button[aria-haspopup=menu] .font-medium").first().innerText()).trim();
+  const real = failures === 1 ? (await api(page, "POST", "/profile")).displayName : null;
   await context.close();
-  return { name, failed401 };
+  return { name, failed401, real };
 }
 
 try {
@@ -39,7 +38,7 @@ try {
   const browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`);
 
   const once = await sidebarNameAfterLogin(browser, 1);
-  assert(once.failed401 === 1 && once.name === REAL_NAME, `one injected 401: sidebar shows "${once.name}" (want "${REAL_NAME}")`);
+  assert(once.failed401 === 1 && once.name === once.real, `one injected 401: sidebar shows "${once.name}" (want "${once.real}")`);
 
   const always = await sidebarNameAfterLogin(browser, Infinity);
   assert(always.failed401 >= 1 && always.name !== DEMO_NAME && always.name.length > 0, `every read fails (${always.failed401}x): sidebar shows "${always.name}", not the demo "${DEMO_NAME}"`);

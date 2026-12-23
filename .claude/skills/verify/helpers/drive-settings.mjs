@@ -1,45 +1,26 @@
-// Settings master-detail and change password, as the verify account.
-// Direct load and in-app switching of every category at 1440 and 375
-// wide, theme switch from the sidebar button, a real password change
-// and back (restored with the admin API if any step fails), then
-// logout and login again. Screenshots go to evidence/.
+// Settings master-detail as the signed-in user: direct load and in-app switching of every category at 1440 and 375 wide,
+// the theme switch in the top bar, and the way to the Workspace account page, where the password lives. Changes no data.
 //   node .claude/skills/verify/helpers/drive-settings.mjs [baseUrl]
 import { execSync, spawn } from "node:child_process";
-import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { createClient } from "@supabase/supabase-js";
+import { BASE, signIn } from "./session.mjs";
 import { fileURLToPath } from "node:url";
 
-process.loadEnvFile(".env.local");
-const BASE = process.argv[2] ?? "http://localhost:4000";
 const PORT = 9346;
 const EVIDENCE = process.env.VERIFY_EVIDENCE_DIR ?? fileURLToPath(new URL("../evidence/", import.meta.url));
-const EMAIL = "verify.bot@e2etest.local";
-const USERNAME = "verify.bot";
-const PASSWORD = process.env.VERIFY_PASSWORD;
-if (!PASSWORD) throw new Error("missing VERIFY_PASSWORD in .env.local; set it, then run ensure-user.mjs");
-const TEMP_PASSWORD = `Tmp-${randomBytes(9).toString("base64url")}`;
 const SECTIONS = [
   ["/settings", "Profile and account"],
   ["/settings/security", "Security"],
   ["/settings/finance", "Finances"],
+  ["/settings/appearance", "Appearance"],
   ["/settings/about", "About"],
 ];
 
-const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const admin = createClient(url, process.env.SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
-const canSignIn = async (password) => {
-  const client = createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
-  const { error } = await client.auth.signInWithPassword({ email: EMAIL, password });
-  return !error;
-};
-
 mkdirSync(EVIDENCE, { recursive: true });
 let failed = false;
-let passwordAtRisk = false;
 let page = null;
 const problems = [];
 const assert = (c, m) => { console.log(`${c ? "PASS" : "FAIL"} ${m}`); if (!c) { failed = true; throw new Error(m); } };
@@ -55,21 +36,7 @@ try {
 
   const panelTitle = () => page.locator("#settings-panel-title").innerText();
   const current = () => page.locator("nav[aria-label='Settings sections'] a[aria-current='page']");
-  const login = async (password) => {
-    await page.goto(`${BASE}/login`, { waitUntil: "networkidle" });
-    await page.fill("#login-username", USERNAME);
-    await page.fill("#login-password", password);
-    await page.click("button[type=submit]");
-    await page.waitForURL(`${BASE}/`, { timeout: 30_000 });
-  };
-  const changePassword = async (from, to, confirm = to) => {
-    await page.fill("#current-password", from);
-    await page.fill("#new-password", to);
-    await page.fill("#confirm-new-password", confirm);
-    await page.click("form button[type=submit]:has-text('Change password')");
-  };
-
-  await login(PASSWORD);
+  await signIn(page);
 
   for (const [path, label] of SECTIONS) {
     await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
@@ -89,54 +56,22 @@ try {
   }
   assert(true, "category switching in-app reaches every panel");
 
-  // The theme switch is the sidebar button (settings no longer has a theme page). It sets light or dark
-  // explicitly, so a "system" preference comes back as whichever theme was showing.
+  // The switch in the top bar sets light or dark explicitly, so a "system" preference comes back as whichever was showing.
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   const htmlTheme = () => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
   const themeBefore = await htmlTheme();
-  if (themeBefore !== "dark") await page.click("button[aria-label='Switch to dark theme']");
+  if (themeBefore !== "dark") await page.click("button[aria-label='Switch to dark mode']");
   await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "dark");
   await page.screenshot({ path: `${EVIDENCE}/settings-dark.png`, fullPage: true });
   await page.reload({ waitUntil: "networkidle" });
-  assert((await htmlTheme()) === "dark", "dark theme set from the sidebar survives a reload");
-  await page.click("button[aria-label='Switch to light theme']");
+  assert((await htmlTheme()) === "dark", "dark set from the top bar survives a reload");
+  await page.click("button[aria-label='Switch to light mode']");
   await page.waitForFunction(() => document.documentElement.getAttribute("data-theme") === "light");
   assert(true, "switching back to light repaints");
-  if (themeBefore === "dark") await page.click("button[aria-label='Switch to dark theme']");
+  if (themeBefore === "dark") await page.click("button[aria-label='Switch to dark mode']");
 
   await page.goto(`${BASE}/settings/security`, { waitUntil: "networkidle" });
-  assert((await page.locator("#current-password").getAttribute("autocomplete")) === "current-password" && (await page.locator("#new-password").getAttribute("autocomplete")) === "new-password", "password fields carry autocomplete hints");
-  await changePassword(PASSWORD, TEMP_PASSWORD, `${TEMP_PASSWORD}x`);
-  await page.waitForSelector("text=The two passwords do not match");
-  assert(true, "mismatched confirmation is caught in the form");
-  await changePassword("not-the-password", TEMP_PASSWORD);
-  await page.waitForSelector("text=The current password is wrong", { timeout: 30_000 });
-  assert(await canSignIn(PASSWORD), "wrong current password leaves the password unchanged");
-  await page.screenshot({ path: `${EVIDENCE}/settings-security-wrong-current.png`, fullPage: true });
-
-  passwordAtRisk = true;
-  await changePassword(PASSWORD, TEMP_PASSWORD);
-  await page.waitForSelector("li[data-tone]:has-text('Password changed')", { timeout: 30_000 });
-  const cleared = await page.$$eval("form input[type=password]", (inputs) => inputs.every((i) => i.value === ""));
-  assert(cleared, "success message shows and the fields are cleared");
-  assert((await canSignIn(TEMP_PASSWORD)) && !(await canSignIn(PASSWORD)), "the new password signs in and the old one no longer does");
-  await page.screenshot({ path: `${EVIDENCE}/settings-security-changed.png`, fullPage: true });
-
-  await page.goto(`${BASE}/expenses`, { waitUntil: "networkidle" });
-  assert(page.url() === `${BASE}/expenses`, "session survives the password change");
-
-  await page.goto(`${BASE}/settings/security`, { waitUntil: "networkidle" });
-  await changePassword(TEMP_PASSWORD, PASSWORD);
-  await page.waitForSelector("li[data-tone]:has-text('Password changed')", { timeout: 30_000 });
-  assert(await canSignIn(PASSWORD), "changed back to the original password");
-  passwordAtRisk = false;
-
-  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
-  // Logout is the icon button beside the user in the sidebar footer.
-  await page.click("button[aria-label='Sign out']");
-  await page.waitForURL(`${BASE}/login`, { timeout: 30_000 });
-  await login(PASSWORD);
-  assert(true, "logout from /settings and login again");
+  assert(await page.locator("a[href='/auth/account']").isVisible(), "security links to the Workspace account page for the password");
 
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`${BASE}/settings/about`, { waitUntil: "networkidle" });
@@ -168,12 +103,6 @@ try {
     await page.screenshot({ path: `${EVIDENCE}/settings-failure.png`, fullPage: true }).catch(() => {});
   }
 } finally {
-  if (passwordAtRisk || !(await canSignIn(PASSWORD))) {
-    const { data } = await admin.auth.admin.listUsers({ perPage: 1000 });
-    const user = data.users.find((u) => u.email === EMAIL);
-    if (user) await admin.auth.admin.updateUserById(user.id, { password: PASSWORD });
-    console.log(`restored the verify password with the admin API: ${await canSignIn(PASSWORD)}`);
-  }
   edge.kill();
   for (const l of execSync("netstat -ano -p tcp").toString().split("\n")) if (l.includes(`127.0.0.1:${PORT} `) && l.includes("LISTENING")) try { execSync(`taskkill /PID ${l.trim().split(/\s+/).pop()} /T /F`, { stdio: "ignore" }); } catch {}
 }

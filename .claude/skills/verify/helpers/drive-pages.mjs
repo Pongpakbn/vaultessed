@@ -7,11 +7,10 @@ import { execSync, spawn } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium } from "playwright-core";
-import { signIn } from "./session.mjs";
+import { BASE, signIn } from "./session.mjs";
 
 const PORT = 9344;
-const BASE = process.argv[2] ?? "http://localhost:4000";
-const PAGES = ["/", "/expenses", "/incomes", "/bills", "/budgets", "/reports", "/goals", "/statements", "/accounts", "/balance-review", "/settings", "/settings/security", "/settings/finance", "/settings/notifications", "/settings/integrations", "/settings/appearance", "/settings/about"];
+const PAGES = ["/", "/expenses", "/incomes", "/calendar", "/statements", "/wallet", "/accounts/transfers-review", "/balance-review", "/bills", "/budgets", "/goals", "/reports", "/settings", "/settings/security", "/settings/finance", "/settings/appearance", "/settings/about", "/more"];
 const edge = spawn("C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", ["--headless=new", "--disable-gpu", `--remote-debugging-port=${PORT}`, `--user-data-dir=${join(tmpdir(), `vpages-${Date.now()}`)}`, "--no-first-run", "about:blank"], { stdio: "ignore" });
 let failed = false;
 const problems = [];
@@ -64,7 +63,7 @@ try {
   await settled(page);
   for (const path of PAGES.slice(1)) {
     const link = page.locator(`nav a[href="${path}"]`).first();
-    if (!(await link.count())) continue;
+    if (!(await link.count()) || !(await link.isVisible())) continue;
     const start = Date.now();
     await link.click();
     await page.waitForURL(`${BASE}${path}`, { timeout: 30_000 });
