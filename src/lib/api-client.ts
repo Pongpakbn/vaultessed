@@ -3,6 +3,7 @@
 import { hc } from "hono/client";
 
 import { SERVER_ERROR_MESSAGE, type ErrorCode } from "@/domain/errors";
+import { askTokenRoute } from "@/lib/token-route";
 import type { AppType } from "@/server/app";
 
 let refreshing: Promise<boolean> | null = null;
@@ -13,7 +14,7 @@ let refreshing: Promise<boolean> | null = null;
  * the request; several requests failing together share one renewal. If the session is really over the 401 stands.
  */
 export function withTokenRefresh(fetchImpl: typeof fetch = (...args) => fetch(...args)): typeof fetch {
-  const renew = () => (refreshing ??= fetchImpl("/auth/token", { method: "POST", credentials: "same-origin" })
+  const renew = () => (refreshing ??= askTokenRoute(fetchImpl)
     .then((res) => res.ok, () => false)
     .finally(() => { refreshing = null; }));
   return async (input, init) => {

@@ -527,6 +527,24 @@ export type CashFlowPoint = {
   endBalance: number;
 };
 
+/**
+ * Opening balance that makes a cash flow walk with these same entries end on `closingBalance`. Going back from the end
+ * keeps the last point equal to the account's real balance even when its opening balance or first statement is dated
+ * inside the period.
+ */
+export function openingBalanceBefore(
+  closingBalance: number,
+  incomes: Income[],
+  expenses: Expense[],
+  now: Date,
+  transfers: { date: string; amount: number }[] = [],
+  incomeDay: number | null = null,
+  monthStart?: string
+): number {
+  const moved = cashFlowSeries(0, incomes, expenses, now, transfers, incomeDay, monthStart).at(-1)?.endBalance ?? 0;
+  return Math.round((closingBalance - moved) * 100) / 100;
+}
+
 /** This month's recorded net flow: incomes minus confirmed expenses. */
 function monthNetFlow(incomes: Income[], expenses: Expense[], monthKey: string): number {
   return (

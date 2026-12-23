@@ -32,7 +32,7 @@ import { getIncomes } from "@/lib/data/incomes";
 import type { Expense, Income } from "@/types/finance";
 import { plural } from "@/lib/plural";
 
-const thisMonth = () => `${todayInBangkok().slice(0, 7)}-01` as `${number}-${number}-01`;
+const thisMonth = () => `${todayInBangkok().slice(0, 7)}-01`;
 
 const demoApi = {
   getRows: async (): Promise<{ expenses: Expense[]; incomes: Income[] }> => ({ expenses: getDemoLedger().expenses, incomes: getDemoLedger().incomes }),
@@ -47,11 +47,10 @@ const demoApi = {
   recordAccountTransfer: async (from: string, to: string, amount: number, date: string) => addDemoTransfer(from, to, amount, date),
 };
 const realApi = {
-  // Balances need every row since the earliest opening date, so read all rows when any account has one;
-  // otherwise only this month (for the in/out line).
-  getRows: async (all: boolean) => {
-    const month = thisMonth();
-    const [expenses, incomes] = await Promise.all([getExpenses(all ? "all" : month), getIncomes(all ? undefined : month)]);
+  // Always the whole history: a balance starts from the opening balance or from the newest statement row, and either
+  // can be months old. An account made by a statement import has no opening balance at all.
+  getRows: async () => {
+    const [expenses, incomes] = await Promise.all([getExpenses("all"), getIncomes()]);
     return { expenses, incomes };
   },
   setOpeningBalance: (id: string, balance: number | null, date: string | null) => setAccountOpeningBalance(id, balance, date),
@@ -71,7 +70,7 @@ export function AccountsContent() {
   const api = demo ? demoApi : realApi;
   const [accounts, setAccounts] = useState<FinancialAccount[]>([]);
   const [transfers, setTransfers] = useState<AccountTransfer[]>([]);
-  const [monthRows, setMonthRows] = useState<{ expenses: Expense[]; incomes: Income[] } | null>(null);
+  const [ledgerRows, setLedgerRows] = useState<{ expenses: Expense[]; incomes: Income[] } | null>(null);
   const confirmation = useConfirmedAction();
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState(""); const [loaded, setLoaded] = useState(false);
@@ -82,8 +81,8 @@ export function AccountsContent() {
   const load = useCallback(async () => {
     const [a, t] = await Promise.all([api.getFinancialAccounts(), api.getAccountTransfers()]);
     setAccounts(a); setTransfers(t); setLoaded(true);
-    // Activity is extra: if the month's rows fail to load, the accounts and transfers still work.
-    api.getRows(a.some(account => account.openingBalance != null)).then(setMonthRows, () => setMonthRows(null));
+    // Activity is extra: if the rows fail to load, the accounts and transfers still work.
+    api.getRows().then(setLedgerRows, () => setLedgerRows(null));
   }, [api]);
   // Synchronize the signed-in account with an asynchronous database read.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -102,11 +101,11 @@ export function AccountsContent() {
   const hasDefaultSupport = accounts.some(a => a.isDefault !== undefined);
   const hiddenAccounts = accounts.filter(a => a.archivedAt);
   const today = todayInBangkok();
-  const activity = monthRows ? accountActivity(accounts, monthRows.expenses, monthRows.incomes, transfers, thisMonth()) : null;
+  const activity = ledgerRows ? accountActivity(accounts, ledgerRows.expenses, ledgerRows.incomes, transfers, thisMonth()) : null;
   const activityOf = (id: string) => activity?.rows.find(row => row.accountId === id);
-  const balanceOf = (account: FinancialAccount) => monthRows ? effectiveAccountBalance(account, monthRows.expenses, monthRows.incomes, transfers, today) : null;
+  const balanceOf = (account: FinancialAccount) => ledgerRows ? effectiveAccountBalance(account, ledgerRows.expenses, ledgerRows.incomes, transfers, today) : null;
   const balances = visibleAccounts.map(balanceOf);
-  const totalInfo = monthRows ? accountsTotal(accounts, monthRows.expenses, monthRows.incomes, transfers, today) : null;
+  const totalInfo = ledgerRows ? accountsTotal(accounts, ledgerRows.expenses, ledgerRows.incomes, transfers, today) : null;
   const knownTotal = totalInfo?.status === "ready" ? totalInfo.total : null;
   const accountName = (id: string) => accounts.find(a => a.id === id)?.name ?? "Account";
   const requestRemoveAccount = (a: FinancialAccount) => confirmation.request({
@@ -140,7 +139,7 @@ export function AccountsContent() {
         {hasDefaultSupport && visibleAccounts.length && !defaultAccount(accounts) ? <p className="text-xs text-text-secondary">No default account yet. Choose one from an account’s … menu; new entries will use it by default</p> : null}
         {activity && activity.unassigned > 0 && visibleAccounts.length ? <p className="text-xs text-text-secondary">This month has {plural(activity.unassigned, "entry", "entries")} without an account. <Link href="/expenses?account=none" className="text-text-link underline">View expenses</Link> · <Link href="/incomes?account=none" className="text-text-link underline">View income</Link> and tag several at once</p> : null}
         {knownTotal !== null ? <p className="text-sm">Total of all accounts <span className="font-semibold tabular-nums">{knownTotal < 0 ? "−" : ""}{formatCurrency(Math.abs(knownTotal))}</span>{totalInfo?.status === "ready" && totalInfo.unassignedCounted > 0 ? <span className="text-xs text-text-secondary"> · includes {plural(totalInfo.unassignedCounted, "entry", "entries")} without an account</span> : null}</p> : null}
-        {visibleAccounts.length ? <ul className="divide-y rounded-container-sm border">{visibleAccounts.map((a, index) => <AccountRow key={a.id} account={a} balance={balances[index]} sameDay={monthRows ? sameDayUncounted(a, monthRows.expenses, monthRows.incomes, transfers) : 0} activity={activityOf(a.id)}
+        {visibleAccounts.length ? <ul className="divide-y rounded-container-sm border">{visibleAccounts.map((a, index) => <AccountRow key={a.id} account={a} balance={balances[index]} sameDay={ledgerRows ? sameDayUncounted(a, ledgerRows.expenses, ledgerRows.incomes, transfers) : 0} activity={activityOf(a.id)}
           onEdit={() => setEditing(a)} onMakeDefault={() => makeDefault(a)} onRemove={() => requestRemoveAccount(a)} onSetBalance={() => setBalancing(a)}
           onClearBalance={() => confirmation.request({ title: "Clear opening balance?", description: `${a.name} will go back to showing only money in and out this month. You can set a new balance at any time`, confirmLabel: "Clear balance", successMessage: "Opening balance cleared", action: async () => { await api.setOpeningBalance(a.id, null, null); await load(); } })} />)}</ul>
           : loaded ? <EmptyState size="sm" title="No accounts yet" description="Choose “Add account” above, such as a bank account, card or cash, then record transfers between them" /> : null}

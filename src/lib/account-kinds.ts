@@ -14,6 +14,10 @@ export const ACCOUNT_KINDS: readonly { value: AccountKind; label: string }[] = [
 export const isOffBudgetKind = (kind: AccountKind | undefined): boolean =>
   kind === "savings" || kind === "investment";
 
+/** Ids of the credit cards: an installment paid with one is already in the card's balance, so it is not counted again. */
+export const creditCardIds = (accounts: FinancialAccount[]): ReadonlySet<string> =>
+  new Set(accounts.filter(a => a.kind === "credit_card").map(a => a.id));
+
 export const accountKindLabel = (kind: AccountKind | undefined) => ACCOUNT_KINDS.find(k => k.value === kind)?.label ?? "";
 
 /** Cash has no institution or number to match a statement against. */

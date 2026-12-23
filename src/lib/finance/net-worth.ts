@@ -2,6 +2,7 @@
 // Pure TypeScript (no React, no I/O) using satang integer math.
 
 import { effectiveAccountBalance } from "@/lib/account-activity";
+import { creditCardIds } from "@/lib/account-kinds";
 import type { UnpaidInstallment } from "@/lib/installments";
 import type { AccountTransfer, Expense, FinancialAccount, Income } from "@/types/finance";
 
@@ -40,7 +41,7 @@ export function calculateNetWorth(
   today: string,
 ): NetWorthSummary {
   const visible = accounts.filter(a => !a.archivedAt);
-  const cardAccountIds = new Set(visible.filter(a => a.kind === "credit_card").map(a => a.id));
+  const cardAccountIds = creditCardIds(visible);
 
   let liquidSatang = 0;
   let savingsSatang = 0;

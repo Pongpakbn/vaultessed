@@ -25,7 +25,7 @@ import { useIncomeDay } from "@/hooks/use-income-day";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { analysisForNewEntry, expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
-import { currentCycleMonthStart, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, type PaydayCycleRange } from "@/lib/payday-cycle";
+import { currentCycleMonthStart, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, newestMonthWithRows, type PaydayCycleRange } from "@/lib/payday-cycle";
 
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { ExpenseFilters } from "@/components/expenses/expense-filters";
@@ -113,7 +113,9 @@ export function ExpensesContent({
   // The month the page opened on when this month had nothing, so the page can say why it moved.
   const hasMonthParam = !!useSearchParams().get("month");
   const [movedTo, setMovedTo] = useState<string | null>(null);
-  const triedFallback = useRef(false);
+  // Picking the current month in the filter also clears ?month=, the same URL as opening the page from the menu. This
+  // tells them apart: a month the user picked stays on screen even when it is empty.
+  const pickedCurrentMonth = useRef(false);
   const [search, setSearch] = useQueryFilter<string>("q", "");
   const [category, setCategory] = useQueryFilter<string>("category", "all");
   const [statusFilter, setStatusFilter] = useQueryFilter<ExpenseStatus | "all">("status", "all");
@@ -141,21 +143,26 @@ export function ExpensesContent({
   } = useExpensesSource(scope);
   // The payday decides which rows belong to the month, so the list waits for it instead of drawing twice.
   const status = loadStatus === "ready" && !incomeDayReady ? "loading" : loadStatus;
-  // A month's load includes the month before it; without a payday only the month itself counts.
-  const periodIsEmpty = !expenses.some(row => cycle || expenseInScope(row, scope));
-  // Imported older months and left this one empty: open the newest month that has rows (once, and only when no month was chosen).
+  // A month's load includes the month before it, so only rows inside the period on screen count.
+  const periodIsEmpty = !expenses.some(row => cycle ? isDateInCycle(row.expenseDate, cycle) : expenseInScope(row, scope));
+  // Imported older months and left this one empty: open the newest month that has rows, only when no month was chosen.
+  // Not once per mount: a click on the menu while on this page clears ?month= without mounting the page again.
   useEffect(() => {
-    if (hasMonthParam || mode !== "real" || status !== "ready" || !periodIsEmpty || triedFallback.current) return;
-    triedFallback.current = true;
+    if (hasMonthParam) { pickedCurrentMonth.current = false; return; }
+    // The pending list covers every month, so moving to another one would not fill it.
+    if (mode !== "real" || status !== "ready" || scope === "pending" || !periodIsEmpty || pickedCurrentMonth.current) return;
+    let cancelled = false;
     getExpenses("all").then(all => {
-      const latest = all.map(row => row.expenseDate).sort().at(-1);
-      if (!latest || latest.slice(0, 7) === currentMonth.slice(0, 7)) return;
-      const key = `${latest.slice(0, 7)}-01`;
-      setMonth(months.includes(key) ? key : "all");
-      setMovedTo(months.includes(key) ? formatMonthLabel(latest.slice(0, 7)) : "All months");
+      if (cancelled || pickedCurrentMonth.current) return;
+      const newest = newestMonthWithRows(all.map(row => row.expenseDate), incomeDay);
+      if (!newest || newest === currentMonth) return;
+      const target = months.includes(newest) ? newest : "all";
+      setMonth(target);
+      setMovedTo(target);
     }).catch(() => { /* staying on the empty month is harmless */ });
+    return () => { cancelled = true; };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- setMonth only rewrites the URL; it is not a dependency of the check
-  }, [hasMonthParam, mode, status, periodIsEmpty, currentMonth, months]);
+  }, [hasMonthParam, mode, status, scope, periodIsEmpty, currentMonth, months, incomeDay]);
   // sample data → the shell shows the demo banner (one place, every page)
   useDemoMode(mode === "mock", authConfigured ? switchToReal : undefined);
 
@@ -239,7 +246,7 @@ export function ExpensesContent({
       return;
     }
     resetFilters();
-    const savedMonth = `${date.slice(0, 7)}-01`;
+    const savedMonth = currentCycleMonthStart(date, incomeDay);
     if (savedMonth !== currentMonth) setMonth(months.includes(savedMonth) ? savedMonth : "all");
     setSavedId(id); setSavedRevision(n => n + 1);
   }
@@ -292,12 +299,12 @@ export function ExpensesContent({
 
 
       {cycle ? <p className="mb-3 text-sm text-text-secondary">Cycle {formatCycleRangeLabel(cycle)}</p> : null}
-      {movedTo ? <p role="status" className="text-sm text-text-secondary">Nothing recorded this month yet, so this opened on {movedTo}, the latest month with entries. Use the filter to choose another month</p> : null}
+      {movedTo === month ? <p role="status" className="text-sm text-text-secondary">Nothing recorded this month yet, so this opened on {month === "all" ? "All months" : formatMonthLabel(month.slice(0, 7))}, the latest month with entries. Use the filter to choose another month</p> : null}
       <ExpenseFilters
         search={search}
         onSearchChange={value => { setSearch(value); }}
         month={month}
-        onMonthChange={value => { setMonth(value); }}
+        onMonthChange={value => { pickedCurrentMonth.current = value === currentMonth; setMonth(value); }}
         monthOptions={months}
         category={category}
         onCategoryChange={value => { setCategory(value); }}

@@ -39,12 +39,12 @@ import {
 import { PageSkeleton, WidgetSkeleton } from "@/components/skeletons/page-skeleton";
 import { useAuth } from "@/components/providers/auth-provider";
 import {
-  addDaysISO,
   cashFlowSeries,
   dailyExpenseSeries,
   monthlySeries,
   reportDateForMonth,
   monthOpeningBalance,
+  openingBalanceBefore,
   recentMonthOptions,
   toBangkokISODate,
 } from "@/lib/finance-calc";
@@ -193,30 +193,28 @@ export default function DashboardPage() {
   );
   // Anchored to the live balance when Safe to Spend is set up, so the
   // last point is the real balance; otherwise the period starts at 0.
-  // With one account chosen the walk starts from that account's own balance on the day before the cycle/month begins.
-  const dayBeforePeriod = useMemo(
-    () => addDaysISO(cycle ? cycle.start : `${monthStart.slice(0, 7)}-01`, -1),
-    [cycle, monthStart]
-  );
-  const accountOpening = useMemo(
-    () => filterAccount && data ? effectiveAccountBalance(filterAccount, data.expenses, data.incomes, data.transfers ?? [], dayBeforePeriod) : null,
-    [filterAccount, data, dayBeforePeriod]
+  // With one account chosen the last point is that account's own balance on the report's last day.
+  const accountClosing = useMemo(
+    () => filterAccount && data ? effectiveAccountBalance(filterAccount, data.expenses, data.incomes, data.transfers ?? [], toBangkokISODate(reportDate)) : null,
+    [filterAccount, data, reportDate]
   );
   const liveBalance = filtering ? null : isCurrentMonth && !data?.safeToSpend?.balanceReviewCount ? data?.safeToSpend?.liveBalance ?? null : null;
   const cashFlowData = useMemo(() => {
-    const opening =
-      filtering
-        ? accountOpening ?? 0
-        : liveBalance === null
-          ? 0
-          : monthOpeningBalance(liveBalance, scopedIncomes, scopedExpenses, reportDate, incomeDay, monthStart);
     const transferMoves = filterAccount
       ? (data?.transfers ?? []).flatMap(t => t.toAccountId === filterAccount.id ? [{ date: t.date, amount: t.amount }] : t.fromAccountId === filterAccount.id ? [{ date: t.date, amount: -t.amount }] : [])
       : [];
+    const opening =
+      filtering
+        ? accountClosing === null
+          ? 0
+          : openingBalanceBefore(accountClosing, scopedIncomes, scopedExpenses, reportDate, transferMoves, incomeDay, monthStart)
+        : liveBalance === null
+          ? 0
+          : monthOpeningBalance(liveBalance, scopedIncomes, scopedExpenses, reportDate, incomeDay, monthStart);
     return cashFlowSeries(opening, scopedIncomes, scopedExpenses, reportDate, transferMoves, incomeDay, monthStart);
-  }, [scopedIncomes, scopedExpenses, liveBalance, reportDate, filtering, accountOpening, filterAccount, data?.transfers, incomeDay, monthStart]);
+  }, [scopedIncomes, scopedExpenses, liveBalance, reportDate, filtering, accountClosing, filterAccount, data?.transfers, incomeDay, monthStart]);
   const netWorth = useMemo(
-    () => (data?.accounts?.length ? calculateNetWorth(data.accounts, data.expenses, data.incomes, data.transfers ?? [], [], toBangkokISODate(now)) : null),
+    () => (data?.accounts?.length ? calculateNetWorth(data.accounts, data.expenses, data.incomes, data.transfers ?? [], data.installmentDues ?? [], toBangkokISODate(now)) : null),
     [data, now]
   );
   const savingsRate = calculateSavingsRate((summary ?? data)?.monthlyIncome ?? 0, (summary ?? data)?.monthlyExpense ?? 0);
@@ -333,7 +331,10 @@ export default function DashboardPage() {
                   <div className="space-y-1 py-3 first:pt-0 last:pb-0 sm:px-4 sm:py-0 sm:first:pl-0 sm:last:pr-0">
                     <dt className="text-xs text-text-secondary">Total debts</dt>
                     <dd className={cn("text-heading-sm font-semibold tabular-nums", netWorth.liabilities > 0 ? "text-feedback-danger-foreground" : "text-text-primary")}>{formatCurrency(netWorth.liabilities)}</dd>
-                    <p className="text-xs tabular-nums text-text-secondary">Credit card debt {formatCurrency(netWorth.creditCardDebt)}</p>
+                    <p className="text-xs tabular-nums text-text-secondary">
+                      Credit card debt {formatCurrency(netWorth.creditCardDebt)}
+                      {netWorth.otherInstallmentDebt > 0 ? ` · Installments ${formatCurrency(netWorth.otherInstallmentDebt)}` : ""}
+                    </p>
                   </div>
                 </dl>
                 <ContextMeter className="mt-5" label="Assets compared with debts" segments={[
@@ -425,7 +426,7 @@ export default function DashboardPage() {
               <CashFlowChart
                 data={cashFlowData}
                 periodLabel={monthLabel}
-                anchored={liveBalance !== null || (filtering && accountOpening !== null)}
+                anchored={liveBalance !== null || (filtering && accountClosing !== null)}
                 className="lg:col-span-6"
               />
             )}

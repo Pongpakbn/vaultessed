@@ -73,6 +73,12 @@ export function currentCycleMonthStart(todayISO: string, incomeDay: number | nul
   return `${year}-${String(month).padStart(2, "0")}-01`;
 }
 
+/** "YYYY-MM-01" of the newest cycle that holds any of these dates (YYYY-MM-DD), or null when there are none. */
+export function newestMonthWithRows(isoDates: string[], incomeDay: number | null | undefined): string | null {
+  const latest = [...isoDates].sort().at(-1);
+  return latest ? currentCycleMonthStart(latest, incomeDay) : null;
+}
+
 const dayMonth = (iso: string) => `${Number(iso.slice(8, 10))} ${SHORT_MONTHS[Number(iso.slice(5, 7)) - 1]}`;
 
 /** "25 Nov – 24 Dec 2026"; the first year is shown too when the cycle crosses a year end. */
@@ -85,7 +91,7 @@ export function formatCycleRangeLabel(range: PaydayCycleRange): string {
 
 /**
  * Effective cycle date for an income row: when a monthly salary ("เงินเดือน") arrives 1–5 days early
- * before that month's clamped payday (e.g. Dec 23 when incomeDay = 25 due to a Thai weekend/holiday),
+ * before a clamped payday (e.g. Dec 23 when incomeDay = 25 due to a Thai weekend/holiday, or Dec 31 when incomeDay = 3),
  * attribute it to the upcoming cycle starting on `incomeDay` instead of doubling the prior cycle.
  */
 export function effectiveCycleDateForIncome(
@@ -97,7 +103,12 @@ export function effectiveCycleDateForIncome(
   if (category !== "เงินเดือน") return income.incomeDate;
   const year = Number(income.incomeDate.slice(0, 4));
   const month = Number(income.incomeDate.slice(5, 7));
-  const payday = isoOf(paydayOf(year, month, incomeDay!));
-  const diffDays = Math.round((Date.parse(`${payday}T00:00:00Z`) - Date.parse(`${income.incomeDate}T00:00:00Z`)) / DAY_MS);
-  return diffDays >= 1 && diffDays <= 5 ? payday : income.incomeDate;
+  // Next month's payday too: one on the 2nd to 5th can be paid early at the end of the month before.
+  const nextMonth = normalizedMonth(year, month + 1);
+  const paydays = [paydayOf(year, month, incomeDay!), paydayOf(nextMonth.year, nextMonth.month, incomeDay!)].map(isoOf);
+  const isPaidEarlyFor = (payday: string) => {
+    const diffDays = Math.round((Date.parse(`${payday}T00:00:00Z`) - Date.parse(`${income.incomeDate}T00:00:00Z`)) / DAY_MS);
+    return diffDays >= 1 && diffDays <= 5;
+  };
+  return paydays.find(isPaidEarlyFor) ?? income.incomeDate;
 }

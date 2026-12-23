@@ -94,6 +94,13 @@ describe("accountBalance", () => {
     // 1000 + 3000 − 120.50 − 500 (t1); the 2026-10-31 expense and transfer are already in the opening balance.
     expect(balance).toBe(3379.5);
   });
+  it("takes the entries in between back out for a day before the opening day", () => {
+    const account = { id: "a", name: "SCB", openingBalance: 1000, openingBalanceDate: "2026-11-10" };
+    const rows = [expense(100, "2026-11-05", "a"), expense(30, "2026-11-10", "a"), expense(500, "2026-11-15", "a")];
+    // 1000 is the balance at the end of the 10th. Undoing the 1st to the 10th: + 100 + 30 (spent) + 500 (t1 out) − 200 (income).
+    expect(accountBalance(account, rows, [income(200, "2026-11-06", "a")], transfers, "2026-11-01")).toBe(1430);
+    expect(accountBalance(account, rows, [income(200, "2026-11-06", "a")], transfers, "2026-11-10")).toBe(1000);
+  });
   it("can go negative (credit card)", () => {
     expect(accountBalance({ id: "b", name: "บัตร", openingBalance: -200, openingBalanceDate: "2026-11-01" }, [expense(80, "2026-11-04", "b")], [], [])).toBe(-280);
   });

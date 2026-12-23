@@ -180,7 +180,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
       return;
     }
     resetFilters();
-    const savedMonth = `${date.slice(0, 7)}-01`;
+    const savedMonth = currentCycleMonthStart(date, incomeDay);
     if (savedMonth !== currentMonth) setMonthFilter(monthOptions.includes(savedMonth) ? savedMonth : "all");
     setSavedId(id); setSavedRevision(n => n + 1);
   }

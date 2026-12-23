@@ -19,6 +19,7 @@ import {
   monthlySeries,
   monthKeyOf,
   monthOpeningBalance,
+  openingBalanceBefore,
   nextDueDateISO,
   nextMonthStart,
   paydayReceived,
@@ -152,6 +153,14 @@ describe("month helpers", () => {
     expect(points.map(p => [p.transfer, p.endBalance, p.income, p.expense])).toEqual([[500, 1500, 0, 0], [-200, 1300, 0, 0]]);
   });
 
+  it("openingBalanceBefore makes one account's walk end on its real balance", () => {
+    const now = new Date("2026-11-20T05:00:00Z");
+    const transfers = [{ date: "2026-11-05", amount: -500 }, { date: "2026-11-25", amount: 9_999 }]; // the second is after today
+    const opening = openingBalanceBefore(8_500.1, [], [], now, transfers);
+    expect(opening).toBe(9_000.1);
+    expect(cashFlowSeries(opening, [], [], now, transfers).at(-1)?.endBalance).toBeCloseTo(8_500.1, 2);
+    expect(openingBalanceBefore(1_000, [], [], now)).toBe(1_000);
+  });
   it("cashFlowSeries walks the month from its opening balance only", () => {
     const now = new Date("2026-10-10T03:00:00.000Z");
     const incomes = [
