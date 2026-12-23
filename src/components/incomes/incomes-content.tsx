@@ -22,6 +22,8 @@ import { useRouter } from "next/navigation";
 import { AccountFilter } from "@/components/shared/account-filter";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { useIncomeDay } from "@/hooks/use-income-day";
+import { useNewestMonth } from "@/hooks/use-newest-month";
+import { financeKeys } from "@/lib/finance-queries";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { analysisForNewEntry, incomeCategory, isInternalTransfer, isRefund } from "@/lib/transaction-analysis";
@@ -38,6 +40,7 @@ import { SectionNavigation } from "@/components/layout/section-navigation";
 import {
   ListErrorCard,
   ListLoadingCard,
+  NewestMonthNote,
   newId,
 } from "@/components/shared/list-page";
 import { DataTableCard } from "@/components/shared/data-table-card";
@@ -50,9 +53,7 @@ import {
 import { usePagination } from "@/hooks/use-pagination";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  createIncome,
-} from "@/lib/data/incomes";
+import { createIncome, getIncomes } from "@/lib/data/incomes";
 import { downloadCsv, incomesCsv } from "@/lib/csv-export";
 import { useAuth } from "@/components/providers/auth-provider";
 import { recentMonthOptions, sortIncomesByDateDesc, toBangkokISODate } from "@/lib/finance-calc";
@@ -64,16 +65,16 @@ import { plural } from "@/lib/plural";
 
 type ListFilters = { typeFilter: string; monthFilter: string; cycle: PaydayCycleRange | null; search: string; accountFilter: string };
 
+const incomeInMonth = (income: Income, month: string, cycle: PaydayCycleRange | null) =>
+  month === "all" || (cycle ? isDateInCycle(income.incomeDate, cycle) : income.incomeDate.slice(0, 7) === month.slice(0, 7));
+
 function incomeMatchesFilters(income: Income, { typeFilter, monthFilter, cycle, search, accountFilter }: ListFilters) {
   const query = search.trim().toLowerCase();
-  const inDateScope = cycle && monthFilter !== "all"
-    ? isDateInCycle(income.incomeDate, cycle)
-    : monthFilter === "all" || income.incomeDate.slice(0, 7) === monthFilter.slice(0, 7);
   return (
     (!query || `${income.note ?? ""} ${income.statementOrigin?.description ?? ""}`.toLowerCase().includes(query)) &&
     (typeFilter === "all" || incomeCategory(income) === typeFilter) &&
     matchesAccountFilter(income, accountFilter) &&
-    inDateScope
+    incomeInMonth(income, monthFilter, cycle)
   );
 }
 
@@ -106,7 +107,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   const [accountFilter, setAccountFilter] = useAccountScope();
   const { incomeDay, ready: incomeDayReady } = useIncomeDay(mode === "mock");
   // The payday decides which rows belong to the month, so the list waits for it instead of drawing twice.
-  const status = loadStatus === "ready" && !incomeDayReady ? "loading" : loadStatus;
+  const monthStatus = loadStatus === "ready" && !incomeDayReady ? "loading" : loadStatus;
   // The same month list and "YYYY-MM-01" format as /expenses. Default: current payday cycle; "All months" is ?month=all.
   const monthOptions = useMemo(() => recentMonthOptions(new Date(), { back: 11, ahead: 1 }), []);
   const currentMonth = useMemo(
@@ -123,6 +124,13 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         : null,
     [monthFilter, incomeDay]
   );
+  // The same as /expenses: an empty current month opens the newest month that has rows.
+  const newestMonth = useNewestMonth({
+    monthEmpty: mode === "real" && monthStatus === "ready" && !incomes.some(row => incomeInMonth(row, monthFilter, cycle)),
+    currentMonth, months: monthOptions, incomeDay, setMonth: setMonthFilter,
+    queryKey: financeKeys.incomes, queryFn: () => getIncomes(), dateOf: (row: Income) => row.incomeDate,
+  });
+  const status = monthStatus === "ready" ? newestMonth.status : monthStatus;
   const [savedId, setSavedId] = useState("");
   const [savedRevision, setSavedRevision] = useState(0);
   const [formOpen, setFormOpen] = useState(initialAddOpen);
@@ -238,13 +246,14 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
 
 
       {cycle ? <p className="mb-3 text-sm text-text-secondary">Cycle {formatCycleRangeLabel(cycle)}</p> : null}
+      {newestMonth.movedTo === monthFilter ? <NewestMonthNote month={monthFilter} /> : null}
       <IncomeFilters
         search={search}
         onSearchChange={value => { setSearch(value); }}
         incomeType={typeFilter}
         onTypeChange={value => { setTypeFilter(value); }}
         month={monthFilter}
-        onMonthChange={value => { setMonthFilter(value); }}
+        onMonthChange={newestMonth.pickMonth}
         monthOptions={monthOptions}
         onReset={resetFilters}
         chips={filterChips}
@@ -255,8 +264,8 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
       ) : status === "error" ? (
         <ListErrorCard
           title="Could not load income"
-          description={loadError}
-          onRetry={retryLoad}
+          description={newestMonth.error ? incomesErrorMessage(newestMonth.error) : loadError}
+          onRetry={newestMonth.error ? newestMonth.retry : retryLoad}
           onUseMock={CAN_FALLBACK_TO_INCOME_MOCK ? switchToMock : undefined}
         />
       ) : filtered.length > 0 ? (

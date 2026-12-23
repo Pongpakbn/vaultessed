@@ -166,7 +166,7 @@ export function CalendarContent({
   // ---------- Render ----------
 
   // The cycle depends on the payday, so the grid waits for Settings: otherwise it would draw the calendar month and jump.
-  const loading = expensesStatus === "loading" || incomesStatus === "loading" || !incomeDayReady;
+  const loading = expensesStatus === "loading" || incomesStatus === "loading" || billsStatus === "loading" || !incomeDayReady;
   const failed = expensesStatus === "error" || incomesStatus === "error";
 
   return (

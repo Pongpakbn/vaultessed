@@ -10,6 +10,7 @@ import { Alert, ErrorState } from "@pongpakbn/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatMonthLabel } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /** Short unique id for rows added in mock mode. */
@@ -39,16 +40,37 @@ export function DemoBanner({
   );
 }
 
-/** Row-skeleton card shown while the list loads. */
+/**
+ * Row skeletons shown while a list loads, for a list inside a card or popover that is already on screen.
+ * Every list shows these until its answer is in; an empty state is only for an answer that really is empty.
+ */
+export function ListLoadingRows({ rows = 3 }: { rows?: number }) {
+  return (
+    <div role="status" aria-busy="true" aria-label="Loading" className="space-y-3">
+      {Array.from({ length: rows }).map((_, index) => (
+        <Skeleton key={index} className="h-12 w-full" />
+      ))}
+    </div>
+  );
+}
+
+/** The same row skeletons as a card of their own, for a page's main list. */
 export function ListLoadingCard({ rows = 6 }: { rows?: number }) {
   return (
     <Card>
-      <CardContent className="space-y-3">
-        {Array.from({ length: rows }).map((_, index) => (
-          <Skeleton key={index} className="h-12 w-full" />
-        ))}
+      <CardContent>
+        <ListLoadingRows rows={rows} />
       </CardContent>
     </Card>
+  );
+}
+
+/** Why a list opened on another month than the current one (see useNewestMonth). `month` is "YYYY-MM-01" or "all". */
+export function NewestMonthNote({ month }: { month: string }) {
+  return (
+    <p role="status" className="mb-3 text-sm text-text-secondary">
+      Nothing recorded this month yet, so this opened on {month === "all" ? "All months" : formatMonthLabel(month.slice(0, 7))}, the latest month with entries. Use the filter to choose another month
+    </p>
   );
 }
 

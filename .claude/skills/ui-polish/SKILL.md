@@ -24,3 +24,7 @@ description: UI rules for vaultessed (dialogs, number inputs, calendar, semantic
   falls back to a sensible default and says so. Switch cards in place with `router.replace`, never `push`.
 - **No nested interactive elements**: never a `<button>` inside an `<a>`. Wrap only the info side in the link and
   put the action menu beside it as a sibling.
+- **Loading before empty**: an empty state is a claim about the user's data, so draw it only once the answer is in and
+  really is empty. Until then show `ListLoadingCard` / `ListLoadingRows` (`src/components/shared/list-page.tsx`), and a
+  failed load shows `ListErrorCard`, never an empty state. A list with a `?month=` filter uses `useNewestMonth`, whose
+  status stays "loading" while it looks for the newest month with rows.

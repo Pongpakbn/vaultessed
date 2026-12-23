@@ -6,6 +6,7 @@ import { LockedLink as Link } from "@/components/layout/navigation-lock";
 import type { ReactNode } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";
+import { ListLoadingRows } from "@/components/shared/list-page";
 import { Button } from "@/components/ui/button";
 import { useDashboardSource } from "@/hooks/use-dashboard-source";
 import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
@@ -19,12 +20,12 @@ import { storedLabel } from "@/lib/stored-labels";
 export type AttentionItem = { id: string; href: string; title: string; detail: string; icon: ReactNode };
 
 /** The home page's "needs your attention" list as a bell: a count badge on the button, the rows in a popover. */
-export function AttentionBell({ items, side }: { items: AttentionItem[]; side?: "top" | "right" | "bottom" | "left" }) {
+export function AttentionBell({ items, loading = false, side }: { items: AttentionItem[]; /** Still being worked out: an empty list says nothing yet. */ loading?: boolean; side?: "top" | "right" | "bottom" | "left" }) {
   const count = items.length;
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button variant="ghost" size="icon" className="relative" aria-label={count > 0 ? `${plural(count, "item")} need attention` : "Nothing needs attention"}>
+        <Button variant="ghost" size="icon" className="relative" aria-label={count > 0 ? `${plural(count, "item")} need attention` : loading ? "Needs attention" : "Nothing needs attention"}>
           <BellIcon className="size-5" aria-hidden="true" />
           {count > 0 ? (
             <span aria-hidden="true" className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-action-primary-default px-1 text-caption font-semibold tabular-nums text-action-primary-foreground">{count}</span>
@@ -45,6 +46,8 @@ export function AttentionBell({ items, side }: { items: AttentionItem[]; side?: 
               </li>
             ))}
           </ul>
+        ) : loading ? (
+          <ListLoadingRows rows={2} />
         ) : (
           <EmptyState size="sm" variant="cleared" title="Nothing needs attention right now" />
         )}
@@ -72,5 +75,5 @@ export function GlobalAttentionBell({ side }: { side?: "top" | "right" | "bottom
     if (unassigned > 0 && data) attentionItems.push({ id: "unassigned", href: `/expenses?account=none&month=${data.monthStart}`, title: `${plural(unassigned, "entry", "entries")} this month without an account`, detail: "You can tag several at once on the transactions page", icon: <CardsIcon className="size-4" aria-hidden="true" /> });
     if (uncategorizedCount > 0 && data) attentionItems.push({ id: "uncategorized", href: `/expenses?category=${encodeURIComponent(UNCATEGORIZED)}&month=${data.monthStart}`, title: `${plural(uncategorizedCount, "entry", "entries")} this month in “${storedLabel(UNCATEGORIZED)}”`, detail: "Statement entries land here. You can categorize several at once on the transactions page", icon: <TagsIcon className="size-4" aria-hidden="true" /> });
   }
-  return <AttentionBell items={attentionItems} side={side} />;
+  return <AttentionBell items={attentionItems} loading={status === "loading" || suggestionState.status === "loading"} side={side} />;
 }
