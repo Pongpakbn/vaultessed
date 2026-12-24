@@ -499,6 +499,48 @@ describe("calculateSafeToSpend — live balance and bill payments", () => {
     expect(result.expectedIncome).toBe(0);
   });
 
+  describe("payday without an expected amount", () => {
+    // Payday is the 28th. The internet bill is paid; the gym still owes October, November and December.
+    const incomeOnDec24 = (incomeType: string, amount: number, nextIncomeAmount: number | null = null) =>
+      calculateSafeToSpend(
+        input({
+          currentBalance: 30000,
+          balanceAsOf: at("2026-12-23T08:00:00"),
+          safetyBuffer: 5000,
+          incomeDay: 28,
+          nextIncomeAmount,
+          bills: [
+            { amount: 590, dueDay: 15, isActive: true, createdAt: at("2026-10-01T09:00:00"), lastPaidDueDate: "2026-12-15" },
+            { amount: 1000, dueDay: 5, isActive: true, createdAt: at("2026-10-01T09:00:00") },
+          ],
+          expenses: [{ amount: 1770, status: "confirmed", expenseDate: "2026-12-24", createdAt: at("2026-12-24T09:00:00") }],
+          incomes: [{ amount, incomeType, incomeDate: "2026-12-24", createdAt: at("2026-12-24T10:00:00") }],
+          now: new Date(at("2026-12-24T12:00:00")),
+        })
+      );
+
+    it("keeps waiting for the salary when a freelance job is paid before payday", () => {
+      const result = incomeOnDec24("ฟรีแลนซ์", 500);
+      expect(result.windowEnd).toBe("2026-12-28");
+      expect(result.upcomingBills).toBe(3000);
+      expect(result.safeToSpend).toBe(20730);
+    });
+
+    it("moves on to the next payday once a salary is recorded", () => {
+      const result = incomeOnDec24("เงินเดือน", 500);
+      expect(result.windowEnd).toBe("2027-01-28");
+      expect(result.upcomingBills).toBe(4590);
+      expect(result.safeToSpend).toBe(19140);
+    });
+
+    it("still counts freelance income toward an expected amount", () => {
+      const partly = incomeOnDec24("ฟรีแลนซ์", 500, 45000);
+      expect(partly.windowEnd).toBe("2026-12-28");
+      expect(partly.expectedIncome).toBe(44500);
+      expect(incomeOnDec24("ฟรีแลนซ์", 45000, 45000).windowEnd).toBe("2027-01-28");
+    });
+  });
+
   it("tracks pendingExpenseCount and pendingExpenseTotal with satang-exact math", () => {
     const result = calculateSafeToSpend(
       input({

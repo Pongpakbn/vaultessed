@@ -154,7 +154,7 @@ export function calculateSafeToSpend(
   const incomeAhead = paydayAhead && nextIncomeAmount != null;
   const expectedIncomeSatang =
     incomeAhead && nextIncomeDate
-      ? Math.max(0, toSatang(nextIncomeAmount!) - toSatang(receivedSalaryForPayday(nextIncomeDate, incomes, today)))
+      ? Math.max(0, toSatang(nextIncomeAmount!) - toSatang(receivedSalaryForPayday(nextIncomeDate, nextIncomeAmount, incomes, today)))
       : 0;
 
   // Decouple windowEnd from nextIncomeAmount so incomeDay alone still reserves bills up to the next payday.
