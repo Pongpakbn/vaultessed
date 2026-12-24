@@ -84,10 +84,12 @@ export const expenseInputSchema = z.object({
   occurredAt: occurredAtSchema.optional(),
   /** Tag the new expense with this account in the same write. */
   accountId: idSchema.nullable().optional(),
+  /** Whether the new expense is already in the typed balance. */
+  balanceTreatment: transactionAnalysisSchema.shape.balanceTreatment.optional(),
 });
 
 /** An update never moves an entry to another account or sets the AI confidence. */
-export const expensePatchSchema = expenseInputSchema.omit({ accountId: true, aiConfidence: true }).partial();
+export const expensePatchSchema = expenseInputSchema.omit({ accountId: true, aiConfidence: true, balanceTreatment: true }).partial();
 
 export const incomeInputSchema = z.object({
   amount: transactionAmountSchema,

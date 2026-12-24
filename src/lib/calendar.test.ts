@@ -187,6 +187,37 @@ describe("buildCycleCalendar payday cycle", () => {
     expect(data.byDate["2026-12-02"].incomes.map(r => r.id)).toEqual(["ref-1"]);
   });
 
+  describe("salary paid early", () => {
+    const salary = income({ id: "sal", amount: 45000, incomeDate: "2026-12-24" });
+    const other = income({ id: "other", amount: 300, incomeDate: "2026-12-22", incomeType: "อื่น ๆ" });
+    const buildWithPayday = (range: typeof cycle) => buildCycleCalendar(range, [], [salary, other], [], [], "2026-12-24", "all", [], 25);
+
+    it("stays on the day it was paid but out of the closing cycle's total", () => {
+      const data = buildWithPayday(cycle);
+      expect(data.totalIncome).toBe(300);
+      expect(data.incomeCount).toBe(1);
+      expect(data.net).toBe(300);
+      expect(data.byDate["2026-12-24"].income).toBe(45000);
+      expect(data.byDate["2026-12-24"].incomes.map(row => row.id)).toEqual(["sal"]);
+      expect(data.salaryForNextCycle.map(row => row.id)).toEqual(["sal"]);
+      expect(data.salaryPaidBeforeCycle).toEqual([]);
+    });
+
+    it("counts in the cycle it pays for, where no day shows it", () => {
+      const data = buildWithPayday(getPaydayCycleRange(2027, 1, 25));
+      expect(data.totalIncome).toBe(45000);
+      expect(data.incomeCount).toBe(1);
+      expect(data.cells.every(cell => cell.income === 0)).toBe(true);
+      expect(data.salaryPaidBeforeCycle.map(row => row.id)).toEqual(["sal"]);
+      expect(data.salaryForNextCycle).toEqual([]);
+    });
+
+    it("follows the source filter", () => {
+      const statementOnly = buildCycleCalendar(cycle, [], [salary], [], [], "2026-12-24", "statement", [], 25);
+      expect(statementOnly.salaryForNextCycle).toEqual([]);
+    });
+  });
+
   it("includes credit card statement due rows on their due day without touching totals", () => {
     const data = buildCycleCalendar(cycle, [], [], [], [], "2026-12-10", "all", [
       { id: "card-1", name: "SCB Card", dueDate: "2026-12-15", amount: 4200, daysUntil: 5 },

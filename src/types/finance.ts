@@ -225,13 +225,19 @@ export type SafeToSpendResult = {
   projectedAfterIncome?: number;
   overdueBills?: number;
   windowEnd?: string;
+  /** Bills and installments due after windowEnd, up to and including `through`. Not taken off safeToSpend. */
+  billsAfterWindow?: { amount: number; through: string };
   /** The stated balance and when it was stated. */
   currentBalance: number;
   balanceAsOf: string;
   /** Confirmed expenses / incomes recorded after balanceAsOf. */
   spentSinceBalance: number;
   receivedSinceBalance: number;
-  /** currentBalance − spentSinceBalance + receivedSinceBalance. */
+  /** Typed balance only: entries of the day it was checked, without a time, so they may already be in it. The expenses are
+   *  taken off liveBalance and the incomes are not added, so the amount is never too high. */
+  unclearExpenses?: number;
+  unclearIncomes?: number;
+  /** currentBalance − spentSinceBalance − unclearExpenses + receivedSinceBalance. */
   liveBalance: number;
   expectedIncome: number;
   upcomingBills: number;
@@ -253,6 +259,8 @@ export type SafeToSpendResult = {
 export type ExpenseInput = Omit<Expense, "id" | "userId" | "createdAt" | "statementOrigin" | "analysis"> & {
   /** Tag the new expense with this account in the same write (needs migration 043). */
   accountId?: string | null;
+  /** The user's answer to "is this already in the balance you set?"; left out when it was not asked or not changed. */
+  balanceTreatment?: TransactionAnalysis["balanceTreatment"];
 };
 
 /** Payload for creating/updating an income. `source` (recording

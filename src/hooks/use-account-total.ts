@@ -16,7 +16,7 @@ export type AccountTotal =
   | { status: "loading" | "hidden" }
   /** Some accounts have an opening balance, `missing` do not: no total yet (it would be partial). */
   | { status: "partial"; missing: number }
-  | { status: "ready"; total: number; accounts: number };
+  | { status: "ready"; total: number; accounts: number; /** Entries without an account that are in the total. */ unassignedCounted: number };
 
 /** Sum of every account's balance, or why there is none. Pure, for tests. */
 export function totalAcrossAccounts(accounts: FinancialAccount[], expenses: Expense[], incomes: Income[], transfers: AccountTransfer[]): AccountTotal {
@@ -25,7 +25,7 @@ export function totalAcrossAccounts(accounts: FinancialAccount[], expenses: Expe
   const result = accountsTotal(accounts, expenses, incomes, transfers, todayInBangkok());
   if (result.status === "none") return { status: "hidden" };
   if (result.status === "missing") return result.missing.length === visible.length ? { status: "hidden" } : { status: "partial", missing: result.missing.length };
-  return { status: "ready", total: result.total, accounts: result.accounts };
+  return { status: "ready", total: result.total, accounts: result.accounts, unassignedCounted: result.unassignedCounted };
 }
 
 /**

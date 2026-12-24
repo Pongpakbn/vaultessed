@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import type { CalendarFilter, CalendarSourceFilter, CycleCalendarData } from "@/lib/calendar";
-import { formatCurrency, MONTHS } from "@/lib/format";
+import { formatCurrency, formatDate, MONTHS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { plural } from "@/lib/plural";
 
@@ -64,6 +64,13 @@ export function CalendarSummary({ data }: { data: CycleCalendarData }) {
           <StatCard key={figure.label} label={figure.label} icon={figure.icon} value={<span className={cn("tabular-nums", figure.tone)}>{figure.value}</span>} hint={figure.hint} />
         ))}
       </div>
+      {/* The total and the grid differ for a salary paid early, so say where it went. */}
+      {data.salaryForNextCycle.map(income => (
+        <p key={income.id} className="mt-2 text-sm text-text-secondary">Salary of {formatCurrency(income.amount)} paid early on {formatDate(income.incomeDate)} counts in the next cycle</p>
+      ))}
+      {data.salaryPaidBeforeCycle.map(income => (
+        <p key={income.id} className="mt-2 text-sm text-text-secondary">Includes salary of {formatCurrency(income.amount)} paid early on {formatDate(income.incomeDate)}</p>
+      ))}
     </section>
   );
 }

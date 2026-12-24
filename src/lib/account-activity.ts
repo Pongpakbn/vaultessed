@@ -177,6 +177,44 @@ export type AccountsTotal =
       latestStatementDate: string | null;
     };
 
+/** The day each account's balance is known from: its newest statement row, else its opening balance. */
+function balanceDates(accounts: FinancialAccount[], expenses: Expense[], incomes: Income[], today: string) {
+  const statementDates: string[] = [];
+  const known: string[] = [];
+  const missing: FinancialAccount[] = [];
+  for (const account of accounts) {
+    const statementDate = latestStatementBalance(account, expenses, incomes, today)?.date;
+    if (statementDate) statementDates.push(statementDate);
+    const date = statementDate ?? (account.openingBalance == null ? null : account.openingBalanceDate);
+    if (date) known.push(date);
+    else missing.push(account);
+  }
+  return { known: known.sort(), missing, latestStatementDate: statementDates.sort().at(-1) ?? null };
+}
+
+export type UnassignedEntries = {
+  /** Incomes minus confirmed expenses of the counted entries. */
+  net: number;
+  /** Entries dated after every account's balance: they are in none of those balances, so they change the total. */
+  counted: number;
+  /** Later than the oldest balance only: they may already be in one, or belong to an account without a balance. */
+  notCounted: number;
+};
+
+/** The one rule for entries without an account, shared by the total of all accounts and net worth. `accounts` are the visible ones. */
+export function unassignedEntries(accounts: FinancialAccount[], expenses: Expense[], incomes: Income[], today: string): UnassignedEntries {
+  const { known, missing } = balanceDates(accounts, expenses, incomes, today);
+  if (!known.length) return { net: 0, counted: 0, notCounted: 0 };
+  const oldest = known[0];
+  const newest = known[known.length - 1];
+  const entries = [
+    ...expenses.filter(row => row.status === "confirmed").map(row => ({ row, date: row.expenseDate, amount: -row.amount })),
+    ...incomes.map(row => ({ row, date: row.incomeDate, amount: row.amount })),
+  ].filter(({ row, date }) => !isInternalTransfer(row) && !row.analysis?.accountId && date > oldest && date <= today);
+  const counted = missing.length ? [] : entries.filter(({ date }) => date > newest);
+  return { net: sum(counted.map(({ amount }) => amount)), counted: counted.length, notCounted: entries.length - counted.length };
+}
+
 /**
  * Money across all visible accounts as of `today`. A bank account with statement rows counts at the balance its newest
  * statement row printed (a statement date stands in for its opening-balance date); every other account needs an opening balance.
@@ -201,24 +239,9 @@ export function accountsTotal(
     return true;
   });
   if (!visible.length) return { status: "none" };
-  const stated = new Map(visible.flatMap(a => { const s = latestStatementBalance(a, expenses, incomes, today); return s ? [[a.id, s] as const] : []; }));
-  const missing = visible.filter(a => !stated.has(a.id) && (a.openingBalance == null || !a.openingBalanceDate));
-  if (missing.length) return { status: "missing", missing };
-  const dates = visible.map(a => stated.get(a.id)?.date ?? a.openingBalanceDate!);
-  const oldest = dates.reduce((a, b) => (a < b ? a : b));
-  const newest = dates.reduce((a, b) => (a > b ? a : b));
+  const dates = balanceDates(visible, expenses, incomes, today);
+  if (dates.missing.length) return { status: "missing", missing: dates.missing };
   const cents = visible.reduce((total, a) => total + Math.round((effectiveAccountBalance(a, expenses, incomes, transfers, today) ?? 0) * 100), 0);
-  const statementDates = [...stated.values()].map(s => s.date).sort();
-  let adjust = 0, ambiguous = 0, unassignedCounted = 0;
-  for (const row of expenses) {
-    if (row.status !== "confirmed" || isInternalTransfer(row) || row.analysis?.accountId || row.expenseDate > today) continue;
-    if (row.expenseDate > newest) { adjust -= Math.round(row.amount * 100); unassignedCounted++; }
-    else if (row.expenseDate > oldest) ambiguous++;
-  }
-  for (const row of incomes) {
-    if (isInternalTransfer(row) || row.analysis?.accountId || row.incomeDate > today) continue;
-    if (row.incomeDate > newest) { adjust += Math.round(row.amount * 100); unassignedCounted++; }
-    else if (row.incomeDate > oldest) ambiguous++;
-  }
-  return { status: "ready", total: (cents + adjust) / 100, accounts: visible.length, ambiguous, unassignedCounted, latestStatementDate: statementDates.at(-1) ?? null };
+  const unassigned = unassignedEntries(visible, expenses, incomes, today);
+  return { status: "ready", total: (cents + Math.round(unassigned.net * 100)) / 100, accounts: visible.length, ambiguous: unassigned.notCounted, unassignedCounted: unassigned.counted, latestStatementDate: dates.latestStatementDate };
 }

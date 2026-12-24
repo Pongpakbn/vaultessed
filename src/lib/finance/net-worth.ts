@@ -1,7 +1,7 @@
 // Personal finance health metrics: Net Worth (Assets − Liabilities), Savings Rate %, and Emergency Fund Runway.
 // Pure TypeScript (no React, no I/O) using satang integer math.
 
-import { effectiveAccountBalance } from "@/lib/account-activity";
+import { effectiveAccountBalance, unassignedEntries } from "@/lib/account-activity";
 import { creditCardIds } from "@/lib/account-kinds";
 import type { UnpaidInstallment } from "@/lib/installments";
 import type { AccountTransfer, Expense, FinancialAccount, Income } from "@/types/finance";
@@ -23,6 +23,10 @@ export type NetWorthSummary = {
   netWorth: number;
   /** Visible accounts with a known balance included in this summary. */
   accountCount: number;
+  /** Entries without an account that are in liquidAssets, by the same rule as the total of all accounts. */
+  unassignedCounted: number;
+  /** Entries without an account left out, because they may already be in one of the balances. */
+  unassignedNotCounted: number;
 };
 
 const toSatang = (value: number) => Math.round(value * 100);
@@ -65,6 +69,10 @@ export function calculateNetWorth(
     }
   }
 
+  // Without this, net worth differs from the total of all accounts by every entry that has no account yet.
+  const unassigned = unassignedEntries(visible, expenses, incomes, today);
+  liquidSatang += toSatang(unassigned.net);
+
   let otherInstallmentSatang = 0;
   for (const term of unpaidInstallments) {
     if (term.accountId && cardAccountIds.has(term.accountId)) continue;
@@ -83,6 +91,8 @@ export function calculateNetWorth(
     liabilities: toBaht(liabilitiesSatang),
     netWorth: toBaht(assetsSatang - liabilitiesSatang),
     accountCount,
+    unassignedCounted: unassigned.counted,
+    unassignedNotCounted: unassigned.notCounted,
   };
 }
 

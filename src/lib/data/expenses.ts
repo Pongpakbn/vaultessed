@@ -66,8 +66,8 @@ export async function createExpense(input: ExpenseInput): Promise<Expense> {
 /** Updates an expense with only the changed fields. Returns the updated row, or null when there was nothing to change. */
 export async function updateExpense(id: string, changes: Partial<ExpenseInput>): Promise<Expense | null> {
   assertValidExpenseInput(changes);
-  const { accountId: _account, aiConfidence: _confidence, ...patch } = changes;
-  void _account; void _confidence;
+  const { accountId: _account, aiConfidence: _confidence, balanceTreatment: _treatment, ...patch } = changes;
+  void _account; void _confidence; void _treatment;
   if (!Object.keys(patch).length) return null;
   return guard(async () => {
     const res = await api.expenses[":id"].$patch({ param: { id }, json: toJson(patch) });

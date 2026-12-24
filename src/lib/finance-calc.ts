@@ -309,33 +309,42 @@ export function billMonthlyEquivalent(
 
 const EARLY_PAY_DAYS = 7;
 
-/** Only primary income entries (salary, freelance, sales — or any non-transfer/non-refund income >= 50% of expectedAmount)
- *  totalling the expected amount within ±7 days count. Future-dated entries never stand in for payday. */
+/**
+ * True once this payday's income has arrived, so the next payday is the one to wait for.
+ * With an expected amount, the entries must add up to it. Without one, any salary entry is enough.
+ */
 export function paydayReceived(
   payday: string,
   expectedAmount: number | null,
   incomes: (Pick<Income, "incomeDate" | "amount"> & Partial<Pick<Income, "incomeType" | "analysis">>)[],
   asOf: string = toBangkokISODate(new Date())
 ): boolean {
-  const received = receivedSalaryForPayday(payday, incomes, asOf);
+  const received = receivedSalaryForPayday(payday, expectedAmount, incomes, asOf);
   return expectedAmount != null && expectedAmount > 0 ? received >= expectedAmount : received > 0;
 }
 
-/** Primary recurring income categories that can complete a payday (windfalls like sales or other income never cancel expected salary). */
-const PRIMARY_PAYDAY_CATEGORIES = new Set(["เงินเดือน", "ฟรีแลนซ์"]);
+const SALARY_CATEGORY = "เงินเดือน";
+const FREELANCE_CATEGORY = "ฟรีแลนซ์";
 
+/**
+ * Income of one payday: entries dated within 7 days of it and not after `asOf`.
+ * Freelance counts only toward an expected amount. Without one, a single small job would pass for the whole salary.
+ * Other income never counts.
+ */
 export function receivedSalaryForPayday(
   payday: string,
+  expectedAmount: number | null,
   incomes: (Pick<Income, "incomeDate" | "amount"> & Partial<Pick<Income, "incomeType" | "analysis">>)[],
   asOf: string,
 ): number {
   const earliest = addDaysISO(payday, -EARLY_PAY_DAYS);
   const latest = addDaysISO(payday, EARLY_PAY_DAYS);
+  const hasExpectedAmount = expectedAmount != null && expectedAmount > 0;
   const salary = incomes.filter(income => {
     if (isInternalTransfer(income) || isRefund(income)) return false;
     if (income.incomeDate < earliest || income.incomeDate > latest || income.incomeDate > asOf) return false;
     const category = income.analysis?.category ?? income.incomeType;
-    return !!category && PRIMARY_PAYDAY_CATEGORIES.has(category);
+    return category === SALARY_CATEGORY || (hasExpectedAmount && category === FREELANCE_CATEGORY);
   });
   return salary.reduce((sum, income) => sum + Math.round(income.amount * 100), 0) / 100;
 }
@@ -473,10 +482,7 @@ export function monthlySeries(
   };
   for (const income of incomes) {
     if (isInternalTransfer(income)) continue;
-    const effectiveDate = isRefund(income)
-      ? income.incomeDate
-      : effectiveCycleDateForIncome(income, incomeDay);
-    const key = cycleMonthKeyForDate(effectiveDate, incomeDay);
+    const key = cycleMonthKeyForDate(effectiveCycleDateForIncome(income, incomeDay), incomeDay);
     if (isRefund(income)) add(key, 0, -income.amount);
     else add(key, income.amount, 0);
   }

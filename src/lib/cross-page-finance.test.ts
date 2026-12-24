@@ -3,8 +3,10 @@ import { getDemoLedger, setDemoExpenses, setDemoIncomes, setDemoMonthBudgets } f
 import { DEMO_INCOME_DAY, demoBudgetSummaries } from "./demo-finance";
 import { summarizeMonth } from "./data/dashboard-core";
 import { computeBudgetSummaries } from "./data/budgets";
-import { expenseListTotal, dailyExpenseSeries } from "./finance-calc";
-import type { Expense } from "@/types/finance";
+import { expenseListTotal, dailyExpenseSeries, monthlySeries } from "./finance-calc";
+import { buildCycleCalendar } from "./calendar";
+import { getPaydayCycleRange, isIncomeInCycle } from "./payday-cycle";
+import type { Expense, Income } from "@/types/finance";
 
 const original = getDemoLedger();
 const month = "2026-11-01";
@@ -61,5 +63,29 @@ describe("cross-page finance consistency", () => {
     expect(getDemoLedger().budgets.filter(row => row.monthStart !== month)).toEqual(original.budgets.filter(row => row.monthStart !== month));
     expect(original.budgets.some(row => row.id === budget.id)).toBe(false);
     expect(computeBudgetSummaries(getDemoLedger().budgets.filter(row => row.monthStart === month), getDemoLedger().expenses, month, getDemoLedger().incomes, DEMO_INCOME_DAY)).toEqual(demoBudgetSummaries(month));
+  });
+});
+
+describe("salary paid a day before payday", () => {
+  const INCOME_DAY = 25;
+  const income = (id: string, incomeType: string, amount: number, incomeDate: string, analysis?: Income["analysis"]): Income =>
+    ({ id, userId: row.userId, amount, incomeDate, incomeType, source: "web", note: null, createdAt: `${incomeDate}T03:00:00.000Z`, analysis });
+  const refund: Income["analysis"] = { category: null, kind: "refund", accountId: null, accountName: null, transferId: null, refundExpenseId: "e", refundCategory: "อาหาร", balanceTreatment: "auto", balanceAnchor: null };
+  const incomes = [
+    income("other", "อื่น ๆ", 300, "2026-12-22"),
+    income("refund", "อื่น ๆ", 800, "2026-12-22", refund),
+    income("salary", "เงินเดือน", 45000, "2026-12-24"),
+  ];
+
+  // The income list and the CSV also hold refunds, so theirs are compared row by row.
+  it.each([
+    ["the cycle that closes on 24 Dec", "2026-12-01", 300, ["other", "refund"]],
+    ["the cycle that starts on 25 Dec", "2027-01-01", 45000, ["salary"]],
+  ])("counts the same income on every page for %s", (_, monthStart, total, listed) => {
+    const range = getPaydayCycleRange(Number(monthStart.slice(0, 4)), Number(monthStart.slice(5, 7)), INCOME_DAY);
+    expect(summarizeMonth([], incomes, monthStart, INCOME_DAY).monthlyIncome).toBe(total);
+    expect(buildCycleCalendar(range, [], incomes, [], [], "2026-12-24", "all", [], INCOME_DAY).totalIncome).toBe(total);
+    expect(monthlySeries(incomes, [], INCOME_DAY).find(point => point.monthKey === monthStart.slice(0, 7))?.income).toBe(total);
+    expect(incomes.filter(i => isIncomeInCycle(i, range, INCOME_DAY)).map(i => i.id)).toEqual(listed);
   });
 });
