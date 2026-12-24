@@ -334,6 +334,13 @@ export default function DashboardPage() {
                     </p>
                   </div>
                 </dl>
+                {netWorth.unassignedCounted + netWorth.unassignedNotCounted > 0 ? <p className="mt-3 text-xs text-text-secondary">
+                  {[
+                    ...(netWorth.unassignedCounted > 0 ? [`Includes ${plural(netWorth.unassignedCounted, "entry", "entries")} without an account`] : []),
+                    ...(netWorth.unassignedNotCounted > 0 ? [`${plural(netWorth.unassignedNotCounted, "entry", "entries")} without an account not counted, because it is unclear if the balances already include them`] : []),
+                  ].join(" · ")}.{" "}
+                  Tag them in <Link href="/expenses?account=none" className="text-text-link underline">expenses</Link> or <Link href="/incomes?account=none" className="text-text-link underline">income</Link>
+                </p> : null}
                 <ContextMeter className="mt-5" label="Assets compared with debts" segments={[
                   { id: "liquid", label: "Liquid", value: netWorth.liquidAssets, tone: "success" },
                   { id: "savings", label: "Savings/investments", value: netWorth.savingsAndInvestments, tone: "brand" },

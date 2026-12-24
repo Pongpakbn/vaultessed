@@ -12,6 +12,6 @@ describe("totalAcrossAccounts", () => {
   });
   it("adds every account's balance; a transfer between own accounts does not change the total", () => {
     const accounts = [{ id: "a", name: "SCB", openingBalance: 1000, openingBalanceDate: "2026-11-01" }, { id: "b", name: "บัตร", openingBalance: -200, openingBalanceDate: "2026-11-01" }];
-    expect(totalAcrossAccounts(accounts, [], [], transfers)).toEqual({ status: "ready", total: 800, accounts: 2 });
+    expect(totalAcrossAccounts(accounts, [], [], transfers)).toEqual({ status: "ready", total: 800, accounts: 2, unassignedCounted: 0 });
   });
 });

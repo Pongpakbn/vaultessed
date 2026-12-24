@@ -117,7 +117,7 @@ export default function TodayPage() {
       {/* The real bank balance is an extra: it appears only once balances have been entered. It sits beside the donut's second row, so the grid has no gaps. */}
       {accountTotal.status === "ready" ? (
         <Link href="/wallet?view=manage" className={`col-span-2 block max-lg:order-5 rounded-container-md transition-colors ${wide ? 'lg:col-span-12' : 'lg:col-span-9'} hover:[&_[data-slot=stat-card]]:bg-interactive-hover`}>
-          <StatCard className="h-full" label="Money in all accounts" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${accountTotal.total < 0 ? "−" : ""}${formatCurrency(Math.abs(accountTotal.total))}`} hint={`${plural(accountTotal.accounts, "account")} · View accounts and transfers`} />
+          <StatCard className="h-full" label="Money in all accounts" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${accountTotal.total < 0 ? "−" : ""}${formatCurrency(Math.abs(accountTotal.total))}`} hint={`${plural(accountTotal.accounts, "account")}${accountTotal.unassignedCounted > 0 ? ` · includes ${plural(accountTotal.unassignedCounted, "entry", "entries")} without an account` : ""} · View accounts and transfers`} />
         </Link>
       ) : null}
       {/* Cash flow preview under the safe-to-spend tiles: drag across the line to read any day of this cycle. */}
