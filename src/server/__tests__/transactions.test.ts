@@ -158,22 +158,49 @@ describe("statement import", () => {
   });
 
   it("lists the rows already in the records, including ones this file imported", async () => {
-    await call(ALICE, "POST", "/expenses", { ...expense, amount: 101, expenseDate: "2026-09-01" });
+    await call(ALICE, "POST", "/expenses", { ...expense, amount: 101, expenseDate: "2026-09-01", paymentMethod: "โอนเงิน" });
     await call(ALICE, "POST", "/statements/import", { fingerprint, rows: [row(2)] });
     const found = await (await call(ALICE, "POST", "/statements/duplicates", { fingerprint, rows: [{ key: "1:1", date: "2026-09-01", amount: 101, direction: "expense" }, { key: "1:2", date: "2026-09-01", amount: 102, direction: "expense" }] })).json();
     expect(Object.keys(found)).toEqual(["1:1", "1:2"]);
     expect(found["1:1"][0]).toMatchObject({ amount: 101, description: "กาแฟ" });
   });
 
+  const check = async (rows: unknown[], file = fingerprint) => (await call(ALICE, "POST", "/statements/duplicates", { fingerprint: file, rows })).json();
+  const query = (n: number, amount: number, over: Record<string, unknown> = {}) => ({ key: `1:${n}`, date: "2026-09-01", amount, direction: "expense", ...over });
+
+  it("tells a row this file saved apart from an entry that only looks the same", async () => {
+    await call(ALICE, "POST", "/expenses", { ...expense, amount: 77, expenseDate: "2026-09-01", paymentMethod: null, status: "pending" });
+    await call(ALICE, "POST", "/statements/import", { fingerprint, rows: [row(2)] });
+    const found = await check([query(1, 77), query(2, 102)]);
+    expect(found["1:1"][0]).toMatchObject({ amount: 77, sameFile: false });
+    expect(found["1:2"][0]).toMatchObject({ amount: 102, sameFile: true });
+    // An overlapping statement is another file: its row may be the same one, but only the user can tell.
+    expect((await check([query(2, 102)], "b".repeat(64)))["1:2"][0]).toMatchObject({ sameFile: false });
+  });
+
+  it("never pairs a bank row with an entry paid in cash", async () => {
+    const wallet = (await t.pg.query<{ id: string }>("insert into financial_accounts(user_id,name,kind) values($1,'Wallet','cash') returning id", [ALICE])).rows[0].id;
+    await call(ALICE, "POST", "/expenses", { ...expense, amount: 50, expenseDate: "2026-09-01" });
+    await call(ALICE, "POST", "/expenses", { ...expense, amount: 60, expenseDate: "2026-09-01", paymentMethod: null, accountId: wallet });
+    await call(ALICE, "POST", "/incomes", { ...income, amount: 70, incomeDate: "2026-09-01", accountId: wallet });
+    expect(await check([query(1, 50), query(2, 60), query(3, 70, { direction: "income" })])).toEqual({});
+  });
+
+  it("still recognises this file's own row after it is moved to a cash account", async () => {
+    const wallet = (await t.pg.query<{ id: string }>("insert into financial_accounts(user_id,name,kind) values($1,'Wallet','cash') returning id", [ALICE])).rows[0].id;
+    await call(ALICE, "POST", "/statements/import", { fingerprint, accountId: wallet, rows: [row(1)] });
+    expect((await check([query(1, 101)]))["1:1"][0]).toMatchObject({ sameFile: true });
+  });
+
   it("counts each existing record once, so a second identical row stays new", async () => {
-    await call(ALICE, "POST", "/expenses", { ...expense, amount: 25, expenseDate: "2026-09-01" });
+    await call(ALICE, "POST", "/expenses", { ...expense, amount: 25, expenseDate: "2026-09-01", paymentMethod: "โอนเงิน" });
     const rows = [{ key: "1:1", date: "2026-09-01", amount: 25, direction: "expense" }, { key: "1:2", date: "2026-09-01", amount: 25, direction: "expense" }];
     const found = await (await call(ALICE, "POST", "/statements/duplicates", { fingerprint, rows })).json();
     expect(Object.keys(found)).toEqual(["1:1"]);
   });
 
   it("does not match a record whose time differs by more than a minute", async () => {
-    await call(ALICE, "POST", "/expenses", { ...expense, amount: 40, expenseDate: "2026-09-01", occurredAt: "2026-09-01T09:00:00+07:00" });
+    await call(ALICE, "POST", "/expenses", { ...expense, amount: 40, expenseDate: "2026-09-01", paymentMethod: "โอนเงิน", occurredAt: "2026-09-01T09:00:00+07:00" });
     const at = (occurredAt: string) => [{ key: "1:1", date: "2026-09-01", amount: 40, direction: "expense", occurredAt }];
     expect(Object.keys(await (await call(ALICE, "POST", "/statements/duplicates", { fingerprint, rows: at("2026-09-01T09:00:30+07:00") })).json())).toEqual(["1:1"]);
     expect(await (await call(ALICE, "POST", "/statements/duplicates", { fingerprint, rows: at("2026-09-01T14:00:00+07:00") })).json()).toEqual({});

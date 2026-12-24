@@ -8,11 +8,23 @@ export type DuplicateCandidate = {
   amount: number;
   description: string;
   source: string;
+  /** This very statement row, saved by an earlier import of the file. */
+  sameFile: boolean;
 };
 export type StatementDuplicates = Record<string, DuplicateCandidate[]>;
 
-/** Statement rows already in the records (same direction, date, satang amount and, when both have one, minute), each
- * record counted once. The keys of the result are rows the import leaves out. */
+/** Saved by an earlier import of this file: the import skips it. */
+export const isFromSameFile = (found: DuplicateCandidate[] | undefined) => !!found?.some(match => match.sameFile);
+/** Only looks like an entry in the records: the user decides whether to keep both. */
+export const isPossibleDuplicate = (found: DuplicateCandidate[] | undefined) => !!found?.length && !isFromSameFile(found);
+
+/** The rows among `keys` that now match an entry the review had not shown for them, so the user has not decided on it. */
+export const unseenDuplicateKeys = (keys: string[], shown: StatementDuplicates, latest: StatementDuplicates): string[] =>
+  keys.filter(key => latest[key]?.some(match => !shown[key]?.some(seen => seen.id === match.id)));
+
+/** Statement rows that are or may be in the records (same direction, date, satang amount and, when both have one,
+ * minute), each record counted once. Send every row of the file: with only some of them, a record that belongs to a row
+ * left out would be matched to another one. */
 export async function findStatementDuplicates(
   fingerprint: string,
   rows: ImportableStatementRow[],

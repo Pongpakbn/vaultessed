@@ -26,8 +26,9 @@ import { usePagination } from "@/hooks/use-pagination";
 import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
 import { transferSuggestionCount } from "@/lib/transfer-matching";
 import { importStatementRows, type ImportableStatementRow } from "@/lib/data/statement-import";
-import { findStatementDuplicates, type StatementDuplicates } from "@/lib/data/statement-duplicates";
-import { formatCurrency, formatDate, formatCategory } from "@/lib/format";
+import { findStatementDuplicates, isFromSameFile, isPossibleDuplicate, unseenDuplicateKeys, type StatementDuplicates } from "@/lib/data/statement-duplicates";
+import { formatCurrency, formatDate, formatCategory, formatSourceLabel } from "@/lib/format";
+import { storedLabel } from "@/lib/stored-labels";
 import { MAX_STATEMENT_BYTES, readStatementPdf, StatementPasswordError } from "@/lib/statements/read-pdf";
 import type { StatementPreview } from "@/lib/statements/scb";
 import { createFinancialAccount, getFinancialAccounts, updateFinancialAccount } from "@/lib/data/transaction-analysis";
@@ -56,7 +57,7 @@ export function StatementImport() {
   const [confirmed, setConfirmed] = useState(false);
   const [possibleDuplicates, setPossibleDuplicates] = useState<StatementDuplicates>({});
   const [checkedOwner, setCheckedOwner] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "unselected" | "saved">("all");
+  const [filter, setFilter] = useState<"all" | "duplicates" | "unselected" | "saved">("all");
   const [focusRowKey, setFocusRowKey] = useState("");
   // null until read; a failed read stays null so it is never reported as "you have no account".
   const [loadedAccounts, setLoadedAccounts] = useState<FinancialAccount[] | null>(null);
@@ -100,11 +101,14 @@ export function StatementImport() {
   const bankLabel = preview?.bank ?? "SCB";
   const checkingAccounts = !ready || (hasAccounts && !loadedAccounts && !accountsFailed);
   const needsBankAccount = ready && hasAccounts && !!loadedAccounts && !hasStatementAccount(loadedAccounts);
-  // Rows already in the records are left out of the review: the user only ever sees what is new.
-  const isExisting = (key: string) => !!possibleDuplicates[key]?.length;
+  // Rows an earlier import of this file saved are left out of the review. A row that only looks like an entry in the
+  // records stays, marked and not selected: it may be a real second one, and only the user can tell.
+  const isExisting = (key: string) => isFromSameFile(possibleDuplicates[key]);
+  const mayBeDuplicate = (row: ReviewRow) => !row.outcome && isPossibleDuplicate(possibleDuplicates[row.key]);
   const newRows = rows.filter(row => row.outcome || !isExisting(row.key));
   const existingCount = rows.length - newRows.length;
-  const visibleRows = newRows.filter(row => filter === "all" || (filter === "unselected" ? !row.outcome && !row.selected : !!row.outcome));
+  const visibleRows = newRows.filter(row => filter === "all" || (filter === "duplicates" ? mayBeDuplicate(row) : filter === "unselected" ? !row.outcome && !row.selected : !!row.outcome));
+  const possibleCount = newRows.filter(mayBeDuplicate).length;
   const pagination = usePagination(visibleRows, `${preview?.fingerprint ?? ""}:${filter}:${focusRowKey}`, visibleRows.findIndex(row => row.key === focusRowKey));
   const selected = rows.filter(r => r.selected && !r.outcome && !isExisting(r.key));
   const saved = rows.filter(r => r.outcome === "saved").length;
@@ -122,12 +126,20 @@ export function StatementImport() {
   const unsavedRows = !!preview && newRows.some(r => !r.outcome);
   useLockNavigation(reading || saving ? "hard" : unsavedRows ? "confirm" : "none");
   const leave = useConfirmedAction();
-  const eligible = canImport ? rows.filter(r => r.direction !== "unknown" && !r.outcome && !isExisting(r.key)) : [];
+  const eligible = canImport ? rows.filter(r => r.direction !== "unknown" && !r.outcome && !isExisting(r.key) && !mayBeDuplicate(r)) : [];
+  const eligibleKeys = new Set(eligible.map(r => r.key));
+  /** Stores a new check and takes out selected rows whose match the user has not seen yet. Returns how many. */
+  function deselectUnseen(latest: StatementDuplicates): number {
+    const unseen = new Set(unseenDuplicateKeys(selected.map(row => row.key), possibleDuplicates, latest));
+    setPossibleDuplicates(latest);
+    setRows(current => current.map(r => unseen.has(r.key) ? { ...r, selected: false } : r));
+    return unseen.size;
+  }
   async function checkDuplicates() {
     if (!preview || !user || busyRef.current) return;
     busyRef.current = true; setSaving(true); setError(""); setConfirmed(false);
     try {
-      setPossibleDuplicates(await findStatementDuplicates(preview.fingerprint, rows.filter(row => !row.outcome), preview.bank));
+      deselectUnseen(await findStatementDuplicates(preview.fingerprint, rows, preview.bank));
       setCheckedOwner(user.id);
     } catch { setCheckedOwner(null); setError("Could not check for duplicates. Please check again before saving"); }
     finally { busyRef.current = false; setSaving(false); }
@@ -200,11 +212,10 @@ export function StatementImport() {
     busyRef.current = true; setSaving(true); setError(""); setSaveProgress(null);
     try {
       // Refresh before writing: another channel may have recorded a transaction since preview.
-      const latest = await findStatementDuplicates(preview.fingerprint, selected, preview.bank);
-      setPossibleDuplicates(current => ({ ...current, ...latest }));
-      if (selected.some(row => latest[row.key]?.length)) {
+      const latest = await findStatementDuplicates(preview.fingerprint, rows, preview.bank);
+      if (deselectUnseen(latest)) {
         setConfirmed(false);
-        setError("Some entries were just saved from somewhere else, so they were taken out of the list. Please review again, then save");
+        setError("Some entries now match ones just saved from somewhere else, so they are no longer selected. Please review again, then save");
         return;
       }
       await importStatementRows(preview.fingerprint, selected, (key, outcome) => {
@@ -339,18 +350,20 @@ export function StatementImport() {
                 <p className="text-xs text-text-secondary">This covers the text and table formats the reader supports. Still compare it with the original PDF, especially if the balance brought or carried forward was not found</p>
               </div>
             </Disclosure></div> : null}
-            {existingCount > 0 && newRows.length === 0 ? <EmptyState variant="cleared" title="Nothing new in this file" description={`All ${plural(existingCount, "entry", "entries")} are already saved, so there is nothing to import`} /> : null}
-            {existingCount > 0 && newRows.length > 0 ? <p role="status" className="text-sm text-text-secondary">{`${plural(existingCount, "entry", "entries")} already saved and skipped. ${plural(newRows.length, "new entry", "new entries")} left`}</p> : null}
+            {existingCount > 0 && newRows.length === 0 ? <EmptyState variant="cleared" title="Nothing new in this file" description={`All ${plural(existingCount, "entry", "entries")} were already imported from this file, so there is nothing to import`} /> : null}
+            {existingCount > 0 && newRows.length > 0 ? <p role="status" className="text-sm text-text-secondary">{`${plural(existingCount, "entry", "entries")} already imported from this file and skipped. ${plural(newRows.length, "entry", "entries")} left`}</p> : null}
+            {possibleCount > 0 ? <Alert tone="warning" title={`${plural(possibleCount, "entry", "entries")} may be ${possibleCount === 1 ? "a duplicate" : "duplicates"}`}>The date and amount match something you already saved. Select one only if it is a separate entry and you want to keep both</Alert> : null}
             {newRows.length ? <Card className="gap-0 py-0">
               <div className="border-b p-4">
                 <SegmentedControl<typeof filter> label="Show entries" className="mb-3" scrollable disabled={saving || reading} value={filter} onChange={value => { setFilter(value); setFocusRowKey(""); }} options={[
                   ["all", "All", { count: newRows.filter(row => !row.outcome).length }],
+                  ["duplicates", "May be duplicates", { count: possibleCount }],
                   ["unselected", "Not selected", { count: newRows.filter(row => !row.outcome && !row.selected).length }],
                   ["saved", "Done", { count: saved + duplicates }],
                 ]} />
-                <Checkbox className="min-h-11" label={<>Select all with a clear direction ({eligible.length})</>} disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected) ? true : eligible.some(r => r.selected) ? "indeterminate" : false} onCheckedChange={value => {
+                <Checkbox className="min-h-11" label={<>Select all new entries with a clear direction ({eligible.length})</>} disabled={saving || !eligible.length} checked={eligible.length > 0 && eligible.every(r => r.selected) ? true : eligible.some(r => r.selected) ? "indeterminate" : false} onCheckedChange={value => {
                   const checked = value === true;
-                  setConfirmed(false); setRows(current => current.map(r => !r.outcome && r.direction !== "unknown" ? { ...r, selected: checked } : r));
+                  setConfirmed(false); setRows(current => current.map(r => eligibleKeys.has(r.key) ? { ...r, selected: checked } : r));
                 }} />
               </div>
               <ul className="divide-y">{pagination.rows.map(row => (
@@ -364,6 +377,10 @@ export function StatementImport() {
                     <StatusBadge tone={row.direction === "income" ? "success" : row.direction === "expense" ? "danger" : "warning"}>{row.direction === "income" ? "Money in" : row.direction === "expense" ? "Money out" : "Direction unclear"}</StatusBadge>
                     {row.balance !== null ? <p className="text-xs text-text-secondary tabular-nums">Current balance {formatCurrency(row.balance)}</p> : null}
                   </div>
+                  {mayBeDuplicate(row) ? <div className="space-y-1 rounded-container-sm bg-feedback-warning-background p-3 text-sm text-feedback-warning-foreground">
+                    <p className="font-medium">{row.selected ? "Keeping both" : "May be a duplicate"}</p>
+                    {possibleDuplicates[row.key].map(match => <p key={match.id} className="break-words">Already saved: {storedLabel(match.description)} · {formatDate(match.date)} · {formatCurrency(match.amount)} · {formatSourceLabel(match.source)}</p>)}
+                  </div> : null}
                   {row.outcome ? <p className="text-sm text-feedback-success-foreground">{row.outcome === "saved" ? "Saved" : "Skipped, already imported from this file"}</p> : null}
                 </li>
               ))}</ul>
@@ -381,7 +398,7 @@ export function StatementImport() {
                 <p role="status" className="text-sm">Saved {plural(saved, "entry", "entries")} · skipped {duplicates} existing · {selected.length} selected</p>
                 <p className="text-sm tabular-nums">Income selected {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · expenses selected {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
                 <Checkbox className="min-h-11" label="I checked the dates, amounts and directions against the PDF" checked={confirmed} disabled={saving || !selected.length} onCheckedChange={value => setConfirmed(value === true)} />
-                <p className="text-xs text-text-secondary">Entries already saved are left out automatically (same date, direction, amount and time). This check may miss entries recorded on a different date than the statement</p>
+                <p className="text-xs text-text-secondary">Entries already imported from this file are skipped. Others that match a saved entry (same date, direction, amount and time) are marked as possible duplicates and left for you to decide. Entries you recorded as cash are not compared. This check may miss entries recorded on a different date than the statement</p>
                 {user && checkedOwner !== user.id ? <div className="space-y-2"><p className="text-sm text-feedback-warning-foreground">Check for duplicates before saving</p><Button variant="outline" disabled={saving || reading} onClick={() => void checkDuplicates()}>Check duplicates</Button></div> : null}
                 <div className="grid gap-2"><SlideCommit disabled={!canImport || !user || !accountId || checkedOwner !== user.id || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} busy={saving} label={`Slide to save ${plural(selected.length, "entry", "entries")}`} busyLabel="Checking and saving…" onCommit={save} />{user && !accountId ? <p role="status" className="text-xs text-feedback-warning-foreground">Choose or create the account for this statement before saving</p> : null}</div>
               </CardContent></Card> : null}

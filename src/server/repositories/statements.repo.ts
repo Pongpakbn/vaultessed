@@ -67,7 +67,7 @@ export async function importStatement(tx: Db, userId: string, input: StatementIm
   return items.map((i) => ({ key: i.row.key, outcome: saved.has(i.id) ? "saved" as const : "duplicate" as const }));
 }
 
-type Existing = { id: string; amount: number | string; date: string; description: string | null; note: string | null; income_type: string | null; source: string; status: string | null; occurred_at: string | null };
+type Existing = { id: string; amount: number | string; date: string; description: string | null; note: string | null; income_type: string | null; source: string; status: string | null; occurred_at: string | null; cash: boolean };
 
 const MINUTE = 60_000;
 /** Two times conflict only when both are known and differ by more than a minute; a missing time proves nothing either way. */
@@ -75,23 +75,24 @@ const timesConflict = (a: string | null | undefined, b: string | null | undefine
   !!a && !!b && Math.abs(Date.parse(a) - Date.parse(b)) > MINUTE;
 
 /**
- * Which statement rows are already in the user's records. A row counts as existing when an expense or income with the
- * same direction, calendar date and satang amount is there (and, if both carry a time, the same minute). Each existing
- * record can account for one statement row only, so two real 25 baht rides on a day with one saved ride leave one new.
- * A row this very file saved earlier is matched first. The keys of the result are the rows to leave out of an import.
+ * Which statement rows are, or may be, in the user's records already. A row this very file saved earlier is matched first,
+ * by id (`sameFile`): the import skips it. Any other expense or income with the same direction, calendar date and satang
+ * amount (and, if both carry a time, the same minute) only may be the same one: the user decides. Each existing record can
+ * account for one statement row only, so two real 25 baht rides on a day with one saved ride leave one new.
+ * An entry the user recorded as paid in cash never came out of the bank, so it is not compared with a bank row.
  */
 export async function statementDuplicates(tx: Db, userId: string, fingerprint: string, bank: StatementImport["bank"], statementRows: { key: string; date: string; amount: number; direction: string; occurredAt?: string }[]) {
   const dates = statementRows.map((r) => r.date).sort();
-  const result: Record<string, { id: string; date: string; amount: number; description: string; source: string }[]> = {};
+  const result: Record<string, { id: string; date: string; amount: number; description: string; source: string; sameFile: boolean }[]> = {};
   for (const direction of ["expense", "income"] as const) {
     const selection = statementRows.filter((r) => r.direction === direction);
     if (!selection.length) continue;
     const found = direction === "expense"
-      ? await rows<{ r: Existing }>(tx, sql`select jsonb_build_object('id', id, 'amount', amount, 'date', expense_date, 'description', merchant_name, 'note', note, 'income_type', null, 'source', source, 'status', status, 'occurred_at', occurred_at) as r from public.expenses where user_id = ${userId} and expense_date between ${dates[0]} and ${dates[dates.length - 1]} order by id`)
-      : await rows<{ r: Existing }>(tx, sql`select jsonb_build_object('id', id, 'amount', amount, 'date', income_date, 'description', null, 'note', note, 'income_type', income_type, 'source', source, 'status', null, 'occurred_at', occurred_at) as r from public.incomes where user_id = ${userId} and income_date between ${dates[0]} and ${dates[dates.length - 1]} order by id`);
+      ? await rows<{ r: Existing }>(tx, sql`select jsonb_build_object('id', e.id, 'amount', e.amount, 'date', e.expense_date, 'description', e.merchant_name, 'note', e.note, 'income_type', null, 'source', e.source, 'status', e.status, 'occurred_at', e.occurred_at, 'cash', e.statement_origin is null and (e.payment_method is not distinct from 'เงินสด' or ac.kind is not distinct from 'cash')) as r from public.expenses e left join public.transaction_annotations a on a.expense_id = e.id left join public.financial_accounts ac on ac.id = a.account_id where e.user_id = ${userId} and e.expense_date between ${dates[0]} and ${dates[dates.length - 1]} order by e.id`)
+      : await rows<{ r: Existing }>(tx, sql`select jsonb_build_object('id', i.id, 'amount', i.amount, 'date', i.income_date, 'description', null, 'note', i.note, 'income_type', i.income_type, 'source', i.source, 'status', null, 'occurred_at', i.occurred_at, 'cash', i.statement_origin is null and ac.kind is not distinct from 'cash') as r from public.incomes i left join public.transaction_annotations a on a.income_id = i.id left join public.financial_accounts ac on ac.id = a.account_id where i.user_id = ${userId} and i.income_date between ${dates[0]} and ${dates[dates.length - 1]} order by i.id`);
     const byKey = new Map<string, Existing[]>();
     for (const { r } of found) {
-      if (r.status === "cancelled") continue;
+      if (r.status === "cancelled" || r.cash) continue;
       const key = `${r.date}:${Math.round(Number(r.amount) * 100)}`;
       byKey.set(key, [...(byKey.get(key) ?? []), r]);
     }
@@ -102,19 +103,19 @@ export async function statementDuplicates(tx: Db, userId: string, fingerprint: s
     }
     for (const [groupKey, groupRows] of groups) {
       const free = [...(byKey.get(groupKey) ?? [])];
-      const take = (row: (typeof selection)[number], pick: (m: Existing) => boolean) => {
+      const take = (row: (typeof selection)[number], sameFile: boolean, pick: (m: Existing) => boolean) => {
         const at = free.findIndex(pick);
         if (at < 0) return false;
         const [m] = free.splice(at, 1);
-        result[row.key] = [{ id: m.id, date: row.date, amount: Number(m.amount), source: m.source, description: m.description || m.note || m.income_type || "Existing entry" }];
+        result[row.key] = [{ id: m.id, date: row.date, amount: Number(m.amount), source: m.source, description: m.description || m.note || m.income_type || "Existing entry", sameFile }];
         return true;
       };
       const rest: typeof selection = [];
       for (const row of groupRows) {
         const ownId = await statementRowId(userId, fingerprint, row.key, bank);
-        if (!take(row, (m) => m.id === ownId)) rest.push(row);
+        if (!take(row, true, (m) => m.id === ownId)) rest.push(row);
       }
-      for (const row of rest) take(row, (m) => !timesConflict(row.occurredAt, m.occurred_at));
+      for (const row of rest) take(row, false, (m) => !timesConflict(row.occurredAt, m.occurred_at));
     }
   }
   return result;
