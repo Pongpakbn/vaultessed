@@ -49,9 +49,10 @@ import {
   toBangkokISODate,
 } from "@/lib/finance-calc";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
+import { chartEndBalance } from "@/lib/finance/safe-to-spend";
 import { calculateNetWorth, calculateSavingsRate } from "@/lib/finance/net-worth";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
-import { currentCycleMonthStart, formatCycleRangeLabel, isDateInCycle, monthToOpen } from "@/lib/payday-cycle";
+import { currentCycleMonthStart, cyclePeriodLabel, effectiveCycleDateForIncome, formatCycleRangeLabel, isDateInCycle, isIncomeInCycle, monthToOpen } from "@/lib/payday-cycle";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { AccountFilter } from "@/components/shared/account-filter";
@@ -145,7 +146,7 @@ export default function DashboardPage() {
   const [movedTo, setMovedTo] = useState<string | null>(null);
   const nothingThisMonth = mode === "real" && status === "ready" && !!data && data.monthlyIncome === 0 && data.monthlyExpense === 0 && monthStart === currentCycleStart;
   const newestMonth = nothingThisMonth && !monthChosen
-    ? monthToOpen([...data.expenses.map(e => e.expenseDate), ...data.incomes.map(i => i.incomeDate)], currentCycleStart, months, incomeDay)
+    ? monthToOpen([...data.expenses.map(e => e.expenseDate), ...data.incomes.map(i => effectiveCycleDateForIncome(i, incomeDay))], currentCycleStart, months, incomeDay)
     : null;
   // "all" means older than the picker offers: there is no month to open here.
   if (newestMonth && newestMonth !== "all") {
@@ -165,9 +166,8 @@ export default function DashboardPage() {
   function exportMonthCsv() {
     const month = monthStart.slice(0, 7);
     // The same dates as the figures on screen: the payday cycle, or the calendar month when no income day is set.
-    const inCycle = <T,>(rows: T[], dateOf: (row: T) => string) => rows.filter(row => !cycle || isDateInCycle(dateOf(row), cycle));
-    downloadCsv(`report-expenses-${month}.csv`, expensesCsv(inCycle(scopedExpenses, e => e.expenseDate)));
-    downloadCsv(`report-incomes-${month}.csv`, incomesCsv(inCycle(scopedIncomes, i => i.incomeDate)));
+    downloadCsv(`report-expenses-${month}.csv`, expensesCsv(scopedExpenses.filter(e => !cycle || isDateInCycle(e.expenseDate, cycle))));
+    downloadCsv(`report-incomes-${month}.csv`, incomesCsv(scopedIncomes.filter(i => !cycle || isIncomeInCycle(i, cycle, incomeDay))));
   }
   const summary = useMemo(() => filtering && data ? summarizeMonth(scopedExpenses, scopedIncomes, data.monthStart, data.financialSettings?.incomeDay ?? null) : null, [filtering, data, scopedExpenses, scopedIncomes]);
   const loading = status === "loading";
@@ -183,7 +183,7 @@ export default function DashboardPage() {
     () => reportDateForMonth(monthStart, now, incomeDay),
     [monthStart, now, incomeDay]
   );
-  const monthLabel = formatMonthLabel(monthStart.slice(0, 7));
+  const periodLabel = cycle ? cyclePeriodLabel(cycle) : formatMonthLabel(monthStart.slice(0, 7));
   const dailyData = useMemo(
     () => dailyExpenseSeries(scopedExpenses, reportDate, incomeDay, monthStart),
     [scopedExpenses, reportDate, incomeDay, monthStart]
@@ -195,7 +195,7 @@ export default function DashboardPage() {
     () => filterAccount && data ? effectiveAccountBalance(filterAccount, data.expenses, data.incomes, data.transfers ?? [], toBangkokISODate(reportDate)) : null,
     [filterAccount, data, reportDate]
   );
-  const liveBalance = filtering ? null : isCurrentMonth && !data?.safeToSpend?.balanceReviewCount ? data?.safeToSpend?.liveBalance ?? null : null;
+  const liveBalance = !filtering && isCurrentMonth ? chartEndBalance(data?.safeToSpend) : null;
   const cashFlowData = useMemo(() => {
     const transferMoves = filterAccount
       ? (data?.transfers ?? []).flatMap(t => t.toAccountId === filterAccount.id ? [{ date: t.date, amount: t.amount }] : t.fromAccountId === filterAccount.id ? [{ date: t.date, amount: -t.amount }] : [])
@@ -300,7 +300,7 @@ export default function DashboardPage() {
             savingsRate={savingsRate}
             incomeFlow={(summary ?? data)?.incomeFlow ?? null}
             expenseFlow={(summary ?? data)?.expenseFlow ?? null}
-            periodLabel={monthLabel}
+            periodLabel={periodLabel}
             mock={mockTag}
             loading={loading}
           />
@@ -334,6 +334,13 @@ export default function DashboardPage() {
                     </p>
                   </div>
                 </dl>
+                {netWorth.unassignedCounted + netWorth.unassignedNotCounted > 0 ? <p className="mt-3 text-xs text-text-secondary">
+                  {[
+                    ...(netWorth.unassignedCounted > 0 ? [`Includes ${plural(netWorth.unassignedCounted, "entry", "entries")} without an account`] : []),
+                    ...(netWorth.unassignedNotCounted > 0 ? [`${plural(netWorth.unassignedNotCounted, "entry", "entries")} without an account not counted, because it is unclear if the balances already include them`] : []),
+                  ].join(" · ")}.{" "}
+                  Tag them in <Link href="/expenses?account=none" className="text-text-link underline">expenses</Link> or <Link href="/incomes?account=none" className="text-text-link underline">income</Link>
+                </p> : null}
                 <ContextMeter className="mt-5" label="Assets compared with debts" segments={[
                   { id: "liquid", label: "Liquid", value: netWorth.liquidAssets, tone: "success" },
                   { id: "savings", label: "Savings/investments", value: netWorth.savingsAndInvestments, tone: "brand" },
@@ -404,7 +411,7 @@ export default function DashboardPage() {
             ) : (
               <DailyExpenseTrendChart
                 data={dailyData}
-                periodLabel={monthLabel}
+                periodLabel={periodLabel}
                 className="lg:col-span-6"
               />
             )}
@@ -422,7 +429,7 @@ export default function DashboardPage() {
             ) : (
               <CashFlowChart
                 data={cashFlowData}
-                periodLabel={monthLabel}
+                periodLabel={periodLabel}
                 anchored={liveBalance !== null || (filtering && accountClosing !== null)}
                 className="lg:col-span-6"
               />

@@ -4,7 +4,11 @@
 // Rule: the cycle is NAMED after the month it closes in. With incomeDay = 25, "December 2026" is
 // 25 Nov 2026 - 24 Dec 2026. With incomeDay null or 1 it is the calendar month, 1 - 31.
 
-import { SHORT_MONTHS } from "@/lib/format";
+import { formatMonthLabel, SHORT_MONTHS } from "@/lib/format";
+import { incomeCategory, isInternalTransfer, isRefund } from "@/lib/transaction-analysis";
+import type { Income } from "@/types/finance";
+
+type CycleIncome = Pick<Income, "incomeDate" | "incomeType" | "analysis">;
 
 export type PaydayCycleRange = {
   /** YYYY-MM-DD, first day of the cycle (inclusive). */
@@ -99,18 +103,26 @@ export function formatCycleRangeLabel(range: PaydayCycleRange): string {
   return `${startLabel} – ${dayMonth(range.end)} ${endYear}`;
 }
 
+/** What a report covers: the dates of a payday cycle ("Dec 2026" would read as 1 – 31 Dec), or the month's name when the cycle is a calendar month. */
+export function cyclePeriodLabel(range: PaydayCycleRange): string {
+  // Only a calendar month starts on the 1st: a payday on the 1st uses calendar months too.
+  return range.start.endsWith("-01") ? formatMonthLabel(range.start.slice(0, 7)) : formatCycleRangeLabel(range);
+}
+
 /**
  * Effective cycle date for an income row: when a monthly salary ("เงินเดือน") arrives 1–5 days early
  * before a clamped payday (e.g. Dec 23 when incomeDay = 25 due to a Thai weekend/holiday, or Dec 31 when incomeDay = 3),
  * attribute it to the upcoming cycle starting on `incomeDay` instead of doubling the prior cycle.
+ * Refunds and transfers between own accounts are not salary, so they keep their own date.
+ *
+ * Use it for cycle totals only. Balances move on the day the money arrived, so cash flow uses incomeDate.
  */
 export function effectiveCycleDateForIncome(
-  income: { incomeDate: string; incomeType: string; analysis?: { category?: string | null } },
+  income: CycleIncome,
   incomeDay: number | null | undefined,
 ): string {
-  if (usesCalendarMonth(incomeDay)) return income.incomeDate;
-  const category = income.analysis?.category ?? income.incomeType;
-  if (category !== "เงินเดือน") return income.incomeDate;
+  if (usesCalendarMonth(incomeDay) || isRefund(income) || isInternalTransfer(income)) return income.incomeDate;
+  if (incomeCategory(income) !== "เงินเดือน") return income.incomeDate;
   const year = Number(income.incomeDate.slice(0, 4));
   const month = Number(income.incomeDate.slice(5, 7));
   // Next month's payday too: one on the 2nd to 5th can be paid early at the end of the month before.
@@ -121,4 +133,17 @@ export function effectiveCycleDateForIncome(
     return diffDays >= 1 && diffDays <= 5;
   };
   return paydays.find(isPaidEarlyFor) ?? income.incomeDate;
+}
+
+/** True when the income counts in this cycle: by its own date, or by the payday an early salary was paid for. */
+export function isIncomeInCycle(income: CycleIncome, range: PaydayCycleRange, incomeDay: number | null | undefined): boolean {
+  return isDateInCycle(effectiveCycleDateForIncome(income, incomeDay), range);
+}
+
+/** "Counted in 25 Dec 2026 – 24 Jan 2027" for a salary paid early, or null when the income counts where its date is. */
+export function otherCycleNote(income: CycleIncome, incomeDay: number | null | undefined): string | null {
+  const cycleDate = effectiveCycleDateForIncome(income, incomeDay);
+  if (cycleDate === income.incomeDate) return null;
+  const { year, month } = currentPaydayCycle(cycleDate, incomeDay);
+  return `Counted in ${formatCycleRangeLabel(getPaydayCycleRange(year, month, incomeDay))}`;
 }

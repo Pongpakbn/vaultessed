@@ -21,6 +21,7 @@ import { AccountSelect } from "@/components/shared/account-select";
 import { LockedLink } from "@/components/layout/navigation-lock";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import type { Expense, RecurringBill } from "@/types/finance";
+import { defaultBillPaymentKind, findBillPaymentMatch, type BillPaymentKind } from "@/lib/bill-payment-kind";
 import { plural } from "@/lib/plural";
 import { storedLabel } from "@/lib/stored-labels";
 
@@ -30,16 +31,20 @@ const LOAD_ERROR = "Could not load your expenses. Please try again";
 
 export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   bill: Pick<RecurringBill, "id" | "name" | "amount"> & { category?: string; accountId?: string | null; cardAccountId?: string | null }; dueDate: string; demo: boolean;
-  onClose: () => void; onSaved: () => void;
+  onClose: () => void; onSaved: (paidAmount: number) => void;
 }) {
   // A card bill is paid by a transfer into the card, never by a new expense.
   const isCardBill = !!bill.cardAccountId;
-  const [kind, setKind] = useState<"existing" | "new">("existing");
+  /** What the user picked; null while the dialog still decides by itself. */
+  const [chosenKind, setChosenKind] = useState<BillPaymentKind | null>(null);
   const [amount, setAmount] = useState(String(bill.amount));
   const [initialPaidOn] = useState(() => toBangkokISODate(new Date()));
   const [paidOn, setPaidOn] = useState(initialPaidOn);
   const [expenseId, setExpenseId] = useState("");
-  const [candidates, setCandidates] = useState<Expense[]>([]);
+  /** Null until the list has loaded, so a failed load is not mistaken for "nothing recorded". */
+  const [candidates, setCandidates] = useState<Expense[] | null>(null);
+  const defaultKind = defaultBillPaymentKind(bill, candidates);
+  const kind = chosenKind ?? defaultKind;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
@@ -51,7 +56,7 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   const { accounts, defaultId } = useEntryAccounts();
   const [accountChoice, setAccountChoice] = useState("");
   const accountId = accountChoice === "none" ? "" : accountChoice || (accounts.some(a => a.id === bill.accountId) ? bill.accountId! : defaultId);
-  const dirty = kind !== "existing" || amount !== String(bill.amount) || paidOn !== initialPaidOn || expenseId !== suggestedId || search !== "" || accountChoice !== "";
+  const dirty = kind !== defaultKind || amount !== String(bill.amount) || paidOn !== initialPaidOn || expenseId !== suggestedId || search !== "" || accountChoice !== "";
   function requestClose() {
     if (busyRef.current || confirmation.busy) return;
     if (dirty) {
@@ -64,8 +69,7 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
     load.then(rows => {
       if (!active) return;
       setCandidates(rows); setLoading(false); setError("");
-      // An expense with exactly the bill's amount within a week of the due date is almost always this payment: pick it.
-      const match = rows.find(row => row.amount === bill.amount && Math.abs(Date.parse(row.expenseDate) - Date.parse(dueDate)) <= 7 * 86_400_000);
+      const match = findBillPaymentMatch(rows, { amount: bill.amount }, dueDate);
       if (match) { setExpenseId(id => id || match.id); setSuggestedId(match.id); }
     }).catch(() => { if (active) { setLoading(false); setError(LOAD_ERROR); } });
     return () => { active = false; };
@@ -99,7 +103,7 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
             createdAt: new Date().toISOString(),
           }, ...prev]);
         }
-        onSaved(); onClose();
+        onSaved(kind === "new" ? value : candidates?.find(e => e.id === expenseId)?.amount ?? bill.amount); onClose();
       } finally { busyRef.current = false; setBusy(false); }
     };
     try {
@@ -111,14 +115,14 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   }
   // Expenses from the bill's own account come first; the others stay in the list.
   const fromBillAccount = (e: Expense) => (bill.accountId && e.analysis?.accountId === bill.accountId ? 0 : 1);
-  const items = [...candidates].sort((a, b) => fromBillAccount(a) - fromBillAccount(b) || Math.abs(a.amount - bill.amount) - Math.abs(b.amount - bill.amount) || Math.abs(Date.parse(a.expenseDate) - Date.parse(dueDate)) - Math.abs(Date.parse(b.expenseDate) - Date.parse(dueDate)))
+  const items = [...candidates ?? []].sort((a, b) => fromBillAccount(a) - fromBillAccount(b) || Math.abs(a.amount - bill.amount) - Math.abs(b.amount - bill.amount) || Math.abs(Date.parse(a.expenseDate) - Date.parse(dueDate)) - Math.abs(Date.parse(b.expenseDate) - Date.parse(dueDate)))
     .filter(e => e.id === expenseId || `${e.merchantName ?? ""} ${e.note ?? ""} ${e.amount}`.toLowerCase().includes(search.trim().toLowerCase()))
     .map(e => ({ value: e.id, label: `${formatDate(e.expenseDate)} · ${e.merchantName ?? "Not specified"} · ${formatCurrency(e.amount)}` }));
   return <><Dialog open onOpenChange={open => { if (!open) requestClose(); }}><DialogContent className="sm:max-w-lg">
     <DialogHeader><DialogTitle>Mark as paid</DialogTitle><DialogDescription>{bill.name} · due {formatDate(dueDate)} · expected amount {formatCurrency(bill.amount)}{demo ? " · Demo mode, nothing is really saved" : ""}</DialogDescription></DialogHeader>
     <DialogForm onSubmit={submit} disabled={busy} footer={<DialogFooter><Button type="button" variant="ghost" disabled={busy} onClick={requestClose}>Cancel</Button><Button type="submit" disabled={busy || (kind === "existing" && (loading || !expenseId))}>{busy ? "Saving…" : "Mark as paid"}</Button></DialogFooter>}>
       {isCardBill ? <p className="text-sm text-text-secondary">This bill is a credit card payment. Paying a card is a transfer to the card, not a new expense. Choose the transfer you already recorded. If there is none yet, <LockedLink className="text-text-brand underline" href="/wallet?view=manage">record a transfer on the accounts page</LockedLink> or import a statement and match the transfer first</p>
-        : <div className="space-y-2"><p className="text-sm font-medium" aria-hidden="true">How to record it</p><SegmentedControl<"existing" | "new"> label="How to record it" fullWidth value={kind} onChange={setKind} options={[["existing", "Already recorded"], ["new", "New expense"]]} /></div>}
+        : <div className="space-y-2"><p className="text-sm font-medium" aria-hidden="true">How to record it</p><SegmentedControl<BillPaymentKind> label="How to record it" fullWidth value={kind} onChange={setChosenKind} options={[["existing", "Already recorded"], ["new", "New expense"]]} /></div>}
       {kind === "existing" || isCardBill ? <>
         <Field label="Search recorded expenses" id="bill-pay-search"><Input value={search} disabled={loading} onChange={event => setSearch(event.target.value)} placeholder="Merchant, details or amount" /></Field>
         <Field label="Recorded expense" id="bill-pay-expense" hint={<>{expenseId && expenseId === suggestedId ? "Picked for you: same amount as the bill, close to the due date · " : ""}{isCardBill ? "Only transfers to this card are shown" : bill.accountId ? "Entries from the bill’s account come first, then the closest amounts" : "Closest amounts first"} · Only confirmed entries not linked to a bill, within 31 days before or after the due date</>}>
@@ -126,7 +130,7 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
         </Field>
         {!loading && !items.length ? <p className="text-sm text-text-secondary">{isCardBill ? "No transfers to this card to link yet" : "No expenses to choose from. If it is not recorded yet, choose “New expense”"}</p> : null}
       </> : <>
-        <p className="text-sm text-text-secondary">A new expense will be added. Check that it was not already recorded from a slip or statement</p>
+        <p className="text-sm text-text-secondary">{chosenKind === null ? `No recorded expense of ${formatCurrency(bill.amount)} was found close to the due date, so a new one will be added. If you recorded it with another amount, choose “Already recorded”` : "A new expense will be added. Check that it was not already recorded from a slip or statement"}</p>
         <Field label="Amount paid" id="bill-pay-amount"><AmountInput value={amount} onValueChange={({ value }) => setAmount(value)} /></Field>
         <Field label="Date paid" id="bill-pay-date"><DatePicker id="bill-pay-date" value={paidOn} onChange={setPaidOn} /></Field>
         <AccountSelect id="bill-pay-account" controlClassName="w-full" accounts={accounts} value={accountId} onChange={id => setAccountChoice(id || "none")} />

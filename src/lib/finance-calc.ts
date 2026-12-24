@@ -8,6 +8,7 @@
 // not flip depending on the host.
 
 import type {
+  BillFrequency,
   Expense,
   ExpenseStatus,
   Income,
@@ -183,7 +184,7 @@ export function bangkokEndOfMonthISO(now: Date): string {
 
 /** What the date math needs from a bill. frequency defaults to monthly. */
 type BillSchedule = Pick<RecurringBill, "dueDay"> &
-  Partial<Pick<RecurringBill, "frequency" | "dueMonth" | "lastPaidDueDate" | "createdAt">>;
+  Partial<Pick<RecurringBill, "frequency" | "dueMonth" | "lastPaidDueDate" | "paidPeriods" | "settledThrough" | "createdAt">>;
 
 /** The bill's due date in a month; dueDay is clamped to the month length. */
 function dueDateInMonth(year: number, monthIndex: number, dueDay: number): string {
@@ -194,7 +195,10 @@ function dueDateInMonth(year: number, monthIndex: number, dueDay: number): strin
 }
 
 function isPaid(bill: BillSchedule, dueISO: string): boolean {
-  return bill.lastPaidDueDate != null && dueISO <= bill.lastPaidDueDate;
+  // No payment list (a database before migration 053, demo data): all that is known is the newest paid date.
+  if (!bill.paidPeriods) return bill.lastPaidDueDate != null && dueISO <= bill.lastPaidDueDate;
+  if (bill.settledThrough != null && dueISO <= bill.settledThrough) return true;
+  return bill.paidPeriods.some((period) => period.from <= dueISO && dueISO <= period.to);
 }
 
 export function addDaysISO(iso: string, days: number): string {
@@ -235,18 +239,58 @@ function* occurrencesFrom(bill: BillSchedule, fromISO: string): Generator<string
   }
 }
 
-/** Every unpaid due date of the bill within [fromISO, toISO]. */
-export function billDueDatesISO(
-  bill: BillSchedule,
-  fromISO: string,
-  toISO: string
-): string[] {
+function occurrencesBetween(bill: BillSchedule, fromISO: string, toISO: string): string[] {
   const dates: string[] = [];
   for (const due of occurrencesFrom(bill, fromISO)) {
-    if (due > toISO) return dates;
-    if (!isPaid(bill, due)) dates.push(due);
+    if (due > toISO) break;
+    dates.push(due);
   }
   return dates;
+}
+
+/** Every unpaid due date of the bill within [fromISO, toISO]. */
+export function billDueDatesISO(bill: BillSchedule, fromISO: string, toISO: string): string[] {
+  return occurrencesBetween(bill, fromISO, toISO).filter((due) => !isPaid(bill, due));
+}
+
+/** Every paid due date of the bill within [fromISO, toISO]. */
+export function paidBillDueDatesISO(bill: BillSchedule, fromISO: string, toISO: string): string[] {
+  return occurrencesBetween(bill, fromISO, toISO).filter((due) => isPaid(bill, due));
+}
+
+/** The calendar week (from Monday), month or year a due date belongs to. Same rule as bill_period in migration 053. */
+function billPeriod(frequency: BillFrequency, dueISO: string): { from: string; to: string } {
+  const [year, month] = dueISO.split("-").map(Number);
+  switch (frequency) {
+    case "weekly": {
+      const monday = addDaysISO(dueISO, 1 - isoWeekday(dueISO));
+      return { from: monday, to: addDaysISO(monday, 6) };
+    }
+    case "yearly":
+      return { from: `${year}-01-01`, to: `${year}-12-31` };
+    case "monthly":
+      return { from: `${year}-${pad2(month)}-01`, to: dueDateInMonth(year, month - 1, 31) };
+  }
+}
+
+/** The bill after one more recorded payment, for a list already on screen. */
+export function withBillPayment(bill: RecurringBill, dueDate: string, amount: number): RecurringBill {
+  const lastPaidDueDate = bill.lastPaidDueDate && bill.lastPaidDueDate > dueDate ? bill.lastPaidDueDate : dueDate;
+  if (!bill.paidPeriods) return { ...bill, lastPaidDueDate };
+  return { ...bill, lastPaidDueDate, paidPeriods: [...bill.paidPeriods, { dueDate, ...billPeriod(bill.frequency, dueDate), amount }] };
+}
+
+/**
+ * settledThrough to store when the schedule of `bill` is about to change. Without it, a new due day could fall
+ * between the bill's creation and its first due date, and show as a debt that never existed.
+ * A bill with no payments keeps following its new schedule from the day it was created.
+ */
+export function settledThroughForReschedule(bill: RecurringBill, today: string): string | null {
+  const settled = bill.settledThrough ?? null;
+  if (!bill.paidPeriods?.length) return settled;
+  const firstDue = occurrencesFrom(bill, unpaidBillStartISO(bill, today)).next().value!;
+  const beforeFirstDue = addDaysISO(billPeriod(bill.frequency, firstDue).from, -1);
+  return settled && settled > beforeFirstDue ? settled : beforeFirstDue;
 }
 
 /** What the bill costs per month on average (weekly × 52/12, yearly / 12). */
@@ -265,33 +309,42 @@ export function billMonthlyEquivalent(
 
 const EARLY_PAY_DAYS = 7;
 
-/** Only primary income entries (salary, freelance, sales — or any non-transfer/non-refund income >= 50% of expectedAmount)
- *  totalling the expected amount within ±7 days count. Future-dated entries never stand in for payday. */
+/**
+ * True once this payday's income has arrived, so the next payday is the one to wait for.
+ * With an expected amount, the entries must add up to it. Without one, any salary entry is enough.
+ */
 export function paydayReceived(
   payday: string,
   expectedAmount: number | null,
   incomes: (Pick<Income, "incomeDate" | "amount"> & Partial<Pick<Income, "incomeType" | "analysis">>)[],
   asOf: string = toBangkokISODate(new Date())
 ): boolean {
-  const received = receivedSalaryForPayday(payday, incomes, asOf);
+  const received = receivedSalaryForPayday(payday, expectedAmount, incomes, asOf);
   return expectedAmount != null && expectedAmount > 0 ? received >= expectedAmount : received > 0;
 }
 
-/** Primary recurring income categories that can complete a payday (windfalls like sales or other income never cancel expected salary). */
-const PRIMARY_PAYDAY_CATEGORIES = new Set(["เงินเดือน", "ฟรีแลนซ์"]);
+const SALARY_CATEGORY = "เงินเดือน";
+const FREELANCE_CATEGORY = "ฟรีแลนซ์";
 
+/**
+ * Income of one payday: entries dated within 7 days of it and not after `asOf`.
+ * Freelance counts only toward an expected amount. Without one, a single small job would pass for the whole salary.
+ * Other income never counts.
+ */
 export function receivedSalaryForPayday(
   payday: string,
+  expectedAmount: number | null,
   incomes: (Pick<Income, "incomeDate" | "amount"> & Partial<Pick<Income, "incomeType" | "analysis">>)[],
   asOf: string,
 ): number {
   const earliest = addDaysISO(payday, -EARLY_PAY_DAYS);
   const latest = addDaysISO(payday, EARLY_PAY_DAYS);
+  const hasExpectedAmount = expectedAmount != null && expectedAmount > 0;
   const salary = incomes.filter(income => {
     if (isInternalTransfer(income) || isRefund(income)) return false;
     if (income.incomeDate < earliest || income.incomeDate > latest || income.incomeDate > asOf) return false;
     const category = income.analysis?.category ?? income.incomeType;
-    return !!category && PRIMARY_PAYDAY_CATEGORIES.has(category);
+    return category === SALARY_CATEGORY || (hasExpectedAmount && category === FREELANCE_CATEGORY);
   });
   return salary.reduce((sum, income) => sum + Math.round(income.amount * 100), 0) / 100;
 }
@@ -330,7 +383,8 @@ export function nextDueDateISO(bill: BillSchedule, now: Date): string {
 /** Never silently drop an unpaid bill just because it is more than 30 days old. */
 export function unpaidBillStartISO(bill: BillSchedule, today: string): string {
   const created = bill.createdAt ? toBangkokISODate(new Date(bill.createdAt)) : today;
-  const afterPaid = bill.lastPaidDueDate ? addDaysISO(bill.lastPaidDueDate, 1) : created;
+  const settled = bill.paidPeriods ? bill.settledThrough : bill.lastPaidDueDate;
+  const afterPaid = settled ? addDaysISO(settled, 1) : created;
   return created > afterPaid ? created : afterPaid;
 }
 
@@ -428,10 +482,7 @@ export function monthlySeries(
   };
   for (const income of incomes) {
     if (isInternalTransfer(income)) continue;
-    const effectiveDate = isRefund(income)
-      ? income.incomeDate
-      : effectiveCycleDateForIncome(income, incomeDay);
-    const key = cycleMonthKeyForDate(effectiveDate, incomeDay);
+    const key = cycleMonthKeyForDate(effectiveCycleDateForIncome(income, incomeDay), incomeDay);
     if (isRefund(income)) add(key, 0, -income.amount);
     else add(key, income.amount, 0);
   }

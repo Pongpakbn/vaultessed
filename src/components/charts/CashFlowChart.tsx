@@ -47,7 +47,7 @@ export function CashFlowChart({
 }: {
   data: CashFlowPoint[];
   /** True when the walk starts from the real (live) balance; false =
-   *  it starts from 0 on the 1st and shows only this month's net flow. */
+   *  it starts from 0 on the first day and shows only the net flow of the period. */
   anchored: boolean;
   className?: string;
   periodLabel?: string;
@@ -65,7 +65,7 @@ export function CashFlowChart({
         <CardDescription>
           {anchored
             ? "Hover to see each day’s opening balance, income, expenses and closing balance"
-            : "Starts from 0 on the 1st of the month shown · income − expenses, not your account balance"}
+            : "Starts from 0 on the first day shown · income − expenses, not your account balance"}
           {latest ? ` · latest ${formatCurrency(latest.endBalance)}` : ""}
         </CardDescription>
       </CardHeader>

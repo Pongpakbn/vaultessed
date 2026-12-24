@@ -39,7 +39,9 @@ import {
   updateFinancialPreferences,
   updateActualBalance,
 } from "@/lib/data/financial-settings";
-import { creditCardIds } from "@/lib/account-kinds";
+import { UnclearEntriesHint } from "@/components/shared/unclear-entries-hint";
+import { StatementDayHint } from "@/components/shared/statement-day-hint";
+import { cardStatementDays, creditCardIds } from "@/lib/account-kinds";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { currentPaydayCycle, formatCycleRangeLabel, getPaydayCycleRange } from "@/lib/payday-cycle";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
@@ -49,7 +51,6 @@ import {
   describeError,
 } from "@/lib/supabase/client";
 import { useAuth } from "@/components/providers/auth-provider";
-import { plural } from "@/lib/plural";
 
 const DAY_OPTIONS = Array.from({ length: 31 }, (_, index) => ({
   value: String(index + 1),
@@ -133,7 +134,8 @@ export function FinanceSettingsContent() {
         const settings = snapshot.financialSettings;
         if (settings) {
           setCurrentBalance(
-            String(roundBaht(snapshot.safeToSpend?.liveBalance ?? settings.currentBalance))
+            // Unclear expenses are put back: once this is saved as the balance they are taken off it again.
+            String(roundBaht(snapshot.safeToSpend ? snapshot.safeToSpend.liveBalance + (snapshot.safeToSpend.unclearExpenses ?? 0) : settings.currentBalance))
           );
           setSafetyBuffer(String(settings.safetyBuffer));
           setPlannedSavings(settings.plannedSavings ? String(settings.plannedSavings) : "");
@@ -185,6 +187,7 @@ export function FinanceSettingsContent() {
       bills: loaded.bills,
       installments: loaded.installmentDues,
       cardAccountIds: creditCardIds(loaded.accounts),
+      cardStatementDays: cardStatementDays(loaded.accounts),
       expenses: loaded.expenses,
       incomes: loaded.incomes,
       now,
@@ -437,8 +440,9 @@ export function FinanceSettingsContent() {
             Formula: current balance − upcoming or overdue bills and installments − reserve − planned savings · An estimate, not your actual bank balance
           </p>
         </div>
-        {preview?.balanceReviewCount ? <p className="text-sm text-feedback-warning-foreground">{plural(preview.balanceReviewCount, "entry", "entries")} to check against your balance. <Link href="/balance-review" className="underline">Check entries before calculating safe to spend</Link></p> : preview ? (
+        {preview ? (
           <div className="space-y-2">
+            <UnclearEntriesHint result={preview} className="block text-sm text-feedback-warning-foreground" />
             <Row label="Estimated balance" amount={preview.liveBalance} />
             <Row label="Set aside for bills, reserve and savings" amount={preview.upcomingBills + preview.safetyBuffer + preview.plannedSavings} />
             <Row
@@ -471,6 +475,7 @@ export function FinanceSettingsContent() {
                 {formatCurrency(preview.safeToSpend)}
               </span>
             </div>
+            <StatementDayHint cardIds={preview.cardsNeedingStatementDay} accounts={loaded?.accounts} className="block text-sm text-text-secondary" />
             {preview.expectedIncome > 0 ? <p className="text-sm text-text-secondary">Forecast after income arrives {formatCurrency(preview.projectedAfterIncome ?? preview.safeToSpend + preview.expectedIncome)} · Expected income is not included in safe to spend yet</p> : null}
             {preview.safeToSpend < 0 ? (
               <p className="text-sm text-feedback-danger-foreground">

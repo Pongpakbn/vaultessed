@@ -105,7 +105,7 @@ export function CalendarContent({
     () => cardDueRows(allAccounts, bills, expenses, incomes, mode === "mock" ? getDemoTransfers() : transfers, todayISO),
     [allAccounts, bills, expenses, incomes, mode, transfers, todayISO]
   );
-  const data = useMemo(() => buildCycleCalendar(range, expenses, incomes, bills, installmentDues, todayISO, source, cardDues), [range, expenses, incomes, bills, installmentDues, todayISO, source, cardDues]);
+  const data = useMemo(() => buildCycleCalendar(range, expenses, incomes, bills, installmentDues, todayISO, source, cardDues, incomeDay), [range, expenses, incomes, bills, installmentDues, todayISO, source, cardDues, incomeDay]);
   const years = useMemo(() => {
     const known = availableCalendarYears(expenses, incomes, current.year);
     return known.includes(year) ? known : [...known, year].sort((a, b) => b - a);
@@ -224,6 +224,7 @@ export function CalendarContent({
             open={drawerOpen && !detail && !cashForm}
             onOpenChange={setDrawerOpen}
             day={selectedDay}
+            incomeDay={incomeDay}
             filter={filter}
             onOpenExpense={row => setDetail({ kind: "expense", id: row.id })}
             onOpenIncome={row => setDetail({ kind: "income", id: row.id })}

@@ -1,6 +1,7 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, sql } from "drizzle-orm";
 
 import { AppError } from "../../domain/errors";
+import { MAX_MONEY } from "../../domain/schemas/common";
 import type { Goal, GoalInput, GoalPatch } from "../../domain/schemas/goals";
 import type { Db } from "../db/client";
 import { savingsGoals } from "../db/schema";
@@ -8,8 +9,12 @@ import { savingsGoals } from "../db/schema";
 /** Data access for savings goals. Every method filters by `userId`: the connection role bypasses RLS. */
 export type GoalsRepo = {
   list(userId: string): Promise<Goal[]>;
+  find(userId: string, id: string): Promise<Goal | null>;
   create(userId: string, input: GoalInput): Promise<Goal>;
+  /** Null when the goal is not there, or no longer holds `patch.expectedSavedAmount`. */
   update(userId: string, id: string, patch: GoalPatch): Promise<Goal | null>;
+  /** Null when the goal is not there, or the result would be below 0 or over the ceiling. */
+  moveMoney(userId: string, id: string, amount: number): Promise<Goal | null>;
   remove(userId: string, id: string): Promise<boolean>;
 };
 
@@ -49,6 +54,12 @@ export function createGoalsRepo(db: Db): GoalsRepo {
         return rows.map(toGoal);
       } catch (error) { return translate(error); }
     },
+    async find(userId, id) {
+      try {
+        const [row] = await db.select().from(savingsGoals).where(owned(userId, id));
+        return row ? toGoal(row) : null;
+      } catch (error) { return translate(error); }
+    },
     async create(userId, input) {
       try {
         const [row] = await db.insert(savingsGoals).values({
@@ -68,8 +79,21 @@ export function createGoalsRepo(db: Db): GoalsRepo {
       if (patch.savedAmount !== undefined) set.savedAmount = money(patch.savedAmount);
       if (patch.targetDate !== undefined) set.targetDate = patch.targetDate;
       if (patch.isArchived !== undefined) set.isArchived = patch.isArchived;
+      const unchanged = patch.expectedSavedAmount === undefined ? undefined : eq(savingsGoals.savedAmount, money(patch.expectedSavedAmount));
       try {
-        const [row] = await db.update(savingsGoals).set(set).where(owned(userId, id)).returning();
+        const [row] = await db.update(savingsGoals).set(set).where(and(owned(userId, id), unchanged)).returning();
+        return row ? toGoal(row) : null;
+      } catch (error) { return translate(error); }
+    },
+    async moveMoney(userId, id, amount) {
+      // Added up and checked by the database in one statement: a total worked out from an earlier read would erase
+      // money another device added in between.
+      const total = sql`${savingsGoals.savedAmount} + ${money(amount)}::numeric`;
+      try {
+        const [row] = await db.update(savingsGoals)
+          .set({ savedAmount: total, updatedAt: new Date() })
+          .where(and(owned(userId, id), sql`${total} between 0 and ${MAX_MONEY}::numeric`))
+          .returning();
         return row ? toGoal(row) : null;
       } catch (error) { return translate(error); }
     },

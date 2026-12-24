@@ -7,7 +7,7 @@ import type { CardDueRow } from "@/lib/card-statement";
 import { billDueDatesISO } from "@/lib/finance-calc";
 import { SHORT_MONTHS } from "@/lib/format";
 import type { UnpaidInstallment } from "@/lib/installments";
-import type { PaydayCycleRange } from "@/lib/payday-cycle";
+import { isIncomeInCycle, type PaydayCycleRange } from "@/lib/payday-cycle";
 import { isStatementRecord } from "@/lib/statement-record";
 import { isInternalTransfer, isRefund } from "@/lib/transaction-analysis";
 import type { Expense, Income, RecurringBill } from "@/types/finance";
@@ -50,6 +50,10 @@ export type CycleCalendarData = {
   net: number;
   incomeCount: number;
   expenseCount: number;
+  /** Salaries paid early inside this cycle. Shown on their day, but counted in the next cycle's total. */
+  salaryForNextCycle: Income[];
+  /** Salaries paid early for this cycle, before it began. In the total, but on no day of the grid. */
+  salaryPaidBeforeCycle: Income[];
   /** Days of the cycle that have already passed (today included) without a confirmed expense. */
   noSpendDays: number;
   /** Confirmed expenses per day over the days that have passed (the whole cycle once it is over). */
@@ -82,7 +86,8 @@ export function buildCycleCalendar(
   installmentDues: UnpaidInstallment[],
   todayISO: string,
   source: CalendarSourceFilter = "all",
-  cardDues: CardDueRow[] = []
+  cardDues: CardDueRow[] = [],
+  incomeDay: number | null = null
 ): CycleCalendarData {
   const first = utcDate(range.start);
   const last = utcDate(range.end);
@@ -125,6 +130,8 @@ export function buildCycleCalendar(
   let totalIncomeSatang = 0;
   let expenseCount = 0;
   let incomeCount = 0;
+  const salaryForNextCycle: Income[] = [];
+  const salaryPaidBeforeCycle: Income[] = [];
 
   for (const expense of expenses) {
     const day = accumulatorByDate.get(expense.expenseDate);
@@ -137,8 +144,19 @@ export function buildCycleCalendar(
   }
 
   for (const income of incomes) {
+    if (isInternalTransfer(income) || !matchesSource(income, source)) continue;
+    // The total follows the cycle the income counts in, the grid follows the day the money arrived.
+    const countsInCycle = isIncomeInCycle(income, range, incomeDay);
+    if (countsInCycle && !isRefund(income)) {
+      totalIncomeSatang += toSatang(income.amount);
+      incomeCount++;
+    }
     const day = accumulatorByDate.get(income.incomeDate);
-    if (!day || isInternalTransfer(income) || !matchesSource(income, source)) continue;
+    if (!day) {
+      if (countsInCycle) salaryPaidBeforeCycle.push(income);
+      continue;
+    }
+    if (!countsInCycle) salaryForNextCycle.push(income);
     day.summary.incomes.push(income);
     // Refunds reduce net spending instead of inflating income (matches Dashboard and Reports).
     if (isRefund(income)) {
@@ -147,8 +165,6 @@ export function buildCycleCalendar(
       continue;
     }
     day.incomeSatang += toSatang(income.amount);
-    totalIncomeSatang += toSatang(income.amount);
-    incomeCount++;
   }
 
   // Bills, credit card statements and installment terms are reminders, not money that moved: they never touch a total.
@@ -208,6 +224,8 @@ export function buildCycleCalendar(
     net: toBaht(totalIncomeSatang - totalExpenseSatang),
     incomeCount,
     expenseCount,
+    salaryForNextCycle,
+    salaryPaidBeforeCycle,
     noSpendDays,
     avgDailyExpense: elapsedDays > 0 ? toBaht(elapsedExpenseSatang) / elapsedDays : 0,
     cells: days.map(day => day.summary),

@@ -84,10 +84,12 @@ export const expenseInputSchema = z.object({
   occurredAt: occurredAtSchema.optional(),
   /** Tag the new expense with this account in the same write. */
   accountId: idSchema.nullable().optional(),
+  /** Whether the new expense is already in the typed balance. */
+  balanceTreatment: transactionAnalysisSchema.shape.balanceTreatment.optional(),
 });
 
 /** An update never moves an entry to another account or sets the AI confidence. */
-export const expensePatchSchema = expenseInputSchema.omit({ accountId: true, aiConfidence: true }).partial();
+export const expensePatchSchema = expenseInputSchema.omit({ accountId: true, aiConfidence: true, balanceTreatment: true }).partial();
 
 export const incomeInputSchema = z.object({
   amount: transactionAmountSchema,
@@ -152,7 +154,9 @@ export const statementDuplicatesQuerySchema = z.object({
   bank: z.enum(BANK_CODES).default("SCB"),
   rows: z.array(z.object({ key: z.string(), date: isoDateSchema, amount: z.number(), direction: z.enum(["income", "expense", "unknown"]), occurredAt: z.string().max(40).optional() })).min(1).max(2000),
 });
-export const duplicateCandidateSchema = z.object({ id: z.string(), date: z.string(), amount: z.number(), description: z.string(), source: z.string() });
+/** `sameFile`: this very statement row, saved by an earlier import of the file. Otherwise the entry only looks the same.
+ * `cash`: recorded as paid in cash. `pending`: still waiting for review. */
+export const duplicateCandidateSchema = z.object({ id: z.string(), date: z.string(), amount: z.number(), description: z.string(), source: z.string(), sameFile: z.boolean(), cash: z.boolean(), pending: z.boolean() });
 export const statementDuplicatesSchema = z.record(z.string(), z.array(duplicateCandidateSchema));
 
 export type ExpenseCreate = z.infer<typeof expenseInputSchema>;

@@ -42,6 +42,9 @@ import {
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { getStatusLabel } from "@/lib/format";
 import { AccountSelect } from "@/components/shared/account-select";
+import { BalanceQuestion } from "@/components/shared/balance-question";
+import { needsBalanceAnswer, savedBalanceAnswer, type BalanceAnswer } from "@/lib/balance-question";
+import { useTypedBalance } from "@/hooks/use-typed-balance";
 import { useEntryAccountChoice } from "@/hooks/use-entry-account-choice";
 import { paymentMethodForKind } from "@/lib/account-kinds";
 import type { Expense, ExpenseInput, ExpenseStatus } from "@/types/finance";
@@ -107,7 +110,12 @@ export function ExpenseForm({
   const submitLock = useRef(false);
   const [saveError, setSaveError] = useState("");
   const confirmation = useConfirmedAction();
-  const draft = JSON.stringify({ amount, expenseDate, merchantName, category, paymentMethod, status, note, time, accountChoice });
+  const settings = useTypedBalance();
+  // An entry of the day the balance was checked, without a time, may already be in it: only the user knows.
+  const asksBalance = status !== "cancelled" && needsBalanceAnswer({ date: expenseDate, time }, settings);
+  const savedAnswer = savedBalanceAnswer(expense?.analysis, settings);
+  const [balanceAnswer, setBalanceAnswer] = useState<BalanceAnswer | null>(null);
+  const draft = JSON.stringify({ amount, expenseDate, merchantName, category, paymentMethod, status, note, time, accountChoice, balanceAnswer });
   const [initialDraft] = useState(draft);
   const dirty = draft !== initialDraft;
   useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
@@ -167,6 +175,7 @@ export function ExpenseForm({
         note: note.trim() || null,
         // Create tags the new row; edit sends the account only when it changed.
         ...(expense ? (savedAccountId !== currentAccountId ? { accountId: savedAccountId || null } : {}) : savedAccountId ? { accountId: savedAccountId } : {}),
+        ...(asksBalance && balanceAnswer && balanceAnswer !== savedAnswer ? { balanceTreatment: balanceAnswer } : {}),
     };
       await onSubmit(values);
       onOpenChange(false);
@@ -202,6 +211,8 @@ export function ExpenseForm({
         </Field>
 
         {duplicates.length ? <Alert tone="warning" className="sm:col-span-2" role="status" title={`You already have an expense of ${formatCurrency(Number(amount))} on this day (${duplicates[0].merchantName ?? formatCategory(duplicates[0].category)}${duplicates.length > 1 ? ` and ${duplicates.length - 1} more` : ""}). If this is a different one, go ahead and save`} /> : null}
+
+        {asksBalance && settings ? <BalanceQuestion className="sm:col-span-2" balance={settings.currentBalance} balanceAsOf={settings.balanceAsOf} value={balanceAnswer ?? savedAnswer} onChange={setBalanceAnswer} /> : null}
 
         <Field label="Merchant / payee" id="expense-merchant" className="sm:col-span-2">
           <Input

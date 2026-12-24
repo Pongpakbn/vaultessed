@@ -59,7 +59,8 @@ import {
 } from "@/lib/data/recurring-bills";
 import { useAuth } from "@/components/providers/auth-provider";
 import { BILL_DUE_STATE_LABEL, billDueState, billMatchesFilters, billSortValues, type BillDueState, type BillFilterValues, type BillSortColumn, type BillStatusFilter } from "@/lib/bill-filter";
-import { sortBillsByUrgency, summarizeBills } from "@/lib/bill-summary";
+import { billMonthRangeLabels, sortBillsByUrgency, summarizeBills } from "@/lib/bill-summary";
+import { withBillPayment } from "@/lib/finance-calc";
 import { formatCategory, formatCurrency } from "@/lib/format";
 import { nextSort, sortRows, type SortState } from "@/lib/table-sort";
 import { MOCK_USER_ID } from "@/lib/mock-data";
@@ -139,6 +140,7 @@ export function BillsContent() {
   // Back to page 1 when the search, a filter, the account or the order changes.
   const pagination = usePagination(sorted, `${search}|${name}|${amount}|${category}|${due}|${filter}|${scoped?.id ?? "all"}|${sort.column}${sort.direction}`);
   const totals = summarizeBills(bills, now);
+  const monthRange = billMonthRangeLabels(now);
   const accountFilter = knownAccounts.filter(a => !a.archivedAt).length >= 2
     ? <AccountFilter className="w-full sm:w-44" accounts={sortAccounts(knownAccounts)} value={scoped ? scoped.id : "all"} onChange={setAccountParam} />
     : null;
@@ -272,9 +274,9 @@ export function BillsContent() {
       </div> : null}
       {status === "ready" && bills.length > 0 ? <div className="mb-5 space-y-4">
         <StatGrid>
-          <StatCard label="Overdue from earlier months" icon={<AlertCircleIcon />} value={<RollingCounter value={totals.overdueBeforeMonth} />} hint={totals.overdueBeforeMonth > 0 ? "Record these first" : "Nothing overdue"} />
-          <StatCard label="Still to pay this month" icon={<CalendarClockIcon />} value={<RollingCounter value={totals.unpaidThisMonth} />} hint={`Tracking ${activeBills.length} of ${plural(bills.length, "bill")} · based on estimates`} />
-          <StatCard label="Paid this month" icon={<CheckCircleIcon />} value={<RollingCounter value={totals.paidThisMonth} />} hint={`Monthly average ${formatCurrency(totals.averageMonthly)} (includes yearly and weekly bills)`} />
+          <StatCard label="Overdue" icon={<AlertCircleIcon />} value={<RollingCounter value={totals.overdue} />} hint={totals.overdue > 0 ? "Record these first" : "Nothing overdue"} />
+          <StatCard label="Still to pay this month" icon={<CalendarClockIcon />} value={<RollingCounter value={totals.unpaidThisMonth} />} hint={`Due ${monthRange.unpaid} · tracking ${activeBills.length} of ${plural(bills.length, "bill")} · based on estimates`} />
+          <StatCard label="Paid this month" icon={<CheckCircleIcon />} value={<RollingCounter value={totals.paidThisMonth} />} hint={`Due ${monthRange.paid} · monthly average ${formatCurrency(totals.averageMonthly)} (includes yearly and weekly bills)`} />
         </StatGrid>
       </div> : null}
       {/* One filter row under the summary. Without bills there is nothing to search, but an account with none still needs its way back. */}
@@ -343,8 +345,8 @@ export function BillsContent() {
       <InstallmentPlansContent key={mode} demo={mode === "mock"} accountId={scoped?.id ?? null} />
       {paying ? <BillPaymentDialog key={paying.bill.id + paying.dueDate}
         bill={paying.bill} dueDate={paying.dueDate} demo={mode === "mock"}
-        onClose={() => setPaying(null)} onSaved={() => {
-          setBills(prev => prev.map(b => b.id === paying.bill.id ? { ...b, lastPaidDueDate: paying.dueDate } : b));
+        onClose={() => setPaying(null)} onSaved={paidAmount => {
+          setBills(prev => prev.map(b => b.id === paying.bill.id ? withBillPayment(b, paying.dueDate, paidAmount) : b));
           notify.success(mode === "mock" ? "Marked as paid (demo mode)" : "Marked as paid");
         }} /> : null}
 

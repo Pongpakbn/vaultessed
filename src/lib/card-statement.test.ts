@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cardDueRows, cardStatementDue, cardSetupHint, statementPayState } from "./card-statement";
+import { cardBillCycle, cardDueRows, cardStatementDue, cardSetupHint, statementPayState } from "./card-statement";
 import type { AccountTransfer, Expense, FinancialAccount, Income, TransactionAnalysis } from "@/types/finance";
 
 const analysis = (accountId: string): TransactionAnalysis => ({ category: null, kind: "normal", accountId, accountName: null, transferId: null, refundExpenseId: null, refundCategory: null, balanceTreatment: "auto", balanceAnchor: null });
@@ -78,5 +78,16 @@ describe("statementPayState", () => {
   it("caps overpayment at 100 percent and draws no bar when nothing was owed", () => {
     expect(statementPayState(ready(1000, 5000), "2026-10-25")?.percent).toBe(100);
     expect(statementPayState(ready(0, 0), "2026-10-25")).toBeNull();
+  });
+});
+
+describe("cardBillCycle", () => {
+  it.each([
+    ["closing in the month before the due date", "2026-11-05", 20, "2026-09-20", "2026-10-20"],
+    ["closing in the same month", "2026-10-25", 10, "2026-09-10", "2026-10-10"],
+    ["closing on the last day of short months", "2026-03-15", 31, "2026-01-31", "2026-02-28"],
+    ["across a year", "2027-01-08", 20, "2026-11-20", "2026-12-20"],
+  ])("%s", (_, dueDate, statementDay, after, through) => {
+    expect(cardBillCycle(dueDate, statementDay)).toEqual({ after, through });
   });
 });

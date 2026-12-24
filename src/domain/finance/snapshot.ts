@@ -6,7 +6,7 @@
 // never drift apart.
 
 import { accountsTotal, type AccountsTotal } from "../../lib/account-activity";
-import { creditCardIds } from "../../lib/account-kinds";
+import { cardStatementDays, creditCardIds } from "../../lib/account-kinds";
 import {
   categoryTotals,
   recentMonthOptions,
@@ -17,7 +17,7 @@ import {
   type UpcomingBill,
 } from "../../lib/finance-calc";
 import { calculateSafeToSpend } from "../../lib/finance/safe-to-spend";
-import { effectiveCycleDateForIncome, getPaydayCycleRange, isDateInCycle, type PaydayCycleRange } from "../../lib/payday-cycle";
+import { getPaydayCycleRange, isDateInCycle, isIncomeInCycle, type PaydayCycleRange } from "../../lib/payday-cycle";
 import { unpaidInstallments, type InstallmentState, type UnpaidInstallment } from "../../lib/installments";
 import { isInternalTransfer, isRefund } from "../../lib/transaction-analysis";
 import type { AccountTransfer, Expense, FinancialAccount, FinancialSettings, Income, RecurringBill, SafeToSpendResult } from "../../types/finance";
@@ -128,10 +128,9 @@ export function summarizeMonth(
   const cycle = cycleOfMonth(month, incomeDay);
   const previousCycle = cycleOfMonth(previousMonthStart(month), incomeDay);
   const isSameMonth = (isoDate: string, range: PaydayCycleRange) => isDateInCycle(isoDate, range);
-  const incomeCycleDate = (i: Income) => (isRefund(i) ? i.incomeDate : effectiveCycleDateForIncome(i, incomeDay));
   const confirmed = expenses.filter((e) => e.status === "confirmed" && !isInternalTransfer(e));
   const monthExpenses = confirmed.filter((e) => isSameMonth(e.expenseDate, cycle));
-  const monthIncomes = incomes.filter((i) => isSameMonth(incomeCycleDate(i), cycle));
+  const monthIncomes = incomes.filter((i) => isIncomeInCycle(i, cycle, incomeDay));
   const monthlyIncome = totalIncomes(monthIncomes);
   const monthlyGrossExpense = totalExpenses(monthExpenses);
   const monthlyRefund = monthIncomes.filter(isRefund).reduce((sum, i) => sum + Math.round(i.amount * 100), 0) / 100;
@@ -153,7 +152,7 @@ export function summarizeMonth(
     incomeFlow: monthFlow(
       monthlyIncome,
       monthIncomes.filter(i => !isInternalTransfer(i) && !isRefund(i)).length,
-      totalIncomes(incomes.filter((i) => isSameMonth(incomeCycleDate(i), previousCycle)))
+      totalIncomes(incomes.filter((i) => isIncomeInCycle(i, previousCycle, incomeDay)))
     ),
     expenseFlow: monthFlow(
       monthlyExpense,
@@ -252,6 +251,7 @@ export function composeSnapshot(inputs: SnapshotInputs, monthStart: string, now:
           bills,
           installments: installmentDues,
           cardAccountIds: creditCardIds(accounts),
+          cardStatementDays: cardStatementDays(accounts),
           expenses,
           incomes,
           now,

@@ -73,6 +73,9 @@ with checks(check_name, passed) as (
       and conname='expenses_source_check' and pg_get_constraintdef(oid) like '%import_[a-z]{2,12}%')
     and (select prosrc from pg_proc where oid='public.guard_statement_record()'::regprocedure) like '%upper(substring(new.source from 8))%'
     and (select prosrc from pg_proc where oid='public.apply_statement_category_rule()'::regprocedure) like '%import_csv%'
+  union all select '27 Bill payments cover periods (053)', (select count(*) from information_schema.columns where table_schema='public'
+    and ((table_name='bill_payments' and column_name in ('covers_from','covers_to')) or (table_name='recurring_bills' and column_name='settled_through')))=3
+    and (select prosrc from pg_proc where oid='public.record_bill_payment_for_user(uuid,uuid,date,text,numeric,date,uuid)'::regprocedure) like '%settled_through%'
   union all select '28 Unlinking restores the planned installment amount (054)', exists(select 1 from information_schema.columns
       where table_schema='public' and table_name='installment_payments' and column_name='planned_amount')
     and exists(select 1 from pg_trigger where tgrelid='public.installment_payments'::regclass

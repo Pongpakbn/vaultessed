@@ -17,6 +17,7 @@ import {
 import { formatDate, formatSourceIfNotWeb, formatCategory } from "@/lib/format";
 import { ColumnHeader } from "@/components/shared/column-header";
 import { MobileSort } from "@/components/shared/mobile-sort";
+import { otherCycleNote } from "@/lib/payday-cycle";
 import type { SortState } from "@/lib/table-sort";
 import type { Income } from "@/types/finance";
 import { displayNote } from "@/lib/stored-labels";
@@ -34,12 +35,19 @@ const INCOME_COLUMNS: { column: IncomeSortColumn; label: string; align?: "right"
  *  expense table's "Merchant / payee" column so both lists read date · who/what · category · amount · last column. */
 export const incomeDetail = (income: Income) => income.statementOrigin?.description?.trim() || (income.note && displayNote(income.note.trim())) || null;
 
+/** Says which cycle a salary paid early counts in, since its date is in the one before. */
+function OtherCycleNote({ income, incomeDay }: { income: Income; incomeDay: number | null }) {
+  const note = otherCycleNote(income, incomeDay);
+  return note ? <span className="block text-xs font-normal text-text-secondary">{note}</span> : null;
+}
+
 /**
  * Income list — a full table on desktop and stacked cards on mobile,
  * with a single details entry point per row.
  */
 export function IncomeTable({
   incomes,
+  incomeDay,
   onView,
   sort,
   onSort,
@@ -47,6 +55,7 @@ export function IncomeTable({
   sort: SortState<IncomeSortColumn>;
   onSort: (column: IncomeSortColumn) => void;
   incomes: Income[];
+  incomeDay: number | null;
   onView: (income: Income) => void;
 }) {
   return (
@@ -71,6 +80,7 @@ export function IncomeTable({
                 <TableCell className="max-w-50 truncate font-medium">
                   {incomeDetail(income) ?? <span className="text-text-secondary">Not specified</span>}
                   <AnalysisBadges analysis={income.analysis} />
+                  <OtherCycleNote income={income} incomeDay={incomeDay} />
                 </TableCell>
                 <TableCell>{formatCategory(incomeCategory(income))}</TableCell>
                 <TableCell className="whitespace-nowrap text-right font-bold tabular-nums text-feedback-success-foreground">
@@ -96,6 +106,7 @@ export function IncomeTable({
                     <p className="truncate text-caption text-text-secondary">
                       {[formatDate(income.incomeDate), formatCategory(incomeCategory(income)), formatSourceIfNotWeb(income.source), income.analysis ? analysisSummary(income.analysis) : null].filter(Boolean).join(" · ")}
                     </p>
+                    <OtherCycleNote income={income} incomeDay={incomeDay} />
                   </div>
                   <span className="shrink-0 text-sm font-bold tabular-nums text-feedback-success-foreground">
                     <SignedAmount sign="+" amount={income.amount} />
