@@ -230,6 +230,8 @@ export type SafeToSpendResult = {
   /** Unconfirmed expenses dated on or before today (not deducted from liveBalance yet). */
   pendingExpenseCount?: number;
   pendingExpenseTotal?: number;
+  /** Typed balance only: cards whose full bill is set aside although charges in it may already be deducted, for lack of a statement day. */
+  cardsNeedingStatementDay?: string[];
 };
 
 /** Payload for creating/updating an expense — id/userId/createdAt are generated. */

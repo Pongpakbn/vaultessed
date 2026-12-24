@@ -28,7 +28,7 @@ export type SafeToSpendInput = {
   installments?: (InstallmentTerm & { accountId?: string | null })[];
   /** Credit card account IDs: in accounts balance mode, card-linked installment terms are skipped to avoid double-counting. */
   cardAccountIds?: ReadonlySet<string>;
-  /** Statement day per credit card ID: with a typed balance, decides which card charges a card bill covers. */
+  /** Statement day per credit card ID: with a typed balance, decides which card charges a card bill covers. A card without one has its bills set aside in full. */
   cardStatementDays?: ReadonlyMap<string, number>;
   /** When set, the balance is the total of the user's accounts and currentBalance/balanceAsOf are not used. */
   accountsBalance?: { liveBalance: number; unplaced: number };
@@ -157,11 +157,19 @@ export function calculateSafeToSpend(
       ? nextIncomeDate
       : bangkokEndOfMonthISO(now);
 
+  const cardsNeedingStatementDay = new Set<string>();
   /** What a bill still needs set aside: a card bill leaves out its cycle's charges less refunds, each used by one bill only. */
   const billReserveSatang = (bill: SafeToSpendInput["bills"][number], dueDate: string) => {
     const amountSatang = toSatang(bill.amount);
     if (!bill.cardAccountId) return amountSatang;
-    const cycle = cardBillCycle(dueDate, bill.dueDay, input.cardStatementDays?.get(bill.cardAccountId));
+    const statementDay = input.cardStatementDays?.get(bill.cardAccountId);
+    if (!statementDay) {
+      // The bill may be older debt, so no charge is assumed to be in it. Any statement day puts its charges within two months before the due date.
+      const earliest = cardBillCycle(dueDate, Number(dueDate.slice(8))).after;
+      if (deductedCharges.some(charge => charge.accountId === bill.cardAccountId && charge.date > earliest && charge.date < dueDate)) cardsNeedingStatementDay.add(bill.cardAccountId);
+      return amountSatang;
+    }
+    const cycle = cardBillCycle(dueDate, statementDay);
     const inCycle = (entry: CardEntry) => entry.accountId === bill.cardAccountId && entry.date > cycle.after && entry.date <= cycle.through;
     const charges = deductedCharges.filter(inCycle);
     const refundedSatang = takeSatang(returnedRefunds.filter(inCycle), Infinity);
@@ -228,6 +236,7 @@ export function calculateSafeToSpend(
     overdueBills,
     windowEnd,
     balanceReviewCount,
+    cardsNeedingStatementDay: [...cardsNeedingStatementDay],
     pendingExpenseCount,
     pendingExpenseTotal: toBaht(pendingExpenseTotalSatang),
   };

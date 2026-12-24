@@ -39,6 +39,7 @@ import {
   updateFinancialPreferences,
   updateActualBalance,
 } from "@/lib/data/financial-settings";
+import { StatementDayHint } from "@/components/shared/statement-day-hint";
 import { cardStatementDays, creditCardIds } from "@/lib/account-kinds";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { currentPaydayCycle, formatCycleRangeLabel, getPaydayCycleRange } from "@/lib/payday-cycle";
@@ -472,6 +473,7 @@ export function FinanceSettingsContent() {
                 {formatCurrency(preview.safeToSpend)}
               </span>
             </div>
+            <StatementDayHint cardIds={preview.cardsNeedingStatementDay} accounts={loaded?.accounts} className="block text-sm text-text-secondary" />
             {preview.expectedIncome > 0 ? <p className="text-sm text-text-secondary">Forecast after income arrives {formatCurrency(preview.projectedAfterIncome ?? preview.safeToSpend + preview.expectedIncome)} · Expected income is not included in safe to spend yet</p> : null}
             {preview.safeToSpend < 0 ? (
               <p className="text-sm text-feedback-danger-foreground">

@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { CatScene, catSceneFor, type CatSceneName } from "@/components/dashboard/cat-scene";
 import { SafeToSpendDonut } from "@/components/dashboard/safe-to-spend-donut";
 import { RollingCounter } from "@/components/shared/rolling-counter";
+import { StatementDayHint } from "@/components/shared/statement-day-hint";
 import { StatCard } from "@/components/shared/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
@@ -24,7 +25,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { dailyPace } from "@/lib/daily-pace";
-import type { SafeToSpendResult } from "@/types/finance";
+import type { FinancialAccount, SafeToSpendResult } from "@/types/finance";
 import { plural } from "@/lib/plural";
 
 const STATUS_META: Record<
@@ -54,6 +55,7 @@ function SafeToSpendCardBody({
   demo = false,
   canSignIn = true,
   accountsMissing = null,
+  accounts,
 }: {
   result: SafeToSpendResult | null;
   calculatedAt: Date;
@@ -64,6 +66,8 @@ function SafeToSpendCardBody({
   canSignIn?: boolean;
   /** Balance source is "accounts" but some accounts have no opening balance yet: names of those accounts. */
   accountsMissing?: string[] | null;
+  /** Names the cards that need a statement day. */
+  accounts?: Pick<FinancialAccount, "id" | "name">[];
   /** The month-in-numbers StatCards; the bento puts them in the hero's own grid. */
   stats?: ReactNode;
 }) {
@@ -150,6 +154,7 @@ function SafeToSpendCardBody({
             {(r.pendingExpenseCount ?? 0) > 0 ? (
               <span className="mt-1 block">{plural(r.pendingExpenseCount ?? 0, "pending entry", "pending entries")} ({formatCurrency(r.pendingExpenseTotal ?? 0)}) not taken off this amount yet</span>
             ) : null}
+            <StatementDayHint cardIds={r.cardsNeedingStatementDay} accounts={accounts} className="mt-1 block" />
             </div>
             {/* Room for the cat, which sits under the words on a narrow card. */}
             <div aria-hidden="true" className="h-52 @[30rem]:hidden" />

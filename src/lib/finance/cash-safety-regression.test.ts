@@ -83,7 +83,7 @@ describe("credit-card bill with a typed balance", () => {
     amount, status: "confirmed" as const, expenseDate, createdAt: `${expenseDate}T05:00:00Z`, analysis: analysisForNewEntry({ id: accountId, name: accountId }),
   });
   const cardBill = (amount: number, cardAccountId: string) => ({ amount, dueDay: 8, isActive: true, frequency: "monthly" as const, createdAt: "2026-10-01T00:00:00Z", cardAccountId });
-  const typed = { ...base, currentBalance: 20230 };
+  const typed = { ...base, currentBalance: 20230, cardStatementDays: new Map([["card", 5], ["other card", 5]]) };
 
   it("takes a card charge and the bill that covers it off only once", () => {
     const result = calculateSafeToSpend({ ...typed, expenses: [charge(2000, "card")], bills: [cardBill(2000, "card")] });
@@ -128,6 +128,29 @@ describe("credit-card bill with a typed balance", () => {
   it("leaves the balance from accounts unchanged", () => {
     const result = calculateSafeToSpend({ ...typed, accountsBalance: { liveBalance: 18230, unplaced: 0 }, expenses: [charge(2000, "card")], bills: [cardBill(2000, "card")] });
     expect(result.safeToSpend).toBe(18230);
+  });
+});
+
+describe("credit card without a statement day, with a typed balance", () => {
+  const calculate = (chargeDate: string, extra: Partial<SafeToSpendInput> = {}) => calculateSafeToSpend({
+    ...base, currentBalance: 20000, balanceAsOf: "2026-12-01T00:00:00+07:00", now: new Date("2026-12-20T12:00:00+07:00"), nextIncomeDate: null,
+    expenses: [{ amount: 2000, status: "confirmed", expenseDate: chargeDate, createdAt: `${chargeDate}T05:00:00Z`, analysis: analysisForNewEntry({ id: "card", name: "card" }) }],
+    bills: [{ amount: 2000, dueDay: 25, isActive: true, frequency: "monthly", createdAt: "2026-12-01T00:00:00Z", cardAccountId: "card" }],
+    ...extra,
+  });
+
+  it("sets the full bill aside and names the card, because the charge may not be in the bill", () => {
+    const result = calculate("2026-12-15");
+    expect(result.safeToSpend).toBe(16000);
+    expect(result.cardsNeedingStatementDay).toEqual(["card"]);
+  });
+  it("names no card when a statement day would not change the number", () => {
+    const needing = (extra: Partial<SafeToSpendInput>) => calculate("2026-12-15", extra).cardsNeedingStatementDay;
+    expect(needing({ cardStatementDays: new Map([["card", 10]]) })).toEqual([]);
+    expect(needing({ expenses: [] })).toEqual([]);
+    expect(needing({ bills: [] })).toEqual([]);
+    expect(needing({ accountsBalance: { liveBalance: 18000, unplaced: 0 } })).toEqual([]);
+    expect(calculate("2026-10-20", { balanceAsOf: "2026-10-01T00:00:00+07:00" }).cardsNeedingStatementDay).toEqual([]);
   });
 });
 

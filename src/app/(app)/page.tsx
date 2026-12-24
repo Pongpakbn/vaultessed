@@ -99,7 +99,7 @@ export default function TodayPage() {
         <StatCard className="h-full" label="Left this cycle" icon={<CardsIcon className="size-4" aria-hidden="true" />} value={`${leftThisCycle < 0 ? "−" : ""}${formatCurrency(Math.abs(leftThisCycle))}`} hint="Income minus expenses for this cycle, nothing carried over" loading={loading} />
       </Link>
     </>
-} result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} canSignIn={authConfigured} accountsMissing={data?.accountsTotal?.status === "missing" ? data.accountsTotal.missing.map(a => a.name) : null} />
+} result={data?.safeToSpend ?? null} calculatedAt={lastLoadedAt ?? now} loading={loading} demo={mode === "mock"} canSignIn={authConfigured} accountsMissing={data?.accountsTotal?.status === "missing" ? data.accountsTotal.missing.map(a => a.name) : null} accounts={data?.accounts} />
 
       {/* this cycle's spending: tile 5 of 12; after the bills on a phone */}
       <div className={`col-span-2 flex min-w-0 flex-col gap-3 max-lg:order-5 ${wide ? 'lg:col-span-7' : 'lg:col-span-5'}`}>

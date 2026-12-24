@@ -83,11 +83,11 @@ describe("statementPayState", () => {
 
 describe("cardBillCycle", () => {
   it.each([
-    ["closing in the month before the due date", "2026-11-05", 5, 20, "2026-09-20", "2026-10-20"],
-    ["closing in the same month", "2026-10-25", 25, 10, "2026-09-10", "2026-10-10"],
-    ["closing on the last day of short months", "2026-03-15", 15, 31, "2026-01-31", "2026-02-28"],
-    ["no statement day, across a year", "2027-01-08", 8, undefined, "2026-12-08", "2027-01-08"],
-  ])("%s", (_, dueDate, dueDay, statementDay, after, through) => {
-    expect(cardBillCycle(dueDate, dueDay, statementDay)).toEqual({ after, through });
+    ["closing in the month before the due date", "2026-11-05", 20, "2026-09-20", "2026-10-20"],
+    ["closing in the same month", "2026-10-25", 10, "2026-09-10", "2026-10-10"],
+    ["closing on the last day of short months", "2026-03-15", 31, "2026-01-31", "2026-02-28"],
+    ["across a year", "2027-01-08", 20, "2026-11-20", "2026-12-20"],
+  ])("%s", (_, dueDate, statementDay, after, through) => {
+    expect(cardBillCycle(dueDate, statementDay)).toEqual({ after, through });
   });
 });

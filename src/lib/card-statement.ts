@@ -28,17 +28,13 @@ const shiftMonth = (year: number, month: number, by: number) => {
   return { year: Math.floor(index / 12), month: (index % 12) + 1 };
 };
 
-/**
- * The charge dates a card bill covers: after `after`, up to and including `through`.
- * Without a statement day the closing date is unknown, so the time between two due dates stands in for it.
- */
-export function cardBillCycle(dueDate: string, dueDay: number, statementDay: number | undefined): { after: string; through: string } {
+/** The charge dates a card bill covers: after `after`, up to and including `through` (the last statement day before the due date). */
+export function cardBillCycle(dueDate: string, statementDay: number): { after: string; through: string } {
   const [year, month] = dueDate.split("-").map(Number);
   const closing = (monthsBack: number) => {
     const at = shiftMonth(year, month, -monthsBack);
-    return clampedDate(at.year, at.month, statementDay ?? dueDay);
+    return clampedDate(at.year, at.month, statementDay);
   };
-  if (!statementDay) return { after: closing(1), through: dueDate };
   const latest = closing(0) < dueDate ? 0 : 1;
   return { after: closing(latest + 1), through: closing(latest) };
 }
