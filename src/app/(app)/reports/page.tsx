@@ -51,7 +51,7 @@ import {
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import { calculateNetWorth, calculateSavingsRate } from "@/lib/finance/net-worth";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
-import { currentCycleMonthStart, formatCycleRangeLabel, isDateInCycle, monthToOpen } from "@/lib/payday-cycle";
+import { currentCycleMonthStart, effectiveCycleDateForIncome, formatCycleRangeLabel, isDateInCycle, isIncomeInCycle, monthToOpen } from "@/lib/payday-cycle";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { AccountFilter } from "@/components/shared/account-filter";
@@ -145,7 +145,7 @@ export default function DashboardPage() {
   const [movedTo, setMovedTo] = useState<string | null>(null);
   const nothingThisMonth = mode === "real" && status === "ready" && !!data && data.monthlyIncome === 0 && data.monthlyExpense === 0 && monthStart === currentCycleStart;
   const newestMonth = nothingThisMonth && !monthChosen
-    ? monthToOpen([...data.expenses.map(e => e.expenseDate), ...data.incomes.map(i => i.incomeDate)], currentCycleStart, months, incomeDay)
+    ? monthToOpen([...data.expenses.map(e => e.expenseDate), ...data.incomes.map(i => effectiveCycleDateForIncome(i, incomeDay))], currentCycleStart, months, incomeDay)
     : null;
   // "all" means older than the picker offers: there is no month to open here.
   if (newestMonth && newestMonth !== "all") {
@@ -165,9 +165,8 @@ export default function DashboardPage() {
   function exportMonthCsv() {
     const month = monthStart.slice(0, 7);
     // The same dates as the figures on screen: the payday cycle, or the calendar month when no income day is set.
-    const inCycle = <T,>(rows: T[], dateOf: (row: T) => string) => rows.filter(row => !cycle || isDateInCycle(dateOf(row), cycle));
-    downloadCsv(`report-expenses-${month}.csv`, expensesCsv(inCycle(scopedExpenses, e => e.expenseDate)));
-    downloadCsv(`report-incomes-${month}.csv`, incomesCsv(inCycle(scopedIncomes, i => i.incomeDate)));
+    downloadCsv(`report-expenses-${month}.csv`, expensesCsv(scopedExpenses.filter(e => !cycle || isDateInCycle(e.expenseDate, cycle))));
+    downloadCsv(`report-incomes-${month}.csv`, incomesCsv(scopedIncomes.filter(i => !cycle || isIncomeInCycle(i, cycle, incomeDay))));
   }
   const summary = useMemo(() => filtering && data ? summarizeMonth(scopedExpenses, scopedIncomes, data.monthStart, data.financialSettings?.incomeDay ?? null) : null, [filtering, data, scopedExpenses, scopedIncomes]);
   const loading = status === "loading";

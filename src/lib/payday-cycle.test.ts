@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentCycleMonthStart, currentPaydayCycle, cycleDays, effectiveCycleDateForIncome, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, monthToOpen, newestMonthWithRows } from "./payday-cycle";
+import { currentCycleMonthStart, currentPaydayCycle, cycleDays, effectiveCycleDateForIncome, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, monthToOpen, newestMonthWithRows, otherCycleNote } from "./payday-cycle";
 
 describe("getPaydayCycleRange", () => {
   it("closes the cycle in the named month: 25 Nov - 24 Dec for December", () => {
@@ -113,5 +113,23 @@ describe("effectiveCycleDateForIncome", () => {
     expect(effectiveCycleDateForIncome({ incomeDate: "2026-12-23", incomeType: "ฟรีแลนซ์" }, 25)).toBe("2026-12-23");
     // No incomeDay set: unchanged.
     expect(effectiveCycleDateForIncome({ incomeDate: "2026-12-23", incomeType: "เงินเดือน" }, null)).toBe("2026-12-23");
+  });
+});
+
+describe("otherCycleNote", () => {
+  const salary = { incomeDate: "2026-12-24", incomeType: "เงินเดือน" };
+  const analysis = { category: null, accountId: null, accountName: null, transferId: null, refundExpenseId: null, refundCategory: null, balanceTreatment: "auto", balanceAnchor: null } as const;
+
+  it("names the cycle an early salary counts in", () => {
+    expect(otherCycleNote(salary, 25)).toBe("Counted in 25 Dec 2026 – 24 Jan 2027");
+  });
+  it("says nothing when the row counts in the cycle of its own date", () => {
+    expect(otherCycleNote({ ...salary, incomeDate: "2026-12-25" }, 25)).toBeNull();
+    expect(otherCycleNote({ ...salary, incomeType: "ฟรีแลนซ์" }, 25)).toBeNull();
+    expect(otherCycleNote(salary, null)).toBeNull();
+  });
+  it("keeps refunds and transfers on their own date", () => {
+    expect(otherCycleNote({ ...salary, analysis: { ...analysis, kind: "refund" } }, 25)).toBeNull();
+    expect(otherCycleNote({ ...salary, analysis: { ...analysis, kind: "transfer" } }, 25)).toBeNull();
   });
 });

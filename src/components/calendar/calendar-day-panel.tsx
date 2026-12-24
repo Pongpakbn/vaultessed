@@ -8,6 +8,7 @@ import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
 import { Button } from "@/components/ui/button";
 import type { CalendarDaySummary, CalendarFilter } from "@/lib/calendar";
 import { formatCategory, formatCurrency, formatDate } from "@/lib/format";
+import { otherCycleNote } from "@/lib/payday-cycle";
 import { expenseCategory, incomeCategory } from "@/lib/transaction-analysis";
 import type { Expense, Income } from "@/types/finance";
 
@@ -21,12 +22,13 @@ function Figure({ label, value, tone }: { label: string; value: string; tone?: s
 }
 
 /** One transaction of the day, a button that opens the detail dialog. */
-function EntryRow({ title, category, amount, direction, badge, onClick }: {
+function EntryRow({ title, category, amount, direction, badge, note, onClick }: {
   title: string;
   category: string;
   amount: number;
   direction: "in" | "out";
   badge?: React.ReactNode;
+  note?: string | null;
   onClick: () => void;
 }) {
   return (
@@ -35,6 +37,7 @@ function EntryRow({ title, category, amount, direction, badge, onClick }: {
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium text-text-primary">{title}</span>
           <span className="flex flex-wrap items-center gap-2 text-xs text-text-secondary">{category}{badge}</span>
+          {note ? <span className="block text-xs text-text-secondary">{note}</span> : null}
         </span>
         <span className="shrink-0 text-sm font-medium tabular-nums"><SignedAmount amount={amount} sign={direction === "in" ? "+" : "-"} colored /></span>
       </button>
@@ -47,6 +50,7 @@ export function CalendarDayPanel({
   open,
   onOpenChange,
   day,
+  incomeDay,
   filter,
   onOpenExpense,
   onOpenIncome,
@@ -55,6 +59,7 @@ export function CalendarDayPanel({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   day: CalendarDaySummary | null;
+  incomeDay: number | null;
   /** The list follows the calendar filter; the three figures above it always show the whole day. */
   filter: CalendarFilter;
   onOpenExpense: (expense: Expense) => void;
@@ -108,7 +113,7 @@ export function CalendarDayPanel({
         {hasRows ? (
           <ul className="divide-y divide-border-strong/30" aria-label="Entries for this day">
             {incomes.map(income => (
-              <EntryRow key={income.id} title={income.source === "web" ? formatCategory(incomeCategory(income)) : income.source} category={formatCategory(incomeCategory(income))} amount={income.amount} direction="in" onClick={() => onOpenIncome(income)} />
+              <EntryRow key={income.id} title={income.source === "web" ? formatCategory(incomeCategory(income)) : income.source} category={formatCategory(incomeCategory(income))} amount={income.amount} direction="in" note={otherCycleNote(income, incomeDay)} onClick={() => onOpenIncome(income)} />
             ))}
             {expenses.map(expense => (
               <EntryRow

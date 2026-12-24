@@ -482,10 +482,7 @@ export function monthlySeries(
   };
   for (const income of incomes) {
     if (isInternalTransfer(income)) continue;
-    const effectiveDate = isRefund(income)
-      ? income.incomeDate
-      : effectiveCycleDateForIncome(income, incomeDay);
-    const key = cycleMonthKeyForDate(effectiveDate, incomeDay);
+    const key = cycleMonthKeyForDate(effectiveCycleDateForIncome(income, incomeDay), incomeDay);
     if (isRefund(income)) add(key, 0, -income.amount);
     else add(key, income.amount, 0);
   }

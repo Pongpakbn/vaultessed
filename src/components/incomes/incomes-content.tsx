@@ -27,7 +27,7 @@ import { financeKeys } from "@/lib/finance-queries";
 import { ACCOUNT_FILTER_NONE, matchesAccountFilter, sortAccounts } from "@/lib/account-kinds";
 import { TransactionDrawer } from "@/components/shared/transaction-drawer";
 import { analysisForNewEntry, incomeCategory, isInternalTransfer, isRefund } from "@/lib/transaction-analysis";
-import { currentCycleMonthStart, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, type PaydayCycleRange } from "@/lib/payday-cycle";
+import { currentCycleMonthStart, effectiveCycleDateForIncome, formatCycleRangeLabel, getPaydayCycleRange, isIncomeInCycle, type PaydayCycleRange } from "@/lib/payday-cycle";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { IncomeFilters } from "@/components/incomes/income-filters";
@@ -63,18 +63,18 @@ import type { Income, IncomeInput } from "@/types/finance";
 import { formatCategory } from "@/lib/format";
 import { plural } from "@/lib/plural";
 
-type ListFilters = { typeFilter: string; monthFilter: string; cycle: PaydayCycleRange | null; search: string; accountFilter: string };
+type ListFilters = { typeFilter: string; monthFilter: string; cycle: PaydayCycleRange | null; incomeDay: number | null; search: string; accountFilter: string };
 
-const incomeInMonth = (income: Income, month: string, cycle: PaydayCycleRange | null) =>
-  month === "all" || (cycle ? isDateInCycle(income.incomeDate, cycle) : income.incomeDate.slice(0, 7) === month.slice(0, 7));
+const incomeInMonth = (income: Income, month: string, cycle: PaydayCycleRange | null, incomeDay: number | null) =>
+  month === "all" || (cycle ? isIncomeInCycle(income, cycle, incomeDay) : income.incomeDate.slice(0, 7) === month.slice(0, 7));
 
-function incomeMatchesFilters(income: Income, { typeFilter, monthFilter, cycle, search, accountFilter }: ListFilters) {
+function incomeMatchesFilters(income: Income, { typeFilter, monthFilter, cycle, incomeDay, search, accountFilter }: ListFilters) {
   const query = search.trim().toLowerCase();
   return (
     (!query || `${income.note ?? ""} ${income.statementOrigin?.description ?? ""}`.toLowerCase().includes(query)) &&
     (typeFilter === "all" || incomeCategory(income) === typeFilter) &&
     matchesAccountFilter(income, accountFilter) &&
-    incomeInMonth(income, monthFilter, cycle)
+    incomeInMonth(income, monthFilter, cycle, incomeDay)
   );
 }
 
@@ -126,9 +126,9 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
   );
   // The same as /expenses: an empty current month opens the newest month that has rows.
   const newestMonth = useNewestMonth({
-    monthEmpty: mode === "real" && monthStatus === "ready" && !incomes.some(row => incomeInMonth(row, monthFilter, cycle)),
+    monthEmpty: mode === "real" && monthStatus === "ready" && !incomes.some(row => incomeInMonth(row, monthFilter, cycle, incomeDay)),
     currentMonth, months: monthOptions, incomeDay, setMonth: setMonthFilter,
-    queryKey: financeKeys.incomes, queryFn: () => getIncomes(), dateOf: (row: Income) => row.incomeDate,
+    queryKey: financeKeys.incomes, queryFn: () => getIncomes(), dateOf: (row: Income) => effectiveCycleDateForIncome(row, incomeDay),
   });
   const status = monthStatus === "ready" ? newestMonth.status : monthStatus;
   const [savedId, setSavedId] = useState("");
@@ -151,11 +151,11 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
 
   // ---------- Filtering (view only) ----------
 
-  const filters: ListFilters = { typeFilter, monthFilter, cycle, search, accountFilter };
+  const filters: ListFilters = { typeFilter, monthFilter, cycle, incomeDay, search, accountFilter };
   const filtered = useMemo(() => {
-    const matching = sortIncomesByDateDesc(incomes.filter(income => incomeMatchesFilters(income, { typeFilter, monthFilter, cycle, search, accountFilter })));
+    const matching = sortIncomesByDateDesc(incomes.filter(income => incomeMatchesFilters(income, { typeFilter, monthFilter, cycle, incomeDay, search, accountFilter })));
     return sortRows(matching, sort, INCOME_SORT_VALUES);
-  }, [incomes, typeFilter, monthFilter, cycle, search, accountFilter, sort]);
+  }, [incomes, typeFilter, monthFilter, cycle, incomeDay, search, accountFilter, sort]);
 
   const filteredTotal = filtered.reduce((sum, income) => sum + income.amount, 0);
   const hasTransfersOrRefunds = filtered.some(income => isInternalTransfer(income) || isRefund(income));
@@ -198,7 +198,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
     if (mode === "mock") {
       const mockId = newId("inc");
       setIncomes((prev) => [{ ...withDemoAccount(values), source: "web", id: mockId, userId: MOCK_USER_ID, createdAt: new Date().toISOString() }, ...prev]);
-      revealSaved(mockId, values.incomeDate);
+      revealSaved(mockId, effectiveCycleDateForIncome(values, incomeDay));
       notify.success("Entry added (demo mode)");
       return;
     }
@@ -206,7 +206,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
       const createdRow = await createIncome(values);
       const created = { ...createdRow, analysis: createdRow.analysis ?? analysisForNewEntry(allAccounts.find(a => a.id === values.accountId)) };
       setIncomes((prev) => [created, ...prev]);
-      revealSaved(created.id, created.incomeDate);
+      revealSaved(created.id, effectiveCycleDateForIncome(created, incomeDay));
       notify.success("Income added");
     } catch (error) {
       throw new Error(incomesErrorMessage(error)); // form keeps values and shows inline error
@@ -284,6 +284,7 @@ export function IncomesContent({ initialAddOpen = false }: { initialAddOpen?: bo
         >
           <IncomeTable
             incomes={pagination.rows}
+            incomeDay={incomeDay}
             onView={row => setDetailId(row.id)}
             sort={sort}
             onSort={column => setSort(current => nextSort(current, column))}
