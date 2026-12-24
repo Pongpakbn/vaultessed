@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sortBillsByUrgency, summarizeBills } from "./bill-summary";
+import { billMonthRangeLabels, sortBillsByUrgency, summarizeBills } from "./bill-summary";
 import type { RecurringBill } from "@/types/finance";
 
 const now = new Date("2026-11-07T12:00:00+07:00");
@@ -40,6 +40,11 @@ describe("bill page planning totals", () => {
     const totals = summarizeBills([bill({ frequency: "weekly", dueDay: 1, createdAt: "2026-11-01T00:00:00+07:00" })], now);
     expect(totals.overdue + totals.unpaidThisMonth).toBe(500); // Five Mondays in November 2026.
     expect(totals.averageMonthly).toBe(433.33);
+  });
+  it("names the dates behind the month totals", () => {
+    expect(billMonthRangeLabels(new Date("2026-12-24T12:00:00+07:00"))).toEqual({ unpaid: "24 Dec – 31 Dec 2026", paid: "1 Dec – 31 Dec 2026" });
+    // 18:00 UTC on the 30th is already the 31st in Bangkok: one day left, so one date.
+    expect(billMonthRangeLabels(new Date("2026-12-30T18:00:00Z"))).toEqual({ unpaid: "31 Dec 2026", paid: "1 Dec – 31 Dec 2026" });
   });
   it("sorts overdue before due-soon and future, with paused bills last, without changing the input", () => {
     const rows = [bill({ id: "future", dueDay: 20, createdAt: "2026-11-01T00:00:00+07:00" }), bill({ id: "paused", dueDay: 1, isActive: false }), bill({ id: "soon", lastPaidDueDate: "2026-10-10" }), bill({ id: "overdue", dueDay: 1 })];
