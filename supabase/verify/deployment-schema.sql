@@ -1,4 +1,4 @@
--- Read-only checks for the final application schema after migrations 001-053.
+-- Read-only checks for the final application schema after migrations 001-054.
 with checks(check_name, passed) as (
   select '01 Application tables (10)', count(*)=10 from information_schema.tables
     where table_schema='public' and table_type='BASE TABLE' and table_name in
@@ -76,6 +76,10 @@ with checks(check_name, passed) as (
   union all select '27 Bill payments cover periods (053)', (select count(*) from information_schema.columns where table_schema='public'
     and ((table_name='bill_payments' and column_name in ('covers_from','covers_to')) or (table_name='recurring_bills' and column_name='settled_through')))=3
     and (select prosrc from pg_proc where oid='public.record_bill_payment_for_user(uuid,uuid,date,text,numeric,date,uuid)'::regprocedure) like '%settled_through%'
+  union all select '28 Unlinking restores the planned installment amount (054)', exists(select 1 from information_schema.columns
+      where table_schema='public' and table_name='installment_payments' and column_name='planned_amount')
+    and exists(select 1 from pg_trigger where tgrelid='public.installment_payments'::regclass
+      and tgname='installment_payments_restore_planned_amount' and tgenabled='O')
   union all select '16 No anonymous/public RLS policies', not exists(select 1 from pg_policies
     where schemaname='public' and (roles @> array['anon']::name[] or roles @> array['public']::name[]))
 )

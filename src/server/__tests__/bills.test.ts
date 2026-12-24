@@ -126,7 +126,7 @@ describe("installments", () => {
     expect((await call(ALICE, "DELETE", `/installments/payments/${linked[0].id}`)).status).toBe(204);
     expect((await state()).payments).toEqual([]);
   });
-  it("reconciles a payment whose amount differs, only with the right expected amount", async () => {
+  it("reconciles a payment whose amount differs, only with the right expected amount, and unlinking restores the plan", async () => {
     await call(ALICE, "POST", "/installments/plans", plan());
     const planId = (await state()).plans[0].id;
     const e = await (await call(ALICE, "POST", "/expenses", expense({ amount: 1010, expenseDate: "2026-10-10" }))).json();
@@ -134,5 +134,7 @@ describe("installments", () => {
     expect(wrong.status).toBe(400);
     expect((await call(ALICE, "POST", "/installments/payments/reconcile", { planId, dueDate: "2026-10-10", expenseId: e.id, expectedAmount: 1000, actualAmount: 1010 })).status).toBe(204);
     expect((await state()).plans[0].terms[0].amount).toBe(1010);
+    expect((await call(ALICE, "DELETE", `/installments/payments/${(await state()).payments[0].id}`)).status).toBe(204);
+    expect((await state()).plans[0].terms).toEqual(terms);
   });
 });

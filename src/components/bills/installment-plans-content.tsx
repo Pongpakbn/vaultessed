@@ -4,7 +4,7 @@ import { demoInstallmentPlans } from "@/lib/mock-data";
 import { addDaysISO } from "@/lib/finance-calc";
 import { CalendarClockIcon, PlusIcon } from "@pongpakbn/icons";
 import { RollingCounter } from "@/components/shared/rolling-counter";
-import { Alert, AmountInput, Checkbox, Field, Radio, RadioGroup } from "@pongpakbn/ui";
+import { Alert, AmountInput, Checkbox, Disclosure, Field, Radio, RadioGroup } from "@pongpakbn/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -24,7 +24,7 @@ import { SegmentedControl } from "@/components/shared/segmented-control";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { getInstallments, linkInstallmentPayment, reconcileInstallmentPayment, saveInstallmentPlan, unlinkInstallmentPayment } from "@/lib/data/installments";
 import { getExpensesBetween } from "@/lib/data/expenses";
-import { calculateInstallments, installmentDates, unpaidInstallments, validateInstallmentTerms, type InstallmentCalculation, type InstallmentPlan, type InstallmentState, type InstallmentTerm } from "@/lib/installments";
+import { calculateInstallments, installmentDates, unlinkPayment, unpaidInstallments, validateInstallmentTerms, type InstallmentCalculation, type InstallmentPlan, type InstallmentState, type InstallmentTerm } from "@/lib/installments";
 import { financeKeys } from "@/lib/finance-queries";
 import { formatCurrency, formatDate, formatCategory } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
@@ -72,7 +72,7 @@ export function InstallmentPlansContent({ demo, accountId = null }: { demo: bool
           <ul className="divide-y">{plan.terms.map((term, index) => {
             const payment = payments.get(term.dueDate);
             return <li key={term.dueDate} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="text-sm">Payment {index + 1} · {formatDate(term.dueDate)}</p><p className="text-sm font-medium tabular-nums">{formatCurrency(term.amount)} · {payment ? "Payment linked" : term.dueDate < toBangkokISODate(new Date()) ? "Overdue on the plan" : "Payment not linked yet"}</p></div>
-              {payment ? <Button variant="ghost" disabled={confirmation.busy || !!error} onClick={() => confirmation.request({ title: "Unlink this payment?", description: "The statement entry stays as it is. This installment goes back to unpaid and money is set aside for it again", confirmLabel: "Unlink", destructive: true, action: async () => { if (demo) setState(current => current ? { ...current, payments: current.payments.filter(item => item.id !== payment.id) } : current); else { await unlinkInstallmentPayment(payment.id); await refreshAfterWrite(); } } })}>Unlink</Button> : <Button variant="outline" disabled={!plan.isActive || !!error} onClick={() => setPaying({ plan, term })}>Link payment</Button>}
+              {payment ? <Button variant="ghost" disabled={confirmation.busy || !!error} onClick={() => confirmation.request({ title: "Unlink this payment?", description: "The statement entry stays as it is. This installment goes back to unpaid and money is set aside for it again", confirmLabel: "Unlink", destructive: true, action: async () => { if (demo) setState(current => current ? unlinkPayment(current, payment.id) : current); else { await unlinkInstallmentPayment(payment.id); await refreshAfterWrite(); } } })}>Unlink</Button> : <Button variant="outline" disabled={!plan.isActive || !!error} onClick={() => setPaying({ plan, term })}>Link payment</Button>}
             </li>;
           })}</ul>
         </CardContent></Card>;
@@ -88,7 +88,7 @@ export function InstallmentPlansContent({ demo, accountId = null }: { demo: bool
       notify.success(demo ? "Plan saved (sample data)" : "Installment plan saved");
     }} /> : null}
     {paying && state ? <InstallmentPaymentDialog plan={paying.plan} term={paying.term} usedIds={state.payments.map(payment => payment.expenseId)} demo={demo} onClose={() => setPaying(null)} onSave={async (expense, adjustAmount) => {
-      if (demo) setState(current => current ? { ...current, plans: current.plans.map(plan => plan.id === paying.plan.id && adjustAmount ? { ...plan, terms: plan.terms.map(term => term.dueDate === paying.term.dueDate ? { ...term, amount: expense.amount } : term) } : plan), payments: [...current.payments, { id: crypto.randomUUID(), planId: paying.plan.id, dueDate: paying.term.dueDate, expenseId: expense.id }] } : current);
+      if (demo) setState(current => current ? { ...current, plans: current.plans.map(plan => plan.id === paying.plan.id && adjustAmount ? { ...plan, terms: plan.terms.map(term => term.dueDate === paying.term.dueDate ? { ...term, amount: expense.amount } : term) } : plan), payments: [...current.payments, { id: crypto.randomUUID(), planId: paying.plan.id, dueDate: paying.term.dueDate, expenseId: expense.id, plannedAmount: paying.term.amount }] } : current);
       else { if (adjustAmount) await reconcileInstallmentPayment(paying.plan.id, paying.term.dueDate, expense.id, paying.term.amount, expense.amount); else await linkInstallmentPayment(paying.plan.id, paying.term.dueDate, expense.id); await refreshAfterWrite(); }
       notify.success("Payment linked · no extra expense created");
     }} /> : null}
@@ -102,7 +102,9 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
   const [name, setName] = useState(plan?.name ?? "SPayLater");
   const [firstDate, setFirstDate] = useState(plan?.terms[0].dueDate ?? toBangkokISODate(new Date()));
   const [count, setCount] = useState(String(plan?.terms.length ?? 4));
-  const [amounts, setAmounts] = useState<string[]>(plan?.terms.map(term => String(term.amount)) ?? []);
+  const [paymentAmount, setPaymentAmount] = useState("");
+  // Only what was typed or filled in for one payment; the rest follow `paymentAmount`. See amountOf.
+  const [amounts, setAmounts] = useState<string[]>([]);
   const [calculationMode, setCalculationMode] = useState<InstallmentCalculation["mode"]>("principal");
   const [fullAmount, setFullAmount] = useState("");
   const [annualRate, setAnnualRate] = useState("");
@@ -111,23 +113,26 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
   const [busy, setBusy] = useState(false); const lock = useRef(false);
   const [error, setError] = useState("");
   const confirmation = useConfirmedAction();
-  const draft = JSON.stringify({ name, firstDate, count, amounts, active, calculationMode, fullAmount, annualRate, regularPayment, accountId });
+  const draft = JSON.stringify({ name, firstDate, count, paymentAmount, amounts, active, calculationMode, fullAmount, annualRate, regularPayment, accountId });
   const [initialDraft] = useState(draft);
   function close() { if (lock.current) return; if (draft !== initialDraft) confirmation.request({ title: "Discard this plan?", description: "What you entered in this form will not be saved", confirmLabel: "Discard", destructive: true, action: onClose }); else onClose(); }
   let dates: string[] = [];
   try { dates = installmentDates(firstDate, Number(count)); } catch { /* Validation is shown on submit. */ }
   const paidDates = new Set(payments.filter(payment => payment.planId === plan?.id).map(payment => payment.dueDate));
+  const paidAmounts = new Map(plan?.terms.filter(term => paidDates.has(term.dueDate)).map(term => [term.dueDate, String(term.amount)]));
+  /** A paid installment keeps its amount. Others: their own amount, then the amount per payment, then what the plan had. */
+  const amountOf = (date: string, index: number) => paidAmounts.get(date) ?? amounts[index] ?? (paymentAmount || String(plan?.terms[index]?.amount ?? ""));
   let calculation: ReturnType<typeof calculateInstallments> | null = null;
   let calculationError = "";
   if (fullAmount.trim()) {
     try { calculation = calculateInstallments({ amount: Number(fullAmount), count: Number(count), mode: calculationMode, annualRate: annualRate.trim() ? Number(annualRate) : undefined, regularPayment: calculationMode === "repaymentTotal" && Number(count) > 1 && regularPayment.trim() ? Number(regularPayment) : undefined }); }
     catch (error) { calculationError = error instanceof Error ? error.message : "Could not calculate"; }
   }
-  const totalCents = dates.reduce((sum, _, index) => sum + Math.round(Number(amounts[index] || 0) * 100), 0);
+  const totalCents = dates.reduce((sum, date, index) => sum + Math.round(Number(amountOf(date, index)) * 100), 0);
   async function submit(event: FormEvent) {
     event.preventDefault(); if (lock.current) return; setError("");
     try {
-      const terms = dates.map((dueDate, index) => ({ dueDate, amount: Number(amounts[index] ?? "") }));
+      const terms = dates.map((dueDate, index) => ({ dueDate, amount: Number(amountOf(dueDate, index)) }));
       validateInstallmentTerms(terms);
       if (!name.trim() || name.trim().length > 100) throw new Error("Enter a plan name of up to 100 characters");
       if (plan?.terms.some(term => paidDates.has(term.dueDate) && !terms.some(next => next.dueDate === term.dueDate && next.amount === term.amount))) throw new Error("A paid installment cannot be changed. Unlink its payment first");
@@ -137,17 +142,18 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
     finally { lock.current = false; setBusy(false); }
   }
   return <><Dialog open onOpenChange={open => { if (!open) close(); }}><DialogContent className="sm:max-w-lg lg:max-w-4xl" showCloseButton={!busy}>
-    <DialogHeader><DialogTitle>{plan ? "Edit installment plan" : "Add installment plan"}</DialogTitle><DialogDescription>Work out the payments from the full amount, or type them from your Shopee bill</DialogDescription></DialogHeader>
+    <DialogHeader><DialogTitle>{plan ? "Edit installment plan" : "Add installment plan"}</DialogTitle><DialogDescription>Enter the amount per payment and the number of payments from your Shopee bill</DialogDescription></DialogHeader>
     <DialogForm onSubmit={submit} disabled={busy} footer={<DialogFooter><Button type="button" variant="ghost" onClick={close}>Cancel</Button><Button type="submit">{busy ? "Saving…" : "Save installment plan"}</Button></DialogFooter>}>
       <div className="grid gap-6 lg:grid-cols-2">
       <section aria-label="Plan details" className="min-w-0 space-y-4">
       <Field label="Plan name" id="installment-name" required><Input value={name} maxLength={100} onChange={event => setName(event.target.value)} /></Field>
-      {accounts.length ? <Field label="Account/card used" id="installment-account" hint="Optional. When you link a payment, entries from this account are listed first"><FieldSelect id="installment-account" className="w-full" value={accountId} onValueChange={setAccountId} emptyLabel="Not specified" options={accounts.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} /></Field> : null}
-      <div className="grid gap-3 sm:grid-cols-2"><Field label="First due date" id="installment-first-date"><DatePicker id="installment-first-date" value={firstDate} onChange={setFirstDate} /></Field><Field label="Payments to track" id="installment-count" required><Input type="number" inputMode="numeric" min="1" max="120" value={count} onChange={event => setCount(event.target.value)} /></Field></div>
+      <div className="grid gap-3 sm:grid-cols-2"><Field label="Amount per payment" id="installment-payment-amount"><AmountInput value={paymentAmount} placeholder="0.00" onValueChange={({ value }) => { setPaymentAmount(value); setAmounts([]); }} /></Field><Field label="Payments to track" id="installment-count" required><Input type="number" inputMode="numeric" min="1" max="120" value={count} onChange={event => setCount(event.target.value)} /></Field></div>
+      <p className="text-xs text-text-secondary">The amount fills every unpaid payment in the schedule. If some payments differ, change them there afterwards</p>
+      <Field label="First due date" id="installment-first-date"><DatePicker id="installment-first-date" value={firstDate} onChange={setFirstDate} /></Field>
       <p className="text-xs text-text-secondary">Start from the first payment you want to track. Leave out payments made before you used this app. In shorter months the due date moves to the last day of the month</p>
       {dates.length ? <p className="text-sm">Ends {formatDate(dates.at(-1)!)} · {plural(dates.length, "payment")}</p> : null}
-      <div className="space-y-3 rounded-container-sm border p-3">
-        <h3 className="text-label-md">Calculate from the full amount</h3>
+      {accounts.length ? <Field label="Account/card used" id="installment-account" hint="Optional. When you link a payment, entries from this account are listed first"><FieldSelect id="installment-account" className="w-full" value={accountId} onValueChange={setAccountId} emptyLabel="Not specified" options={accounts.map(a => ({ value: a.id, label: accountOptionLabel(a) }))} /></Field> : null}
+      <Disclosure summary="Calculate from the full amount">
         {paidDates.size ? <p className="text-sm text-text-secondary">This plan has linked payments, so the full amount cannot be changed. You can edit unpaid amounts in the payment schedule</p> : <div className="space-y-3">
           <SegmentedControl<"principal" | "repaymentTotal"> label="Which full amount is this?" fullWidth value={calculationMode} onChange={setCalculationMode} options={[["principal", "Before interest"], ["repaymentTotal", "With interest"]]} />
           <Field label={calculationMode === "principal" ? "Purchase price before interest" : "Total to pay shown by Shopee"} id="installment-full-amount"><AmountInput value={fullAmount} onValueChange={({ value }) => setFullAmount(value)} /></Field>
@@ -161,15 +167,15 @@ function InstallmentPlanForm({ plan, payments, onClose, onSave }: { plan: Instal
           </>}
           {calculation ? <div role="status" className="space-y-1 text-sm"><p>{calculationMode === "principal" ? "Estimate" : regularPayment.trim() && Number(count) > 1 ? "Using the payment you entered" : "Split evenly"} {formatCurrency(calculation.amounts[0])} / month · last payment {formatCurrency(calculation.amounts.at(-1)!)}</p><p>Total {formatCurrency(calculation.total)}{calculation.interest !== null ? ` · about ${formatCurrency(calculation.interest)} interest` : ""}</p></div> : null}
           {calculationError ? <Alert tone="danger" title={calculationError} /> : null}
-          <Button type="button" variant="outline" disabled={!calculation || !dates.length} onClick={() => { if (calculation) { setAmounts(calculation.amounts.map(value => value.toFixed(2))); setError(""); } }}>Fill in every payment</Button>
+          <Button type="button" variant="outline" disabled={!calculation || !dates.length} onClick={() => { if (calculation) { setAmounts(calculation.amounts.map(value => value.toFixed(2))); setPaymentAmount(""); setError(""); } }}>Fill in every payment</Button>
           <p className="text-xs text-text-secondary">This replaces every amount in the form. The plan is not saved yet, and you can still edit each payment</p>
         </div>}
-      </div>
+      </Disclosure>
       </section>
       <section aria-labelledby="installment-terms-title" className="min-w-0 space-y-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 id="installment-terms-title" className="text-label-md">Payment schedule{dates.length ? ` (${dates.length})` : ""}</h3><p className="text-sm tabular-nums">Total <span className="font-semibold">{formatCurrency(Number.isFinite(totalCents) ? totalCents / 100 : 0)}</span></p></div>
         {/* wds-allow: the terms list scrolls inside the dialog from lg up; half the viewport keeps the summary in view */}
-        {dates.length ? <ol className="divide-y rounded-container-sm border lg:max-h-[52svh] lg:overflow-y-auto">{dates.map((date, index) => <li key={index} className="grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-3 px-3 py-2"><Label htmlFor={`installment-amount-${index}`} className="min-w-0 text-sm"><span>Payment {index + 1}<span className="block text-xs font-normal text-text-secondary">{formatDate(date)}{paidDates.has(date) ? " · paid" : ""}</span></span></Label><AmountInput id={`installment-amount-${index}`} aria-label={`Amount of payment ${index + 1}`} value={amounts[index] ?? ""} disabled={paidDates.has(date)} onValueChange={({ value }) => setAmounts(current => { const next = [...current]; next[index] = value; return next; })} /></li>)}</ol>
+        {dates.length ? <ol className="divide-y rounded-container-sm border lg:max-h-[52svh] lg:overflow-y-auto">{dates.map((date, index) => <li key={index} className="grid grid-cols-[minmax(0,1fr)_9rem] items-center gap-3 px-3 py-2"><Label htmlFor={`installment-amount-${index}`} className="min-w-0 text-sm"><span>Payment {index + 1}<span className="block text-xs font-normal text-text-secondary">{formatDate(date)}{paidDates.has(date) ? " · paid" : ""}</span></span></Label><AmountInput id={`installment-amount-${index}`} aria-label={`Amount of payment ${index + 1}`} value={amountOf(date, index)} disabled={paidDates.has(date)} onValueChange={({ value }) => setAmounts(current => { const next = [...current]; next[index] = value; return next; })} /></li>)}</ol>
           : <p className="rounded-container-sm border p-3 text-sm text-text-secondary">Enter the first due date and number of payments, and the schedule appears here</p>}
         <Checkbox label="Track and set money aside for each payment" checked={active} onCheckedChange={value => setActive(value === true)} />
       {!active ? <p className="text-sm text-feedback-warning-foreground">While paused, no money is set aside for unpaid installments. The plan and its history are kept</p> : null}

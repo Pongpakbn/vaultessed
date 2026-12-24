@@ -1,6 +1,6 @@
 export type InstallmentTerm = { dueDate: string; amount: number };
 export type InstallmentPlan = { id: string; name: string; isActive: boolean; terms: InstallmentTerm[]; /** Account or card the plan is paid with (migration 047). */ accountId?: string | null };
-export type InstallmentPayment = { id: string; planId: string; dueDate: string; expenseId: string };
+export type InstallmentPayment = { id: string; planId: string; dueDate: string; expenseId: string; /** Sample data only: the amount to put back on unlink. The database keeps its own (migration 054). */ plannedAmount?: number };
 export type UnpaidInstallment = InstallmentTerm & { planId: string; name: string; accountId?: string | null };
 export type InstallmentState = { plans: InstallmentPlan[]; payments: InstallmentPayment[] };
 
@@ -71,4 +71,15 @@ export function unpaidInstallments(state: InstallmentState): UnpaidInstallment[]
     .filter(term => !paid.has(`${plan.id}:${term.dueDate}`))
     .map(term => ({ ...term, planId: plan.id, name: plan.name, accountId: plan.accountId ?? null })))
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name, "th"));
+}
+
+/** Unlink for sample data. Live plans do the same in the database (migration 054). */
+export function unlinkPayment(state: InstallmentState, paymentId: string): InstallmentState {
+  const payment = state.payments.find(item => item.id === paymentId);
+  if (!payment) return state;
+  const restore = (term: InstallmentTerm) => term.dueDate === payment.dueDate ? { ...term, amount: payment.plannedAmount ?? term.amount } : term;
+  return {
+    plans: state.plans.map(plan => plan.id === payment.planId ? { ...plan, terms: plan.terms.map(restore) } : plan),
+    payments: state.payments.filter(item => item.id !== paymentId),
+  };
 }
