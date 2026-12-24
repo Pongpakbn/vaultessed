@@ -180,3 +180,39 @@ describe("refund to a credit card with a typed balance", () => {
     expect(spendable(2000, [refund(500, "2026-11-30")])).toBe(18000);
   });
 });
+
+describe("two bills for one credit card in the same cycle, one already paid", () => {
+  const card = analysisForNewEntry({ id: "card", name: "card" })!;
+  const charge = (amount: number) => ({ amount, status: "confirmed" as const, expenseDate: "2026-12-05", createdAt: "2026-12-05T05:00:00Z", analysis: card });
+  const cardBill = (amount: number, over: Partial<SafeToSpendInput["bills"][number]> = {}) => ({ amount, dueDay: 25, isActive: true, frequency: "monthly" as const, createdAt: "2026-12-01T00:00:00Z", cardAccountId: "card", ...over });
+  const paid = (amount: number, dueDate = "2026-12-25") => ({ lastPaidDueDate: dueDate, settledThrough: null, paidPeriods: [{ dueDate, from: `${dueDate.slice(0, 7)}-01`, to: `${dueDate.slice(0, 7)}-28`, amount }] });
+  const spendable = (bills: SafeToSpendInput["bills"], over: Partial<SafeToSpendInput> = {}) => calculateSafeToSpend({
+    ...base, currentBalance: 20000, balanceAsOf: "2026-12-01T00:00:00+07:00", now: new Date("2026-12-20T12:00:00+07:00"), nextIncomeDate: null,
+    expenses: [charge(2000)], bills, cardStatementDays: new Map([["card", 10]]), ...over,
+  }).safeToSpend;
+
+  it("uses the charges for the paid bill first, whatever the order", () => {
+    const bills = [cardBill(2000, paid(2000)), cardBill(500)];
+    expect(spendable(bills)).toBe(17500);
+    expect(spendable([...bills].reverse())).toBe(17500);
+  });
+  it("gives the same number without a payment list (before migration 053)", () => {
+    expect(spendable([cardBill(2000, { lastPaidDueDate: "2026-12-25" }), cardBill(500)])).toBe(17500);
+  });
+  it("uses what was actually paid, not the bill's estimate", () => {
+    expect(spendable([cardBill(1500, paid(2000)), cardBill(500)])).toBe(17500);
+    expect(spendable([cardBill(2000, paid(1800)), cardBill(500)])).toBe(17700);
+  });
+  it("still counts a paid bill that was paused afterwards", () => {
+    expect(spendable([cardBill(2000, { ...paid(2000), isActive: false }), cardBill(500)])).toBe(17500);
+  });
+  it("leaves the charges alone when the payment was for another cycle or another card", () => {
+    expect(spendable([cardBill(2000, { ...paid(2000, "2026-11-25"), createdAt: "2027-01-01T00:00:00Z" }), cardBill(500)])).toBe(18000);
+    expect(spendable([cardBill(2000, { ...paid(2000), cardAccountId: "other" }), cardBill(500)], { cardStatementDays: new Map([["card", 10], ["other", 10]]) })).toBe(18000);
+  });
+  it("keeps setting aside a refund above the charges", () => {
+    const refund = { amount: 2500, incomeDate: "2026-12-08", createdAt: "2026-12-08T05:00:00Z", analysis: { ...card, kind: "refund" as const } };
+    // 20,000 - 2,000 + 2,500 = 20,500, less the 500 above the charges and the 500 bill.
+    expect(spendable([cardBill(2000, paid(2000)), cardBill(500)], { incomes: [refund] })).toBe(19500);
+  });
+});

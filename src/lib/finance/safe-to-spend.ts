@@ -42,7 +42,7 @@ export type SafeToSpendInput = {
   /** ISO date (YYYY-MM-DD) or null when not set. */
   nextIncomeDate: string | null;
   nextIncomeAmount: number | null;
-  bills: (Pick<RecurringBill, "amount" | "dueDay" | "isActive"> & Partial<Pick<RecurringBill, "lastPaidDueDate" | "createdAt" | "frequency" | "dueMonth" | "cardAccountId">>)[];
+  bills: (Pick<RecurringBill, "amount" | "dueDay" | "isActive"> & Partial<Pick<RecurringBill, "lastPaidDueDate" | "paidPeriods" | "settledThrough" | "createdAt" | "frequency" | "dueMonth" | "cardAccountId">>)[];
   expenses: (Pick<Expense, "amount" | "status" | "expenseDate" | "createdAt"> & Partial<Pick<Expense, "occurredAt" | "statementOrigin" | "analysis">>)[];
   incomes: (Pick<Income, "amount" | "incomeDate" | "createdAt"> & Partial<Pick<Income, "incomeType" | "occurredAt" | "statementOrigin" | "analysis">>)[];
   /** Injected clock — pass explicitly for deterministic tests. */
@@ -63,6 +63,12 @@ function takeSatang(entries: CardEntry[], limitSatang: number): number {
     usedSatang += takenSatang;
   }
   return usedSatang;
+}
+
+/** Payments recorded for a bill. Without a list (before migration 053) only the newest one is known, at the bill's amount. */
+function cardBillPayments(bill: SafeToSpendInput["bills"][number]): { dueDate: string; amount: number }[] {
+  if (bill.paidPeriods) return bill.paidPeriods;
+  return bill.lastPaidDueDate ? [{ dueDate: bill.lastPaidDueDate, amount: bill.amount }] : [];
 }
 
 /**
@@ -157,6 +163,25 @@ export function calculateSafeToSpend(
       ? nextIncomeDate
       : bangkokEndOfMonthISO(now);
 
+  /** This card's entries that are part of the bill due on dueDate. */
+  const inCardCycle = (entries: CardEntry[], cardAccountId: string, dueDate: string, statementDay: number) => {
+    const cycle = cardBillCycle(dueDate, statementDay);
+    return entries.filter(entry => entry.accountId === cardAccountId && entry.date > cycle.after && entry.date <= cycle.through);
+  };
+
+  // A paid card bill uses its cycle's charges first, so another bill of the same card cannot count on them.
+  for (const bill of bills) {
+    const statementDay = bill.cardAccountId ? input.cardStatementDays?.get(bill.cardAccountId) : undefined;
+    if (!bill.cardAccountId || !statementDay) continue;
+    for (const payment of cardBillPayments(bill)) {
+      const charges = inCardCycle(deductedCharges, bill.cardAccountId, payment.dueDate, statementDay);
+      const chargedSatang = charges.reduce((sum, charge) => sum + charge.unusedSatang, 0);
+      // Refunds lower the charges. A refund above them stays, for the unpaid bill that sets it aside.
+      takeSatang(charges, takeSatang(inCardCycle(returnedRefunds, bill.cardAccountId, payment.dueDate, statementDay), chargedSatang));
+      takeSatang(charges, toSatang(payment.amount));
+    }
+  }
+
   const cardsNeedingStatementDay = new Set<string>();
   /** What a bill still needs set aside: a card bill leaves out its cycle's charges less refunds, each used by one bill only. */
   const billReserveSatang = (bill: SafeToSpendInput["bills"][number], dueDate: string) => {
@@ -169,10 +194,8 @@ export function calculateSafeToSpend(
       if (deductedCharges.some(charge => charge.accountId === bill.cardAccountId && charge.date > earliest && charge.date < dueDate)) cardsNeedingStatementDay.add(bill.cardAccountId);
       return amountSatang;
     }
-    const cycle = cardBillCycle(dueDate, statementDay);
-    const inCycle = (entry: CardEntry) => entry.accountId === bill.cardAccountId && entry.date > cycle.after && entry.date <= cycle.through;
-    const charges = deductedCharges.filter(inCycle);
-    const refundedSatang = takeSatang(returnedRefunds.filter(inCycle), Infinity);
+    const charges = inCardCycle(deductedCharges, bill.cardAccountId, dueDate, statementDay);
+    const refundedSatang = takeSatang(inCardCycle(returnedRefunds, bill.cardAccountId, dueDate, statementDay), Infinity);
     // A refund above the charges raised the typed balance without any cash coming in, so that part is set aside as well.
     const refundAboveChargesSatang = refundedSatang - takeSatang(charges, refundedSatang);
     return amountSatang + refundAboveChargesSatang - takeSatang(charges, amountSatang);
