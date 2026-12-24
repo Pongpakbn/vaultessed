@@ -265,15 +265,18 @@ export function ExpensesContent({
         description="View, add and edit all your expenses"
         tabs={<SectionNavigation />}
         action={
-          <div className="hidden flex-wrap gap-2 sm:flex">
-            <Button
-              variant="outline"
-              onClick={exportCsv}
-              disabled={status !== "ready" || filtered.length === 0}
-            >
-              <DownloadIcon className="size-4" />
-              Export CSV
-            </Button>
+          <div className="flex flex-wrap gap-2">
+            {/* Phones get the cash entry only. */}
+            <div className="hidden sm:block">
+              <Button
+                variant="outline"
+                onClick={exportCsv}
+                disabled={status !== "ready" || filtered.length === 0}
+              >
+                <DownloadIcon className="size-4" />
+                Export CSV
+              </Button>
+            </div>
             <Button variant="outline" onClick={openAddForm}>
               <PlusIcon className="size-4" />
               Add cash entry

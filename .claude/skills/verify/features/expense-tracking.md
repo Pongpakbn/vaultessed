@@ -9,7 +9,7 @@
 
 ## How to get to it (user POV)
 
-เมนู "Transactions" → "Add cash entry" → กรอกฟอร์ม → บันทึก · บนมือถือไม่มีปุ่มนี้ในหน้านี้ เปิดด้วย `/expenses?add=1`
+เมนู "Transactions" → "Add cash entry" → กรอกฟอร์ม → บันทึก · บนมือถือมีปุ่มนี้เหมือนกัน หรือกด + ที่แถบล่าง → "Add cash expense" (`/expenses?add=1`)
 
 ## Driving it with the harness
 

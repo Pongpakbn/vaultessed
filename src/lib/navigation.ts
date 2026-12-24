@@ -83,22 +83,27 @@ export const WALLET_TITLE = "Accounts & cards";
 
 export type AddAction = { href: string; label: string };
 
-/** Bank rows come from statements, so the record pages and the dashboard send the + button to the import. */
-export const IMPORT_STATEMENT_ACTION: AddAction = { href: "/statements", label: "Import statement" };
+/**
+ * On every page without an add form of its own: cash never shows up in a statement, so it is typed in (first), and bank
+ * rows come from the statement import.
+ */
+const RECORD_ADD_ACTIONS: AddAction[] = [
+  { href: "/expenses?add=1", label: "Add cash expense" },
+  { href: "/statements", label: "Import statement" },
+];
 
-/** Where the mobile + button goes: the page's own add form (?add=1) where it has one, else the Statement import. */
-const ADD_ACTIONS: Record<string, AddAction> = {
-  "/expenses": IMPORT_STATEMENT_ACTION,
-  "/incomes": IMPORT_STATEMENT_ACTION,
-  "/calendar": IMPORT_STATEMENT_ACTION,
+/** Pages where the mobile + button goes straight to their own add form (?add=1). */
+const OWN_ADD_ACTIONS: Record<string, AddAction> = {
   "/bills": { href: "/bills?add=1", label: "Add recurring bill" },
   "/budgets": { href: "/budgets?add=1", label: "Add budget" },
   "/goals": { href: "/goals?add=1", label: "Add savings goal" },
   "/wallet": { href: "/wallet?view=manage&add=1", label: "Add account" },
 };
 
-export function addAction(pathname: string): AddAction {
+/** What the mobile + button offers: one action is followed at once, more than one is a choice. */
+export function addActions(pathname: string): AddAction[] {
   const path = pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname;
   // A single card's page (/wallet/[id]) adds an account like the list does.
-  return ADD_ACTIONS[path.startsWith("/wallet/") ? "/wallet" : path] ?? IMPORT_STATEMENT_ACTION;
+  const own = OWN_ADD_ACTIONS[path.startsWith("/wallet/") ? "/wallet" : path];
+  return own ? [own] : RECORD_ADD_ACTIONS;
 }

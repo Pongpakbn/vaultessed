@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MOBILE_TABS, MORE_ITEMS, NAV_ITEMS, PLAN_NAV_ITEMS, REPORTS_NAV_ITEM, SETTINGS_NAV_ITEM, addAction, isActivePath } from "./navigation";
+import { MOBILE_TABS, MORE_ITEMS, NAV_ITEMS, PLAN_NAV_ITEMS, REPORTS_NAV_ITEM, SETTINGS_NAV_ITEM, addActions, isActivePath } from "./navigation";
 
 const SIDEBAR = [...NAV_ITEMS, ...PLAN_NAV_ITEMS, REPORTS_NAV_ITEM, SETTINGS_NAV_ITEM];
 
@@ -31,17 +31,18 @@ describe("sidebar navigation", () => {
 });
 
 describe("mobile add button", () => {
+  const CHOICES = [["Add cash expense", "/expenses?add=1"], ["Import statement", "/statements"]];
+  const choices = (pathname: string) => addActions(pathname).map(action => [action.label, action.href]);
+
+  it.each(["/", "/expenses", "/incomes", "/calendar", "/reports", "/statements", "/accounts/transfers-review"])(
+    "%s offers a cash entry first, then the statement import",
+    pathname => { expect(choices(pathname)).toEqual(CHOICES); },
+  );
   it.each([
-    ["/expenses", "/statements"], ["/incomes", "/statements"], ["/calendar", "/statements"], ["/bills", "/bills?add=1"], ["/budgets", "/budgets?add=1"],
-    ["/goals", "/goals?add=1"], ["/wallet", "/wallet?view=manage&add=1"],
-    ["/wallet/acc-1", "/wallet?view=manage&add=1"], ["/", "/statements"], ["/reports", "/statements"], ["/statements", "/statements"], ["/accounts/transfers-review", "/statements"],
-  ])("%s adds via %s", (pathname, href) => {
-    expect(addAction(pathname).href).toBe(href);
-  });
-  it("names what it adds", () => {
-    expect(addAction("/incomes").label).toBe("Import statement");
-    expect(addAction("/bills").label).toBe("Add recurring bill");
-    expect(addAction("/reports").label).toBe("Import statement");
+    ["/bills", "Add recurring bill", "/bills?add=1"], ["/budgets", "Add budget", "/budgets?add=1"], ["/goals", "Add savings goal", "/goals?add=1"],
+    ["/wallet", "Add account", "/wallet?view=manage&add=1"], ["/wallet/acc-1", "Add account", "/wallet?view=manage&add=1"],
+  ])("%s keeps its own single action", (pathname, label, href) => {
+    expect(choices(pathname)).toEqual([[label, href]]);
   });
 });
 
