@@ -26,7 +26,7 @@ import { usePagination } from "@/hooks/use-pagination";
 import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
 import { transferSuggestionCount } from "@/lib/transfer-matching";
 import { importStatementRows, type ImportableStatementRow } from "@/lib/data/statement-import";
-import { findStatementDuplicates, isFromSameFile, isPossibleDuplicate, unseenDuplicateKeys, type StatementDuplicates } from "@/lib/data/statement-duplicates";
+import { findStatementDuplicates, isCashMatch, isFromSameFile, isPossibleDuplicate, unseenDuplicateKeys, type DuplicateCandidate, type StatementDuplicates } from "@/lib/data/statement-duplicates";
 import { formatCurrency, formatDate, formatCategory, formatSourceLabel } from "@/lib/format";
 import { storedLabel } from "@/lib/stored-labels";
 import { MAX_STATEMENT_BYTES, readStatementPdf, StatementPasswordError } from "@/lib/statements/read-pdf";
@@ -105,10 +105,12 @@ export function StatementImport() {
   // records stays, marked and not selected: it may be a real second one, and only the user can tell.
   const isExisting = (key: string) => isFromSameFile(possibleDuplicates[key]);
   const mayBeDuplicate = (row: ReviewRow) => !row.outcome && isPossibleDuplicate(possibleDuplicates[row.key]);
+  const matchesCash = (row: ReviewRow) => !row.outcome && isCashMatch(possibleDuplicates[row.key]);
   const newRows = rows.filter(row => row.outcome || !isExisting(row.key));
   const existingCount = rows.length - newRows.length;
   const visibleRows = newRows.filter(row => filter === "all" || (filter === "duplicates" ? mayBeDuplicate(row) : filter === "unselected" ? !row.outcome && !row.selected : !!row.outcome));
   const possibleCount = newRows.filter(mayBeDuplicate).length;
+  const cashCount = newRows.filter(matchesCash).length;
   const pagination = usePagination(visibleRows, `${preview?.fingerprint ?? ""}:${filter}:${focusRowKey}`, visibleRows.findIndex(row => row.key === focusRowKey));
   const selected = rows.filter(r => r.selected && !r.outcome && !isExisting(r.key));
   const saved = rows.filter(r => r.outcome === "saved").length;
@@ -187,7 +189,7 @@ export function StatementImport() {
         try {
           const found = await findStatementDuplicates(result.fingerprint, result.rows.map(row => ({ ...row, category: suggestCategory(row) })), result.bank);
           setPossibleDuplicates(found);
-          setRows(current => current.map(r => found[r.key]?.length ? { ...r, selected: false } : r));
+          setRows(current => current.map(r => isFromSameFile(found[r.key]) || isPossibleDuplicate(found[r.key]) ? { ...r, selected: false } : r));
           setCheckedOwner(user.id);
         } catch { setError("The file was read, but duplicates could not be checked. Please check again before saving"); }
       }
@@ -353,6 +355,7 @@ export function StatementImport() {
             {existingCount > 0 && newRows.length === 0 ? <EmptyState variant="cleared" title="Nothing new in this file" description={`All ${plural(existingCount, "entry", "entries")} were already imported from this file, so there is nothing to import`} /> : null}
             {existingCount > 0 && newRows.length > 0 ? <p role="status" className="text-sm text-text-secondary">{`${plural(existingCount, "entry", "entries")} already imported from this file and skipped. ${plural(newRows.length, "entry", "entries")} left`}</p> : null}
             {possibleCount > 0 ? <Alert tone="warning" title={`${plural(possibleCount, "entry", "entries")} may be ${possibleCount === 1 ? "a duplicate" : "duplicates"}`}>The date and amount match something you already saved. Select one only if it is a separate entry and you want to keep both</Alert> : null}
+            {cashCount > 0 ? <Alert tone="info" title={`${plural(cashCount, "entry", "entries")} ${cashCount === 1 ? "matches" : "match"} spending or income you recorded as cash`}>The date and amount are the same. If it is the same money, saving counts it twice. Clear the entry here, or delete the cash one</Alert> : null}
             {newRows.length ? <Card className="gap-0 py-0">
               <div className="border-b p-4">
                 <SegmentedControl<typeof filter> label="Show entries" className="mb-3" scrollable disabled={saving || reading} value={filter} onChange={value => { setFilter(value); setFocusRowKey(""); }} options={[
@@ -379,7 +382,11 @@ export function StatementImport() {
                   </div>
                   {mayBeDuplicate(row) ? <div className="space-y-1 rounded-container-sm bg-feedback-warning-background p-3 text-sm text-feedback-warning-foreground">
                     <p className="font-medium">{row.selected ? "Keeping both" : "May be a duplicate"}</p>
-                    {possibleDuplicates[row.key].map(match => <p key={match.id} className="break-words">Already saved: {storedLabel(match.description)} · {formatDate(match.date)} · {formatCurrency(match.amount)} · {formatSourceLabel(match.source)}</p>)}
+                    {possibleDuplicates[row.key].map(match => <SavedMatch key={match.id} match={match} />)}
+                  </div> : null}
+                  {matchesCash(row) ? <div className="space-y-1 rounded-container-sm bg-feedback-info-background p-3 text-sm text-feedback-info-foreground">
+                    <p className="font-medium">A cash entry has the same date and amount</p>
+                    {possibleDuplicates[row.key].map(match => <SavedMatch key={match.id} match={match} />)}
                   </div> : null}
                   {row.outcome ? <p className="text-sm text-feedback-success-foreground">{row.outcome === "saved" ? "Saved" : "Skipped, already imported from this file"}</p> : null}
                 </li>
@@ -398,7 +405,7 @@ export function StatementImport() {
                 <p role="status" className="text-sm">Saved {plural(saved, "entry", "entries")} · skipped {duplicates} existing · {selected.length} selected</p>
                 <p className="text-sm tabular-nums">Income selected {formatCurrency(selected.filter(r => r.direction === "income").reduce((s, r) => s + r.amount, 0))} · expenses selected {formatCurrency(selected.filter(r => r.direction === "expense").reduce((s, r) => s + r.amount, 0))}</p>
                 <Checkbox className="min-h-11" label="I checked the dates, amounts and directions against the PDF" checked={confirmed} disabled={saving || !selected.length} onCheckedChange={value => setConfirmed(value === true)} />
-                <p className="text-xs text-text-secondary">Entries already imported from this file are skipped. Others that match a saved entry (same date, direction, amount and time) are marked as possible duplicates and left for you to decide. Entries you recorded as cash are not compared. This check may miss entries recorded on a different date than the statement</p>
+                <p className="text-xs text-text-secondary">Entries already imported from this file are skipped. Others that match a saved entry (same date, direction, amount and time) are marked as possible duplicates and left for you to decide. Entries that only match one recorded as cash stay selected, with a note. This check may miss entries recorded on a different date than the statement</p>
                 {user && checkedOwner !== user.id ? <div className="space-y-2"><p className="text-sm text-feedback-warning-foreground">Check for duplicates before saving</p><Button variant="outline" disabled={saving || reading} onClick={() => void checkDuplicates()}>Check duplicates</Button></div> : null}
                 <div className="grid gap-2"><SlideCommit disabled={!canImport || !user || !accountId || checkedOwner !== user.id || !ready || !confirmed || !selected.length || saving || reading || selected.some(r => r.direction === "unknown")} busy={saving} label={`Slide to save ${plural(selected.length, "entry", "entries")}`} busyLabel="Checking and saving…" onCommit={save} />{user && !accountId ? <p role="status" className="text-xs text-feedback-warning-foreground">Choose or create the account for this statement before saving</p> : null}</div>
               </CardContent></Card> : null}
@@ -428,6 +435,14 @@ export function StatementImport() {
       </div>
     </>
   );
+}
+
+/** The entry in the records that a statement row matches. */
+function SavedMatch({ match }: { match: DuplicateCandidate }) {
+  return <>
+    <p className="break-words">Already saved: {storedLabel(match.description)} · {formatDate(match.date)} · {formatCurrency(match.amount)} · {formatSourceLabel(match.source)}</p>
+    {match.pending ? <p>That entry is still waiting for your review</p> : null}
+  </>;
 }
 
 /** Explains how the account was (or was not) found from what the statement prints. */

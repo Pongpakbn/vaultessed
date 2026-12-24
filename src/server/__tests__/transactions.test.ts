@@ -172,18 +172,27 @@ describe("statement import", () => {
     await call(ALICE, "POST", "/expenses", { ...expense, amount: 77, expenseDate: "2026-09-01", paymentMethod: null, status: "pending" });
     await call(ALICE, "POST", "/statements/import", { fingerprint, rows: [row(2)] });
     const found = await check([query(1, 77), query(2, 102)]);
-    expect(found["1:1"][0]).toMatchObject({ amount: 77, sameFile: false });
-    expect(found["1:2"][0]).toMatchObject({ amount: 102, sameFile: true });
+    expect(found["1:1"][0]).toMatchObject({ amount: 77, sameFile: false, pending: true, cash: false });
+    expect(found["1:2"][0]).toMatchObject({ amount: 102, sameFile: true, pending: false });
     // An overlapping statement is another file: its row may be the same one, but only the user can tell.
     expect((await check([query(2, 102)], "b".repeat(64)))["1:2"][0]).toMatchObject({ sameFile: false });
   });
 
-  it("never pairs a bank row with an entry paid in cash", async () => {
+  it("marks a match with an entry paid in cash, which may be a wrong payment method", async () => {
     const wallet = (await t.pg.query<{ id: string }>("insert into financial_accounts(user_id,name,kind) values($1,'Wallet','cash') returning id", [ALICE])).rows[0].id;
     await call(ALICE, "POST", "/expenses", { ...expense, amount: 50, expenseDate: "2026-09-01" });
     await call(ALICE, "POST", "/expenses", { ...expense, amount: 60, expenseDate: "2026-09-01", paymentMethod: null, accountId: wallet });
     await call(ALICE, "POST", "/incomes", { ...income, amount: 70, incomeDate: "2026-09-01", accountId: wallet });
-    expect(await check([query(1, 50), query(2, 60), query(3, 70, { direction: "income" })])).toEqual({});
+    const found = await check([query(1, 50), query(2, 60), query(3, 70, { direction: "income" })]);
+    expect(["1:1", "1:2", "1:3"].map(key => found[key]?.[0])).toMatchObject([{ amount: 50, cash: true }, { amount: 60, cash: true }, { amount: 70, cash: true }]);
+  });
+
+  it("matches an entry that is not cash first, whichever was saved first", async () => {
+    await call(ALICE, "POST", "/expenses", { ...expense, amount: 80, expenseDate: "2026-09-01" });
+    await call(ALICE, "POST", "/expenses", { ...expense, amount: 80, expenseDate: "2026-09-01", paymentMethod: "โอนเงิน" });
+    const found = await check([query(1, 80), query(2, 80), query(3, 80)]);
+    expect(Object.keys(found)).toEqual(["1:1", "1:2"]);
+    expect([found["1:1"][0].cash, found["1:2"][0].cash]).toEqual([false, true]);
   });
 
   it("still recognises this file's own row after it is moved to a cash account", async () => {

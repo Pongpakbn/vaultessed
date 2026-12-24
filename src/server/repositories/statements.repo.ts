@@ -79,11 +79,12 @@ const timesConflict = (a: string | null | undefined, b: string | null | undefine
  * by id (`sameFile`): the import skips it. Any other expense or income with the same direction, calendar date and satang
  * amount (and, if both carry a time, the same minute) only may be the same one: the user decides. Each existing record can
  * account for one statement row only, so two real 25 baht rides on a day with one saved ride leave one new.
- * An entry the user recorded as paid in cash never came out of the bank, so it is not compared with a bank row.
+ * An entry recorded as paid in cash (`cash`) should not have come out of the bank, so it is matched last and only to warn:
+ * the payment method may be wrong, and then the import counts the same spending twice.
  */
 export async function statementDuplicates(tx: Db, userId: string, fingerprint: string, bank: StatementImport["bank"], statementRows: { key: string; date: string; amount: number; direction: string; occurredAt?: string }[]) {
   const dates = statementRows.map((r) => r.date).sort();
-  const result: Record<string, { id: string; date: string; amount: number; description: string; source: string; sameFile: boolean }[]> = {};
+  const result: Record<string, { id: string; date: string; amount: number; description: string; source: string; sameFile: boolean; cash: boolean; pending: boolean }[]> = {};
   for (const direction of ["expense", "income"] as const) {
     const selection = statementRows.filter((r) => r.direction === direction);
     if (!selection.length) continue;
@@ -92,7 +93,7 @@ export async function statementDuplicates(tx: Db, userId: string, fingerprint: s
       : await rows<{ r: Existing }>(tx, sql`select jsonb_build_object('id', i.id, 'amount', i.amount, 'date', i.income_date, 'description', null, 'note', i.note, 'income_type', i.income_type, 'source', i.source, 'status', null, 'occurred_at', i.occurred_at, 'cash', i.statement_origin is null and ac.kind is not distinct from 'cash') as r from public.incomes i left join public.transaction_annotations a on a.income_id = i.id left join public.financial_accounts ac on ac.id = a.account_id where i.user_id = ${userId} and i.income_date between ${dates[0]} and ${dates[dates.length - 1]} order by i.id`);
     const byKey = new Map<string, Existing[]>();
     for (const { r } of found) {
-      if (r.status === "cancelled" || r.cash) continue;
+      if (r.status === "cancelled") continue;
       const key = `${r.date}:${Math.round(Number(r.amount) * 100)}`;
       byKey.set(key, [...(byKey.get(key) ?? []), r]);
     }
@@ -107,7 +108,7 @@ export async function statementDuplicates(tx: Db, userId: string, fingerprint: s
         const at = free.findIndex(pick);
         if (at < 0) return false;
         const [m] = free.splice(at, 1);
-        result[row.key] = [{ id: m.id, date: row.date, amount: Number(m.amount), source: m.source, description: m.description || m.note || m.income_type || "Existing entry", sameFile }];
+        result[row.key] = [{ id: m.id, date: row.date, amount: Number(m.amount), source: m.source, description: m.description || m.note || m.income_type || "Existing entry", sameFile, cash: m.cash, pending: m.status === "pending" }];
         return true;
       };
       const rest: typeof selection = [];
@@ -115,7 +116,9 @@ export async function statementDuplicates(tx: Db, userId: string, fingerprint: s
         const ownId = await statementRowId(userId, fingerprint, row.key, bank);
         if (!take(row, true, (m) => m.id === ownId)) rest.push(row);
       }
-      for (const row of rest) take(row, false, (m) => !timesConflict(row.occurredAt, m.occurred_at));
+      const looksSame = (row: (typeof selection)[number], m: Existing) => !timesConflict(row.occurredAt, m.occurred_at);
+      const unmatched = rest.filter((row) => !take(row, false, (m) => !m.cash && looksSame(row, m)));
+      for (const row of unmatched) take(row, false, (m) => m.cash && looksSame(row, m));
     }
   }
   return result;
