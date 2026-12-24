@@ -43,7 +43,7 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   const [expenseId, setExpenseId] = useState("");
   /** Null until the list has loaded, so a failed load is not mistaken for "nothing recorded". */
   const [candidates, setCandidates] = useState<Expense[] | null>(null);
-  const defaultKind = defaultBillPaymentKind(bill, dueDate, candidates);
+  const defaultKind = defaultBillPaymentKind(bill, candidates);
   const kind = chosenKind ?? defaultKind;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
