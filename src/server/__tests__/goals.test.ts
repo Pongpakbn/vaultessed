@@ -126,6 +126,55 @@ describe("CRUD", () => {
   });
 });
 
+describe("two devices on the same goal", () => {
+  const create = async (savedAmount: number) => (await call(ALICE, "POST", "", { ...input, savedAmount })).json();
+  const move = (user: string | null, id: string, amount: number) => call(user, "POST", `/${id}/money`, { amount });
+  const saved = async () => (await (await call(ALICE, "GET", "")).json())[0].savedAmount;
+
+  it("adds up money from both, whatever total each one had on screen", async () => {
+    const goal = await create(1000);
+    expect((await move(ALICE, goal.id, 500)).status).toBe(200);
+    expect(await (await move(ALICE, goal.id, 200)).json()).toMatchObject({ savedAmount: 1700 });
+    expect(await (await move(ALICE, goal.id, -0.07)).json()).toMatchObject({ savedAmount: 1699.93 });
+  });
+  it("refuses to take out more than is left and says how much that is", async () => {
+    const goal = await create(1000);
+    await move(ALICE, goal.id, -900);
+    const res = await move(ALICE, goal.id, -200);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ error: { code: "CONFLICT", message: "You can take out up to ฿100.00" } });
+    expect((await move(ALICE, goal.id, -100)).status).toBe(200);
+    expect(await saved()).toBe(0);
+  });
+  it("refuses to go over the ceiling", async () => {
+    const goal = await create(99_999_999);
+    expect((await move(ALICE, goal.id, 2)).status).toBe(409);
+    expect((await move(ALICE, goal.id, 1)).status).toBe(200);
+    expect(await saved()).toBe(100_000_000);
+  });
+  it.each([0, 10.005, 100_000_001, -100_000_001])("rejects an amount of %d", async (amount) => {
+    const goal = await create(1000);
+    expect((await move(ALICE, goal.id, amount)).status).toBe(400);
+    expect(await saved()).toBe(1000);
+  });
+  it("only moves the owner's money", async () => {
+    const goal = await create(1000);
+    expect((await move(null, goal.id, 500)).status).toBe(401);
+    expect((await move(BOB, goal.id, 500)).status).toBe(404);
+    expect(await saved()).toBe(1000);
+  });
+  it("corrects the saved amount only while it is still the one the form showed", async () => {
+    const goal = await create(1000);
+    await move(ALICE, goal.id, 500);
+    const stale = await call(ALICE, "PATCH", `/${goal.id}`, { savedAmount: 1200, expectedSavedAmount: 1000 });
+    expect(stale.status).toBe(409);
+    expect(await saved()).toBe(1500);
+    expect((await call(ALICE, "PATCH", `/${goal.id}`, { savedAmount: 1200, expectedSavedAmount: 1500 })).status).toBe(200);
+    expect(await saved()).toBe(1200);
+    expect((await call(BOB, "PATCH", `/${goal.id}`, { savedAmount: 1, expectedSavedAmount: 1200 })).status).toBe(404);
+  });
+});
+
 describe("one user never sees another's goals", () => {
   it("filters list, update and delete by user id", async () => {
     const mine = await (await call(ALICE, "POST", "", input)).json();

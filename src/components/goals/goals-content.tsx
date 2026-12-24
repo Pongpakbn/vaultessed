@@ -1,5 +1,6 @@
 "use client";
 
+import { goalInputSchema, moneyMoveRefusal, type GoalPatch } from "@/domain/schemas/goals";
 import { hasAtMostTwoDecimals } from "@/lib/money";
 import { BookmarkIcon, EditIcon, FlagIcon, MinusIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
 import { SavingsIllustration } from "@pongpakbn/illustrations";
@@ -30,7 +31,7 @@ import { todayInBangkok } from "@/lib/dates";
 import { monthlySeries } from "@/lib/finance-calc";
 import { calculateEmergencyRunway } from "@/lib/finance/net-worth";
 import {
-  createSavingsGoal, deleteSavingsGoal, getSavingsGoals, GoalsMigrationMissingError, setSavingsGoalArchived, updateSavingsGoal, validateGoal, type SavingsGoalInput,
+  createSavingsGoal, deleteSavingsGoal, getSavingsGoals, goalChanges, GoalsMigrationMissingError, moveSavingsGoalMoney, setSavingsGoalArchived, updateSavingsGoal, type SavingsGoalInput,
 } from "@/lib/data/savings-goals";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { notify } from "@/lib/notify";
@@ -46,11 +47,19 @@ let demoGoals: SavingsGoal[] = [
 const demoApi = {
   list: async () => demoGoals,
   create: async (input: SavingsGoalInput) => { demoGoals = [...demoGoals, { id: `goal-demo-${crypto.randomUUID().slice(0, 8)}`, ...input, isArchived: false }]; },
-  update: async (id: string, input: SavingsGoalInput) => { demoGoals = demoGoals.map(g => g.id === id ? { ...g, ...input } : g); },
+  update: async (id: string, changes: GoalPatch) => { demoGoals = demoGoals.map(g => g.id === id ? { ...g, ...changes } : g); },
+  moveMoney: async (id: string, amount: number) => {
+    demoGoals = demoGoals.map(g => {
+      if (g.id !== id) return g;
+      const savedAmount = (Math.round(g.savedAmount * 100) + Math.round(amount * 100)) / 100;
+      if (!goalInputSchema.shape.savedAmount.safeParse(savedAmount).success) throw new Error(moneyMoveRefusal(g.savedAmount, amount));
+      return { ...g, savedAmount };
+    });
+  },
   archive: async (id: string, isArchived: boolean) => { demoGoals = demoGoals.map(g => g.id === id ? { ...g, isArchived } : g); },
   remove: async (id: string) => { demoGoals = demoGoals.filter(g => g.id !== id); },
 };
-const realApi = { list: getSavingsGoals, create: createSavingsGoal, update: updateSavingsGoal, archive: setSavingsGoalArchived, remove: deleteSavingsGoal };
+const realApi = { list: getSavingsGoals, create: createSavingsGoal, update: updateSavingsGoal, moveMoney: moveSavingsGoalMoney, archive: setSavingsGoalArchived, remove: deleteSavingsGoal };
 
 type LoadState = "loading" | "ready" | "error" | "migration";
 
@@ -63,7 +72,7 @@ export function GoalsContent() {
   const [view, setView] = useState<"active" | "archived">("active");
   const [editing, setEditing] = useState<SavingsGoal | null>(null);
   const [formOpen, setFormOpen] = useState(false);
-  const [moving, setMoving] = useState<{ goal: SavingsGoal; direction: MoveDirection } | null>(null);
+  const [moving, setMoving] = useState<{ goalId: string; direction: MoveDirection } | null>(null);
   const confirmation = useConfirmedAction();
   const today = todayInBangkok();
   const { expenses: allExpenses } = useExpensesSource("all");
@@ -81,11 +90,30 @@ export function GoalsContent() {
   const load = useCallback(() => queryClient.invalidateQueries({ queryKey: goalsKeys.all }), [queryClient]);
 
   async function save(input: SavingsGoalInput) {
-    if (editing) await api.update(editing.id, input); else await api.create(input);
+    try {
+      if (editing) await api.update(editing.id, goalChanges(editing, input)); else await api.create(input);
+    } catch (cause) {
+      // The save may be refused because the list is out of date: reopening the form must start from the current amount.
+      void load();
+      throw cause;
+    }
     notify.success(editing ? "Goal updated" : "Goal added");
     await load();
   }
 
+  async function moveMoney(goalId: string, amount: number) {
+    try {
+      await api.moveMoney(goalId, amount);
+    } catch (cause) {
+      // Refused, or the answer was lost: show the amount the goal really has now in the open dialog.
+      void load();
+      throw cause;
+    }
+    notify.success("Goal amount saved");
+    await load();
+  }
+
+  const movingGoal = goals.find(g => g.id === moving?.goalId);
   const visible = goals.filter(g => (view === "archived") === g.isArchived);
   const active = goals.filter(g => !g.isArchived);
   const totalTarget = active.reduce((s, g) => s + Math.round(g.targetAmount * 100), 0) / 100;
@@ -177,8 +205,8 @@ export function GoalsContent() {
                   </div>
                   {!goal.isArchived ? (
                     <div className="mt-auto flex flex-wrap gap-2">
-                      <Button variant="outline" onClick={() => setMoving({ goal, direction: "add" })}><PlusIcon className="size-4" aria-hidden="true" />Add money</Button>
-                      <Button variant="outline" disabled={goal.savedAmount <= 0} onClick={() => setMoving({ goal, direction: "withdraw" })}><MinusIcon className="size-4" aria-hidden="true" />Take out money</Button>
+                      <Button variant="outline" onClick={() => setMoving({ goalId: goal.id, direction: "add" })}><PlusIcon className="size-4" aria-hidden="true" />Add money</Button>
+                      <Button variant="outline" disabled={goal.savedAmount <= 0} onClick={() => setMoving({ goalId: goal.id, direction: "withdraw" })}><MinusIcon className="size-4" aria-hidden="true" />Take out money</Button>
                     </div>
                   ) : null}
                 </li>
@@ -190,12 +218,7 @@ export function GoalsContent() {
       </>}
 
     <GoalForm open={formOpen} onOpenChange={setFormOpen} goal={editing} onSubmit={save} />
-    {moving ? <MoveMoneyDialog goal={moving.goal} direction={moving.direction} onClose={() => setMoving(null)} onSave={async savedAmount => {
-      const { goal } = moving;
-      await api.update(goal.id, { name: goal.name, targetAmount: goal.targetAmount, targetDate: goal.targetDate, savedAmount });
-      notify.success("Goal amount saved");
-      await load();
-    }} /> : null}
+    {moving && movingGoal ? <MoveMoneyDialog goal={movingGoal} direction={moving.direction} onClose={() => setMoving(null)} onSave={amount => moveMoney(movingGoal.id, amount)} /> : null}
     {confirmation.confirmation}
   </>;
 }
@@ -212,10 +235,11 @@ function MigrationNotice() {
 }
 
 /**
- * Add to or take money out of a goal; stores the new saved total. The card's "Add money" / "Take out money" button picks the
+ * Add to or take money out of a goal. Sends only the amount moved: the server knows the current total, this page may not,
+ * so the limits are checked there too. The card's "Add money" / "Take out money" button picks the
  * direction, so the dialog has no switch of its own: a withdrawal can't be saved as a deposit by a missed toggle.
  */
-function MoveMoneyDialog({ goal, direction, onClose, onSave }: { goal: SavingsGoal; direction: MoveDirection; onClose: () => void; onSave: (savedAmount: number) => Promise<void> }) {
+function MoveMoneyDialog({ goal, direction, onClose, onSave }: { goal: SavingsGoal; direction: MoveDirection; onClose: () => void; onSave: (amount: number) => Promise<void> }) {
   const [amount, setAmount] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -225,11 +249,8 @@ function MoveMoneyDialog({ goal, direction, onClose, onSave }: { goal: SavingsGo
     if (lock.current) return;
     const value = Number(amount);
     if (!amount.trim() || !Number.isFinite(value) || value <= 0 || !hasAtMostTwoDecimals(value)) { setError("Enter an amount above 0 with up to 2 decimal places"); return; }
-    const next = (Math.round(goal.savedAmount * 100) + (direction === "add" ? 1 : -1) * Math.round(value * 100)) / 100;
-    if (next < 0) { setError(`You can take out up to ${formatCurrency(goal.savedAmount)}`); return; }
-    try { validateGoal({ name: goal.name, targetAmount: goal.targetAmount, savedAmount: next, targetDate: goal.targetDate }); } catch (cause) { setError(cause instanceof Error ? cause.message : "Some details are not valid"); return; }
     lock.current = true; setBusy(true); setError("");
-    try { await onSave(next); onClose(); }
+    try { await onSave(direction === "add" ? value : -value); onClose(); }
     catch (cause) { setError(cause instanceof Error ? cause.message : "Could not save. Please try again"); }
     finally { lock.current = false; setBusy(false); }
   }
