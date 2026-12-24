@@ -20,6 +20,7 @@ import type {
   SafeToSpendResult,
 } from "@/types/finance";
 import { isInternalTransfer, relationToBalance } from "../transaction-analysis";
+import { cardBillCycle } from "../card-statement";
 import type { InstallmentTerm } from "../installments";
 
 export type SafeToSpendInput = {
@@ -27,6 +28,8 @@ export type SafeToSpendInput = {
   installments?: (InstallmentTerm & { accountId?: string | null })[];
   /** Credit card account IDs: in accounts balance mode, card-linked installment terms are skipped to avoid double-counting. */
   cardAccountIds?: ReadonlySet<string>;
+  /** Statement day per credit card ID: with a typed balance, decides which card charges a card bill covers. */
+  cardStatementDays?: ReadonlyMap<string, number>;
   /** When set, the balance is the total of the user's accounts and currentBalance/balanceAsOf are not used. */
   accountsBalance?: { liveBalance: number; unplaced: number };
   currentBalance: number;
@@ -85,6 +88,8 @@ export function calculateSafeToSpend(
 
   const fromAccounts = input.accountsBalance;
   let spentSinceBalanceSatang = 0;
+  // Charges already taken off the typed balance, so the card bill that covers them does not take them off again.
+  const deductedCharges: { accountId: string; date: string; uncoveredSatang: number }[] = [];
   for (const expense of fromAccounts ? [] : expenses) {
     if (
       expense.status === "confirmed" &&
@@ -92,7 +97,11 @@ export function calculateSafeToSpend(
     ) {
       const relation = relationToBalance(expense, expense.expenseDate, balanceAsOf, statedDay);
       if (relation === "review") balanceReviewCount++;
-      if (relation === "after") spentSinceBalanceSatang += toSatang(expense.amount);
+      if (relation === "after") {
+        spentSinceBalanceSatang += toSatang(expense.amount);
+        const accountId = expense.analysis?.accountId;
+        if (accountId) deductedCharges.push({ accountId, date: expense.expenseDate, uncoveredSatang: toSatang(expense.amount) });
+      }
     }
   }
   let receivedSinceBalanceSatang = 0;
@@ -129,6 +138,20 @@ export function calculateSafeToSpend(
       ? nextIncomeDate
       : bangkokEndOfMonthISO(now);
 
+  /** What a bill still needs set aside: a card bill leaves out its cycle's charges, each used by one bill only. */
+  const billReserveSatang = (bill: SafeToSpendInput["bills"][number], dueDate: string) => {
+    let reserveSatang = toSatang(bill.amount);
+    if (!bill.cardAccountId) return reserveSatang;
+    const cycle = cardBillCycle(dueDate, bill.dueDay, input.cardStatementDays?.get(bill.cardAccountId));
+    for (const charge of deductedCharges) {
+      if (charge.accountId !== bill.cardAccountId || charge.date <= cycle.after || charge.date > cycle.through) continue;
+      const coveredSatang = Math.min(charge.uncoveredSatang, reserveSatang);
+      charge.uncoveredSatang -= coveredSatang;
+      reserveSatang -= coveredSatang;
+    }
+    return reserveSatang;
+  };
+
   let upcomingBillsSatang = 0;
   let overdueBillsSatang = 0;
   for (const bill of bills) {
@@ -136,9 +159,11 @@ export function calculateSafeToSpend(
     // With the balance from accounts, a credit card's debt has already lowered it: its bill is not set aside again.
     if (fromAccounts && bill.cardAccountId) continue;
     const dates = billDueDatesISO(bill, unpaidBillStartISO(bill, today), windowEnd);
-    const amountSatang = toSatang(bill.amount);
-    upcomingBillsSatang += dates.length * amountSatang;
-    overdueBillsSatang += dates.filter(date => date < today).length * amountSatang;
+    for (const date of dates) {
+      const reserveSatang = billReserveSatang(bill, date);
+      upcomingBillsSatang += reserveSatang;
+      if (date < today) overdueBillsSatang += reserveSatang;
+    }
   }
   for (const term of input.installments ?? []) {
     if (fromAccounts && term.accountId && input.cardAccountIds?.has(term.accountId)) continue;

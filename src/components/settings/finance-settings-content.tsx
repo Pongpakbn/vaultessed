@@ -39,7 +39,7 @@ import {
   updateFinancialPreferences,
   updateActualBalance,
 } from "@/lib/data/financial-settings";
-import { creditCardIds } from "@/lib/account-kinds";
+import { cardStatementDays, creditCardIds } from "@/lib/account-kinds";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { currentPaydayCycle, formatCycleRangeLabel, getPaydayCycleRange } from "@/lib/payday-cycle";
 import { calculateSafeToSpend } from "@/lib/finance/safe-to-spend";
@@ -185,6 +185,7 @@ export function FinanceSettingsContent() {
       bills: loaded.bills,
       installments: loaded.installmentDues,
       cardAccountIds: creditCardIds(loaded.accounts),
+      cardStatementDays: cardStatementDays(loaded.accounts),
       expenses: loaded.expenses,
       incomes: loaded.incomes,
       now,

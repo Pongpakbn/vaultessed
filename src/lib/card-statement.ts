@@ -29,6 +29,21 @@ const shiftMonth = (year: number, month: number, by: number) => {
 };
 
 /**
+ * The charge dates a card bill covers: after `after`, up to and including `through`.
+ * Without a statement day the closing date is unknown, so the time between two due dates stands in for it.
+ */
+export function cardBillCycle(dueDate: string, dueDay: number, statementDay: number | undefined): { after: string; through: string } {
+  const [year, month] = dueDate.split("-").map(Number);
+  const closing = (monthsBack: number) => {
+    const at = shiftMonth(year, month, -monthsBack);
+    return clampedDate(at.year, at.month, statementDay ?? dueDay);
+  };
+  if (!statementDay) return { after: closing(1), through: dueDate };
+  const latest = closing(0) < dueDate ? 0 : 1;
+  return { after: closing(latest + 1), through: closing(latest) };
+}
+
+/**
  * What the card needs paid for the current cycle, per the spec: the balance at the latest statement date,
  * less what was transferred into the card since. A card without an opening balance or cycle days gets
  * the list of what to set instead of a guess.

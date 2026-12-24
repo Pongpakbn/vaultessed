@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calculateSafeToSpend, type SafeToSpendInput } from "./safe-to-spend";
+import { analysisForNewEntry } from "../transaction-analysis";
 import { nextDueDateISO } from "@/lib/finance-calc";
 
 const now = new Date("2026-10-05T12:00:00+07:00");
@@ -74,5 +75,58 @@ describe("balance from accounts", () => {
   });
   it("can go negative with a credit card balance", () => {
     expect(fromAccounts(-300).status).toBe("at_risk");
+  });
+});
+
+describe("credit-card bill with a typed balance", () => {
+  const charge = (amount: number, accountId: string, expenseDate = "2026-10-03") => ({
+    amount, status: "confirmed" as const, expenseDate, createdAt: `${expenseDate}T05:00:00Z`, analysis: analysisForNewEntry({ id: accountId, name: accountId }),
+  });
+  const cardBill = (amount: number, cardAccountId: string) => ({ amount, dueDay: 8, isActive: true, frequency: "monthly" as const, createdAt: "2026-10-01T00:00:00Z", cardAccountId });
+  const typed = { ...base, currentBalance: 20230 };
+
+  it("takes a card charge and the bill that covers it off only once", () => {
+    const result = calculateSafeToSpend({ ...typed, expenses: [charge(2000, "card")], bills: [cardBill(2000, "card")] });
+    expect(result.safeToSpend).toBe(18230);
+  });
+  it.each([
+    ["more than the charges: the rest is older debt", 3000, 17230],
+    ["less than the charges", 1500, 18230],
+  ])("with a bill for %s", (_, billAmount, expected) => {
+    expect(calculateSafeToSpend({ ...typed, expenses: [charge(2000, "card")], bills: [cardBill(billAmount, "card")] }).safeToSpend).toBe(expected);
+  });
+  it("stays the same once the payment is linked: the transfer into the card is not spending", () => {
+    const transfer = { ...charge(2000, "bank", "2026-10-04") };
+    const payment = { ...transfer, analysis: { ...transfer.analysis!, kind: "transfer" as const } };
+    const result = calculateSafeToSpend({ ...typed, expenses: [charge(2000, "card"), payment], bills: [{ ...cardBill(2000, "card"), lastPaidDueDate: "2026-10-08" }] });
+    expect(result.safeToSpend).toBe(18230);
+  });
+  it("matches charges to the bill of the same card only", () => {
+    const expenses = [charge(2000, "card"), charge(700, "other card")];
+    expect(calculateSafeToSpend({ ...typed, expenses, bills: [cardBill(2000, "card"), cardBill(1000, "other card")] }).safeToSpend).toBe(20230 - 2000 - 1000);
+    expect(calculateSafeToSpend({ ...typed, expenses: [charge(2000, "card")], bills: [cardBill(1000, "other card")] }).safeToSpend).toBe(20230 - 2000 - 1000);
+  });
+  it("uses a charge for one bill only when a card has two", () => {
+    expect(calculateSafeToSpend({ ...typed, expenses: [charge(2000, "card")], bills: [cardBill(2000, "card"), cardBill(500, "card")] }).safeToSpend).toBe(20230 - 2500);
+  });
+  it("sets the full bill aside when the charge came after its statement day", () => {
+    const input = { ...typed, expenses: [charge(500, "card")], bills: [cardBill(2000, "card")] };
+    expect(calculateSafeToSpend({ ...input, cardStatementDays: new Map([["card", 2]]) }).safeToSpend).toBe(20230 - 2500);
+    expect(calculateSafeToSpend({ ...input, cardStatementDays: new Map([["card", 3]]) }).safeToSpend).toBe(20230 - 2000);
+  });
+  it("matches each unpaid month with its own charges", () => {
+    const result = calculateSafeToSpend({ ...typed, now: new Date("2026-11-05T12:00:00+07:00"), nextIncomeDate: "2026-11-15",
+      expenses: [charge(2000, "card"), charge(300, "card", "2026-10-20")], bills: [cardBill(2000, "card")] });
+    expect(result.overdueBills).toBe(0);
+    expect(result.upcomingBills).toBe(1700);
+    expect(result.safeToSpend).toBe(20230 - 2300 - 1700);
+  });
+  it("still sets aside in full a bill that is not for a card, and debt from before the typed balance", () => {
+    expect(calculateSafeToSpend({ ...typed, expenses: [charge(2000, "bank")], bills: [{ ...cardBill(2000, "card"), cardAccountId: null }] }).safeToSpend).toBe(16230);
+    expect(calculateSafeToSpend({ ...typed, expenses: [charge(2000, "card", "2026-09-29")], bills: [cardBill(2000, "card")] }).safeToSpend).toBe(18230);
+  });
+  it("leaves the balance from accounts unchanged", () => {
+    const result = calculateSafeToSpend({ ...typed, accountsBalance: { liveBalance: 18230, unplaced: 0 }, expenses: [charge(2000, "card")], bills: [cardBill(2000, "card")] });
+    expect(result.safeToSpend).toBe(18230);
   });
 });
