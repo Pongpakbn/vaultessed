@@ -11,8 +11,10 @@ export function findBillPaymentMatch<T extends Pick<Expense, "amount" | "expense
 }
 
 /** The option the payment dialog opens on, before the user picks one. `expenses` is null until they have loaded. */
-export function defaultBillPaymentKind(bill: Pick<RecurringBill, "amount" | "cardAccountId">, dueDate: string, expenses: Pick<Expense, "amount" | "expenseDate">[] | null): BillPaymentKind {
+export function defaultBillPaymentKind(bill: Pick<RecurringBill, "amount" | "cardAccountId">, expenses: Pick<Expense, "amount">[] | null): BillPaymentKind {
   // A card bill is paid by a transfer into the card; the server refuses a new expense for it.
   if (bill.cardAccountId || !expenses) return "existing";
-  return findBillPaymentMatch(expenses, bill, dueDate) ? "existing" : "new";
+  // Any expense of this amount may be a late or early payment, even one too far from the due date to pick for the user.
+  // Opening on a new expense would then record it twice with one click.
+  return expenses.some(expense => expense.amount === bill.amount) ? "existing" : "new";
 }
