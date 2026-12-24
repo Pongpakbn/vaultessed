@@ -130,3 +130,30 @@ describe("credit-card bill with a typed balance", () => {
     expect(result.safeToSpend).toBe(18230);
   });
 });
+
+describe("refund to a credit card with a typed balance", () => {
+  const on = (accountId: string, kind: "normal" | "refund" = "normal") => ({ ...analysisForNewEntry({ id: accountId, name: accountId })!, kind });
+  const refund = (amount: number, incomeDate = "2026-12-08", accountId = "card") => ({ amount, incomeDate, createdAt: `${incomeDate}T05:00:00Z`, analysis: on(accountId, "refund") });
+  const spendable = (billAmount: number, incomes: SafeToSpendInput["incomes"]) => calculateSafeToSpend({
+    ...base, currentBalance: 20000, balanceAsOf: "2026-12-01T00:00:00+07:00", now: new Date("2026-12-20T12:00:00+07:00"), nextIncomeDate: null,
+    expenses: [{ amount: 2000, status: "confirmed", expenseDate: "2026-12-05", createdAt: "2026-12-05T05:00:00Z", analysis: on("card") }],
+    incomes,
+    bills: [{ amount: billAmount, dueDay: 25, isActive: true, frequency: "monthly", createdAt: "2026-12-01T00:00:00Z", cardAccountId: "card" }],
+    cardStatementDays: new Map([["card", 10]]),
+  }).safeToSpend;
+
+  it("does not let a refunded charge cover older debt in the bill", () => {
+    expect(spendable(2000, [refund(500)])).toBe(18000);
+  });
+  it("takes off only the net charge when there is no older debt", () => {
+    expect(spendable(1500, [refund(500)])).toBe(18500);
+  });
+  it("sets aside the part of a refund above the charges too: it lowered the card's debt, it is not cash", () => {
+    expect(spendable(2000, [refund(2500)])).toBe(18000);
+  });
+  it("leaves out refunds from another cycle, another card or before the typed balance", () => {
+    expect(spendable(2000, [refund(500, "2026-12-12")])).toBe(18500);
+    expect(spendable(2000, [refund(500, "2026-12-08", "other card")])).toBe(18500);
+    expect(spendable(2000, [refund(500, "2026-11-30")])).toBe(18000);
+  });
+});

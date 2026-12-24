@@ -19,7 +19,7 @@ import type {
   RecurringBill,
   SafeToSpendResult,
 } from "@/types/finance";
-import { isInternalTransfer, relationToBalance } from "../transaction-analysis";
+import { isInternalTransfer, isRefund, relationToBalance } from "../transaction-analysis";
 import { cardBillCycle } from "../card-statement";
 import type { InstallmentTerm } from "../installments";
 
@@ -51,6 +51,19 @@ export type SafeToSpendInput = {
 
 const toSatang = (value: number) => Math.round(value * 100);
 const toBaht = (satang: number) => satang / 100;
+
+type CardEntry = { accountId: string; date: string; unusedSatang: number };
+
+/** Uses up the entries in order, up to the limit, and returns how much was used. */
+function takeSatang(entries: CardEntry[], limitSatang: number): number {
+  let usedSatang = 0;
+  for (const entry of entries) {
+    const takenSatang = Math.min(entry.unusedSatang, limitSatang - usedSatang);
+    entry.unusedSatang -= takenSatang;
+    usedSatang += takenSatang;
+  }
+  return usedSatang;
+}
 
 /**
  * Computes the safe-to-spend breakdown. Pure: same inputs → same
@@ -89,7 +102,9 @@ export function calculateSafeToSpend(
   const fromAccounts = input.accountsBalance;
   let spentSinceBalanceSatang = 0;
   // Charges already taken off the typed balance, so the card bill that covers them does not take them off again.
-  const deductedCharges: { accountId: string; date: string; uncoveredSatang: number }[] = [];
+  const deductedCharges: CardEntry[] = [];
+  // Refunds already added back to the typed balance: that part of the charges is no longer deducted.
+  const returnedRefunds: CardEntry[] = [];
   for (const expense of fromAccounts ? [] : expenses) {
     if (
       expense.status === "confirmed" &&
@@ -100,7 +115,7 @@ export function calculateSafeToSpend(
       if (relation === "after") {
         spentSinceBalanceSatang += toSatang(expense.amount);
         const accountId = expense.analysis?.accountId;
-        if (accountId) deductedCharges.push({ accountId, date: expense.expenseDate, uncoveredSatang: toSatang(expense.amount) });
+        if (accountId) deductedCharges.push({ accountId, date: expense.expenseDate, unusedSatang: toSatang(expense.amount) });
       }
     }
   }
@@ -109,7 +124,11 @@ export function calculateSafeToSpend(
     if (income.incomeDate <= today && !isInternalTransfer(income)) {
       const relation = relationToBalance(income, income.incomeDate, balanceAsOf, statedDay);
       if (relation === "review") balanceReviewCount++;
-      if (relation === "after") receivedSinceBalanceSatang += toSatang(income.amount);
+      if (relation === "after") {
+        receivedSinceBalanceSatang += toSatang(income.amount);
+        const accountId = income.analysis?.accountId;
+        if (accountId && isRefund(income)) returnedRefunds.push({ accountId, date: income.incomeDate, unusedSatang: toSatang(income.amount) });
+      }
     }
   }
   if (fromAccounts) balanceReviewCount = fromAccounts.unplaced;
@@ -138,18 +157,17 @@ export function calculateSafeToSpend(
       ? nextIncomeDate
       : bangkokEndOfMonthISO(now);
 
-  /** What a bill still needs set aside: a card bill leaves out its cycle's charges, each used by one bill only. */
+  /** What a bill still needs set aside: a card bill leaves out its cycle's charges less refunds, each used by one bill only. */
   const billReserveSatang = (bill: SafeToSpendInput["bills"][number], dueDate: string) => {
-    let reserveSatang = toSatang(bill.amount);
-    if (!bill.cardAccountId) return reserveSatang;
+    const amountSatang = toSatang(bill.amount);
+    if (!bill.cardAccountId) return amountSatang;
     const cycle = cardBillCycle(dueDate, bill.dueDay, input.cardStatementDays?.get(bill.cardAccountId));
-    for (const charge of deductedCharges) {
-      if (charge.accountId !== bill.cardAccountId || charge.date <= cycle.after || charge.date > cycle.through) continue;
-      const coveredSatang = Math.min(charge.uncoveredSatang, reserveSatang);
-      charge.uncoveredSatang -= coveredSatang;
-      reserveSatang -= coveredSatang;
-    }
-    return reserveSatang;
+    const inCycle = (entry: CardEntry) => entry.accountId === bill.cardAccountId && entry.date > cycle.after && entry.date <= cycle.through;
+    const charges = deductedCharges.filter(inCycle);
+    const refundedSatang = takeSatang(returnedRefunds.filter(inCycle), Infinity);
+    // A refund above the charges raised the typed balance without any cash coming in, so that part is set aside as well.
+    const refundAboveChargesSatang = refundedSatang - takeSatang(charges, refundedSatang);
+    return amountSatang + refundAboveChargesSatang - takeSatang(charges, amountSatang);
   };
 
   let upcomingBillsSatang = 0;
