@@ -1,5 +1,5 @@
 import type { SavingsGoal } from "@/types/finance";
-import { goalInputSchema } from "@/domain/schemas/goals";
+import { goalInputSchema, type GoalPatch } from "@/domain/schemas/goals";
 import { api, toApiError } from "@/lib/api-client";
 
 // Savings goals (migration 037), served by the Hono API (src/server). The browser no longer queries the table.
@@ -21,6 +21,19 @@ export function validateGoal(input: SavingsGoalInput): SavingsGoalInput {
   return result.data;
 }
 
+/** Only what the form changed, so saving a new name cannot put back a saved amount that is out of date. */
+export function goalChanges(goal: SavingsGoal, input: SavingsGoalInput): GoalPatch {
+  const changes: GoalPatch = {};
+  if (input.name !== goal.name) changes.name = input.name;
+  if (input.targetAmount !== goal.targetAmount) changes.targetAmount = input.targetAmount;
+  if (input.targetDate !== goal.targetDate) changes.targetDate = input.targetDate;
+  if (input.savedAmount !== goal.savedAmount) {
+    changes.savedAmount = input.savedAmount;
+    changes.expectedSavedAmount = goal.savedAmount;
+  }
+  return changes;
+}
+
 async function fail(res: Response): Promise<Error> {
   const error = await toApiError(res);
   return error.code === "MIGRATION_MISSING" ? new GoalsMigrationMissingError() : error;
@@ -37,9 +50,22 @@ export async function createSavingsGoal(input: SavingsGoalInput): Promise<void> 
   if (!res.ok) throw await fail(res);
 }
 
-export async function updateSavingsGoal(id: string, input: SavingsGoalInput): Promise<void> {
-  const res = await api.goals[":id"].$patch({ param: { id }, json: validateGoal(input) });
+export async function updateSavingsGoal(id: string, changes: GoalPatch): Promise<void> {
+  const res = await api.goals[":id"].$patch({ param: { id }, json: changes });
   if (!res.ok) throw await fail(res);
+}
+
+const MOVE_UNCONFIRMED = "We could not confirm that this was saved. Check the saved amount before you try again";
+
+/**
+ * Adds money to a goal, or takes it out with a negative amount. Sending it twice counts it twice, so when the answer is
+ * lost (network, gateway) the message asks to check the amount first instead of inviting a retry.
+ */
+export async function moveSavingsGoalMoney(id: string, amount: number): Promise<void> {
+  const res = await api.goals[":id"].money.$post({ param: { id }, json: { amount } }).catch(() => { throw new Error(MOVE_UNCONFIRMED); });
+  if (res.ok) return;
+  const error = await fail(res);
+  throw res.status >= 500 && !(error instanceof GoalsMigrationMissingError) ? new Error(MOVE_UNCONFIRMED) : error;
 }
 
 export async function setSavingsGoalArchived(id: string, isArchived: boolean): Promise<void> {
