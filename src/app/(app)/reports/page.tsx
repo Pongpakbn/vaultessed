@@ -52,7 +52,7 @@ import { formatCurrency, formatMonthLabel } from "@/lib/format";
 import { chartEndBalance } from "@/lib/finance/safe-to-spend";
 import { calculateNetWorth, calculateSavingsRate } from "@/lib/finance/net-worth";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
-import { currentCycleMonthStart, effectiveCycleDateForIncome, formatCycleRangeLabel, isDateInCycle, isIncomeInCycle, monthToOpen } from "@/lib/payday-cycle";
+import { currentCycleMonthStart, cyclePeriodLabel, effectiveCycleDateForIncome, formatCycleRangeLabel, isDateInCycle, isIncomeInCycle, monthToOpen } from "@/lib/payday-cycle";
 import { useEntryAccounts } from "@/hooks/use-accounts";
 import { useAccountScope } from "@/hooks/use-account-scope";
 import { AccountFilter } from "@/components/shared/account-filter";
@@ -183,7 +183,7 @@ export default function DashboardPage() {
     () => reportDateForMonth(monthStart, now, incomeDay),
     [monthStart, now, incomeDay]
   );
-  const monthLabel = formatMonthLabel(monthStart.slice(0, 7));
+  const periodLabel = cycle ? cyclePeriodLabel(cycle) : formatMonthLabel(monthStart.slice(0, 7));
   const dailyData = useMemo(
     () => dailyExpenseSeries(scopedExpenses, reportDate, incomeDay, monthStart),
     [scopedExpenses, reportDate, incomeDay, monthStart]
@@ -300,7 +300,7 @@ export default function DashboardPage() {
             savingsRate={savingsRate}
             incomeFlow={(summary ?? data)?.incomeFlow ?? null}
             expenseFlow={(summary ?? data)?.expenseFlow ?? null}
-            periodLabel={monthLabel}
+            periodLabel={periodLabel}
             mock={mockTag}
             loading={loading}
           />
@@ -411,7 +411,7 @@ export default function DashboardPage() {
             ) : (
               <DailyExpenseTrendChart
                 data={dailyData}
-                periodLabel={monthLabel}
+                periodLabel={periodLabel}
                 className="lg:col-span-6"
               />
             )}
@@ -429,7 +429,7 @@ export default function DashboardPage() {
             ) : (
               <CashFlowChart
                 data={cashFlowData}
-                periodLabel={monthLabel}
+                periodLabel={periodLabel}
                 anchored={liveBalance !== null || (filtering && accountClosing !== null)}
                 className="lg:col-span-6"
               />

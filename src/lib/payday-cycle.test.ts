@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { currentCycleMonthStart, currentPaydayCycle, cycleDays, effectiveCycleDateForIncome, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, monthToOpen, newestMonthWithRows, otherCycleNote } from "./payday-cycle";
+import { currentCycleMonthStart, currentPaydayCycle, cycleDays, cyclePeriodLabel, effectiveCycleDateForIncome, formatCycleRangeLabel, getPaydayCycleRange, isDateInCycle, monthToOpen, newestMonthWithRows, otherCycleNote } from "./payday-cycle";
 
 describe("getPaydayCycleRange", () => {
   it("closes the cycle in the named month: 25 Nov - 24 Dec for December", () => {
@@ -131,5 +131,16 @@ describe("otherCycleNote", () => {
   it("keeps refunds and transfers on their own date", () => {
     expect(otherCycleNote({ ...salary, analysis: { ...analysis, kind: "refund" } }, 25)).toBeNull();
     expect(otherCycleNote({ ...salary, analysis: { ...analysis, kind: "transfer" } }, 25)).toBeNull();
+  });
+});
+
+describe("cyclePeriodLabel", () => {
+  it("names the dates of a payday cycle, across a year end too", () => {
+    expect(cyclePeriodLabel(getPaydayCycleRange(2026, 12, 25))).toBe("25 Nov – 24 Dec 2026");
+    expect(cyclePeriodLabel(getPaydayCycleRange(2027, 1, 25))).toBe("25 Dec 2026 – 24 Jan 2027");
+  });
+  it("names the month when the cycle is a calendar month", () => {
+    expect(cyclePeriodLabel(getPaydayCycleRange(2026, 12, null))).toBe("Dec 2026");
+    expect(cyclePeriodLabel(getPaydayCycleRange(2026, 2, 1))).toBe("Feb 2026");
   });
 });

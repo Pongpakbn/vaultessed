@@ -4,7 +4,7 @@
 // Rule: the cycle is NAMED after the month it closes in. With incomeDay = 25, "December 2026" is
 // 25 Nov 2026 - 24 Dec 2026. With incomeDay null or 1 it is the calendar month, 1 - 31.
 
-import { SHORT_MONTHS } from "@/lib/format";
+import { formatMonthLabel, SHORT_MONTHS } from "@/lib/format";
 import { incomeCategory, isInternalTransfer, isRefund } from "@/lib/transaction-analysis";
 import type { Income } from "@/types/finance";
 
@@ -101,6 +101,12 @@ export function formatCycleRangeLabel(range: PaydayCycleRange): string {
   const endYear = range.end.slice(0, 4);
   const startLabel = startYear === endYear ? dayMonth(range.start) : `${dayMonth(range.start)} ${startYear}`;
   return `${startLabel} – ${dayMonth(range.end)} ${endYear}`;
+}
+
+/** What a report covers: the dates of a payday cycle ("Dec 2026" would read as 1 – 31 Dec), or the month's name when the cycle is a calendar month. */
+export function cyclePeriodLabel(range: PaydayCycleRange): string {
+  // Only a calendar month starts on the 1st: a payday on the 1st uses calendar months too.
+  return range.start.endsWith("-01") ? formatMonthLabel(range.start.slice(0, 7)) : formatCycleRangeLabel(range);
 }
 
 /**
