@@ -7,6 +7,7 @@ import type { RecurringBill } from "../../types/finance";
 const file = (path: string) => readFileSync(new URL(`../../../supabase/${path}`, import.meta.url), "utf8");
 const MIGRATION = file("migrations/053_bill_paid_periods.sql");
 const [CHECKS, REOPENED] = file("verify/053_bill_paid_periods.sql").split(/;\n/).filter((part) => part.includes("select"));
+const BEFORE = file("verify/053_before_bill_paid_periods.sql");
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const [LEDGER, LEGACY, UNPAID, WEEKLY, CARD] = [1, 2, 3, 4, 5].map(id);
 
@@ -53,6 +54,11 @@ describe("before 053", () => {
     expect((await call(ALICE, "PATCH", `/bills/${UNPAID}`, { dueDay: 20 })).status).toBe(200);
     expect((await call(ALICE, "PATCH", `/bills/${UNPAID}`, { dueDay: 15 })).status).toBe(200);
   });
+  it("the check to run first only reads, and lists the periods that will come back", async () => {
+    await t.pg.exec("begin transaction read only");
+    const { rows } = await t.pg.query<{ bill_id: string; unpaid_from: Date }>(BEFORE).finally(() => t.pg.exec("rollback"));
+    expect(rows.map((row) => [row.bill_id, row.unpaid_from.toISOString().slice(0, 10)])).toEqual([[LEDGER, "2025-11-01"]]);
+  });
 });
 
 describe("053 bill paid periods", () => {
@@ -78,6 +84,12 @@ describe("053 bill paid periods", () => {
   it("lists the periods that show as unpaid again", async () => {
     const { rows } = await t.pg.query<{ bill_id: string; unpaid_from: Date }>(REOPENED);
     expect(rows.map((row) => [row.bill_id, row.unpaid_from.toISOString().slice(0, 10)])).toEqual([[LEDGER, "2025-11-01"]]);
+  });
+
+  it("settled_through clears a listed period that was never owed", async () => {
+    await t.pg.exec(`begin; update recurring_bills set settled_through='2025-11-30' where id='${LEDGER}'`);
+    const { rows } = await t.pg.query(REOPENED).finally(() => t.pg.exec("rollback"));
+    expect(rows).toEqual([]);
   });
 
   it("can run again without settling an unpaid occurrence from before the first payment", async () => {
