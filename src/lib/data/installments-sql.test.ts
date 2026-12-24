@@ -29,6 +29,10 @@ beforeAll(async()=>{
   await db.exec(migration("034_bulk_categories.sql"));
   await db.exec(migration("035_installment_plans.sql"));
   await db.exec(migration("036_installment_statement_reconciliation.sql"));
+  // 038 adds this wrapper; 054 needs it.
+  await db.exec("create function public.current_user_id() returns uuid language sql stable as $$ select auth.uid() $$");
+  // Twice: it must be safe to re-run.
+  for (let run=0;run<2;run++) await db.exec(migration("054_restore_planned_installment_amount.sql"));
 },20000);
 beforeEach(async()=>{
   await db.exec(`reset role;truncate installment_payments,installment_plans,category_rules,transaction_annotations,account_transfers,financial_accounts,bill_payments,expenses,incomes,recurring_bills,budgets,financial_settings cascade;set role authenticated;select set_config('request.jwt.claim.sub','${owner}',false);
@@ -51,7 +55,7 @@ describe("finite installment SQL", () => {
     expect((await db.query("select * from expenses")).rows).toEqual(before);
     expect((await db.query("select * from installment_payments")).rows).toHaveLength(1);
     await db.query("select unlink_installment_payment($1)",[payment]);
-    expect((await db.query<{terms:{amount:number}[]}>("select terms from installment_plans where id=$1",[p])).rows[0].terms[0].amount).toBe(466.38);
+    expect((await db.query<{terms:{amount:number}[]}>("select terms from installment_plans where id=$1",[p])).rows[0].terms[0].amount).toBe(800);
     expect((await db.query("select * from expenses")).rows).toEqual(before);
   });
   it("rejects stale consent, foreign ownership and reused expenses without altering any term", async () => {
@@ -131,5 +135,69 @@ describe("finite installment SQL", () => {
     expect((await db.query("select * from installment_plans")).rows).toHaveLength(0);
     await db.query("select save_installment_plan(null,'Leap',$1,true)", [JSON.stringify([{ dueDate: '2028-01-31', amount: 100 }, { dueDate: '2028-02-29', amount: 200 }, { dueDate: '2028-03-31', amount: 100 }])]);
     await expect(db.query("insert into installment_plans(user_id,name,terms) values($1,'Direct',$2)", [owner, JSON.stringify(terms)])).rejects.toThrow('permission denied');
+  });
+});
+
+describe("an adjusted installment goes back to its planned amount (054)", () => {
+  const thirds = [{ dueDate: "2026-10-05", amount: 333.33 }, { dueDate: "2026-11-05", amount: 333.33 }, { dueDate: "2026-12-05", amount: 333.34 }];
+  const savedTerms = async (p: string) => (await db.query<{ terms: typeof thirds }>("select terms from installment_plans where id=$1", [p])).rows[0]?.terms;
+  /** A 1,000 baht plan whose first payment was really 340. */
+  async function adjustedPlan() {
+    const p = await id("select save_installment_plan(null,'Thirds',$1,true) as id", [JSON.stringify(thirds)]);
+    const e = await expense(340);
+    const payment = await id("select reconcile_installment_payment($1,'2026-10-05',$2,333.33,340) as id", [p, e]);
+    expect((await savedTerms(p))[0].amount).toBe(340);
+    return { p, e, payment };
+  }
+  it("on unlink, and again after linking a second time", async () => {
+    const { p, e, payment } = await adjustedPlan();
+    await db.query("select unlink_installment_payment($1)", [payment]);
+    expect(await savedTerms(p)).toEqual(thirds);
+    const again = await id("select reconcile_installment_payment($1,'2026-10-05',$2,333.33,340) as id", [p, e]);
+    await db.query("select unlink_installment_payment($1)", [again]);
+    expect(await savedTerms(p)).toEqual(thirds);
+  });
+  it("when the expense is deleted or no longer confirmed", async () => {
+    const first = await adjustedPlan();
+    await db.query("update expenses set status='pending' where id=$1", [first.e]);
+    expect(await savedTerms(first.p)).toEqual(thirds);
+    await db.query("update expenses set status='confirmed' where id=$1", [first.e]);
+    await db.query("select reconcile_installment_payment($1,'2026-10-05',$2,333.33,340)", [first.p, first.e]);
+    await db.query("delete from expenses where id=$1", [first.e]);
+    expect(await savedTerms(first.p)).toEqual(thirds);
+  });
+  it("and keeps what was edited in the plan while the payment was linked", async () => {
+    const { p, payment } = await adjustedPlan();
+    const edited = [{ ...thirds[0], amount: 340 }, { ...thirds[1], amount: 300 }, thirds[2], { dueDate: "2027-01-05", amount: 50 }];
+    await db.query("select save_installment_plan($1,'Renamed',$2,false)", [p, JSON.stringify(edited)]);
+    await db.query("select unlink_installment_payment($1)", [payment]);
+    expect(await savedTerms(p)).toEqual([thirds[0], ...edited.slice(1)]);
+    expect((await db.query("select name,is_active from installment_plans where id=$1", [p])).rows).toEqual([{ name: "Renamed", is_active: false }]);
+  });
+  it("but keeps the current amount for a link made before 054", async () => {
+    const { p, payment } = await adjustedPlan();
+    await db.exec("reset role;update installment_payments set planned_amount=null;set role authenticated");
+    await db.query("select unlink_installment_payment($1)", [payment]);
+    expect((await savedTerms(p))[0].amount).toBe(340);
+  });
+  it("without getting in the way of deleting the plan or the whole user", async () => {
+    const { p, e } = await adjustedPlan();
+    await db.exec("reset role");
+    await db.query("delete from installment_plans where id=$1", [p]);
+    expect((await db.query("select * from installment_payments")).rows).toHaveLength(0);
+    expect((await db.query("select * from expenses where id=$1", [e])).rows).toHaveLength(1);
+    await db.exec("set role authenticated");
+    await db.query("select reconcile_installment_payment(save_installment_plan(null,'Thirds',$1,true),'2026-10-05',$2,333.33,340)", [JSON.stringify(thirds), e]);
+    await db.exec(`reset role;begin;delete from auth.users where id='${owner}'`);
+    expect((await db.query("select id from installment_plans union all select id from installment_payments")).rows).toHaveLength(0);
+    await db.exec("rollback");
+  });
+  it("only for the owner, and clients cannot write the planned amount", async () => {
+    const { p, payment } = await adjustedPlan();
+    await db.exec(`select set_config('request.jwt.claim.sub','${other}',false)`);
+    await expect(db.query("select unlink_installment_payment($1)", [payment])).rejects.toThrow("installment_not_found");
+    await db.exec(`select set_config('request.jwt.claim.sub','${owner}',false)`);
+    expect((await savedTerms(p))[0].amount).toBe(340);
+    await expect(db.query("update installment_payments set planned_amount=1 where id=$1", [payment])).rejects.toThrow("permission denied");
   });
 });

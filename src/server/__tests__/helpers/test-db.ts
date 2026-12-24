@@ -50,7 +50,7 @@ export async function createTestDb(extra: string[] = []): Promise<TestDb> {
   for (const file of ["031_statement_provenance.sql", "032_finance_workflows.sql", "033_transaction_analysis.sql", "034_bulk_categories.sql", "035_installment_plans.sql", "036_installment_statement_reconciliation.sql", "037_savings_goals_account_balances.sql"]) await pg.exec(migration(file));
   // 038 adds this wrapper; the rest of 038 rewrites tables these tests do not create.
   await pg.exec("create or replace function public.current_user_id() returns uuid language sql stable as $$ select auth.uid() $$;grant execute on function public.current_user_id() to anon,authenticated;");
-  for (const file of ["041_account_details.sql", "042_default_account.sql", "043_create_with_account.sql", "044_bulk_account.sql", "045_balance_source.sql", "046_transfer_matching.sql", "047_bills_cards_accounts.sql", "048_statement_banks.sql", "049_promote_default_account.sql", "050_category_rule_merchant_key.sql", ...extra]) await pg.exec(migration(file));
+  for (const file of ["041_account_details.sql", "042_default_account.sql", "043_create_with_account.sql", "044_bulk_account.sql", "045_balance_source.sql", "046_transfer_matching.sql", "047_bills_cards_accounts.sql", "048_statement_banks.sql", "049_promote_default_account.sql", "050_category_rule_merchant_key.sql", "054_restore_planned_installment_amount.sql", ...extra]) await pg.exec(migration(file));
   const db = drizzle({ client: pg, schema }) as unknown as Db;
   const scope = createScope(db);
   const deps: AppDeps = {

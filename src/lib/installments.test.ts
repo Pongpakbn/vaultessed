@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateInstallments, installmentDates, unpaidInstallments, validateInstallmentTerms } from "./installments";
+import { calculateInstallments, installmentDates, unlinkPayment, unpaidInstallments, validateInstallmentTerms } from "./installments";
 import { calculateSafeToSpend } from "./finance/safe-to-spend";
 
 const terms = [{ dueDate: "2026-10-05", amount: 800 }, { dueDate: "2026-11-05", amount: 800 }, { dueDate: "2026-12-05", amount: 500 }, { dueDate: "2027-01-05", amount: 500 }];
@@ -68,5 +68,19 @@ describe("finite variable installment schedules", () => {
       payments: [],
     });
     expect(dues[0].accountId).toBe("acc-card-1");
+  });
+});
+
+describe("unlinking a payment in sample data", () => {
+  const terms = [{ dueDate: "2026-10-05", amount: 340 }, { dueDate: "2026-11-05", amount: 333.33 }];
+  const plans = [{ id: "a", name: "A", isActive: true, terms }, { id: "b", name: "B", isActive: true, terms }];
+  const payment = { id: "p", planId: "a", dueDate: "2026-10-05", expenseId: "e" };
+  it("puts the planned amount back on that installment only", () => {
+    const next = unlinkPayment({ plans, payments: [{ ...payment, plannedAmount: 333.33 }] }, "p");
+    expect(next.payments).toEqual([]);
+    expect(next.plans.map(plan => plan.terms.map(term => term.amount))).toEqual([[333.33, 333.33], [340, 333.33]]);
+  });
+  it("keeps the current amount when the planned one is unknown", () => {
+    expect(unlinkPayment({ plans, payments: [payment] }, "p").plans).toEqual(plans);
   });
 });

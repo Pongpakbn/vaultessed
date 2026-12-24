@@ -24,7 +24,7 @@ import { SegmentedControl } from "@/components/shared/segmented-control";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { getInstallments, linkInstallmentPayment, reconcileInstallmentPayment, saveInstallmentPlan, unlinkInstallmentPayment } from "@/lib/data/installments";
 import { getExpensesBetween } from "@/lib/data/expenses";
-import { calculateInstallments, installmentDates, unpaidInstallments, validateInstallmentTerms, type InstallmentCalculation, type InstallmentPlan, type InstallmentState, type InstallmentTerm } from "@/lib/installments";
+import { calculateInstallments, installmentDates, unlinkPayment, unpaidInstallments, validateInstallmentTerms, type InstallmentCalculation, type InstallmentPlan, type InstallmentState, type InstallmentTerm } from "@/lib/installments";
 import { financeKeys } from "@/lib/finance-queries";
 import { formatCurrency, formatDate, formatCategory } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
@@ -72,7 +72,7 @@ export function InstallmentPlansContent({ demo, accountId = null }: { demo: bool
           <ul className="divide-y">{plan.terms.map((term, index) => {
             const payment = payments.get(term.dueDate);
             return <li key={term.dueDate} className="flex flex-wrap items-center justify-between gap-2 py-3"><div><p className="text-sm">Payment {index + 1} · {formatDate(term.dueDate)}</p><p className="text-sm font-medium tabular-nums">{formatCurrency(term.amount)} · {payment ? "Payment linked" : term.dueDate < toBangkokISODate(new Date()) ? "Overdue on the plan" : "Payment not linked yet"}</p></div>
-              {payment ? <Button variant="ghost" disabled={confirmation.busy || !!error} onClick={() => confirmation.request({ title: "Unlink this payment?", description: "The statement entry stays as it is. This installment goes back to unpaid and money is set aside for it again", confirmLabel: "Unlink", destructive: true, action: async () => { if (demo) setState(current => current ? { ...current, payments: current.payments.filter(item => item.id !== payment.id) } : current); else { await unlinkInstallmentPayment(payment.id); await refreshAfterWrite(); } } })}>Unlink</Button> : <Button variant="outline" disabled={!plan.isActive || !!error} onClick={() => setPaying({ plan, term })}>Link payment</Button>}
+              {payment ? <Button variant="ghost" disabled={confirmation.busy || !!error} onClick={() => confirmation.request({ title: "Unlink this payment?", description: "The statement entry stays as it is. This installment goes back to unpaid and money is set aside for it again", confirmLabel: "Unlink", destructive: true, action: async () => { if (demo) setState(current => current ? unlinkPayment(current, payment.id) : current); else { await unlinkInstallmentPayment(payment.id); await refreshAfterWrite(); } } })}>Unlink</Button> : <Button variant="outline" disabled={!plan.isActive || !!error} onClick={() => setPaying({ plan, term })}>Link payment</Button>}
             </li>;
           })}</ul>
         </CardContent></Card>;
@@ -88,7 +88,7 @@ export function InstallmentPlansContent({ demo, accountId = null }: { demo: bool
       notify.success(demo ? "Plan saved (sample data)" : "Installment plan saved");
     }} /> : null}
     {paying && state ? <InstallmentPaymentDialog plan={paying.plan} term={paying.term} usedIds={state.payments.map(payment => payment.expenseId)} demo={demo} onClose={() => setPaying(null)} onSave={async (expense, adjustAmount) => {
-      if (demo) setState(current => current ? { ...current, plans: current.plans.map(plan => plan.id === paying.plan.id && adjustAmount ? { ...plan, terms: plan.terms.map(term => term.dueDate === paying.term.dueDate ? { ...term, amount: expense.amount } : term) } : plan), payments: [...current.payments, { id: crypto.randomUUID(), planId: paying.plan.id, dueDate: paying.term.dueDate, expenseId: expense.id }] } : current);
+      if (demo) setState(current => current ? { ...current, plans: current.plans.map(plan => plan.id === paying.plan.id && adjustAmount ? { ...plan, terms: plan.terms.map(term => term.dueDate === paying.term.dueDate ? { ...term, amount: expense.amount } : term) } : plan), payments: [...current.payments, { id: crypto.randomUUID(), planId: paying.plan.id, dueDate: paying.term.dueDate, expenseId: expense.id, plannedAmount: paying.term.amount }] } : current);
       else { if (adjustAmount) await reconcileInstallmentPayment(paying.plan.id, paying.term.dueDate, expense.id, paying.term.amount, expense.amount); else await linkInstallmentPayment(paying.plan.id, paying.term.dueDate, expense.id); await refreshAfterWrite(); }
       notify.success("Payment linked · no extra expense created");
     }} /> : null}
