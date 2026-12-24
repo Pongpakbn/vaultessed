@@ -118,6 +118,17 @@ export type Income = {
 /** How often a recurring bill falls due. */
 export type BillFrequency = "monthly" | "weekly" | "yearly";
 
+/** One recorded payment of a bill and the period it settles. */
+export type BillPaidPeriod = {
+  /** Due date that was paid (YYYY-MM-DD). */
+  dueDate: string;
+  /** First and last day settled by it: the due date's week, month or year under the schedule at that time. */
+  from: string;
+  to: string;
+  /** What was actually paid; bills vary, so it can differ from the bill's amount. */
+  amount: number;
+};
+
 export type RecurringBill = {
   id: string;
   userId: string;
@@ -131,9 +142,13 @@ export type RecurringBill = {
   dueMonth: number | null;
   category: string;
   isActive: boolean;
-  /** Due date (YYYY-MM-DD) of the newest occurrence marked paid; that
-   *  occurrence and every earlier one no longer count as upcoming. */
+  /** Due date (YYYY-MM-DD) of the newest occurrence marked paid. Only when
+   *  paidPeriods is missing does it also mean every earlier one is paid. */
   lastPaidDueDate?: string | null;
+  /** Recorded payments (migration 053). Missing on an older database and in demo data. */
+  paidPeriods?: BillPaidPeriod[];
+  /** Due dates up to this day are settled without a recorded payment (migration 053). */
+  settledThrough?: string | null;
   /** Account the bill is paid from (migration 047). */
   accountId?: string | null;
   /** Set when this bill is the payment of a credit card: paying it is a transfer into that card (migration 047). */
@@ -230,6 +245,8 @@ export type SafeToSpendResult = {
   /** Unconfirmed expenses dated on or before today (not deducted from liveBalance yet). */
   pendingExpenseCount?: number;
   pendingExpenseTotal?: number;
+  /** Typed balance only: cards whose full bill is set aside although charges in it may already be deducted, for lack of a statement day. */
+  cardsNeedingStatementDay?: string[];
 };
 
 /** Payload for creating/updating an expense — id/userId/createdAt are generated. */

@@ -14,6 +14,10 @@ export const ACCOUNT_KINDS: readonly { value: AccountKind; label: string }[] = [
 export const creditCardIds = (accounts: FinancialAccount[]): ReadonlySet<string> =>
   new Set(accounts.filter(a => a.kind === "credit_card").map(a => a.id));
 
+/** Statement day of each credit card that has one set. */
+export const cardStatementDays = (accounts: FinancialAccount[]): ReadonlyMap<string, number> =>
+  new Map(accounts.flatMap(a => a.kind === "credit_card" && a.statementDay ? [[a.id, a.statementDay] as const] : []));
+
 export const accountKindLabel = (kind: AccountKind | undefined) => ACCOUNT_KINDS.find(k => k.value === kind)?.label ?? "";
 
 /** Cash has no institution or number to match a statement against. */

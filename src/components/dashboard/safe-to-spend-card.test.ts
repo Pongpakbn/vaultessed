@@ -45,6 +45,14 @@ describe("safe-to-spend hero", () => {
     expect(html).toContain("How is this calculated?");
   });
 
+  it("asks for the statement day of a card only when it affects the amount", () => {
+    const accounts = [{ id: "card", name: "Test card" }, { id: "other", name: "Other card" }];
+    const withCards = (cardsNeedingStatementDay: string[]) => renderToStaticMarkup(createElement(SafeToSpendCard, { result: { ...result, cardsNeedingStatementDay }, accounts, calculatedAt: new Date("2026-11-21T03:00:00Z") }));
+    expect(withCards(["card"])).toContain("The full Test card bill is set aside");
+    expect(withCards(["card"])).toContain('href="/wallet?view=manage"');
+    expect(withCards([])).not.toContain("statement day");
+  });
+
   it.each([
     ["safe", 8420, "on-track", "On track"],
     ["caution", 2000, "careful", "Be careful"],

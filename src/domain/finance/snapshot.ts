@@ -6,7 +6,7 @@
 // never drift apart.
 
 import { accountsTotal, type AccountsTotal } from "../../lib/account-activity";
-import { creditCardIds } from "../../lib/account-kinds";
+import { cardStatementDays, creditCardIds } from "../../lib/account-kinds";
 import {
   categoryTotals,
   recentMonthOptions,
@@ -252,6 +252,7 @@ export function composeSnapshot(inputs: SnapshotInputs, monthStart: string, now:
           bills,
           installments: installmentDues,
           cardAccountIds: creditCardIds(accounts),
+          cardStatementDays: cardStatementDays(accounts),
           expenses,
           incomes,
           now,
