@@ -55,6 +55,17 @@ describe("safe-to-spend hero", () => {
     expect(render({ ...result, balanceSource: "accounts", balanceReviewCount: 1 })).not.toContain('href="/balance-review"');
   });
 
+  it("names the bills waiting after payday instead of an amount per day in the last days", () => {
+    const nearPayday = { ...result, windowEnd: "2026-11-22", billsAfterWindow: { amount: 6500, through: "2026-12-06" } };
+    const html = render(nearPayday);
+    expect(html).not.toContain("a day");
+    expect(html).toContain("Until 22 Nov 2026");
+    expect(html).toContain("฿6,500.00 of bills and installments due after that, by 6 Dec 2026, is not taken off yet");
+    expect(render({ ...nearPayday, billsAfterWindow: { amount: 0, through: "2026-12-06" } })).not.toContain("due after that");
+    // Further from payday the amount per day is back and the later bills are not in the way.
+    expect(render({ ...nearPayday, windowEnd: "2026-11-25" })).toMatch(/a day until 25 Nov 2026(?!.*due after that)/);
+  });
+
   it("asks for the statement day of a card only when it affects the amount", () => {
     const accounts = [{ id: "card", name: "Test card" }, { id: "other", name: "Other card" }];
     const withCards = (cardsNeedingStatementDay: string[]) => renderToStaticMarkup(createElement(SafeToSpendCard, { result: { ...result, cardsNeedingStatementDay }, accounts, calculatedAt: new Date("2026-11-21T03:00:00Z") }));

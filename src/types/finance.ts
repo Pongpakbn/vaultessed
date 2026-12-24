@@ -225,6 +225,8 @@ export type SafeToSpendResult = {
   projectedAfterIncome?: number;
   overdueBills?: number;
   windowEnd?: string;
+  /** Bills and installments due after windowEnd, up to and including `through`. Not taken off safeToSpend. */
+  billsAfterWindow?: { amount: number; through: string };
   /** The stated balance and when it was stated. */
   currentBalance: number;
   balanceAsOf: string;

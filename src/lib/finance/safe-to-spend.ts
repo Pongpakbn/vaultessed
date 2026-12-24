@@ -6,6 +6,7 @@
 // Entries that may already be in the typed balance are counted the careful way: expenses taken off, incomes left out.
 
 import {
+  addDaysISO,
   bangkokEndOfMonthISO,
   billDueDatesISO,
   nextPaydayISO,
@@ -49,6 +50,9 @@ export type SafeToSpendInput = {
   /** Injected clock — pass explicitly for deterministic tests. */
   now: Date;
 };
+
+/** How far past the window the bills that wait for the next income are looked up. */
+const DAYS_AFTER_WINDOW = 14;
 
 const toSatang = (value: number) => Math.round(value * 100);
 const toBaht = (satang: number) => satang / 100;
@@ -232,6 +236,21 @@ export function calculateSafeToSpend(
     }
   }
 
+  // Read before the bills after the window, which are not set aside and so need no statement day.
+  const cardIdsNeedingStatementDay = [...cardsNeedingStatementDay];
+  const afterWindow = { from: addDaysISO(windowEnd, 1), through: addDaysISO(windowEnd, DAYS_AFTER_WINDOW) };
+  let billsAfterWindowSatang = 0;
+  for (const bill of bills) {
+    if (!bill.isActive || (fromAccounts && bill.cardAccountId)) continue;
+    const unpaidFrom = unpaidBillStartISO(bill, today);
+    const dates = billDueDatesISO(bill, unpaidFrom > afterWindow.from ? unpaidFrom : afterWindow.from, afterWindow.through);
+    for (const date of dates) billsAfterWindowSatang += billReserveSatang(bill, date);
+  }
+  for (const term of input.installments ?? []) {
+    if (fromAccounts && term.accountId && input.cardAccountIds?.has(term.accountId)) continue;
+    if (term.dueDate >= afterWindow.from && term.dueDate <= afterWindow.through) billsAfterWindowSatang += toSatang(term.amount);
+  }
+
   const safeToSpendSatang =
     liveBalanceSatang - upcomingBillsSatang - toSatang(safetyBuffer) - toSatang(plannedSavings);
   const safeToSpend = toBaht(safeToSpendSatang);
@@ -269,8 +288,9 @@ export function calculateSafeToSpend(
     projectedAfterIncome: toBaht(safeToSpendSatang + expectedIncomeSatang),
     overdueBills,
     windowEnd,
+    billsAfterWindow: { amount: toBaht(billsAfterWindowSatang), through: afterWindow.through },
     balanceReviewCount,
-    cardsNeedingStatementDay: [...cardsNeedingStatementDay],
+    cardsNeedingStatementDay: cardIdsNeedingStatementDay,
     pendingExpenseCount,
     pendingExpenseTotal: toBaht(pendingExpenseTotalSatang),
   };

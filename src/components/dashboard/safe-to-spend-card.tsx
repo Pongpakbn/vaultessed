@@ -25,7 +25,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
-import { dailyPace } from "@/lib/daily-pace";
+import { dailyPace, isNearWindowEnd } from "@/lib/daily-pace";
 import type { FinancialAccount, SafeToSpendResult } from "@/types/finance";
 import { plural } from "@/lib/plural";
 
@@ -127,6 +127,8 @@ function SafeToSpendCardBody({
     ...(r.plannedSavings > 0 ? [{ label: "Planned savings", amount: r.plannedSavings }] : []),
   ] : [];
   const pace = r ? dailyPace(r.safeToSpend, r.windowEnd, toBangkokISODate(calculatedAt)) : null;
+  // Close to payday, bills due just after it would otherwise come as a surprise.
+  const laterBills = r?.billsAfterWindow && r.billsAfterWindow.amount > 0 && isNearWindowEnd(r.windowEnd, toBangkokISODate(calculatedAt)) ? r.billsAfterWindow : null;
   const StatusIcon = r ? STATUS_META[r.status].icon : CheckCircleIcon;
   const until = r?.windowEnd ? formatDate(r.windowEnd) : null;
 
@@ -147,6 +149,7 @@ function SafeToSpendCardBody({
             {r.safeToSpend < 0 ? `${formatCurrency(Math.abs(r.safeToSpend))} short after bills and money set aside`
               : pace !== null ? `About ${formatCurrency(pace)} a day${until ? ` until ${until}` : ""}`
               : until ? `Until ${until}` : null}
+            {laterBills ? <span className="mt-1 block">{formatCurrency(laterBills.amount)} of bills and installments due after that, by {formatDate(laterBills.through)}, is not taken off yet</span> : null}
             {(r.pendingExpenseCount ?? 0) > 0 ? (
               <span className="mt-1 block">{plural(r.pendingExpenseCount ?? 0, "pending entry", "pending entries")} ({formatCurrency(r.pendingExpenseTotal ?? 0)}) not taken off this amount yet</span>
             ) : null}
