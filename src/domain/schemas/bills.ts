@@ -17,6 +17,8 @@ export const billSchema = z.object({
   category: z.string(),
   isActive: z.boolean(),
   lastPaidDueDate: z.string().nullable().optional(),
+  paidPeriods: z.array(z.object({ dueDate: z.string(), from: z.string(), to: z.string(), amount: z.number() })).optional(),
+  settledThrough: z.string().nullable().optional(),
   accountId: z.string().nullable().optional(),
   cardAccountId: z.string().nullable().optional(),
   createdAt: z.string().optional(),

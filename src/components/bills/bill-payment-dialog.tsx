@@ -30,7 +30,7 @@ const LOAD_ERROR = "Could not load your expenses. Please try again";
 
 export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
   bill: Pick<RecurringBill, "id" | "name" | "amount"> & { category?: string; accountId?: string | null; cardAccountId?: string | null }; dueDate: string; demo: boolean;
-  onClose: () => void; onSaved: () => void;
+  onClose: () => void; onSaved: (paidAmount: number) => void;
 }) {
   // A card bill is paid by a transfer into the card, never by a new expense.
   const isCardBill = !!bill.cardAccountId;
@@ -99,7 +99,7 @@ export function BillPaymentDialog({ bill, dueDate, demo, onClose, onSaved }: {
             createdAt: new Date().toISOString(),
           }, ...prev]);
         }
-        onSaved(); onClose();
+        onSaved(kind === "new" ? value : candidates.find(e => e.id === expenseId)?.amount ?? bill.amount); onClose();
       } finally { busyRef.current = false; setBusy(false); }
     };
     try {

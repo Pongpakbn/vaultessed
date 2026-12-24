@@ -2,7 +2,8 @@ import { sql } from "drizzle-orm";
 
 import { AppError } from "../../domain/errors";
 import type { BillChange, BillCreate, BillPaymentIn, InstallmentPlanIn } from "../../domain/schemas/bills";
-import type { Expense, RecurringBill } from "../../types/finance";
+import { settledThroughForReschedule, toBangkokISODate } from "../../lib/finance-calc";
+import type { BillPaidPeriod, Expense, RecurringBill } from "../../types/finance";
 import type { Db } from "../db/client";
 import { attempt, missingFunction } from "../db/attempt";
 import { list, rows } from "../db/user-scope";
@@ -15,8 +16,33 @@ const set = (entries: [string, unknown][]) => sql.join(entries.map(([column, val
 
 // ---------- bills ----------
 
+/** Adds each bill's recorded payments, read in one query. */
+async function toBills(tx: Db, userId: string, billRows: BillRow[]): Promise<RecurringBill[]> {
+  // Before migration 053 a payment has no period, and the bills go out without one.
+  if (!billRows.length || billRows[0].settled_through === undefined) return billRows.map((row) => mapBillRow(row, []));
+  const payments = await rows<{ bill_id: string; r: BillPaidPeriod }>(tx, sql`
+    select p.bill_id, jsonb_build_object('dueDate', p.due_date, 'from', p.covers_from, 'to', p.covers_to, 'amount', e.amount) as r
+    from public.bill_payments p join public.expenses e on e.id = p.expense_id
+    where p.user_id = ${userId} and p.bill_id in ${list(billRows.map((row) => row.id))} order by p.due_date`);
+  const byBill = Map.groupBy(payments, (p) => p.bill_id);
+  return billRows.map((row) => mapBillRow(row, (byBill.get(row.id) ?? []).map((p) => p.r)));
+}
+
 export async function listBills(tx: Db, userId: string): Promise<RecurringBill[]> {
-  return (await rows<{ r: BillRow }>(tx, sql`select to_jsonb(b) as r from public.recurring_bills b where user_id = ${userId} order by due_day asc, name asc`)).map((x) => mapBillRow(x.r));
+  const found = await rows<{ r: BillRow }>(tx, sql`select to_jsonb(b) as r from public.recurring_bills b where user_id = ${userId} order by due_day asc, name asc`);
+  return toBills(tx, userId, found.map((x) => x.r));
+}
+
+/** The settled_through to save with a schedule change, or undefined when it stays as it is. */
+async function settledThroughAfter(tx: Db, userId: string, id: string, patch: BillChange): Promise<string | undefined> {
+  if (!("frequency" in patch || "dueDay" in patch || "dueMonth" in patch)) return undefined;
+  // Locked like in record_bill_payment_for_user, so a payment cannot land between this read and the update.
+  const found = await rows<{ r: BillRow }>(tx, sql`select to_jsonb(b) as r from public.recurring_bills b where id = ${id} and user_id = ${userId} for update`);
+  const [bill] = await toBills(tx, userId, found.map((x) => x.r));
+  if (!bill) return undefined;
+  const changed = (["frequency", "dueDay", "dueMonth"] as const).some((key) => key in patch && (patch[key] ?? null) !== bill[key]);
+  const settled = changed ? settledThroughForReschedule(bill, toBangkokISODate(new Date())) : null;
+  return settled && settled !== bill.settledThrough ? settled : undefined;
 }
 
 export async function createBill(tx: Db, userId: string, input: BillCreate): Promise<RecurringBill> {
@@ -25,7 +51,7 @@ export async function createBill(tx: Db, userId: string, input: BillCreate): Pro
   if (input.accountId) columns.push(["account_id", input.accountId]);
   if (input.cardAccountId) columns.push(["card_account_id", input.cardAccountId]);
   const [row] = await rows<{ r: BillRow }>(tx, sql`with ins as (insert into public.recurring_bills (${sql.raw(columns.map(([c]) => c).join(", "))}) values (${sql.join(columns.map(([, v]) => sql`${v}`), sql`, `)}) returning *) select to_jsonb(ins) as r from ins`);
-  return mapBillRow(row.r);
+  return mapBillRow(row.r, []);
 }
 
 export async function updateBill(tx: Db, userId: string, id: string, patch: BillChange): Promise<RecurringBill | null> {
@@ -33,9 +59,12 @@ export async function updateBill(tx: Db, userId: string, id: string, patch: Bill
   const columns: [string, unknown][] = [];
   for (const [key, column] of Object.entries(map)) if (key in patch) columns.push([column, (patch as Record<string, unknown>)[key] ?? null]);
   if (!columns.length) return null;
+  const settledThrough = await settledThroughAfter(tx, userId, id, patch);
+  if (settledThrough) columns.push(["settled_through", settledThrough]);
   const [row] = await rows<{ r: BillRow }>(tx, sql`with up as (update public.recurring_bills set ${set(columns)} where id = ${id} and user_id = ${userId} returning *) select to_jsonb(up) as r from up`);
   if (!row) throw AppError.notFound("Recurring bill not found (or not owned by the current user)");
-  return mapBillRow(row.r);
+  const [bill] = await toBills(tx, userId, [row.r]);
+  return bill;
 }
 
 export async function deleteBill(tx: Db, userId: string, id: string): Promise<void> {

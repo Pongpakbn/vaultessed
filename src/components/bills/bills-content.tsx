@@ -60,6 +60,7 @@ import {
 import { useAuth } from "@/components/providers/auth-provider";
 import { BILL_DUE_STATE_LABEL, billDueState, billMatchesFilters, billSortValues, type BillDueState, type BillFilterValues, type BillSortColumn, type BillStatusFilter } from "@/lib/bill-filter";
 import { sortBillsByUrgency, summarizeBills } from "@/lib/bill-summary";
+import { withBillPayment } from "@/lib/finance-calc";
 import { formatCategory, formatCurrency } from "@/lib/format";
 import { nextSort, sortRows, type SortState } from "@/lib/table-sort";
 import { MOCK_USER_ID } from "@/lib/mock-data";
@@ -343,8 +344,8 @@ export function BillsContent() {
       <InstallmentPlansContent key={mode} demo={mode === "mock"} accountId={scoped?.id ?? null} />
       {paying ? <BillPaymentDialog key={paying.bill.id + paying.dueDate}
         bill={paying.bill} dueDate={paying.dueDate} demo={mode === "mock"}
-        onClose={() => setPaying(null)} onSaved={() => {
-          setBills(prev => prev.map(b => b.id === paying.bill.id ? { ...b, lastPaidDueDate: paying.dueDate } : b));
+        onClose={() => setPaying(null)} onSaved={paidAmount => {
+          setBills(prev => prev.map(b => b.id === paying.bill.id ? withBillPayment(b, paying.dueDate, paidAmount) : b));
           notify.success(mode === "mock" ? "Marked as paid (demo mode)" : "Marked as paid");
         }} /> : null}
 
