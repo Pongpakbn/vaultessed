@@ -273,7 +273,7 @@ export function BillsContent() {
       </div> : null}
       {status === "ready" && bills.length > 0 ? <div className="mb-5 space-y-4">
         <StatGrid>
-          <StatCard label="Overdue from earlier months" icon={<AlertCircleIcon />} value={<RollingCounter value={totals.overdueBeforeMonth} />} hint={totals.overdueBeforeMonth > 0 ? "Record these first" : "Nothing overdue"} />
+          <StatCard label="Overdue" icon={<AlertCircleIcon />} value={<RollingCounter value={totals.overdue} />} hint={totals.overdue > 0 ? "Record these first" : "Nothing overdue"} />
           <StatCard label="Still to pay this month" icon={<CalendarClockIcon />} value={<RollingCounter value={totals.unpaidThisMonth} />} hint={`Tracking ${activeBills.length} of ${plural(bills.length, "bill")} · based on estimates`} />
           <StatCard label="Paid this month" icon={<CheckCircleIcon />} value={<RollingCounter value={totals.paidThisMonth} />} hint={`Monthly average ${formatCurrency(totals.averageMonthly)} (includes yearly and weekly bills)`} />
         </StatGrid>
