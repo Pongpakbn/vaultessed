@@ -17,11 +17,12 @@ import { Button } from "@/components/ui/button";
 import { CatScene, catSceneFor, type CatSceneName } from "@/components/dashboard/cat-scene";
 import { SafeToSpendDonut } from "@/components/dashboard/safe-to-spend-donut";
 import { RollingCounter } from "@/components/shared/rolling-counter";
+import { UnclearEntriesHint } from "@/components/shared/unclear-entries-hint";
 import { StatementDayHint } from "@/components/shared/statement-day-hint";
 import { StatCard } from "@/components/shared/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { toBangkokISODate } from "@/lib/finance-calc";
 import { dailyPace } from "@/lib/daily-pace";
@@ -74,11 +75,6 @@ function SafeToSpendCardBody({
   const r = result; // narrowed copy for JSX guards below
   const isSetup = !loading && r === null;
   const isLoading = loading && r === null;
-  if ((r?.balanceReviewCount ?? 0) > 0 && r?.balanceSource !== "accounts") return <Card><CardContent><BesideCat scene={catSceneFor(r!.status)}>
-    <h2 className="text-heading-sm">Check {plural(r!.balanceReviewCount!, "entry", "entries")} to see what is safe to spend</h2>
-    <p className="text-sm text-text-secondary">These entries are from the day you checked your balance, but it is unclear if they came before or after. Mark whether each one is already in the balance, so no money is counted twice</p>
-    <Link href="/balance-review" className={buttonVariants({ variant: "outline" })}>Check unclear entries</Link>
-  </BesideCat></CardContent></Card>;
 
   if (isSetup && accountsMissing?.length) return <section aria-label="Safe to spend" className="rounded-container-md border bg-surface-card p-4 sm:p-5 text-text-primary"><BesideCat scene="setup">
     <h2 className="flex items-center gap-2 text-heading-sm"><InfoIcon className="size-4 shrink-0 text-text-brand" aria-hidden="true" />Set the opening balance of {plural(accountsMissing.length, "account")}</h2>
@@ -154,6 +150,7 @@ function SafeToSpendCardBody({
             {(r.pendingExpenseCount ?? 0) > 0 ? (
               <span className="mt-1 block">{plural(r.pendingExpenseCount ?? 0, "pending entry", "pending entries")} ({formatCurrency(r.pendingExpenseTotal ?? 0)}) not taken off this amount yet</span>
             ) : null}
+            <UnclearEntriesHint result={r} className="mt-1 block" />
             <StatementDayHint cardIds={r.cardsNeedingStatementDay} accounts={accounts} className="mt-1 block" />
             </div>
             {/* Room for the cat, which sits under the words on a narrow card. */}
@@ -200,6 +197,7 @@ function SafeToSpendCardBody({
                       {new Date(r.balanceAsOf).toLocaleString("en-GB", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" })}
                       {r.spentSinceBalance > 0 ? ` − ${formatCurrency(r.spentSinceBalance)} spent since then` : ""}
                       {r.receivedSinceBalance > 0 ? ` + ${formatCurrency(r.receivedSinceBalance)} received since then` : ""}
+                      {(r.unclearExpenses ?? 0) > 0 ? ` − ${formatCurrency(r.unclearExpenses!)} that may already be in it` : ""}
                     </p>}
                     <p>
                       {r.safeToSpend < 0
@@ -226,7 +224,7 @@ function SafeToSpendCardBody({
 
 /** True when the amount tile and the donut column are drawn; the page widens its other tiles when they are not. */
 export function hasSafeToSpendHero(r: Parameters<typeof SafeToSpendCardBody>[0]["result"]): boolean {
-  return r !== null && !((r.balanceReviewCount ?? 0) > 0 && r.balanceSource !== "accounts");
+  return r !== null;
 }
 
 /** Grid items for the home page's bento: hero tile, the stats it is given, the calculation donut. States without a hero take a full row, then the stats. */

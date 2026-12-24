@@ -58,6 +58,7 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
     }
     try {
       const { accountId: nextAccountId, ...changes } = values;
+      const nextTreatment = "balanceTreatment" in values ? values.balanceTreatment : undefined;
       if (isExpense) await updateExpense(row.id, changes as Omit<ExpenseInput, "accountId">);
       else await updateIncome(row.id, changes as Omit<IncomeInput, "accountId">);
       // The saved analysis can override the category column. When it does, keep it in step with the form, otherwise the
@@ -65,8 +66,9 @@ export function TransactionDrawer({ row, demo, onClose, onChanged, knownExpenses
       const formCategory = isExpense ? (values as ExpenseInput).category : (values as IncomeInput).incomeType;
       const nextCategory = row.analysis?.category != null ? formCategory : row.analysis?.category ?? null;
       const categoryChanged = nextCategory !== (row.analysis?.category ?? null);
-      // The account lives in the analysis block, so it is saved there, keeping the row's cut-off treatment.
-      if (nextAccountId !== undefined || categoryChanged) await saveTransactionAnalysis(isExpense ? "expense" : "income", row.id, nextCategory, nextAccountId !== undefined ? nextAccountId : row.analysis?.accountId ?? null, row.analysis?.balanceTreatment ?? null);
+      // The account lives in the analysis block, so it is saved there. Null keeps the row's answer about the typed balance
+      // together with the balance it was given for; sending the old answer again would apply it to a newer balance.
+      if (nextAccountId !== undefined || categoryChanged || nextTreatment !== undefined) await saveTransactionAnalysis(isExpense ? "expense" : "income", row.id, nextCategory, nextAccountId !== undefined ? nextAccountId : row.analysis?.accountId ?? null, nextTreatment ?? null);
       onChanged();
       notify.success("Changes saved");
     } catch (error) {

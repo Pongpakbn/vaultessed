@@ -49,6 +49,7 @@ import {
   toBangkokISODate,
 } from "@/lib/finance-calc";
 import { formatCurrency, formatMonthLabel } from "@/lib/format";
+import { chartEndBalance } from "@/lib/finance/safe-to-spend";
 import { calculateNetWorth, calculateSavingsRate } from "@/lib/finance/net-worth";
 import { summarizeMonth } from "@/lib/data/dashboard-core";
 import { currentCycleMonthStart, effectiveCycleDateForIncome, formatCycleRangeLabel, isDateInCycle, isIncomeInCycle, monthToOpen } from "@/lib/payday-cycle";
@@ -194,7 +195,7 @@ export default function DashboardPage() {
     () => filterAccount && data ? effectiveAccountBalance(filterAccount, data.expenses, data.incomes, data.transfers ?? [], toBangkokISODate(reportDate)) : null,
     [filterAccount, data, reportDate]
   );
-  const liveBalance = filtering ? null : isCurrentMonth && !data?.safeToSpend?.balanceReviewCount ? data?.safeToSpend?.liveBalance ?? null : null;
+  const liveBalance = !filtering && isCurrentMonth ? chartEndBalance(data?.safeToSpend) : null;
   const cashFlowData = useMemo(() => {
     const transferMoves = filterAccount
       ? (data?.transfers ?? []).flatMap(t => t.toAccountId === filterAccount.id ? [{ date: t.date, amount: t.amount }] : t.fromAccountId === filterAccount.id ? [{ date: t.date, amount: -t.amount }] : [])

@@ -20,6 +20,21 @@ describe("auth", () => {
 });
 
 describe("expenses", () => {
+  it.each([["with an account", true], ["without an account", false]])("saves whether a new expense is already in the typed balance, %s", async (_, withAccount) => {
+    await t.pg.exec(`insert into financial_settings(user_id, balance_as_of, current_balance) values ('${ALICE}', '2026-10-02T01:00:00Z', 1000) on conflict (user_id) do update set balance_as_of = excluded.balance_as_of`);
+    const accountId = withAccount ? await account(ALICE, "Cash") : undefined;
+    const created = await (await call(ALICE, "POST", "/expenses", { ...expense, accountId, balanceTreatment: "included" })).json();
+    expect(created.analysis).toMatchObject({ balanceTreatment: "included", accountId: accountId ?? null });
+    const [listed] = await (await call(ALICE, "GET", "/expenses")).json();
+    expect(Date.parse(listed.analysis.balanceAnchor)).toBe(Date.parse("2026-10-02T01:00:00Z"));
+  });
+
+  it("saves neither the expense nor the answer when there is no typed balance to compare with", async () => {
+    await t.pg.exec("delete from financial_settings");
+    expect((await call(ALICE, "POST", "/expenses", { ...expense, balanceTreatment: "after" })).status).toBe(400);
+    expect(await (await call(ALICE, "GET", "/expenses")).json()).toEqual([]);
+  });
+
   it("creates, lists by month, edits and deletes", async () => {
     const created = await (await call(ALICE, "POST", "/expenses", expense)).json();
     expect(created).toMatchObject({ amount: 120, merchantName: "กาแฟ", expenseDate: "2026-10-02", category: "อาหาร", source: "web", status: "confirmed", userId: ALICE });

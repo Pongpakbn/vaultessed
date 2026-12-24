@@ -45,6 +45,16 @@ describe("safe-to-spend hero", () => {
     expect(html).toContain("How is this calculated?");
   });
 
+  it("keeps the amount on screen when entries may already be in the balance, with a warning and a way to check them", () => {
+    const html = render({ ...result, balanceReviewCount: 1, unclearExpenses: 85, unclearIncomes: 0, liveBalance: 22065, safeToSpend: 8335, status: "caution" });
+    expect(html).toContain("฿8,335");
+    expect(html).toContain("1 entry may already be in the balance you set");
+    expect(html).toContain('href="/balance-review"');
+    expect(render(result)).not.toContain('href="/balance-review"');
+    // With the balance from accounts there is nothing to check one by one.
+    expect(render({ ...result, balanceSource: "accounts", balanceReviewCount: 1 })).not.toContain('href="/balance-review"');
+  });
+
   it("asks for the statement day of a card only when it affects the amount", () => {
     const accounts = [{ id: "card", name: "Test card" }, { id: "other", name: "Other card" }];
     const withCards = (cardsNeedingStatementDay: string[]) => renderToStaticMarkup(createElement(SafeToSpendCard, { result: { ...result, cardsNeedingStatementDay }, accounts, calculatedAt: new Date("2026-11-21T03:00:00Z") }));

@@ -3,6 +3,7 @@
 // through the next expected income date or month-end. Never discard old arrears.
 // Only recorded salary totals in a bounded payday window can complete payday.
 // Transactions dated after today are excluded from live cash.
+// Entries that may already be in the typed balance are counted the careful way: expenses taken off, incomes left out.
 
 import {
   bangkokEndOfMonthISO,
@@ -107,6 +108,7 @@ export function calculateSafeToSpend(
 
   const fromAccounts = input.accountsBalance;
   let spentSinceBalanceSatang = 0;
+  let unclearExpensesSatang = 0;
   // Charges already taken off the typed balance, so the card bill that covers them does not take them off again.
   const deductedCharges: CardEntry[] = [];
   // Refunds already added back to the typed balance: that part of the charges is no longer deducted.
@@ -117,19 +119,26 @@ export function calculateSafeToSpend(
       expense.expenseDate <= today && !isInternalTransfer(expense)
     ) {
       const relation = relationToBalance(expense, expense.expenseDate, balanceAsOf, statedDay);
-      if (relation === "review") balanceReviewCount++;
-      if (relation === "after") {
-        spentSinceBalanceSatang += toSatang(expense.amount);
+      if (relation === "review") {
+        balanceReviewCount++;
+        unclearExpensesSatang += toSatang(expense.amount);
+      }
+      if (relation === "after") spentSinceBalanceSatang += toSatang(expense.amount);
+      if (relation !== "included") {
         const accountId = expense.analysis?.accountId;
         if (accountId) deductedCharges.push({ accountId, date: expense.expenseDate, unusedSatang: toSatang(expense.amount) });
       }
     }
   }
   let receivedSinceBalanceSatang = 0;
+  let unclearIncomesSatang = 0;
   for (const income of fromAccounts ? [] : incomes) {
     if (income.incomeDate <= today && !isInternalTransfer(income)) {
       const relation = relationToBalance(income, income.incomeDate, balanceAsOf, statedDay);
-      if (relation === "review") balanceReviewCount++;
+      if (relation === "review") {
+        balanceReviewCount++;
+        unclearIncomesSatang += toSatang(income.amount);
+      }
       if (relation === "after") {
         receivedSinceBalanceSatang += toSatang(income.amount);
         const accountId = income.analysis?.accountId;
@@ -140,7 +149,7 @@ export function calculateSafeToSpend(
   if (fromAccounts) balanceReviewCount = fromAccounts.unplaced;
   const liveBalanceSatang = fromAccounts
     ? toSatang(fromAccounts.liveBalance)
-    : toSatang(currentBalance) - spentSinceBalanceSatang + receivedSinceBalanceSatang;
+    : toSatang(currentBalance) - spentSinceBalanceSatang - unclearExpensesSatang + receivedSinceBalanceSatang;
 
   const nextIncomeDate =
     incomeDay != null
@@ -247,6 +256,8 @@ export function calculateSafeToSpend(
     balanceAsOf: fromAccounts ? now.toISOString() : balanceAsOf,
     spentSinceBalance: toBaht(spentSinceBalanceSatang),
     receivedSinceBalance: toBaht(receivedSinceBalanceSatang),
+    unclearExpenses: toBaht(unclearExpensesSatang),
+    unclearIncomes: toBaht(unclearIncomesSatang),
     liveBalance,
     expectedIncome,
     upcomingBills,
@@ -263,4 +274,13 @@ export function calculateSafeToSpend(
     pendingExpenseCount,
     pendingExpenseTotal: toBaht(pendingExpenseTotalSatang),
   };
+}
+
+/**
+ * The balance the cash flow charts end on, or null when they have none to end on. With the balance from accounts, entries
+ * without an account are not in it, so a line through them would not add up.
+ */
+export function chartEndBalance(result: SafeToSpendResult | null | undefined): number | null {
+  if (!result || (result.balanceSource === "accounts" && (result.balanceReviewCount ?? 0) > 0)) return null;
+  return result.liveBalance;
 }

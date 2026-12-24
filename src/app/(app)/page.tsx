@@ -26,6 +26,7 @@ import { formatCurrency, formatDate, formatCategory } from "@/lib/format";
 import { formatCycleRangeLabel, isDateInCycle } from "@/lib/payday-cycle";
 import { cashFlowSeries, monthOpeningBalance, toBangkokISODate, type UpcomingBill } from "@/lib/finance-calc";
 import { expenseCategory, isInternalTransfer } from "@/lib/transaction-analysis";
+import { chartEndBalance } from "@/lib/finance/safe-to-spend";
 import { isStatementRecord } from "@/lib/statement-record";
 import { notify } from "@/lib/notify";
 import { DashboardLoadError } from "@/components/dashboard/dashboard-load-error";
@@ -67,8 +68,8 @@ export default function TodayPage() {
   const wide = !hasSafeToSpendHero(data?.safeToSpend ?? null);
   // This cycle's end-of-day balance, anchored to the live balance so the last point is the real figure. Without a trusted live balance there is no line to draw.
   const cashFlowPoints = useMemo(() => {
-    const live = data?.safeToSpend?.liveBalance;
-    if (!data || live == null || (data.safeToSpend?.balanceReviewCount ?? 0) > 0) return [];
+    const live = chartEndBalance(data?.safeToSpend);
+    if (!data || live === null) return [];
     const incomeDay = data.financialSettings?.incomeDay ?? null;
     const opening = monthOpeningBalance(live, data.incomes, data.expenses, now, incomeDay, data.monthStart);
     return cashFlowSeries(opening, data.incomes, data.expenses, now, [], incomeDay, data.monthStart).map(point => ({ date: point.date, label: point.dayLabel, value: point.endBalance }));
@@ -121,7 +122,7 @@ export default function TodayPage() {
       ) : null}
       {/* Cash flow preview under the safe-to-spend tiles: drag across the line to read any day of this cycle. */}
       {!loading && cashFlowPoints.length >= 2 ? <div className="col-span-2 min-w-0 max-lg:order-5 lg:col-span-12">
-        <SectionCard title="Cash flow this cycle" description="Estimated end-of-day balance. Drag to look back" action={<SectionCardLink as={Link} href="/reports" />}>
+        <SectionCard title="Cash flow this cycle" description={`Estimated end-of-day balance${(data?.safeToSpend?.unclearExpenses ?? 0) > 0 ? ", with unclear expenses taken off" : ""}. Drag to look back`} action={<SectionCardLink as={Link} href="/reports" />}>
           <ActivityRibbon data={cashFlowPoints} label="Cash flow trend this cycle" />
         </SectionCard>
       </div> : null}
