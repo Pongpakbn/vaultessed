@@ -17,7 +17,7 @@
     "@fontsource/jetbrains-mono": "^5.2.0",
     "@fontsource/noto-sans-thai": "^5.2.0",
     "@hono/zod-openapi": "^1.6.4",
-    "@pongpakbn/auth": "0.19.10",
+    "@pongpakbn/auth": "0.19.11",
     "@supabase/supabase-js": "^2.119.2",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-table": "^8.21.3",
