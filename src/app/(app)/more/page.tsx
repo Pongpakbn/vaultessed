@@ -1,4 +1,4 @@
-import { ChevronRightIcon } from "@pongpakbn/icons";
+import { ChevronRightIcon } from "@/ds/icons";
 import type { Metadata } from "next";
 import Link from "next/link";
 

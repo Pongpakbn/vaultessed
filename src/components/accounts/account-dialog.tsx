@@ -4,7 +4,7 @@ import { useRef, useState, type FormEvent } from "react";
 
 import { FieldSelect } from "@/components/shared/field-select";
 import { Button } from "@/components/ui/button";
-import { Alert, Field } from "@pongpakbn/ui";
+import { Alert, Field } from "@/ds/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";

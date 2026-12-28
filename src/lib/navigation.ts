@@ -1,4 +1,4 @@
-import { CalendarClockIcon, CalendarIcon, CardsIcon, FlagIcon, HomeIcon, ListIcon, MoreHorizontalIcon, SettingsIcon, SignalIcon, TagsIcon, UploadIcon, type IconProps } from "@pongpakbn/icons";
+import { CalendarClockIcon, CalendarIcon, CardsIcon, FlagIcon, HomeIcon, ListIcon, MoreHorizontalIcon, SettingsIcon, SignalIcon, TagsIcon, UploadIcon, type IconProps } from "@/ds/icons";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import type { ComponentType } from "react";
 

@@ -1,4 +1,4 @@
-import { toast, type ToastTone } from "@pongpakbn/ui";
+import { toast, type ToastTone } from "@/ds/ui";
 
 type NotifyOptions = {
   /** A repeat with the same id replaces the toast on screen instead of stacking a copy. */

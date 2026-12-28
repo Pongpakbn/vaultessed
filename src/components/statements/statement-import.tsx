@@ -1,7 +1,7 @@
 "use client";
 
-import { CardsIcon, CheckIcon, CopyIcon, InfoIcon, LockIcon, UploadIcon } from "@pongpakbn/icons";
-import { Checkbox, Disclosure, FileDropzone, Alert } from "@pongpakbn/ui";
+import { CardsIcon, CheckIcon, CopyIcon, InfoIcon, LockIcon, UploadIcon } from "@/ds/icons";
+import { Checkbox, Disclosure, FileDropzone, Alert } from "@/ds/ui";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LockedLink as Link, useLockNavigation } from "@/components/layout/navigation-lock";

@@ -9,8 +9,8 @@ const read = (specifier: string) => readFileSync(require.resolve(specifier), "ut
 
 // The scales come from the design system: type steps are @utility rules in
 // the tokens' Tailwind theme and the UI styles, shadows are --shadow-* theme vars.
-const tokensCss = read("@pongpakbn/tokens/tailwind/theme-compat.css");
-const uiCss = read("@pongpakbn/ui/styles.css");
+const tokensCss = read("../ds/styles/theme.css");
+const uiCss = read("../ds/styles/ui.css");
 
 const textNames = [...(tokensCss + uiCss).matchAll(/@utility text-([a-z0-9-]+)/g)].map((m) => m[1]);
 const shadowNames = [...tokensCss.matchAll(/--shadow-([a-z0-9-]+):/g)].map((m) => m[1]);

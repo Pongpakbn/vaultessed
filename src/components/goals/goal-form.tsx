@@ -6,7 +6,7 @@ import { DatePicker } from "@/components/shared/date-picker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Alert, AmountInput, Field } from "@pongpakbn/ui";
+import { Alert, AmountInput, Field } from "@/ds/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { validateGoal, type SavingsGoalInput } from "@/lib/data/savings-goals";
 import type { SavingsGoal } from "@/types/finance";

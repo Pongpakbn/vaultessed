@@ -1,10 +1,10 @@
 "use client"
 
-import { Switch as WdsSwitch } from "@pongpakbn/ui"
+import { Switch as WdsSwitch } from "@/ds/ui"
 
 import { cn } from "@/lib/utils"
 
-// Adapter over @pongpakbn/ui's Switch, which wants a label: call sites already
+// Adapter over @/ds/ui's Switch, which wants a label: call sites already
 // show their own visible text beside the switch, so the aria-label is used as
 // a screen-reader-only label here.
 type SwitchProps = {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, type CSSProperties } from "react";
-import { Alert, FileDropzone } from "@pongpakbn/ui";
-import { CheckIcon, TrashIcon } from "@pongpakbn/icons";
+import { Alert, FileDropzone } from "@/ds/ui";
+import { CheckIcon, TrashIcon } from "@/ds/icons";
 import { Button } from "@/components/ui/button";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { CARD_PATTERNS, cardColor, designColor, toneSlot, type WalletCardDesign } from "@/lib/wallet-card-design";

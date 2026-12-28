@@ -1,4 +1,4 @@
-import { CheckCircleIcon } from "@pongpakbn/icons";
+import { CheckCircleIcon } from "@/ds/icons";
 
 /** Persistent feedback beside the updated list, in addition to its toast. */
 export function ActionFeedback({ message }: { message: string }) {

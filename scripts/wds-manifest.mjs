@@ -63,7 +63,8 @@ try {
   const pkg = readJson("package.json");
   const scope = "node_modules/@pongpakbn";
   const designSystem = {};
-  for (const name of existsSync(scope) ? readdirSync(scope).sort() : []) {
+  const direct = Object.keys(pkg.dependencies ?? {}).filter((dep) => dep.startsWith("@pongpakbn/"));
+  for (const name of direct.map((dep) => dep.split("/")[1]).sort()) {
     const file = `${scope}/${name}/package.json`;
     if (existsSync(file)) designSystem[`@pongpakbn/${name}`] = readJson(file).version;
   }

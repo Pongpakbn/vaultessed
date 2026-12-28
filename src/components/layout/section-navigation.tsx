@@ -1,6 +1,6 @@
 "use client";
-import type { IconProps } from "@pongpakbn/icons";
-import { SegmentedNav } from "@pongpakbn/ui";
+import type { IconProps } from "@/ds/icons";
+import { SegmentedNav } from "@/ds/ui";
 import { usePathname } from "next/navigation";
 import type { ComponentType } from "react";
 import { LockedLink } from "@/components/layout/navigation-lock";

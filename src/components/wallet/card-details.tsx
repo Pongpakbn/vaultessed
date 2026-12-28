@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { ListIcon } from "@pongpakbn/icons";
-import { Progress } from "@pongpakbn/ui";
+import { ListIcon } from "@/ds/icons";
+import { Progress } from "@/ds/ui";
 import { EmptyState } from "@/components/shared/empty-state";
 import { cardSetupHint, statementPayState } from "@/lib/card-statement";
 import { toBangkokISODate } from "@/lib/finance-calc";

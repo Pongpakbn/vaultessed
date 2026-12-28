@@ -1,4 +1,4 @@
-import { DatabaseIcon, InfoIcon, LockIcon, SunIcon, UserIcon, type IconProps } from "@pongpakbn/icons";
+import { DatabaseIcon, InfoIcon, LockIcon, SunIcon, UserIcon, type IconProps } from "@/ds/icons";
 import type { ComponentType } from "react";
 
 export type SettingsSection = {

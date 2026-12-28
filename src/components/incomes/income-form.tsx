@@ -7,7 +7,7 @@
 import { incomeCategory } from "@/lib/transaction-analysis";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
-import { Alert, AmountInput, Disclosure, Field } from "@pongpakbn/ui";
+import { Alert, AmountInput, Disclosure, Field } from "@/ds/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { DatePicker } from "@/components/shared/date-picker";
 import { Button } from "@/components/ui/button";

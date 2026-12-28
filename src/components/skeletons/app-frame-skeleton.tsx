@@ -1,4 +1,4 @@
-import { SidebarFrame, SidebarInset } from "@pongpakbn/ui";
+import { SidebarFrame, SidebarInset } from "@/ds/ui";
 
 import { PageSkeleton } from "@/components/skeletons/page-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";

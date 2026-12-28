@@ -1,8 +1,8 @@
 "use client";
 
 import { displayEmail } from "@/lib/user-email";
-import { LogOutIcon, SettingsIcon, UserIcon } from "@pongpakbn/icons";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame } from "@pongpakbn/ui";
+import { LogOutIcon, SettingsIcon, UserIcon } from "@/ds/icons";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger, Sidebar as WdsSidebar, SidebarBrand, SidebarGroup, SidebarItem, useSidebarFrame } from "@/ds/ui";
 
 import { LockedLink, useNavigationLock } from "@/components/layout/navigation-lock";
 import { usePathname, useRouter } from "next/navigation";

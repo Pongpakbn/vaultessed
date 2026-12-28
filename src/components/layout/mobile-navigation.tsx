@@ -1,5 +1,5 @@
 "use client";
-import { PlusIcon } from "@pongpakbn/icons";
+import { PlusIcon } from "@/ds/icons";
 import { LockedLink as Link } from "@/components/layout/navigation-lock";
 import { usePathname } from "next/navigation";
 import { useState } from "react";

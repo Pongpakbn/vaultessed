@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CheckIcon } from "@pongpakbn/icons";
+import { CheckIcon } from "@/ds/icons";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FieldSelect } from "@/components/shared/field-select";
 import { SegmentedControl } from "@/components/shared/segmented-control";
-import { Alert, AmountInput, Field } from "@pongpakbn/ui";
+import { Alert, AmountInput, Field } from "@/ds/ui";
 import { DatePicker } from "@/components/shared/date-picker";
 import { CATEGORIES, INCOME_TYPES } from "@/lib/constants";
 import { getExpenses } from "@/lib/data/expenses";

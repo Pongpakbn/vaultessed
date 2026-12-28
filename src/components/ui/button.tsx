@@ -5,11 +5,11 @@ import {
   Button as WdsButton,
   buttonVariants as wdsButtonVariants,
   type ButtonProps as WdsButtonProps,
-} from "@pongpakbn/ui"
+} from "@/ds/ui"
 import { cn } from "@/lib/utils"
 
 // Thin adapter: call sites keep their variant/size names, the button itself is
-// @pongpakbn/ui's. default -> primary, outline -> secondary, destructive -> danger.
+// @/ds/ui's. default -> primary, outline -> secondary, destructive -> danger.
 type Variant = "default" | "outline" | "secondary" | "ghost" | "destructive" | "link"
 type Size = "default" | "xs" | "sm" | "lg" | "icon" | "icon-xs" | "icon-sm" | "icon-lg"
 

@@ -13,7 +13,7 @@ description: UI rules for vaultessed (dialogs, number inputs, calendar, semantic
 - **Calendar**: the design system's `Calendar` has no `fixedWeeks` prop and draws 4 to 6 week rows, so
   `globals.css` gives its `tbody` the height of six rows to stop the popover jumping when the month changes. Remove
   that rule when the design system adds the option.
-- **Colours**: semantic tokens from `@pongpakbn/tokens` only. No hard-coded colours, no emoji. Check contrast in
+- **Colours**: semantic tokens from `src/ds/styles` only. No hard-coded colours, no emoji. Check contrast in
   Light and Dark (`src/styles/contrast.test.ts`, `design-rules.test.ts`). Do not restyle design-system components
   through `className` (the `wds/*` lint rules forbid it); ask for a variant instead. Active states should be surface +
   border, never a blurred shadow (nearly invisible in Dark). `SidebarItem` takes no className, so its active

@@ -6,10 +6,10 @@ import {
   SelectGroup as WdsSelectGroup,
   SelectItem as WdsSelectItem,
   SelectSeparator as WdsSelectSeparator,
-} from "@pongpakbn/ui"
+} from "@/ds/ui"
 import { cn } from "@/lib/utils"
 
-// Adapter over @pongpakbn/ui's Select. Call sites keep the composition they
+// Adapter over @/ds/ui's Select. Call sites keep the composition they
 // already write (Select > SelectTrigger + SelectContent > SelectItem...); the
 // trigger's id / className / aria props and the items are handed to the
 // design system's single-element Select, which renders both.

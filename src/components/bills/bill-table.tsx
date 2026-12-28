@@ -1,7 +1,7 @@
 "use client";
 
-import { EditIcon, HistoryIcon, TrashIcon } from "@pongpakbn/icons";
-import { ActionMenu } from "@pongpakbn/ui";
+import { EditIcon, HistoryIcon, TrashIcon } from "@/ds/icons";
+import { ActionMenu } from "@/ds/ui";
 import { ColumnHeader } from "@/components/shared/column-header";
 import { MobileSort } from "@/components/shared/mobile-sort";
 import { StatusBadge } from "@/components/shared/status-badge";

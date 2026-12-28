@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { MoonIcon, SunIcon } from "@pongpakbn/icons";
+import { MoonIcon, SunIcon } from "@/ds/icons";
 
 import { useTheme } from "@/components/providers/theme-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
@@ -9,7 +9,7 @@ import { SegmentedControl } from "@/components/shared/segmented-control";
 import { buttonVariants } from "@/components/ui/button";
 import type { ThemePreference } from "@/lib/theme";
 
-/** Monitor glyph for "follow the device". @pongpakbn/icons has no monitor icon, so this mirrors its Icon attributes (24 grid, 1.75 stroke, currentColor, md size). */
+/** Monitor glyph for "follow the device". @/ds/icons has no monitor icon, so this mirrors its Icon attributes (24 grid, 1.75 stroke, currentColor, md size). */
 function MonitorIcon() {
   return (
     <svg

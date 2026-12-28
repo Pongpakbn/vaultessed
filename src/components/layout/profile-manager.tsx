@@ -1,9 +1,9 @@
 "use client";
 
-import { ProfileDialog } from "@pongpakbn/auth";
+import { ProfileDialog } from "@/ds/auth-screens";
 import type { AuthUser } from "@pongpakbn/auth";
 import { saveProfile } from "@pongpakbn/auth/browser";
-import { catAvatars, getCatAvatarSrc } from "@pongpakbn/cat-avatars";
+import { catAvatars, getCatAvatarSrc } from "@/ds/cat-avatars";
 
 import { PROFILE_CHANGED_EVENT } from "@/components/providers/auth-provider";
 import { getTokenCache } from "@/lib/supabase/client";

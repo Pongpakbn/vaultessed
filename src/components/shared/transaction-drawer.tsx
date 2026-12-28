@@ -1,6 +1,6 @@
 "use client";
 
-import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, Tabs, TabsContent, TabsList, TabsTrigger } from "@pongpakbn/ui";
+import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle, Tabs, TabsContent, TabsList, TabsTrigger } from "@/ds/ui";
 import { useCallback, useRef, useState } from "react";
 
 import { ExpenseForm } from "@/components/expenses/expense-form";

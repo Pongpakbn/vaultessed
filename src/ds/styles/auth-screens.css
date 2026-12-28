@@ -1,0 +1,60 @@
+/* หน้าจอล็อกอิน */
+/* Width of the sign-in card: between the dialog-sm (25rem) and dialog-md (35rem) tokens, so the form is not cramped. */
+:root { --wds-auth-card-width: 30rem; }
+
+/*
+ * Sign-in background (AuthBackdrop): two faint cats along the bottom, one either side of the card. Background
+ * illustrations stay at 10-15% opacity, decorative and out of the pointer's way
+ * (docs/architecture/12-illustrations.md). The card is opaque, so a cat that runs under it on a narrow screen is hidden.
+ */
+.wds-auth-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wds-auth-backdrop__art {
+  position: absolute;
+  bottom: 1vh;
+  overflow: hidden;
+  opacity: 0.1;
+}
+.wds-auth-backdrop__art--left { left: 2vw; height: 15vh; }
+.wds-auth-backdrop__art--right { right: 0; height: 10vh; }
+@media (min-width: 48rem) {
+  .wds-auth-backdrop__art { bottom: 2vh; opacity: 0.12; }
+  .wds-auth-backdrop__art--left { height: 52vh; }
+  .wds-auth-backdrop__art--right { right: 2vw; height: 32vh; }
+}
+
+/*
+ * Mascot clinging to the sign-in card (AuthCard perchSrc): the head rises above the card's top edge and the front
+ * paws hang over it, at the top-right corner. The art's chest line sits at 84.5% of its width from the top, so
+ * top: -0.845 x width puts that line on the card's top border. Below md the card sits near the top of the page, so the
+ * wrapper adds room above it for the head.
+ */
+.wds-auth-perched {
+  --wds-auth-perch-size: 5.5rem;
+  position: relative;
+  padding-top: calc(var(--wds-auth-perch-size) * 0.845);
+}
+.wds-auth-perch {
+  position: absolute;
+  top: 0;
+  right: 1.25rem;
+  width: var(--wds-auth-perch-size);
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+@media (min-width: 48rem) {
+  .wds-auth-perched { --wds-auth-perch-size: 7rem; padding-top: 0; }
+  .wds-auth-perch { top: calc(var(--wds-auth-perch-size) * -0.845); right: 1.5rem; }
+}
+
+/* The password field draws its own show/hide button. Edge adds a second, native reveal button inside every
+   password input; hide it so there is one eye, not two. */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}

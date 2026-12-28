@@ -30,7 +30,7 @@ const RULES: { name: string; pattern: RegExp }[] = [
 ];
 
 describe("controls keep the design system's radius", () => {
-  // Button, Input, Textarea and Select come from @pongpakbn/ui (src/components/ui adapters),
+  // Button, Input, Textarea and Select come from @/ds/ui (src/components/ui adapters),
   // so their radius is the token's; call sites must not override it.
   it("no call site overrides a Button, Input, Textarea, or SelectTrigger radius", () => {
     const callSites = files.filter((file) => !file.includes(path.join("components", "ui")));

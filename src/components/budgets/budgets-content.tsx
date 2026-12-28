@@ -11,9 +11,9 @@
 // both in the UI and by the DB's UNIQUE constraint (error 23505).
 
 import { useDemoMode } from "@/components/layout/demo-mode";
-import { PlusIcon, TagsIcon } from "@pongpakbn/icons";
-import { EmptyBoxIllustration } from "@pongpakbn/illustrations";
-import { UsageMeter } from "@pongpakbn/ui";
+import { PlusIcon, TagsIcon } from "@/ds/icons";
+import { EmptyBoxIllustration } from "@/ds/illustrations";
+import { UsageMeter } from "@/ds/ui";
 import { useMemo, useState } from "react";
 
 import { EmptyState } from "@/components/shared/empty-state";

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { AuthLayout, AuthStatus } from "@pongpakbn/auth";
-import { AlertTriangleIcon } from "@pongpakbn/icons";
+import { AuthLayout, AuthStatus } from "@/ds/auth-screens";
+import { AlertTriangleIcon } from "@/ds/icons";
 
 export const metadata: Metadata = { title: "Could not sign in", robots: { index: false, follow: false } };
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert } from "@pongpakbn/ui";
+import { Alert } from "@/ds/ui";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { SettingsSection } from "@/components/settings/settings-section";

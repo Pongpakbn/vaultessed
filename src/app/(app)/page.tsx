@@ -1,9 +1,9 @@
 "use client";
 
 import { useDemoMode } from "@/components/layout/demo-mode";
-import { RefreshCwIcon, CardsIcon, ListIcon, UploadIcon } from "@pongpakbn/icons";
+import { RefreshCwIcon, CardsIcon, ListIcon, UploadIcon } from "@/ds/icons";
 import { EmptyState } from "@/components/shared/empty-state";
-import { SectionCard, SectionCardLink } from "@pongpakbn/ui";
+import { SectionCard, SectionCardLink } from "@/ds/ui";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { ArrowDownLeftIcon, ArrowUpRightIcon } from "@/components/shared/app-icons";
 import { useFinance } from "@/components/providers/finance-provider";

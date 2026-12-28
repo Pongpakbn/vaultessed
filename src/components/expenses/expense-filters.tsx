@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, DataTableToolbar } from "@pongpakbn/ui";
+import { Button, DataTableToolbar } from "@/ds/ui";
 import type { ReactNode } from "react";
 import type { ActiveFilterChip } from "@/components/shared/active-filter-chips";
 import { LIST_TOOLBAR_CLASS } from "@/components/shared/list-toolbar-class";

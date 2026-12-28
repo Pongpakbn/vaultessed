@@ -2,9 +2,9 @@
 
 import { WalletViewSwitch } from "@/components/wallet/wallet-view-switch";
 import { AccountKindIcon } from "@/components/shared/account-kind-icon";
-import { PlusIcon, ShuffleIcon } from "@pongpakbn/icons";
+import { PlusIcon, ShuffleIcon } from "@/ds/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Disclosure, ActionMenu, SectionCard, Alert } from "@pongpakbn/ui";
+import { Disclosure, ActionMenu, SectionCard, Alert } from "@/ds/ui";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import Link from "next/link";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";

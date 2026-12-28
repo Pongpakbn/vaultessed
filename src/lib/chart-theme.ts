@@ -2,7 +2,7 @@
 // shared styling from. Each value is a CSS variable, which SVG presentation
 // attributes and inline styles both resolve, so charts follow the light,
 // dark, and system themes without re-rendering. The values are design-system
-// tokens (@pongpakbn/tokens), so the palette is owned there.
+// tokens (src/ds/styles), so the palette is owned there.
 
 /** Income series: the chart accent, calm in both themes. */
 export const CHART_INCOME = "var(--wds-color-chart-categorical-1)";

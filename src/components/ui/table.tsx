@@ -7,4 +7,4 @@ export {
   TableHead,
   TableHeader,
   TableRow,
-} from "@pongpakbn/ui";
+} from "@/ds/ui";

@@ -1,4 +1,4 @@
-import { StatCard as WdsStatCard, StatGrid as WdsStatGrid, type StatCardProps, type StatGridProps } from "@pongpakbn/ui";
+import { StatCard as WdsStatCard, StatGrid as WdsStatGrid, type StatCardProps, type StatGridProps } from "@/ds/ui";
 
 /**
  * The design system's StatCard. The one project addition: the inverse (hero) card carries `data-hero-card`, which

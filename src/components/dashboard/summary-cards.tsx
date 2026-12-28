@@ -1,5 +1,5 @@
 
-import { CardsIcon, MinusIcon } from "@pongpakbn/icons";
+import { CardsIcon, MinusIcon } from "@/ds/icons";
 import { ArrowDownLeftIcon, ArrowUpRightIcon, TrendingDownIcon, TrendingUpIcon } from "@/components/shared/app-icons";
 import { RollingCounter } from "@/components/shared/rolling-counter";
 import { StatusBadge } from "@/components/shared/status-badge";

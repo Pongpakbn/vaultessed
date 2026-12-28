@@ -1,7 +1,7 @@
 "use client";
 
-import { EditIcon, TrashIcon } from "@pongpakbn/icons";
-import { ActionMenu, UsageMeter } from "@pongpakbn/ui";
+import { EditIcon, TrashIcon } from "@/ds/icons";
+import { ActionMenu, UsageMeter } from "@/ds/ui";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { getBudgetStatus, type BudgetStatus } from "@/lib/finance-calc";

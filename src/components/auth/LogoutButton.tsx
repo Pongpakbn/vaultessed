@@ -3,8 +3,8 @@
 // Signs the user out of the Workspace (every project). The sign-out route
 // sends the browser on to the Workspace, so nothing navigates here.
 
-import { LogOutIcon } from "@pongpakbn/icons";
-import { IconButton } from "@pongpakbn/ui";
+import { LogOutIcon } from "@/ds/icons";
+import { IconButton } from "@/ds/ui";
 import { useState } from "react";
 
 import { useAuth } from "@/components/providers/auth-provider";

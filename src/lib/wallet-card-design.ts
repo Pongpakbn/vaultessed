@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
-import darkTokens from "@pongpakbn/tokens/json/default.dark.json";
+import darkTokens from "@/ds/styles/default.dark.json";
 import type { CardAccentSlot } from "./wallet";
 
 // Each card picks one of each. Shared catalogues: new options belong here. A card's own image lives in wallet-card-images.

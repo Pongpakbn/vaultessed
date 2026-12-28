@@ -8,8 +8,8 @@
 // preserve that anchor.
 
 import { BalanceSourceSection } from "@/components/settings/balance-source-section";
-import { CardsIcon, DatabaseIcon } from "@pongpakbn/icons";
-import { ErrorState } from "@pongpakbn/ui";
+import { CardsIcon, DatabaseIcon } from "@/ds/icons";
+import { ErrorState } from "@/ds/ui";
 import { SignedAmount, type AmountSign } from "@/components/shared/signed-amount";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
@@ -19,7 +19,7 @@ import { DatePicker } from "@/components/shared/date-picker";
 import { EmptyState } from "@/components/shared/empty-state";
 import { Button } from "@/components/ui/button";
 import { TimeField } from "@/components/shared/time-field";
-import { Field, AmountInput } from "@pongpakbn/ui";
+import { Field, AmountInput } from "@/ds/ui";
 import {
   Select,
   SelectContent,

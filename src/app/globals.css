@@ -7,13 +7,13 @@
    data-theme="light|dark" (see app/layout.tsx and ThemeProvider).
    theme-compat (not theme.css) keeps Tailwind's standard spacing scale
    (p-4, gap-2, h-9); colors, type, radius and shadows all come from tokens. */
-@import "@pongpakbn/tokens/css/base.css";
-@import "@pongpakbn/tokens/css/default.css";
-@import "@pongpakbn/tokens/css/locale-th.css";
-@import "@pongpakbn/tokens/tailwind/theme-compat.css";
-@import "@pongpakbn/ui/styles.css";
-@import "@pongpakbn/auth/styles.css";
-@import "@pongpakbn/fonts/styles.css";
+@import "../ds/styles/base.css";
+@import "../ds/styles/default.css";
+@import "../ds/styles/locale-th.css";
+@import "../ds/styles/theme.css";
+@import "../ds/styles/ui.css";
+@import "../ds/styles/auth-screens.css";
+@import "../ds/styles/fonts.css";
 
 @theme inline {
   /* UI fonts come from the design system (Inter + Noto Sans Thai). */

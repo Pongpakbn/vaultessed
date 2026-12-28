@@ -1,6 +1,6 @@
 "use client";
 
-import { SidebarFrame, SidebarInset, SidebarInsetHeader } from "@pongpakbn/ui";
+import { SidebarFrame, SidebarInset, SidebarInsetHeader } from "@/ds/ui";
 
 import { DemoModeProvider } from "@/components/layout/demo-mode";
 import { MobileNavigation } from "@/components/layout/mobile-navigation";

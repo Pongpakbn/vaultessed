@@ -7,11 +7,11 @@
 // While this source uses the demo dataset, the banner says so
 // — real and mock are never silently blended.
 
-import { Alert } from "@pongpakbn/ui";
+import { Alert } from "@/ds/ui";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { cn } from "@/lib/utils";
 import { useDemoMode } from "@/components/layout/demo-mode";
-import { DownloadIcon, RefreshCwIcon, SignalIcon } from "@pongpakbn/icons";
+import { DownloadIcon, RefreshCwIcon, SignalIcon } from "@/ds/icons";
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { MonthlyLeftoverTable } from "@/components/charts/monthly-leftover-table";

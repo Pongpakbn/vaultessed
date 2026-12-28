@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { Slider } from "@pongpakbn/ui";
+import { Slider } from "@/ds/ui";
 import { hexToHsv, hsvToHex, hsvToRgb, wheelPoint, type Hsv } from "@/lib/color";
 import { cn } from "@/lib/utils";
 import styles from "./color-wheel.module.css";

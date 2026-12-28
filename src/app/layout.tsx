@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
-import { WdsProvider } from "@pongpakbn/ui";
+import { WdsProvider } from "@/ds/ui";
 import "./globals.css";
 
 import { ThemeProvider } from "@/components/providers/theme-provider";

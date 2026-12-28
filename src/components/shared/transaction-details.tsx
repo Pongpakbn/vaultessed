@@ -1,6 +1,6 @@
 "use client";
 
-import { EditIcon, SettingsIcon, TrashIcon } from "@pongpakbn/icons";
+import { EditIcon, SettingsIcon, TrashIcon } from "@/ds/icons";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import { DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";

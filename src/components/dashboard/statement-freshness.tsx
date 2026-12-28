@@ -1,4 +1,4 @@
-import { Alert } from "@pongpakbn/ui";
+import { Alert } from "@/ds/ui";
 import Link from "next/link";
 
 import { buttonVariants } from "@/components/ui/button";

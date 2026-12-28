@@ -8,7 +8,7 @@
 // /bills (real data or the labelled demo). A row can be opened for its details or deleted; nothing on screen changes
 // until the database confirms the delete.
 
-import { Alert } from "@pongpakbn/ui";
+import { Alert } from "@/ds/ui";
 import { useEffect, useMemo, useState } from "react";
 
 import { CalendarDayPanel } from "@/components/calendar/calendar-day-panel";
