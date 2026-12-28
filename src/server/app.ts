@@ -1,6 +1,4 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
-import { httpInstrumentationMiddleware } from "@hono/otel";
-import { Scalar } from "@scalar/hono-api-reference";
 
 import { getDb } from "./db/client";
 import { createScope } from "./db/user-scope";
@@ -29,7 +27,7 @@ export type AppDeps = {
   accounts: AccountsService;
   bills: BillsService;
   settings: SettingsService;
-  /** Serve /openapi.json and /docs. Default: everywhere except production (set API_DOCS=1 to turn on). */
+  /** Serve /openapi.json. Default: everywhere except production (set API_DOCS=1 to turn on). */
   docs: boolean;
 };
 
@@ -47,10 +45,9 @@ export function defaultDeps(): AppDeps {
   };
 }
 
-/** Builds the API. Everything it needs comes in through `deps`, so tests and the Docker entrypoint share it. */
+/** Builds the API. Everything it needs comes in through `deps`, so tests can pass their own. */
 export function createApp(deps: AppDeps) {
   const app = new OpenAPIHono({ defaultHook: validationHook }).basePath(API_BASE);
-  app.use("*", httpInstrumentationMiddleware({ serviceName: process.env.OTEL_SERVICE_NAME ?? "vaultessed-api" }));
   app.onError(errorHandler);
   app.notFound(notFoundHandler);
 
@@ -71,12 +68,6 @@ export function createApp(deps: AppDeps) {
 
   if (deps.docs) {
     routes.doc31("/openapi.json", { openapi: "3.1.0", info: { title: "vaultessed API", version: "1.0.0" } });
-    routes.get("/docs", async (c, next) => {
-      // Scalar loads its viewer from a CDN, so this one page gets its own policy instead of the nonce-locked one.
-      c.header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.scalar.com; font-src 'self' data: https://fonts.scalar.com https://cdn.jsdelivr.net; img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'");
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      return Scalar({ url: `${API_BASE}/openapi.json` })(c as any, next);
-    });
   }
   return routes;
 }

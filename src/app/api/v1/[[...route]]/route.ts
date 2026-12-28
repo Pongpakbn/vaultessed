@@ -1,5 +1,5 @@
 // On Web (Vercel): the Hono API served by a Next.js catch-all route handler. Next hands over a standard Request, so no
-// adapter is needed. For Docker on a Mini PC the same app runs from src/server/standalone.ts.
+// adapter is needed.
 import { createApp, defaultDeps } from "@/server/app";
 
 export const runtime = "nodejs";
