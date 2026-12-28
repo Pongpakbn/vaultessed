@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState } from "react";
-import { CalendarClockIcon, CardsIcon, ShuffleIcon } from "@pongpakbn/icons";
+import { CalendarClockIcon, CardsIcon, ShuffleIcon } from "@/ds/icons";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { useDemoMode } from "@/components/layout/demo-mode";
@@ -16,7 +16,7 @@ import { CardInfoPanel, CardSections } from "@/components/wallet/card-details";
 import { CardBillsTab, CardTransactionsTab } from "@/components/wallet/wallet-detail-tabs";
 import { getInstallments } from "@/lib/data/installments";
 import type { InstallmentState } from "@/lib/installments";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@pongpakbn/ui";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/ds/ui";
 import { useQueryFilter } from "@/hooks/use-query-filter";
 import { CardAppearanceDialog } from "@/components/wallet/card-appearance-dialog";
 import { ActivityRibbon } from "@/components/shared/activity-ribbon";

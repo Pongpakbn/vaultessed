@@ -1,4 +1,4 @@
-import { LoadingState } from "@pongpakbn/ui";
+import { LoadingState } from "@/ds/ui";
 
 import { PageHeader } from "@/components/layout/page-header";
 import { ListLoadingCard } from "@/components/shared/list-page";

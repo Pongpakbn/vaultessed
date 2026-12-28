@@ -98,7 +98,7 @@ never deletes `evidence/`.
 - `drive-account.mjs`, `drive-pending.mjs` — for pages this app no longer has; they do not run.
 
 Action results (saved, deleted, server errors) are toasts from
-`@pongpakbn/ui`, not banners in the page: wait for
+`@/ds/ui`, not banners in the page: wait for
 `li[data-tone]:has-text('…')` (`data-tone` is success/info/danger).
 Field errors under inputs and load failures stay inline. Set
 `VERIFY_EVIDENCE_DIR` outside the repo when the dev server runs from

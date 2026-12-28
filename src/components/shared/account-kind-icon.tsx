@@ -1,4 +1,4 @@
-import { CardsIcon } from "@pongpakbn/icons";
+import { CardsIcon } from "@/ds/icons";
 
 import { BankIcon, CashIcon, WalletIcon } from "@/components/shared/app-icons";
 import type { AccountKind } from "@/types/finance";

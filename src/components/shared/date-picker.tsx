@@ -1,6 +1,6 @@
 "use client";
 
-import { DatePicker as WdsDatePicker } from "@pongpakbn/ui";
+import { DatePicker as WdsDatePicker } from "@/ds/ui";
 
 /**
  * Adapter over the design system's DatePicker that keeps the app's contract:

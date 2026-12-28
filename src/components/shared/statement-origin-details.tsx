@@ -1,4 +1,4 @@
-import { ChevronDownIcon } from "@pongpakbn/icons";
+import { ChevronDownIcon } from "@/ds/icons";
 import { isStatementRecord } from "@/lib/statement-record";
 import { formatCurrency, formatDate } from "@/lib/format";
 import type { Expense, Income } from "@/types/finance";

@@ -1,8 +1,8 @@
 "use client"
 
-import { Progress as WdsProgress } from "@pongpakbn/ui"
+import { Progress as WdsProgress } from "@/ds/ui"
 
-// Adapter over @pongpakbn/ui's Progress, which requires a name for the bar:
+// Adapter over @/ds/ui's Progress, which requires a name for the bar:
 // call sites pass it as aria-label.
 function Progress({
   value,

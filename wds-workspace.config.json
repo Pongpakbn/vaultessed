@@ -48,7 +48,7 @@
     "summary": "แดชบอร์ดการเงินส่วนบุคคล: บันทึกรายรับ/รายจ่าย บิลประจำ งบประมาณต่อหมวด เป้าหมายออม Safe-to-Spend ภาระผ่อน และนำเข้ารายการจาก SCB Statement",
     "gettingStarted": [
       "ใช้ Node 22 ขึ้นไป (CI ใช้ Node 22) แล้ว clone repository",
-      "ใส่ GitHub token สิทธิ์ read:packages ใน ~/.npmrc (design system @pongpakbn/* ติดตั้งจาก GitHub Packages แบบ private) แล้วรัน npm install",
+      "ใส่ GitHub token สิทธิ์ read:packages ใน ~/.npmrc (ระบบล็อกอิน @pongpakbn/auth ติดตั้งจาก GitHub Packages แบบ private) แล้วรัน npm install",
       "คัดลอก .env.example เป็น .env.local แล้วเติมค่าจริงของ Supabase (ขอจากเจ้าของโปรเจกต์ และห้าม commit ไฟล์นี้)",
       "รัน npm run dev แล้วเปิด http://localhost:4000 ถ้าไม่ตั้งค่า Supabase นอก production แอปจะเปิดดูเป็นเดโมได้โดยไม่ต้องล็อกอิน",
       "ก่อน push รัน npm run typecheck, npm run lint, npm test และ npm run build (CI รันชุดเดียวกัน)"
@@ -99,9 +99,9 @@
         "text": "CI ใช้ npm 10 บน Linux ถ้าสร้าง package-lock.json ด้วย npm 11 บน Windows รายการ @emnapi จะหายและ npm ci ล้ม"
       },
       {
-        "title": "อัปเกรด design system",
+        "title": "ดีไซน์อยู่ใน src/ds",
         "level": "info",
-        "text": "Dependabot เปิด PR รวม @pongpakbn/* ทุกวันจันทร์ ตรวจ Vercel preview ก่อน merge (ไม่มี automerge) ถ้าจะเปลี่ยนหน้าตาของ component ที่ใช้ร่วมกัน ให้แก้ใน repo ของ design system ไม่ใช่ที่นี่"
+        "text": "คอมโพเนนต์ ไอคอน และสีเป็นโค้ดของแอปนี้ แก้ใน src/ds ได้เลย ส่วน @pongpakbn/auth ยังอัปเดตผ่าน PR ของ Dependabot ตรวจ Vercel preview ก่อน merge (ไม่มี automerge)"
       },
       {
         "title": "ไม่สร้างข้อมูลการเงินจำลองใน production",

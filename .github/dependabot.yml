@@ -1,4 +1,4 @@
-# Weekly dependency PRs. @pongpakbn/* (the design system) arrives as one grouped PR and skips the
+# Weekly dependency PRs. @pongpakbn/* (sign-in) arrives as one grouped PR and skips the
 # release-age wait; everything else waits 3 days after release. Majors come one PR per package.
 # Dependabot reads GitHub Packages with its own token because each @pongpakbn/* package grants this
 # repository Actions access (Read); no personal token is stored. Nothing merges itself: a push to
@@ -17,7 +17,7 @@ updates:
       exclude:
         - "@pongpakbn/*"
     groups:
-      design-system:
+      workspace-auth:
         patterns:
           - "@pongpakbn/*"
       production-non-major:

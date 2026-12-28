@@ -13,7 +13,7 @@ import { useFinance } from "@/components/providers/finance-provider";
 import { SettingsSection } from "@/components/settings/settings-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Field } from "@pongpakbn/ui";
+import { Field } from "@/ds/ui";
 import { notify } from "@/lib/notify";
 
 export function ProfileSettingsContent() {

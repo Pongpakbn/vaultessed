@@ -4,7 +4,7 @@
 // every record in it. The confirm button stays disabled until the user
 // types their own email; the server checks the same thing again.
 
-import { TrashIcon } from "@pongpakbn/icons";
+import { TrashIcon } from "@/ds/icons";
 import { useState } from "react";
 
 import { SettingsSection } from "@/components/settings/settings-section";

@@ -2,7 +2,7 @@
 
 import { hasAtMostTwoDecimals } from "@/lib/money";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Alert, AmountInput, Field } from "@pongpakbn/ui";
+import { Alert, AmountInput, Field } from "@/ds/ui";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

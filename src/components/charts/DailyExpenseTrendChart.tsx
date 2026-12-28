@@ -1,7 +1,7 @@
 "use client";
 
-import { SignalIcon } from "@pongpakbn/icons";
-import { Chart } from "@pongpakbn/ui";
+import { SignalIcon } from "@/ds/icons";
+import { Chart } from "@/ds/ui";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { Card, CardContent } from "@/components/ui/card";

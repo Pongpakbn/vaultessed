@@ -1,7 +1,7 @@
 "use client";
 
 import { Label } from "@/components/ui/label";
-import { ShuffleIcon } from "@pongpakbn/icons";
+import { ShuffleIcon } from "@/ds/icons";
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
@@ -11,7 +11,7 @@ import { ListLoadingCard } from "@/components/shared/list-page";
 import { FieldSelect } from "@/components/shared/field-select";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { SectionCard, Alert } from "@pongpakbn/ui";
+import { SectionCard, Alert } from "@/ds/ui";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";
 import { useTransferSuggestions } from "@/hooks/use-transfer-suggestions";
 import { accountOptionLabel, sortAccounts } from "@/lib/account-kinds";

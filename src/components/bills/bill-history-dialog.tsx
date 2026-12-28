@@ -1,7 +1,7 @@
 "use client";
 
-import { Alert } from "@pongpakbn/ui";
-import { HistoryIcon } from "@pongpakbn/icons";
+import { Alert } from "@/ds/ui";
+import { HistoryIcon } from "@/ds/icons";
 // Payment history of one bill: the expenses recorded by "Mark paid"
 // (web or dashboard), newest first. Loads when opened.
 

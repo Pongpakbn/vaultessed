@@ -1,4 +1,4 @@
-// Action results are toasts from @pongpakbn/ui (Radix Toast, `li[data-tone]`):
+// Action results are toasts from @/ds/ui (Radix Toast, `li[data-tone]`):
 // an expense added then deleted as the verify user (success), at 1440 and 375
 // in light and dark. Asserts placement (top right;
 // full width at the top on phones, clear of the bottom navigation), the overlay

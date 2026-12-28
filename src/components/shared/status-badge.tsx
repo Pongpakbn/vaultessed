@@ -1,7 +1,7 @@
-import { type IconProps } from "@pongpakbn/icons";
+import { type IconProps } from "@/ds/icons";
 import type { ComponentType } from "react";
 
-import { Badge } from "@pongpakbn/ui";
+import { Badge } from "@/ds/ui";
 import type { StatusTone } from "@/lib/status-tone";
 import { cn } from "@/lib/utils";
 

@@ -11,11 +11,11 @@ import {
   ModalHeader as DialogHeader,
   ModalTitle as DialogTitle,
   ModalTrigger,
-} from "@pongpakbn/ui"
+} from "@/ds/ui"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-// Adapter over @pongpakbn/ui's Modal: same names and props the app already
+// Adapter over @/ds/ui's Modal: same names and props the app already
 // uses (Dialog, DialogContent with showCloseButton, DialogFooter...).
 const Dialog = Modal
 const DialogTrigger = ModalTrigger

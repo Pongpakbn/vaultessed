@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { CalendarClockIcon, ChevronRightIcon, ListIcon, SearchIcon, XIcon } from "@pongpakbn/icons";
+import { CalendarClockIcon, ChevronRightIcon, ListIcon, SearchIcon, XIcon } from "@/ds/icons";
 
 import { EmptyState } from "@/components/shared/empty-state";
 import { ListLoadingRows } from "@/components/shared/list-page";

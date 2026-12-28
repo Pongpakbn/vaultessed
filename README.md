@@ -16,7 +16,7 @@
 
 ## กลับมาทำงานต่อ
 
-ต้องมี Node.js 22.12 ขึ้นไป และ GitHub token สิทธิ์ `read:packages` ที่เข้าถึงแพ็กเกจ `@pongpakbn/*` ได้ เพราะ design system เป็นแพ็กเกจ private
+ต้องมี Node.js 22.12 ขึ้นไป และ GitHub token สิทธิ์ `read:packages` ที่เข้าถึงแพ็กเกจ `@pongpakbn/*` ได้ เพราะระบบล็อกอิน `@pongpakbn/auth` เป็นแพ็กเกจ private
 
 1. ใส่ token ใน `~/.npmrc` ของเครื่อง ห้ามใส่ใน repo
 
@@ -46,14 +46,13 @@
 | `npm run typecheck` | ตรวจ TypeScript |
 | `npm run lint` | ESLint และ Stylelint |
 | `npm test` | รันเทสต์ด้วย Vitest |
-| `npm run check:workspace` | ตรวจตามกฎของ design system |
 | `npm run build` | สร้าง production build |
 | `npm run db -- <คำสั่ง>` | เรียก Supabase CLI กับฐานที่เชื่อมไว้ |
 
 ## ส่งขึ้นเว็บจริง
 
 1. แตก branch แล้วเปิด pull request
-2. รอ CI ผ่าน (typecheck, lint, check:workspace, test, build) และดู preview ของ Vercel
+2. รอ CI ผ่าน (typecheck, lint, test, build) และดู preview ของ Vercel
 3. ถ้ามี migration ใหม่ ดูลำดับการติดตั้งใน [DEPLOY.md](DEPLOY.md) ก่อน merge
 4. merge เข้า `master` แล้ว Vercel จะ deploy ขึ้น production ทันที
 

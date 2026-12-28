@@ -1,6 +1,6 @@
 "use client";
 
-import { getCatAvatarSrc, isCatAvatarId } from "@pongpakbn/cat-avatars";
+import { getCatAvatarSrc, isCatAvatarId } from "@/ds/cat-avatars";
 
 import { cn } from "@/lib/utils";
 

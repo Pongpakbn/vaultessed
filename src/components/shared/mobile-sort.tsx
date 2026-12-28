@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownIcon, ArrowUpIcon } from "@pongpakbn/icons";
+import { ArrowDownIcon, ArrowUpIcon } from "@/ds/icons";
 import { FieldSelect } from "@/components/shared/field-select";
 import { Button } from "@/components/ui/button";
 import type { SortState } from "@/lib/table-sort";

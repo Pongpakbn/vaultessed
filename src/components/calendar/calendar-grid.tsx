@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClockIcon } from "@pongpakbn/icons";
+import { CalendarClockIcon } from "@/ds/icons";
 import { formatCompactBaht, type CalendarDaySummary, type CalendarFilter } from "@/lib/calendar";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";

@@ -2,9 +2,9 @@
 
 import { goalInputSchema, moneyMoveRefusal, type GoalPatch } from "@/domain/schemas/goals";
 import { hasAtMostTwoDecimals } from "@/lib/money";
-import { BookmarkIcon, EditIcon, FlagIcon, MinusIcon, PlusIcon, TrashIcon } from "@pongpakbn/icons";
-import { SavingsIllustration } from "@pongpakbn/illustrations";
-import { ActionMenu, Alert, AmountInput, Field, UsageMeter } from "@pongpakbn/ui";
+import { BookmarkIcon, EditIcon, FlagIcon, MinusIcon, PlusIcon, TrashIcon } from "@/ds/icons";
+import { SavingsIllustration } from "@/ds/illustrations";
+import { ActionMenu, Alert, AmountInput, Field, UsageMeter } from "@/ds/ui";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";

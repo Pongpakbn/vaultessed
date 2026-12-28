@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert } from "@pongpakbn/ui";
+import { Alert } from "@/ds/ui";
 import { useRef, useState } from "react";
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";

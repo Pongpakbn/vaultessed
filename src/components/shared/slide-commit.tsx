@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon } from "@pongpakbn/icons";
+import { ArrowRightIcon } from "@/ds/icons";
 import { useCallback, useEffect, useRef, type CSSProperties, type PointerEvent } from "react";
 
 import { cn } from "@/lib/utils";

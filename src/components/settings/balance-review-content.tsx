@@ -1,13 +1,13 @@
 "use client";
 
-import { DatabaseIcon, LockIcon } from "@pongpakbn/icons";
+import { DatabaseIcon, LockIcon } from "@/ds/icons";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ActionFeedback } from "@/components/shared/action-feedback";
 import { useAuth } from "@/components/providers/auth-provider";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { SectionCard, Alert } from "@pongpakbn/ui";
+import { SectionCard, Alert } from "@/ds/ui";
 import { EmptyState } from "@/components/shared/empty-state";
 import { ListLoadingCard } from "@/components/shared/list-page";
 import { Card, CardContent } from "@/components/ui/card";

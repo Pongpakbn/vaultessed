@@ -1,6 +1,6 @@
 "use client";
 
-import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@pongpakbn/ui";
+import { Drawer, DrawerBody, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "@/ds/ui";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import Link from "next/link";
 import { EmptyState } from "@/components/shared/empty-state";

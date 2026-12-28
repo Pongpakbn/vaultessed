@@ -4,7 +4,7 @@ import { hasAtMostTwoDecimals } from "@/lib/money";
 import { useRef, useState, type FormEvent } from "react";
 
 import { DatePicker } from "@/components/shared/date-picker";
-import { Alert, AmountInput, Field } from "@pongpakbn/ui";
+import { Alert, AmountInput, Field } from "@/ds/ui";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogForm, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useConfirmedAction } from "@/hooks/use-confirmed-action";

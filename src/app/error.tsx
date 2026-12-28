@@ -2,7 +2,7 @@
 
 // Route-level error boundary: shown when a page throws during render.
 
-import { ErrorIllustration } from "@pongpakbn/illustrations";
+import { ErrorIllustration } from "@/ds/illustrations";
 import { useEffect } from "react";
 
 import { Button } from "@/components/ui/button";

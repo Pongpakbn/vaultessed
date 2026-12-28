@@ -1,5 +1,5 @@
-import { TagsIcon } from "@pongpakbn/icons";
-import { SectionCard, SectionCardLink, UsageMeter } from "@pongpakbn/ui";
+import { TagsIcon } from "@/ds/icons";
+import { SectionCard, SectionCardLink, UsageMeter } from "@/ds/ui";
 import Link from "next/link";
 
 import { BUDGET_STATUS_LABEL } from "@/components/budgets/budget-card";

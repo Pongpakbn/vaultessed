@@ -1,8 +1,8 @@
-import { ArrowRightIcon, type IconProps } from "@pongpakbn/icons"
+import { ArrowRightIcon, type IconProps } from "@/ds/icons"
 
 import { cn } from "@/lib/utils"
 
-// Diagonal and trend arrows the design system's set (@pongpakbn/icons) does not ship,
+// Diagonal and trend arrows the design system's set (@/ds/icons) does not ship,
 // drawn by turning its ArrowRight. If the set gains real ones, swap these out.
 function rotated(angle: string) {
   return function RotatedArrow({ className, ...props }: IconProps) {

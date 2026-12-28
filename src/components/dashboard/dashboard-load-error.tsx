@@ -1,5 +1,5 @@
 "use client";
-import { ErrorState } from "@pongpakbn/ui";
+import { ErrorState } from "@/ds/ui";
 import { Card, CardContent } from "@/components/ui/card";
 
 /** Same card and ErrorState as the list pages (ListErrorCard), so a failed load looks the same on every screen. */

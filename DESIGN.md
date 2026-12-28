@@ -1,33 +1,29 @@
 # vaultessed design
 
-The visual language is the **Workspace Design System** (`workspace-design-system`, packages named
-`@pongpakbn/*`). This repo does not define its own tokens or primitives any more.
+The design system is part of this repo, in `src/ds`: components (`ui`), icons, illustrations, cat
+avatars, the sign-in screens (`auth-screens`) and the stylesheets with every token (`styles`). Change
+anything there directly. It started as a copy of Workspace Design System 0.23.2 and does not follow it.
 
-The packages are installed from GitHub Packages (private, `https://npm.pkg.github.com`). The committed
-`.npmrc` maps the `@pongpakbn` scope to that registry and holds no token. Where the token comes from:
+Sign-in itself is still the `@pongpakbn/auth` package. It comes from GitHub Packages (private,
+`https://npm.pkg.github.com`), together with the packages it depends on. The committed `.npmrc` maps the
+`@pongpakbn` scope to that registry and holds no token. Where the token comes from:
 
 - Local: a GitHub token with `read:packages` in `~/.npmrc` (`//npm.pkg.github.com/:_authToken=<token>`).
-- CI: no personal token. Each `@pongpakbn/*` package grants this repo Actions access (Read), so the
-  workflow's `GITHUB_TOKEN` installs them.
+- CI: no personal token. Each package grants this repo Actions access (Read), so the workflow's
+  `GITHUB_TOKEN` installs them.
 - Vercel: an `NPM_RC` environment variable (Production and Preview) holding a whole `.npmrc`; see
   `DEPLOY.md`. Vercel does not read `NODE_AUTH_TOKEN`.
 
-Dependabot (`.github/dependabot.yml`) opens weekly update PRs: `@pongpakbn/*` as one grouped PR with no
-release-age wait, everything else after a 3-day wait, majors one PR per package. It reads GitHub Packages
-with its own token through the same Actions access. Nothing merges itself: a push to master deploys to
-production, so a person merges after checking the Vercel preview.
-
-- **Tokens**: `@pongpakbn/tokens` (base, brand `default`, Thai locale) imported in `src/app/globals.css`.
+- **Tokens**: `src/ds/styles` (base, brand `default`, Thai locale) imported in `src/app/globals.css`.
   `<html>` carries `data-brand="default"` and `data-theme="light|dark"`; `ThemeProvider` keeps it in step with
-  the saved choice (light, dark or system).
-- **Components**: `@pongpakbn/ui`. The files in `src/components/ui/` are thin adapters that keep the
-  props the app already uses (Button variants, Select composition, Dialog) and render the design system's
-  component. Table, Pagination, DatePicker (with its calendar) and SegmentedControl come from the design
-  system, and so do Label and Table. Card renders the design system's Card and keeps the app's spacing
-  contract and a header action slot (`CardAction`) on top.
-- **Icons**: `@pongpakbn/icons`. Directional icons the set lacks (trend and diagonal arrows) are in
+  the saved choice (light, dark or system). A new token name also goes in `src/ds/ui/lib/token-names.ts`,
+  or `cn()` may silently drop its class.
+- **Components**: `@/ds/ui`. The files in `src/components/ui/` are thin adapters that keep the
+  props the app already uses (Button variants, Select composition, Dialog) and render the component
+  underneath. Card keeps the app's spacing contract and a header action slot (`CardAction`) on top.
+- **Icons**: `@/ds/icons`. Directional icons the set lacks (trend and diagonal arrows) are in
   `src/components/shared/app-icons.tsx`.
-- **Fonts**: `@pongpakbn/fonts` (Inter + Noto Sans Thai).
+- **Fonts**: Inter + Noto Sans Thai, from `src/ds/styles/fonts.css`.
 - **Charts**: colors come from the chart tokens (`src/lib/chart-theme.ts`).
 - **Rules**: no emoji (use icons), no raw hex or palette colors, type through the `text-heading-*`,
   `text-body-*`, `text-label-*`, `text-caption` utilities. `src/styles/design-rules.test.ts` enforces them.
@@ -56,7 +52,7 @@ production, so a person merges after checking the Vercel preview.
   section, chart or dialog is already that surface, so add no card or box inside it, and use `size="sm"`
   there. A field hint or a single value ("not set") is plain text, not an empty state.
 
-Changes to the look of a shared component belong in the design system repo, not here.
+Change the look of a component in `src/ds`, and keep its test passing.
 
 ## Feedback: which component when
 

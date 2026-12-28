@@ -5,7 +5,7 @@
 // onConfirm may be async — the dialog closes only after it resolves, with a busy
 // state while the request is in flight.
 
-import { ConfirmDialog } from "@pongpakbn/ui";
+import { ConfirmDialog } from "@/ds/ui";
 import type { ReactNode } from "react";
 
 export function ConfirmActionDialog({

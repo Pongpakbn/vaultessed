@@ -1,7 +1,7 @@
 "use client";
 
-import { BellIcon, CardsIcon, ChevronRightIcon, ClockIcon, TagsIcon } from "@pongpakbn/icons";
-import { Popover, PopoverContent, PopoverTrigger } from "@pongpakbn/ui";
+import { BellIcon, CardsIcon, ChevronRightIcon, ClockIcon, TagsIcon } from "@/ds/icons";
+import { Popover, PopoverContent, PopoverTrigger } from "@/ds/ui";
 import { LockedLink as Link } from "@/components/layout/navigation-lock";
 import type { ReactNode } from "react";
 

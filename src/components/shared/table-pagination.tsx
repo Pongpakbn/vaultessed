@@ -1,6 +1,6 @@
 "use client";
 
-import { Pagination } from "@pongpakbn/ui";
+import { Pagination } from "@/ds/ui";
 
 import type { Pagination as PaginationState } from "@/hooks/use-pagination";
 import { PAGE_SIZES, pageRangeLabel, type PageSize } from "@/lib/pagination";

@@ -1,5 +1,5 @@
-import { CalendarClockIcon } from "@pongpakbn/icons";
-import { SectionCard, SectionCardLink } from "@pongpakbn/ui";
+import { CalendarClockIcon } from "@/ds/icons";
+import { SectionCard, SectionCardLink } from "@/ds/ui";
 import Link from "next/link";
 
 import { StatusBadge } from "@/components/shared/status-badge";

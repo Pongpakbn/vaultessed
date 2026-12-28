@@ -1,4 +1,4 @@
-import { NotFoundIllustration } from "@pongpakbn/illustrations";
+import { NotFoundIllustration } from "@/ds/illustrations";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";

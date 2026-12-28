@@ -5,13 +5,13 @@ import {
   CardFooter as WdsCardFooter,
   CardHeader as WdsCardHeader,
   CardTitle as WdsCardTitle,
-} from "@pongpakbn/ui"
+} from "@/ds/ui"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
 /**
  * Adapters over the design system's Card. The surface (border, background,
- * radius) comes from `@pongpakbn/ui`; the app keeps its own spacing contract
+ * radius) comes from `@/ds/ui`; the app keeps its own spacing contract
  * (section padding, header action slot) so existing screens
  * lay out the same way.
  */

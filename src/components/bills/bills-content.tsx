@@ -11,8 +11,8 @@
 // a brief confirmation toast.
 
 import { useDemoMode } from "@/components/layout/demo-mode";
-import { AlertCircleIcon, CalendarClockIcon, CheckCircleIcon, PlusIcon } from "@pongpakbn/icons";
-import { EmptyBoxIllustration } from "@pongpakbn/illustrations";
+import { AlertCircleIcon, CalendarClockIcon, CheckCircleIcon, PlusIcon } from "@/ds/icons";
+import { EmptyBoxIllustration } from "@/ds/illustrations";
 import { StatCard, StatGrid } from "@/components/shared/stat-card";
 import { RollingCounter } from "@/components/shared/rolling-counter";
 import { useEffect, useMemo, useState } from "react";

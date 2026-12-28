@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcwIcon } from "@pongpakbn/icons";
+import { RotateCcwIcon } from "@/ds/icons";
 import { useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";

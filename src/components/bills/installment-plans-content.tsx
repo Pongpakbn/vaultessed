@@ -2,9 +2,9 @@
 
 import { demoInstallmentPlans } from "@/lib/mock-data";
 import { addDaysISO } from "@/lib/finance-calc";
-import { CalendarClockIcon, PlusIcon } from "@pongpakbn/icons";
+import { CalendarClockIcon, PlusIcon } from "@/ds/icons";
 import { RollingCounter } from "@/components/shared/rolling-counter";
-import { Alert, AmountInput, Checkbox, Disclosure, Field, Radio, RadioGroup } from "@pongpakbn/ui";
+import { Alert, AmountInput, Checkbox, Disclosure, Field, Radio, RadioGroup } from "@/ds/ui";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";

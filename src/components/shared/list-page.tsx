@@ -6,7 +6,7 @@
 // visual tweak had to be made four times. One home now.
 
 
-import { Alert, ErrorState } from "@pongpakbn/ui";
+import { Alert, ErrorState } from "@/ds/ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";

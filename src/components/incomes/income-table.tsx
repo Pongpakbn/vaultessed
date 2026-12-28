@@ -4,7 +4,7 @@ import { SignedAmount } from "@/components/shared/signed-amount";
 import { AnalysisBadges, analysisSummary } from "@/components/shared/analysis-badges";
 
 
-import { ChevronRightIcon } from "@pongpakbn/icons";
+import { ChevronRightIcon } from "@/ds/icons";
 import { Button } from "@/components/ui/button";
 import {
   Table,

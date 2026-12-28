@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { SegmentedControl as WdsSegmentedControl } from "@pongpakbn/ui";
+import { SegmentedControl as WdsSegmentedControl } from "@/ds/ui";
 import { SlidingPill } from "@/components/shared/sliding-pill";
 
 /**

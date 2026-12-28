@@ -5,7 +5,7 @@ import { AnalysisBadges, analysisSummary } from "@/components/shared/analysis-ba
 
 
 import { ExpenseStatusBadge } from "@/components/expenses/expense-status-badge";
-import { ChevronRightIcon } from "@pongpakbn/icons";
+import { ChevronRightIcon } from "@/ds/icons";
 import { Button } from "@/components/ui/button";
 import {
   Table,

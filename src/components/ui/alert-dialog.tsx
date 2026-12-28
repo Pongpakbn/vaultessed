@@ -10,11 +10,11 @@ import {
   ModalHeader as AlertDialogHeader,
   ModalTitle as AlertDialogTitle,
   ModalTrigger,
-} from "@pongpakbn/ui"
+} from "@/ds/ui"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 
-// Adapter over @pongpakbn/ui's Modal in its confirmation form: not dismissible
+// Adapter over @/ds/ui's Modal in its confirmation form: not dismissible
 // by Esc or an outside click, announced as an alertdialog.
 const AlertDialog = Modal
 const AlertDialogTrigger = ModalTrigger

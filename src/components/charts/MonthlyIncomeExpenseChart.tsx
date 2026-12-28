@@ -1,6 +1,6 @@
 "use client";
 
-import { SignalIcon } from "@pongpakbn/icons";
+import { SignalIcon } from "@/ds/icons";
 import {
   Bar,
   BarChart,

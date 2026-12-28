@@ -1,8 +1,8 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { MenuIcon } from "@pongpakbn/icons";
-import { Breadcrumb as WdsBreadcrumb, SidebarTrigger, ThemeToggle as WdsThemeToggle } from "@pongpakbn/ui";
+import { MenuIcon } from "@/ds/icons";
+import { Breadcrumb as WdsBreadcrumb, SidebarTrigger, ThemeToggle as WdsThemeToggle } from "@/ds/ui";
 
 import { GlobalAttentionBell } from "@/components/dashboard/attention-bell";
 import { LockedLink } from "@/components/layout/navigation-lock";

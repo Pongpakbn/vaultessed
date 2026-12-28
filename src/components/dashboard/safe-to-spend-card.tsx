@@ -7,8 +7,8 @@
 //   • null + loading        → loading placeholder
 //   • null + not loading    → setup state (never fake numbers)
 
-import { AlertCircleIcon, CheckCircleIcon, InfoIcon, SettingsIcon } from "@pongpakbn/icons";
-import { Popover, PopoverContent, PopoverTrigger } from "@pongpakbn/ui";
+import { AlertCircleIcon, CheckCircleIcon, InfoIcon, SettingsIcon } from "@/ds/icons";
+import { Popover, PopoverContent, PopoverTrigger } from "@/ds/ui";
 import { SignedAmount } from "@/components/shared/signed-amount";
 import Link from "next/link";
 import type { ReactNode } from "react";

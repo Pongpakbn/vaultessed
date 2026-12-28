@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 // WCAG 2.2: 1.4.3 text 4.5:1, 1.4.11 UI components and state indicators 3:1.
 
 const ROOT = path.resolve(__dirname, "../..");
-const css = readFileSync(path.join(ROOT, "node_modules/@pongpakbn/tokens/dist/css/default.css"), "utf8");
+const css = readFileSync(path.join(ROOT, "src/ds/styles/default.css"), "utf8");
 
 function themeTokens(theme: "light" | "dark"): Record<string, string> {
   const header = `[data-brand="default"][data-theme="${theme}"] {`;

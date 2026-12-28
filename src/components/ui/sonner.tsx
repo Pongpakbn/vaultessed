@@ -1,6 +1,6 @@
 "use client";
 
-import { Toaster as WdsToaster } from "@pongpakbn/ui";
+import { Toaster as WdsToaster } from "@/ds/ui";
 
 /**
  * The design system's toast container (Radix Toast: pauses on hover and

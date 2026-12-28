@@ -1,6 +1,6 @@
 "use client";
 
-import { Alert, Checkbox, Field } from "@pongpakbn/ui";
+import { Alert, Checkbox, Field } from "@/ds/ui";
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from "react";
 import { SegmentedControl } from "@/components/shared/segmented-control";
 import { Button } from "@/components/ui/button";

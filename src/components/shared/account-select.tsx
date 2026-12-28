@@ -1,7 +1,7 @@
 "use client";
 
 import { FieldSelect } from "@/components/shared/field-select";
-import { Field } from "@pongpakbn/ui";
+import { Field } from "@/ds/ui";
 import { accountOptionLabel } from "@/lib/account-kinds";
 import type { FinancialAccount } from "@/types/finance";
 
