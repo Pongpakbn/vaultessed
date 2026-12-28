@@ -30,15 +30,9 @@ describe("OpenAPI", () => {
     expect(doc.openapi).toMatch(/^3\.1/);
     expect(Object.keys(doc.paths)).toEqual(expect.arrayContaining(["/api/v1/health", "/api/v1/goals", "/api/v1/goals/{id}"]));
   });
-  it("serves the Scalar docs page", async () => {
-    const res = await createApp(deps()).request("/api/v1/docs");
-    expect(res.status).toBe(200);
-    expect(res.headers.get("content-type")).toContain("text/html");
-  });
-  it("hides the spec and the docs when docs are off", async () => {
+  it("hides the spec when docs are off", async () => {
     const app = createApp(deps({ docs: false }));
     expect((await app.request("/api/v1/openapi.json")).status).toBe(404);
-    expect((await app.request("/api/v1/docs")).status).toBe(404);
   });
 });
 

@@ -68,7 +68,7 @@
 | อ่าน Statement | pdf.js ในเบราว์เซอร์ | `src/lib/statements/` |
 | ฐานข้อมูล | Supabase Postgres พร้อม RLS | `supabase/migrations/`, `supabase/verify/` |
 
-ตอนพัฒนา เปิดเอกสาร API ได้ที่ `/api/v1/docs`
+ตอนพัฒนา ดูสเปก API ได้ที่ `/api/v1/openapi.json`
 
 ## เรื่องที่ลืมง่าย
 

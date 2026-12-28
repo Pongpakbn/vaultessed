@@ -1,4 +1,3 @@
-import { trace } from "@opentelemetry/api";
 import type { Context, ErrorHandler } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
@@ -13,11 +12,10 @@ const body = (code: ErrorCode, message: string, issues?: { path: string; message
 const codeForStatus = (status: number): ErrorCode =>
   status === 401 ? "UNAUTHORIZED" : status === 403 ? "FORBIDDEN" : status === 404 ? "NOT_FOUND" : status === 409 ? "CONFLICT" : status < 500 ? "BAD_REQUEST" : "INTERNAL";
 
-/** AppError / HTTPException -> JSON; anything else is recorded on the active OTel span and answered with a generic 500. */
+/** AppError / HTTPException -> JSON; anything else is logged and answered with a generic 500. */
 export const errorHandler: ErrorHandler = (error, c) => {
   if (error instanceof AppError) return c.json(body(error.code, error.message, undefined, error.pgCode), error.status);
   if (error instanceof HTTPException) return c.json(body(codeForStatus(error.status), error.message), error.status as ContentfulStatusCode);
-  trace.getActiveSpan()?.recordException(error);
   console.error("[api] unhandled error", error);
   return c.json(body("INTERNAL", "Something went wrong. Please try again"), 500);
 };
