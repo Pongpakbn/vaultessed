@@ -39,7 +39,7 @@ type AuthContextValue = {
   profile: Profile | null;
   /** Reloads the profile row from the database. */
   refreshProfile: () => Promise<void>;
-  /** Signs the user out of every project; the browser lands on the Workspace. */
+  /** Signs the user out of this app; the browser lands on their Workspace account page. */
   signOut: () => Promise<void>;
 };
 
@@ -130,8 +130,8 @@ export function AuthProvider({ children, authConfigured = isSupabaseConfigured, 
     if (user) await loadProfile();
   }, [user, loadProfile]);
 
-  // Signs out of every project: the route clears this app's cookies and
-  // sends the browser to the Workspace sign-out, which ends the rest.
+  // The route clears this app's cookies and sends the browser to the
+  // Workspace account page, where the person can sign out everywhere.
   const signOut = useCallback(async () => {
     getTokenCache().clear();
     const ok = await signOutOfWorkspace();

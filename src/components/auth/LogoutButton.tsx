@@ -1,7 +1,7 @@
 "use client";
 
-// Signs the user out of the Workspace (every project). The sign-out route
-// sends the browser on to the Workspace, so nothing navigates here.
+// Signs the user out of this app. The sign-out route sends the browser on to
+// the Workspace account page, so nothing navigates here.
 
 import { LogOutIcon } from "@/ds/icons";
 import { IconButton } from "@/ds/ui";

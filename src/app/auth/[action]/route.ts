@@ -3,8 +3,7 @@ import { createAuthRoutes } from "@pongpakbn/auth/next";
 
 import { forgiveReusedCallback } from "@/lib/auth-callback";
 import { getLocalDevToken, isLocalDevAuth } from "@/lib/local-dev-auth";
-import { withRevokeApiKey } from "@/lib/revoke-api-key";
-import { getSupabaseEnv } from "@/lib/supabase/env";
+import { signOutOfThisApp } from "@/lib/sign-out";
 import { getAuthConfig } from "@/lib/workspace-auth";
 
 const ACTIONS = ["login", "callback", "logout", "token"] as const;
@@ -30,8 +29,8 @@ async function handle(request: Request, { params }: { params: Promise<{ action: 
     if (request.method === "GET") return Response.redirect(new URL("/auth/error?reason=unconfigured", request.url), 303);
     return new Response("Sign-in is not configured", { status: 503 });
   }
-  const routes = createAuthRoutes(config, { fetch: withRevokeApiKey(config.issuerUrl, getSupabaseEnv()) });
-  const response = await routes[action as Action](request);
+  if (action === "logout") return signOutOfThisApp(request, config);
+  const response = await createAuthRoutes(config)[action as Action](request);
   return action === "callback" ? forgiveReusedCallback(request, response) : response;
 }
 
